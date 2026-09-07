@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+/* La pizarra ocupa la ventana entera y nada más scrollea: el desplazamiento
+   lo gestiona el propio lienzo, no el navegador. */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overscroll-behavior: none;
+}
