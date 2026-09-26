@@ -13,8 +13,10 @@
 > decisiones, preferencias). Este archivo describe la arquitectura estática; la memoria
 > describe qué ha pasado y por qué se decidió lo que se decidió.
 
-**Estado:** corre en local. Panel «Mis pizarras» (Inicio, Favoritos, Carpetas, Papelera) y
-cada pizarra se guarda sola en Supabase. El detalle y lo verificado, en
+**Estado:** corre en local. Panel «Mis pizarras» (Inicio, Favoritos, Carpetas, Papelera),
+cada pizarra se guarda sola en Supabase, y el texto se escribe como en Miro (26 fuentes,
+tamaños de Miro, negrita, color, resaltado, listas y enlaces también por palabra) gracias a
+una copia propia de Excalidraw en `vendor/excalidraw/`. El detalle y lo verificado, en
 `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
 
@@ -57,13 +59,15 @@ planes, ni registro. Primero que funcione y guste. Todo lo demás, después.
 
 1. **Antes de tocar el código de Excalidraw por dentro, probar por fuera.** Por fuera = sus
    props (`UIOptions`, `onPointerDown`, `langCode`…), sus componentes (`MainMenu`…), su CSS
-   y código nuestro alrededor (como `useMoverTablero.ts`). Por dentro = cambiar el paquete.
-   **El motivo cambió el 2026-09-26** con la regla #6: antes era «cada actualización suya
-   obligaría a rehacer el cambio»; con Excalidraw congelado eso ya no pasa. Hoy el motivo es
-   otro: `node_modules` se regenera con cada `npm install`, así que un cambio por dentro
-   necesita una herramienta que lo reaplique (p. ej. `patch-package`) — **nunca editar
-   `node_modules` a mano**, se pierde en silencio. Por dentro está permitido; se declara y se
-   hace con esa herramienta, no de paso.
+   y código nuestro alrededor (como `useMoverTablero.ts`). Por dentro = cambiar Excalidraw.
+   **Desde el 2026-09-27 «por dentro» tiene un sitio: `vendor/excalidraw/`**, nuestra copia
+   del código de la 0.18.1 (se hizo para el texto con formato, Plan 4). Se edita ahí, se
+   compila con `npm run excalidraw:construir` y el `dist/` resultante va al repo; un script
+   lo pone encima del paquete de npm en cada `npm install` y `npm run dev`. Cada cambio va
+   marcado `// PIZARRA:` y listado en [`vendor/excalidraw/PIZARRA.md`](vendor/excalidraw/PIZARRA.md).
+   **Nunca editar `node_modules` a mano** (se pierde en silencio) ni el `dist/` (lo borra la
+   siguiente compilación). Por fuera sigue siendo lo preferido cuando basta: menos código
+   nuestro dentro de Excalidraw es menos que revisar.
 
 2. **Nunca reescribir lo que ya está resuelto.** La colocación de un diagrama (dónde va cada
    caja, cómo se rutean las flechas, cuánto mide un texto) **ya la resuelven paquetes
@@ -83,8 +87,10 @@ planes, ni registro. Primero que funcione y guste. Todo lo demás, después.
    Excalidraw. En `package.json` va `"0.18.1"` sin `^` a propósito; no se le vuelve a poner.
    Consecuencia asumida: tampoco llegan sus arreglos ni novedades — lo que se quiera de ellos
    (p. ej. el ajuste de la rueda, que su versión de prueba ya traía) se programa aquí.
-   **Actualizar solo si Alejandro lo pide**, y entonces: revisar todo lo hecho por dentro
-   (regla #1) y repetir las pruebas de «Cómo se prueba».
+   **Desde el 2026-09-27 hay copia propia (`vendor/excalidraw/`): actualizar desde npm ya no
+   es solo «cambiar un número», BORRARÍA todo el texto con formato.** Excalidraw solo desde
+   `vendor/`. Si Alejandro pidiera actualizar: traer la versión nueva a `vendor/`, volver a
+   aplicar cada cambio de `PIZARRA.md` y repetir TODAS las pruebas de «Cómo se prueba».
 
 ### Datos / BD
 
@@ -162,7 +168,8 @@ propósito: dos proyectos con el mismo stack significa que lo aprendido en uno s
 | UI | React + React DOM | **19.2.8** |
 | Lenguaje | TypeScript | 5.x |
 | Estilos | Tailwind CSS | 4.x |
-| Lienzo | `@excalidraw/excalidraw` (MIT) | **0.18.1, congelada** (Golden Rule #6) |
+| Lienzo | `@excalidraw/excalidraw` (MIT) — **copia propia en `vendor/excalidraw/`** puesta encima del paquete de npm (Golden Rules #1 y #6) | **0.18.1, congelada** |
+| Texto con formato | TipTap (MIT, sobre ProseMirror), dentro de la copia de Excalidraw | **3.31.3** exacta |
 | BD y archivos | Supabase — **el proyecto de AI Studio**, tablas `wb_` y espacio `wb-archivos` (Golden Rule #7) | `@supabase/supabase-js` 2.x |
 | Validación | Zod | 4.x |
 | Guardado | Automático, 1 s después del último cambio, vía el servidor de la Pizarra | — |
@@ -201,7 +208,8 @@ Por defecto Excalidraw pide sus fuentes a un **CDN externo (esm.run)**. Eso romp
 de que la pizarra sea privada. Por eso:
 
 1. `scripts/copiar-fuentes.mjs` copia las fuentes a `public/fonts`, enganchado a `predev` y
-   `prebuild` para que no se pueda olvidar.
+   `prebuild` para que no se pueda olvidar. Incluye las **26 añadidas** del Plan 4 (en
+   `public/fonts/Pizarra/`, con negrita y cursiva donde existen: 84 archivos medidos).
 2. `components/CargadorPizarra.tsx` pone `window.EXCALIDRAW_ASSET_PATH = "/"` **dentro del
    cargador de `dynamic`**, no en un import: los imports se izan y Excalidraw se cargaría
    antes de que la variable existiera.
@@ -262,7 +270,9 @@ components/
   Pizarra.tsx       ⭐ EL SITIO DONDE SE PERSONALIZA. Envuelve <Excalidraw/>;
                     langCode, tema inicial y los UIOptions comentados viven aquí.
                     En `npm run dev` expone la pizarra como `window.__pizarra`
-                    (para MEDIR desde la consola; en producción no existe)
+                    y `window.__pizarraHerramientas` (exportToSvg, exportToBlob,
+                    convertToExcalidrawElements, serializeAsJSON), para MEDIR
+                    desde la consola; en producción no existen
   useGuardado.ts    guardar solo: 1 s tras el último cambio, imágenes antes que el
                     documento, versión para no pisar, copia en el navegador por si
                     se cierra de golpe. Formato: serializeAsJSON(…, "database").
@@ -280,7 +290,15 @@ components/
                     el selector «Rueda del ratón», calcado a sus filas
 scripts/
   copiar-fuentes.mjs  copia las fuentes a public/ (privacidad). predev + prebuild
-types/global.d.ts   declara window.EXCALIDRAW_ASSET_PATH y window.__pizarra
+  usar-excalidraw-propio.mjs  pone el dist/ de vendor/excalidraw encima del paquete
+                    de npm (marca dist/PIZARRA.txt). postinstall + predev + prebuild
+vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo cambiado,
+                    en su PIZARRA.md. El texto con formato vive aquí:
+  packages/excalidraw/element/richText.ts        modelo, medir, partir, dibujar
+  packages/excalidraw/element/richTextEditor.ts  el editor (TipTap) al escribir
+  packages/excalidraw/actions/actionPizarraText.tsx  botones del panel y atajos
+  packages/excalidraw/dist/  COMPILADO y en el repo. No se edita a mano
+types/global.d.ts   declara window.EXCALIDRAW_ASSET_PATH, __pizarra y __pizarraHerramientas
 public/fonts/       GENERADO por el script. No se edita a mano
 db/migrations/      0001_wb_guardado.sql (+ .deshacer.sql). Aplicadas vía MCP
 docs/               auto-blindaje.md (errores) · auditorias.md (qué se ha revisado)
@@ -288,7 +306,8 @@ docs/               auto-blindaje.md (errores) · auditorias.md (qué se ha revi
 ```
 
 **La pieza central es `components/Pizarra.tsx`**: ahí se monta el lienzo y se enchufan las
-piezas de alrededor (gestos, rueda, menú). Todas por fuera del paquete (Golden Rule #1).
+piezas de alrededor (gestos, rueda, menú), por fuera. **Lo que no se puede por fuera —el texto
+con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
 
 ---
 
@@ -297,7 +316,15 @@ piezas de alrededor (gestos, rueda, menú). Todas por fuera del paquete (Golden 
 ```
 "No me gusta X de la pizarra"   → components/Pizarra.tsx, por props (UIOptions, zenMode,
                                    gridMode…). Si no hay prop, código nuestro alrededor;
-                                   si ni así, por dentro con patch-package (regla #1)
+                                   si ni así, por dentro en vendor/excalidraw (regla #1)
+"El texto: negrita, cursiva,
+ colores, resaltado, listas,
+ enlaces, cómo se escribe"      → vendor/excalidraw/…/element/richText.ts (medir y dibujar),
+                                   richTextEditor.ts (escribir), actions/actionPizarraText.tsx
+                                   (panel y atajos). Después: npm run excalidraw:construir,
+                                   reiniciar el servidor y repetir las pruebas T- de abajo
+"Fuentes o tamaños del texto"   → vendor/excalidraw/scripts/importar-fuentes.mjs (la lista)
+                                   y components/PizarraFontSize.tsx (los tamaños de Miro)
 "Cambiar colores o tipografía"  → app/globals.css. Excalidraw expone variables CSS propias
 "Sale un aviso de fuentes" o
 "pide algo a un CDN"            → falló la copia: npm run fuentes, y revisa el orden en
@@ -490,6 +517,48 @@ oculta** (la barra se queda a medio abrir: para medir, `style.transition = 'none
 **guardar un archivo recarga la página anfitriona** (Fast Refresh) y se lleva el `<iframe>`:
 hay que volver a crearlo.
 
+**Las pruebas del texto con formato** (todas pasadas el 2026-09-27). Si se toca algo del
+texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| T-1 | Las 26 fuentes | Cada una carga en normal, negrita, cursiva y negrita cursiva desde `localhost` y cambia el ancho del texto; el selector las agrupa (De Excalidraw, Sin remates, Con remates, Llamativas, A mano, De código), en orden y SIN comillas |
+| T-2 | Tamaños | Los 12 de Miro en la lista y uno escrito a mano (30); el texto se vuelve a partir y la forma que lo contiene crece |
+| T-3 | Formato a toda la caja (sin escribir) | Ctrl+B/I/U, Ctrl+Mayús+S; se guarda en `wb_pizarras` y al volver a abrir los textos son idénticos (mismo JSON) |
+| T-4 | Formato a UNA palabra | En el SVG exportado solo esa palabra lleva `font-weight="bold"` |
+| T-5 | Color, resaltado, enlace, listas | Escribiendo con palabras seleccionadas: solo a esas; el enlace sobre una palabra DENTRO de otro enlace cambia solo esa palabra; Ctrl+clic abre el enlace (también con el texto girado) |
+| T-6 | Dentro de formas y flechas | Todo lo anterior también ahí |
+| T-7 | Deshacer, copiar-pegar, duplicar | El formato se conserva |
+| T-8 | Escribir y pegar | Acentos, ñ, ¿?; pegar HTML de Docs/Word → solo nuestros formatos (fuera imágenes, tablas, títulos y enlaces `javascript:`) |
+| T-9 | Miniatura del panel | Muestra el formato |
+| T-10 | Móvil (375 px) | Tocar la paleta mientras se escribe NO termina de escribir; dar formato a una palabra desde su menú |
+| T-11 | Textos de antes | Misma escena con el Excalidraw ORIGINAL y con la copia: idéntica píxel a píxel y mismo SVG salvo la declaración de fuentes |
+| T-12 | Mermaid | Sigue insertando el diagrama |
+| T-13 | Lo de siempre | I-1…I-7, D-1…D-4, R-1 y R-3 |
+| T-14 | Privacidad | 0 peticiones fuera de `localhost` |
+| T-15 | Tipos, lint, build | 0 errores (la raíz NO revisa `vendor/`: se revisa al compilarlo) |
+
+- **Para seleccionar palabras** dentro del editor: TipTap cuelga el editor de su propio
+  elemento, `document.querySelector('.excalidraw-rich-text-editor').editor`, y
+  `editor.commands.setTextSelection({ from, to })`. Las posiciones cuentan los párrafos: dentro
+  de una lista, el texto empieza 2 más allá. Buscar la posición recorriendo
+  `editor.state.doc.descendants` en vez de adivinarla.
+- **T-11 se mide así** (no se puede de otra forma: el `dist/` original ya no existe): sacar el
+  commit `18fcdb0` a una carpeta temporal (`git archive 18fcdb0 vendor/excalidraw | tar -x`),
+  enlazarle el `node_modules` de `vendor/excalidraw` con una unión (`mklink /J`), compilarla y
+  ponerla un momento en `node_modules/@excalidraw/excalidraw/dist`. Arrancar con `npx next dev`
+  (con `npm run dev` el `predev` volvería a poner la copia propia), exportar una escena fija
+  guardada en `localStorage`, volver a poner la copia y comparar. ⚠️ **Al limpiar, quitar
+  PRIMERO la unión con `rmdir`**: un `rm -rf` la sigue y borraría el `node_modules` de verdad.
+- ⚠️ **El `double_click` de la herramienta a veces no llega a la página**: medido con un espía,
+  0 eventos. Si un doble clic «no abre el texto», mirar antes con un espía si llegó. Un clic
+  normal primero y luego el doble clic sí funciona.
+- ⚠️ **Tras navegar, las teclas no van a ninguna parte** hasta que la página tiene el foco: un
+  clic en el lienzo antes de pulsar atajos. Si no, Ctrl+Z o Enter «no hacen nada».
+- ⚠️ **Reiniciar el servidor, por el PUERTO.** En Windows, parar la tarea deja vivo el `node`
+  de Next en el 3000 y el nuevo arranca en el 3001: otro origen, otro `localStorage`, y la
+  pestaña sigue hablando con el viejo. Parar el proceso que escucha en el 3000.
+
 Ojo al renombrar: **cambiar el nombre NO cuenta como «Editada»** (no mueve `actualizada_en`).
 Es a propósito: «Editada» es el dibujo.
 
@@ -513,6 +582,8 @@ npm run build     # build de producción (copia las fuentes antes, por `prebuild
 npm run start     # sirve el build
 npm run lint      # eslint
 npm run fuentes   # recopia las fuentes a mano, si hiciera falta
+npm run excalidraw:construir  # compila vendor/excalidraw y lo pone en node_modules.
+                              # Después, reiniciar `npm run dev` (por el puerto: ver arriba)
 ```
 
 ---

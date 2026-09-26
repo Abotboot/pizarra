@@ -34,6 +34,12 @@ yarn-error.log*
 .env*
 # …salvo la plantilla, que solo lleva los NOMBRES de las variables
 !.env.example
+# …y las de compilar la copia de Excalidraw: solo direcciones públicas de su web
+!vendor/excalidraw/.env.development
+!vendor/excalidraw/.env.production
+
+# lo que se instala para COMPILAR la copia de Excalidraw (se reinstala solo)
+/vendor/excalidraw/node_modules
 
 # vercel
 .vercel

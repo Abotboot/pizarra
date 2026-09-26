@@ -23,6 +23,7 @@ import { fontPickerKeyHandler } from "./keyboardNavHandlers";
 import { Fonts } from "../../fonts";
 import type { ValueOf } from "../../utility-types";
 import { FontFamilyNormalIcon } from "../icons";
+import type { PizarraFontCategory } from "../../fonts/Pizarra/familias";
 
 export interface FontDescriptor {
   value: number;
@@ -33,7 +34,21 @@ export interface FontDescriptor {
     type: ValueOf<typeof DropDownMenuItemBadgeType>;
     placeholder: string;
   };
+  /** PIZARRA: grupo de las fuentes añadidas (las de Excalidraw no tienen) */
+  category?: PizarraFontCategory;
 }
+
+// PIZARRA: el orden y el título de los grupos de fuentes disponibles.
+const PIZARRA_GROUPS: { category?: PizarraFontCategory; title: string }[] = [
+  { category: undefined, title: "De Excalidraw" },
+  { category: "sans", title: "Sin remates" },
+  { category: "serif", title: "Con remates" },
+  { category: "display", title: "Llamativas" },
+  { category: "hand", title: "A mano" },
+  { category: "mono", title: "De código" },
+];
+const groupRank = (font: FontDescriptor) =>
+  PIZARRA_GROUPS.findIndex((group) => group.category === font.category);
 
 interface FontPickerListProps {
   selectedFontFamily: FontFamilyValues | null;
@@ -71,7 +86,13 @@ export const FontPickerList = React.memo(
             const fontDescriptor = {
               value: familyId,
               icon: metadata.icon ?? FontFamilyNormalIcon,
-              text: fontFaces[0]?.fontFace?.family ?? "Unknown",
+              // PIZARRA: sin las comillas que el navegador pone a los nombres
+              // con espacios («"PT Sans"»): se veían y desordenaban la lista
+              text: (fontFaces[0]?.fontFace?.family ?? "Unknown").replace(
+                /^"(.*)"$/,
+                "$1",
+              ),
+              category: metadata.category,
             };
 
             if (metadata.deprecated) {
@@ -86,8 +107,12 @@ export const FontPickerList = React.memo(
 
             return fontDescriptor as FontDescriptor;
           })
-          .sort((a, b) =>
-            a.text.toLowerCase() > b.text.toLowerCase() ? 1 : -1,
+          // PIZARRA: por grupo y, dentro de cada grupo, por nombre. Así el
+          // orden de la lista coincide con el de las flechas del teclado.
+          .sort(
+            (a, b) =>
+              groupRank(a) - groupRank(b) ||
+              (a.text.toLowerCase() > b.text.toLowerCase() ? 1 : -1),
           ),
       [],
     );
@@ -233,12 +258,18 @@ export const FontPickerList = React.memo(
       );
     }
 
-    if (availableFilteredFonts.length) {
+    // PIZARRA: las disponibles, en sus grupos (antes iban todas en uno).
+    let order = sceneFilteredFonts.length;
+    for (const group of PIZARRA_GROUPS) {
+      const inGroup = availableFilteredFonts.filter(
+        (font) => font.category === group.category,
+      );
+      if (!inGroup.length) {
+        continue;
+      }
       groups.push(
-        <DropdownMenuGroup title={t("fontList.availableFonts")} key="group_2">
-          {availableFilteredFonts.map((font, index) =>
-            renderFont(font, index + sceneFilteredFonts.length),
-          )}
+        <DropdownMenuGroup title={group.title} key={`group_${group.title}`}>
+          {inGroup.map((font) => renderFont(font, order++))}
         </DropdownMenuGroup>,
       );
     }

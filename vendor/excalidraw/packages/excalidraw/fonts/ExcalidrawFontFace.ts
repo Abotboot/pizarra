@@ -44,9 +44,11 @@ export class ExcalidrawFontFace {
       (char) => char.codePointAt(0)!,
     );
 
+    // PIZARRA: con su grosor y su estilo. Sin ellos, al exportar a SVG la
+    // negrita y la cursiva de una misma fuente se pisaban entre sí.
     return this.getContent(codepoints).then(
       (content) =>
-        `@font-face { font-family: ${this.fontFace.family}; src: url(${content}); }`,
+        `@font-face { font-family: ${this.fontFace.family}; src: url(${content}); font-weight: ${this.fontFace.weight}; font-style: ${this.fontFace.style}; }`,
     );
   }
 
@@ -163,8 +165,13 @@ export class ExcalidrawFontFace {
       });
     }
 
-    // fallback url for bundled fonts
-    urls.push(new URL(assetUrl, ExcalidrawFontFace.ASSETS_FALLBACK_URL));
+    // PIZARRA: el plan B de un CDN externo (esm.sh), SOLO si no hay ruta
+    // propia. La Pizarra sirve sus fuentes desde su servidor y no puede
+    // pedir nada fuera: si faltara un archivo, se prefiere la fuente de
+    // reserva del navegador a filtrar la petición a otro dominio.
+    if (!urls.length) {
+      urls.push(new URL(assetUrl, ExcalidrawFontFace.ASSETS_FALLBACK_URL));
+    }
 
     return urls;
   }

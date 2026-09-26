@@ -1,8 +1,17 @@
 # Project Status
 
-**Última actualización:** 2026-09-26
+**Última actualización:** 2026-09-27
 
 ## Dónde estamos
+
+**Plan 4 HECHO en el código (2026-09-27), SIN commitear salvo el original:** texto como en
+Miro. Copia propia de Excalidraw 0.18.1 en `vendor/excalidraw/` (el original tal cual, en el
+commit LOCAL `18fcdb0`, sin push; lo demás, sin commitear, esperando que Alejandro lo pida).
+26 fuentes nuevas, tamaños de Miro + número libre, negrita/cursiva/subrayado/tachado, color,
+resaltado, listas y enlace, también por palabra; Ctrl+clic abre un enlace. Pruebas T-1…T-15
+pasadas, más I, D, R-1 y R-3. **Pendiente de que Alejandro lo pruebe con su ratón y su ojo.**
+La pizarra de pruebas se eliminó para siempre (autorizado en el plan): la BD tiene solo la
+suya, en la versión 296, sin tocar.
 
 **Plan 1 HECHO (2026-09-26): las pizarras se guardan solas en Supabase**, dentro del
 proyecto de AI Studio y separables (Golden Rule #7, `docs/separar-de-ai-studio.md`).
@@ -43,6 +52,8 @@ prueba se borraron al terminar, con la autorización del plan 2.
 | Sin plantillas, sin botón de IA, sin MCP | En el panel. La IA/MCP es otra fase | 2026-09-26 |
 | **Opción elegida del panel de colores con aro negro** (maqueta, opción B) | Pedido por él: en Rellenar, Grosor, Estilos y Bordes no se veía cuál estaba puesta (el gris de «elegida» del blanco y negro era casi igual al de las demás). Descartadas: A, apagar las no elegidas (su idea; parecen desactivadas), y C, rellenar de negro (pesado). También a negro: la barrita de Opacidad y el recuadro de la figura seleccionada (dijo «sí») | 2026-09-26 |
 | **Sin la MANO en la barra** (como Miro: solo la flecha) | Pedido por él. Solo en la barra del ORDENADOR, con CSS en `globals.css`: con ratón sobra. En el MÓVIL se queda (allí no hay ratón y un dedo sin mano hace recuadro; dos dedos sí mueven, lo hace Excalidraw). La tecla H sigue funcionando | 2026-09-26 |
+| **Texto como en Miro (Plan 4)** | Pedido por él, «de una, en one shot». Eligió en maqueta: **todas las fuentes, A–Z** (las 24 gratis de Miro + Inter y Montserrat, agrupadas) y los **botones en el panel de la izquierda (opción A)**, no en una barra flotante. Tamaños: los 12 de Miro (sacados de su código) + casilla de 1 a 999; por defecto sigue 20. Por palabra: negrita, cursiva, subrayado, tachado, color, resaltado, enlace; por caja: fuente, tamaño, alineación (como Miro); por párrafo: listas de un nivel | 2026-09-27 |
+| **Copia propia de Excalidraw** (`vendor/excalidraw/`) | Necesaria para el formato por palabra: cambia cómo se guarda, mide, dibuja y escribe el texto. Descartado un «embebido» HTML encima del lienzo: no iría dentro de formas ni flechas ni en las miniaturas. Editor: TipTap (miré tres: TipTap, Lexical, a mano). El `dist/` va al repo. **Actualizar Excalidraw desde npm lo borraría todo** | 2026-09-27 |
 | **Barra de herramientas a la IZQUIERDA, en vertical, como Miro** | Pedido por él. HECHO (plan 3). Eligió en maqueta la **opción A**: barra arriba a la izquierda bajo el menú y el panel de colores pegado a su derecha (descartadas: barra centrada con el panel a la derecha, porque la Biblioteca sin fijar lo tapa; y centrada con el panel al lado, porque no quedan alineados). Solo CSS en `globals.css`. En pantallas de menos de 620 px de alto sigue en horizontal; entre 620 y 719, botones de 32 px. El zoom y deshacer siguen abajo a la izquierda (en Miro no: posible siguiente paso) | 2026-09-26 |
 
 ## Verificado midiendo (no «se ve bien»)
@@ -58,6 +69,17 @@ prueba se borraron al terminar, con la autorización del plan 2.
 | Consola | Filtrada por error/warn/failed | Solo el aviso normal de React DevTools |
 
 ## Pendiente / abierto
+
+- **Que Alejandro pruebe el texto con formato** y diga si cambia algo (colores del
+  resaltado, tamaños, grupos de fuentes). Luego, el commit y el push si los pide.
+- **Excalidraw tiene 91 textos sin traducir al español** (salen en inglés: tipos de flecha,
+  buscador, estadísticas, recortar imagen…). Se tradujeron solo los del selector de fuentes.
+  Es rellenar `vendor/excalidraw/packages/excalidraw/locales/es-ES.json` y compilar.
+- **Fuera de la Pizarra se pierde el formato** (en excalidraw.com el texto se ve sin él) y
+  **las listas son de un solo nivel**: límites aceptados en el plan.
+- **En `npm run dev`, exportar a SVG saca un aviso rojo** («Failed to use workers for
+  subsetting»): Turbopack no encuentra el archivo del «worker» de Excalidraw y lo hace sin él.
+  Pasa igual con el Excalidraw original; el SVG sale bien.
 
 - **Revisión del diseño por Alejandro** (ver «Dónde estamos»). La versión móvil del panel
   (barra lateral plegable con tres rayas, tarjetas en una columna) la decidí yo al arreglar

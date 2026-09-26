@@ -330,6 +330,8 @@ export interface AppState {
     | "elementBackground"
     | "elementStroke"
     | "fontFamily"
+    // PIZARRA: el resaltado del texto
+    | "textHighlight"
     | null;
   openSidebar: { name: SidebarName; tab?: SidebarTabName } | null;
   openDialog:

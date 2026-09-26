@@ -251,7 +251,36 @@ export type ExcalidrawTextElement = _ExcalidrawElementBase &
      *  with font size (using `getLineHeightInPx` helper).
      */
     lineHeight: number & { _brand: "unitlessLineHeight" };
+    /**
+     * PIZARRA: el formato del texto (ver element/richText.ts). Si no hay, el
+     * texto es plano, como siempre. Cuando lo hay, `originalText` es su
+     * texto plano y `text` ese texto repartido en líneas.
+     */
+    richText?: RichText | null;
   }>;
+
+// PIZARRA: el texto con formato ------------------------------------------------
+
+export type RichTextMarks = {
+  bold?: true;
+  italic?: true;
+  underline?: true;
+  strike?: true;
+  /** color del texto (si no, el de la caja) */
+  color?: string;
+  /** color del resaltado detrás del texto */
+  highlight?: string;
+  /** enlace (solo http(s) y mailto) */
+  link?: string;
+};
+
+export type RichTextRun = RichTextMarks & { text: string };
+
+export type RichTextList = "bullet" | "ordered";
+
+export type RichTextParagraph = { list?: RichTextList; runs: RichTextRun[] };
+
+export type RichText = { paragraphs: RichTextParagraph[] };
 
 export type ExcalidrawBindableElement =
   | ExcalidrawRectangleElement

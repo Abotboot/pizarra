@@ -65,6 +65,7 @@ import {
   updateElbowArrowPoints,
   validateElbowPoints,
 } from "../element/elbowArrow";
+import { getRichTextPlainText, normalizeRichText } from "../element/richText";
 
 type RestoredAppState = Omit<
   AppState,
@@ -257,6 +258,10 @@ const restoreElement = (
           : // no element height likely means programmatic use, so default
             // to a fixed line height
             getLineHeight(element.fontFamily));
+      // PIZARRA: el formato se conserva (limpio), pero solo si casa con el
+      // texto: si alguien cambió el texto sin el formato, gana el texto.
+      const richText = normalizeRichText(element.richText);
+      const originalText = element.originalText || text;
       element = restoreElementWithProperties(element, {
         fontSize,
         fontFamily,
@@ -264,9 +269,17 @@ const restoreElement = (
         textAlign: element.textAlign || DEFAULT_TEXT_ALIGN,
         verticalAlign: element.verticalAlign || DEFAULT_VERTICAL_ALIGN,
         containerId: element.containerId ?? null,
-        originalText: element.originalText || text,
+        originalText,
         autoResize: element.autoResize ?? true,
         lineHeight,
+        // (`restoreElementWithProperties` conserva los campos desconocidos:
+        // hay que pisarlo a propósito para que no sobreviva uno que no casa)
+        ...("richText" in element && {
+          richText:
+            richText && getRichTextPlainText(richText) === originalText
+              ? richText
+              : null,
+        }),
       });
 
       // if empty text, mark as deleted. We keep in array

@@ -1,0 +1,63 @@
+// GENERADO por scripts/importar-fuentes.mjs (PIZARRA). No editar a mano.
+
+/** Las fuentes añadidas por la Pizarra, con su número (desde el 10). */
+export const PIZARRA_FONT_FAMILY = {
+  "Roboto": 10,
+  "Open Sans": 11,
+  "Noto Sans": 12,
+  "IBM Plex Sans": 13,
+  "PT Sans": 14,
+  "PT Sans Narrow": 15,
+  "Roboto Condensed": 16,
+  "Inter": 17,
+  "Montserrat": 18,
+  "PT Serif": 19,
+  "Noto Serif": 20,
+  "EB Garamond": 21,
+  "Roboto Slab": 22,
+  "IBM Plex Serif": 23,
+  "Abril Fatface": 24,
+  "Bangers": 25,
+  "Titan One": 26,
+  "Fredoka": 27,
+  "Graduate": 28,
+  "Gravitas One": 29,
+  "Rammetto One": 30,
+  "Nixie One": 31,
+  "Caveat": 32,
+  "Permanent Marker": 33,
+  "Roboto Mono": 34,
+  "IBM Plex Mono": 35,
+} as const;
+
+export type PizarraFontCategory = "sans" | "serif" | "display" | "hand" | "mono";
+
+/** Para agrupar el selector de fuentes. */
+export const PIZARRA_FONT_CATEGORY: Record<number, PizarraFontCategory> = {
+  10: "sans",
+  11: "sans",
+  12: "sans",
+  13: "sans",
+  14: "sans",
+  15: "sans",
+  16: "sans",
+  17: "sans",
+  18: "sans",
+  19: "serif",
+  20: "serif",
+  21: "serif",
+  22: "serif",
+  23: "serif",
+  24: "display",
+  25: "display",
+  26: "display",
+  27: "display",
+  28: "display",
+  29: "display",
+  30: "display",
+  31: "display",
+  32: "hand",
+  33: "hand",
+  34: "mono",
+  35: "mono",
+};

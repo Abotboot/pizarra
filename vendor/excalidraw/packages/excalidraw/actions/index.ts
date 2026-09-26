@@ -20,6 +20,16 @@ export {
   actionChangeVerticalAlign,
 } from "./actionProperties";
 
+// PIZARRA: el formato del texto
+export {
+  actionChangeRichText,
+  actionToggleTextBold,
+  actionToggleTextItalic,
+  actionToggleTextUnderline,
+  actionToggleTextStrike,
+  actionTextLink,
+} from "./actionPizarraText";
+
 export {
   actionChangeViewBackgroundColor,
   actionClearCanvas,

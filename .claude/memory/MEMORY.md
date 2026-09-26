@@ -10,7 +10,7 @@ el código, ni lo que ya está en `CLAUDE.md`.
 explícitamente («hazlo», «decidido», «anótalo»). Ante la duda, preguntar antes de guardar.
 
 ## Project (estado, decisiones, en curso)
-- [Project Status](project_status.md) — 2026-09-26: guardado en Supabase HECHO; plan 2 (panel Inicio/Favoritos/Carpetas/Papelera, blanco y negro, también en móvil) HECHO sin commitear, esperando que Alejandro revise el diseño; falso conflicto al recargar, arreglado; sin mano y barra de herramientas vertical a la izquierda como Miro (opción A), hechas; BD vacía a propósito; Excalidraw CONGELADO en 0.18.1
+- [Project Status](project_status.md) — 2026-09-27: texto como en Miro (plan 4) HECHO sin commitear, con copia propia de Excalidraw en vendor/ (actualizar desde npm lo borraría); 2026-09-26: guardado en Supabase HECHO; plan 2 (panel Inicio/Favoritos/Carpetas/Papelera, blanco y negro, también en móvil) HECHO sin commitear, esperando que Alejandro revise el diseño; falso conflicto al recargar, arreglado; sin mano y barra de herramientas vertical a la izquierda como Miro (opción A), hechas; Excalidraw CONGELADO en 0.18.1
 - [Por qué Excalidraw y no las otras](base-excalidraw.md) — sfmap es nativo de macOS (26k líneas Swift, no se convierte); tldraw cuesta 6.000 $/año; la colocación de diagramas ya la resuelven dos paquetes oficiales
 
 ## Feedback (preferencias del usuario y correcciones)

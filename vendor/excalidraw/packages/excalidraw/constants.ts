@@ -1,6 +1,8 @@
 import type { AppProps, AppState } from "./types";
 import type { ExcalidrawElement, FontFamilyValues } from "./element/types";
 import { COLOR_PALETTE } from "./colors";
+// PIZARRA: solo nombres y números, sin importar nada (no crea ciclos).
+import { PIZARRA_FONT_FAMILY } from "./fonts/Pizarra/familias";
 
 export const isDarwin = /Mac|iPod|iPhone|iPad/.test(navigator.platform);
 export const isWindows = /^Win/.test(navigator.platform);
@@ -137,6 +139,8 @@ export const FONT_FAMILY = {
   "Lilita One": 7,
   "Comic Shanns": 8,
   "Liberation Sans": 9,
+  // PIZARRA: las 26 fuentes añadidas (del 10 al 35). Ver fonts/Pizarra.
+  ...PIZARRA_FONT_FAMILY,
 };
 
 export const FONT_FAMILY_FALLBACKS = {

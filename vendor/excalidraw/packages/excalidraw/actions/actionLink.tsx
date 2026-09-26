@@ -8,6 +8,7 @@ import { getSelectedElements } from "../scene";
 import { CaptureUpdateAction } from "../store";
 import { getShortcutKey } from "../utils";
 import { register } from "./register";
+import { hasRichTextShortcutTargets } from "./pizarraTextTargets"; // PIZARRA
 
 export const actionLink = register({
   name: "hyperlink",
@@ -29,7 +30,12 @@ export const actionLink = register({
     };
   },
   trackEvent: { category: "hyperlink", action: "click" },
-  keyTest: (event) => event[KEYS.CTRL_OR_CMD] && event.key === KEYS.K,
+  // PIZARRA: con un texto seleccionado, Ctrl+K es el enlace de sus palabras
+  // (actionPizarraText.tsx)
+  keyTest: (event, appState, elements) =>
+    event[KEYS.CTRL_OR_CMD] &&
+    event.key === KEYS.K &&
+    !hasRichTextShortcutTargets(elements, appState),
   predicate: (elements, appState) => {
     const selectedElements = getSelectedElements(elements, appState);
     return selectedElements.length === 1;

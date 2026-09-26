@@ -1,0 +1,59 @@
+// PIZARRA: el editor con formato (richTextEditor.ts) debe verse como el texto
+// ya dibujado: sin márgenes, misma letra e interlineado (los hereda de la caja
+// que coloca textWysiwyg.tsx) y la sangría de las listas de richText.ts.
+.excalidraw-textEditorContainer {
+  .excalidraw-rich-text-editor {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    min-height: 1em;
+    white-space: inherit;
+    word-break: inherit;
+    overflow-wrap: inherit;
+    caret-color: currentColor;
+    -webkit-font-smoothing: inherit;
+
+    p {
+      margin: 0;
+      min-height: 1lh;
+    }
+
+    ul,
+    ol {
+      margin: 0;
+      // igual que getRichTextListIndent: 1,6 veces el tamaño de la letra
+      padding: 0 0 0 1.6em;
+    }
+
+    li {
+      margin: 0;
+      padding: 0;
+
+      &::marker {
+        font-weight: normal;
+        font-style: normal;
+      }
+    }
+
+    ul > li {
+      list-style: disc;
+    }
+
+    ol > li {
+      list-style: decimal;
+    }
+
+    a {
+      color: #1971c2;
+      text-decoration: underline;
+      cursor: text;
+    }
+
+    mark {
+      color: inherit;
+      border-radius: 0;
+      padding: 0;
+    }
+  }
+}

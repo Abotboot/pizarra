@@ -48,6 +48,7 @@ import {
   getBoundTextMaxWidth,
 } from "./textElement";
 import { wrapText } from "./textWrapping";
+import { measureTextElementText, wrapTextElementText } from "./richText";
 import { LinearElementEditor } from "./linearElementEditor";
 import { isInGroup } from "../groups";
 import type { GlobalPoint } from "@excalidraw/math";
@@ -439,16 +440,13 @@ const resizeSingleTextElement = (
     const newWidth =
       element.width * scaleX < minWidth ? minWidth : element.width * scaleX;
 
-    const text = wrapText(
+    // PIZARRA: con su formato, si lo tiene
+    const text = wrapTextElementText(
+      element,
       element.originalText,
-      getFontString(element),
       Math.abs(newWidth),
     );
-    const metrics = measureText(
-      text,
-      getFontString(element),
-      element.lineHeight,
-    );
+    const metrics = measureTextElementText(element, text);
 
     const eleNewHeight = metrics.height;
 

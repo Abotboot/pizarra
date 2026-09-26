@@ -6,6 +6,8 @@ import {
   FontFamilyCodeIcon,
 } from "../components/icons";
 import { FONT_FAMILY, FONT_FAMILY_FALLBACKS } from "../constants";
+import { PIZARRA_FONT_CATEGORY } from "./Pizarra/familias";
+import type { PizarraFontCategory } from "./Pizarra/familias";
 
 /**
  * Encapsulates font metrics with additional font metadata.
@@ -32,7 +34,24 @@ export interface FontMetadata {
   local?: true;
   /** flag to indicate a fallback font */
   fallback?: true;
+  /** PIZARRA: grupo en el selector de fuentes (solo las añadidas por la Pizarra) */
+  category?: PizarraFontCategory;
 }
+
+/** PIZARRA: el icono de cada grupo de las fuentes añadidas. */
+export const getPizarraFontIcon = (family: number) => {
+  switch (PIZARRA_FONT_CATEGORY[family]) {
+    case "serif":
+    case "display":
+      return FontFamilyHeadingIcon;
+    case "hand":
+      return FreedrawIcon;
+    case "mono":
+      return FontFamilyCodeIcon;
+    default:
+      return FontFamilyNormalIcon;
+  }
+};
 
 export const FONT_METADATA: Record<number, FontMetadata> = {
   [FONT_FAMILY.Excalifont]: {

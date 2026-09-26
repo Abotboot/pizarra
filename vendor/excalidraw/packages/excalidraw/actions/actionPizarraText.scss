@@ -1,0 +1,76 @@
+// PIZARRA: los controles de formato del texto (actionPizarraText.tsx). Los
+// botones heredan los de `.buttonList` (mismo alto, fondo y aro negro en lo
+// elegido); aquí solo el recuadro del enlace, calcado a la casilla del tamaño.
+.excalidraw {
+  .pizarra-text-buttons button svg {
+    pointer-events: none;
+  }
+
+  .pizarra-text-link__form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .pizarra-text-link__input {
+    width: 100%;
+    height: var(--default-button-size);
+    box-sizing: border-box;
+    padding: 0 0.5rem;
+    border: 1px solid var(--button-border, var(--default-border-color));
+    border-radius: var(--border-radius-lg);
+    background-color: var(--button-bg, var(--island-bg-color));
+    color: var(--text-primary-color);
+    font-family: var(--ui-font);
+    font-size: 0.875rem;
+
+    &:focus {
+      outline: none;
+      border-color: var(--color-primary-darkest);
+    }
+
+    &.error {
+      border-color: var(--color-danger, #e03131);
+    }
+  }
+
+  .pizarra-text-link__error {
+    color: var(--color-danger, #e03131);
+    font-size: 0.75rem;
+  }
+
+  .pizarra-text-link__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  .pizarra-text-link__apply,
+  .pizarra-text-link__remove {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    height: var(--default-button-size);
+    padding: 0 0.75rem;
+    border: 1px solid var(--button-border, var(--default-border-color));
+    border-radius: var(--border-radius-lg);
+    background-color: var(--button-bg, var(--island-bg-color));
+    color: var(--text-primary-color);
+    font-family: var(--ui-font);
+    font-size: 0.8125rem;
+    cursor: pointer;
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    &:hover {
+      background-color: var(--button-hover-bg, var(--color-surface-high));
+    }
+  }
+
+  .pizarra-text-link__apply {
+    border-color: var(--color-primary-darkest);
+  }
+}

@@ -48,6 +48,9 @@ export const actionToggleEditMenu = register({
       type="button"
       icon={palette}
       aria-label={t("buttons.edit")}
+      // PIZARRA: en el móvil, abrir el panel mientras se escribe no termina
+      // de escribir (textWysiwyg.tsx): así se da formato a una palabra
+      className="pizarra-mantener-edicion"
       onClick={updateData}
       selected={appState.openMenu === "shape"}
     />

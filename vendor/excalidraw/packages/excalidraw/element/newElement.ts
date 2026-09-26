@@ -36,6 +36,13 @@ import { getResizedElementAbsoluteCoords } from "./bounds";
 import { getBoundTextMaxWidth } from "./textElement";
 import { wrapText } from "./textWrapping";
 import {
+  getRichTextPlainText,
+  hasRichText,
+  measureTextElementText,
+  normalizeRichText,
+  wrapTextElementText,
+} from "./richText";
+import {
   DEFAULT_ELEMENT_PROPS,
   DEFAULT_FONT_FAMILY,
   DEFAULT_FONT_SIZE,
@@ -246,16 +253,30 @@ export const newTextElement = (
     containerId?: ExcalidrawTextContainer["id"] | null;
     lineHeight?: ExcalidrawTextElement["lineHeight"];
     autoResize?: ExcalidrawTextElement["autoResize"];
+    /** PIZARRA: el formato, si lo trae (ver richText.ts) */
+    richText?: ExcalidrawTextElement["richText"];
   } & ElementConstructorOpts,
 ): NonDeleted<ExcalidrawTextElement> => {
   const fontFamily = opts.fontFamily || DEFAULT_FONT_FAMILY;
   const fontSize = opts.fontSize || DEFAULT_FONT_SIZE;
   const lineHeight = opts.lineHeight || getLineHeight(fontFamily);
   const text = normalizeText(opts.text);
-  const metrics = measureText(
+  // PIZARRA: solo si el formato casa con el texto; si no, texto plano.
+  const richText = normalizeRichText(opts.richText);
+  const matchingRichText =
+    richText &&
+    getRichTextPlainText(richText) === (opts.originalText ?? text)
+      ? richText
+      : null;
+  const metrics = measureTextElementText(
+    {
+      fontFamily,
+      fontSize,
+      lineHeight,
+      richText: matchingRichText,
+      textAlign: opts.textAlign || DEFAULT_TEXT_ALIGN,
+    },
     text,
-    getFontString({ fontFamily, fontSize }),
-    lineHeight,
   );
   const textAlign = opts.textAlign || DEFAULT_TEXT_ALIGN;
   const verticalAlign = opts.verticalAlign || DEFAULT_VERTICAL_ALIGN;
@@ -279,6 +300,8 @@ export const newTextElement = (
     originalText: opts.originalText ?? text,
     autoResize: opts.autoResize ?? true,
     lineHeight,
+    // PIZARRA
+    ...(matchingRichText && { richText: matchingRichText }),
   };
 
   const textElement: ExcalidrawTextElement = newElementWith(
@@ -299,10 +322,10 @@ const getAdjustedDimensions = (
   width: number;
   height: number;
 } => {
-  let { width: nextWidth, height: nextHeight } = measureText(
+  // PIZARRA: con su formato, si lo tiene
+  let { width: nextWidth, height: nextHeight } = measureTextElementText(
+    element,
     nextText,
-    getFontString(element),
-    element.lineHeight,
   );
 
   // wrapped text
@@ -319,11 +342,11 @@ const getAdjustedDimensions = (
     !element.containerId &&
     element.autoResize
   ) {
-    const prevMetrics = measureText(
-      element.text,
-      getFontString(element),
-      element.lineHeight,
-    );
+    // PIZARRA: con formato, lo que medía antes es lo que mide la caja (el
+    // texto anterior no casaría con el formato nuevo); sin él, como siempre
+    const prevMetrics = hasRichText(element)
+      ? { width: element.width, height: element.height }
+      : measureText(element.text, getFontString(element), element.lineHeight);
     const offsets = getTextElementPositionOffsets(element, {
       width: nextWidth - prevMetrics.width,
       height: nextHeight - prevMetrics.height,
@@ -426,9 +449,10 @@ export const refreshTextDimensions = (
     return;
   }
   if (container || !textElement.autoResize) {
-    text = wrapText(
+    // PIZARRA: con su formato, si lo tiene
+    text = wrapTextElementText(
+      textElement,
       text,
-      getFontString(textElement),
       container
         ? getBoundTextMaxWidth(container, textElement)
         : textElement.width,

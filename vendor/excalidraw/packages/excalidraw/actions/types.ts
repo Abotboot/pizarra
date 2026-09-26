@@ -69,6 +69,13 @@ export type ActionName =
   | "changeArrowType"
   | "changeOpacity"
   | "changeFontSize"
+  // PIZARRA: el formato del texto (actionPizarraText.tsx)
+  | "changeRichText"
+  | "toggleTextBold"
+  | "toggleTextItalic"
+  | "toggleTextUnderline"
+  | "toggleTextStrike"
+  | "textLink"
   | "toggleCanvasMenu"
   | "toggleEditMenu"
   | "undo"

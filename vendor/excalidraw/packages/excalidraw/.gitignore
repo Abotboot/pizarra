@@ -1,2 +1,6 @@
 node_modules
 types
+# PIZARRA: los tipos compilados SÍ van al repo con el resto de dist/. Sin ellos,
+# un clon nuevo se queda sin los tipos de Excalidraw (usar-excalidraw-propio.mjs
+# sustituye el dist/ entero del paquete de npm).
+!/dist/types

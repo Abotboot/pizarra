@@ -1,6 +1,12 @@
 "use client";
 
-import { Excalidraw } from "@excalidraw/excalidraw";
+import {
+  convertToExcalidrawElements,
+  Excalidraw,
+  exportToBlob,
+  exportToSvg,
+  serializeAsJSON,
+} from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import type {
   AppState,
@@ -78,8 +84,10 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
   useEffect(() => {
     if (process.env.NODE_ENV !== "development" || !api) return;
     window.__pizarra = api;
+    window.__pizarraHerramientas = { exportToSvg, exportToBlob, convertToExcalidrawElements, serializeAsJSON };
     return () => {
       delete window.__pizarra;
+      delete window.__pizarraHerramientas;
     };
   }, [api]);
 

@@ -190,6 +190,9 @@ const ColorPickerTrigger = ({
       title={
         type === "elementStroke"
           ? t("labels.showStroke")
+          : // PIZARRA
+          type === "textHighlight"
+          ? "Más colores de resaltado"
           : t("labels.showBackground")
       }
     >

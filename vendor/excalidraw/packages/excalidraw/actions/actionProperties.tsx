@@ -122,6 +122,15 @@ import { LinearElementEditor } from "../element/linearElementEditor";
 import type { LocalPoint } from "@excalidraw/math";
 import { pointFrom } from "@excalidraw/math";
 import { Range } from "../components/Range";
+import { PizarraFontSize } from "../components/PizarraFontSize";
+// PIZARRA: el color de las palabras sueltas
+import { useSyncExternalStore } from "react";
+import { hasRichText, setRichTextMarkEverywhere } from "../element/richText";
+import {
+  getActiveRichTextEditorVersion,
+  subscribeActiveRichTextEditor,
+} from "../element/richTextEditor";
+import { getEditingRichTextHandle } from "./pizarraTextTargets";
 
 const FONT_SIZE_RELATIVE_INCREASE_STEP = 0.1;
 
@@ -282,17 +291,42 @@ export const actionChangeStrokeColor = register({
   label: "labels.stroke",
   trackEvent: false,
   perform: (elements, appState, value) => {
+    // PIZARRA: escribiendo con palabras seleccionadas, el color es solo el de
+    // esas palabras. Si no, el de la caja entera, y se quita el de las palabras.
+    const richTextHandle = getEditingRichTextHandle(appState);
+    if (value.currentItemStrokeColor && richTextHandle?.hasSelection()) {
+      richTextHandle.setColor(value.currentItemStrokeColor);
+      return { captureUpdate: CaptureUpdateAction.EVENTUALLY };
+    }
+    if (value.currentItemStrokeColor) {
+      richTextHandle?.clearColors();
+    }
     return {
       ...(value.currentItemStrokeColor && {
         elements: changeProperty(
           elements,
           appState,
           (el) => {
-            return hasStrokeColor(el.type)
-              ? newElementWith(el, {
-                  strokeColor: value.currentItemStrokeColor,
-                })
-              : el;
+            if (!hasStrokeColor(el.type)) {
+              return el;
+            }
+            if (isTextElement(el) && hasRichText(el)) {
+              return newElementWith(el as ExcalidrawTextElement, {
+                strokeColor: value.currentItemStrokeColor,
+                richText:
+                  richTextHandle && el.id === appState.editingTextElement?.id
+                    ? richTextHandle.getValue().richText
+                    : setRichTextMarkEverywhere(
+                        el.richText,
+                        el.originalText,
+                        "color",
+                        null,
+                      ),
+              });
+            }
+            return newElementWith(el, {
+              strokeColor: value.currentItemStrokeColor,
+            });
           },
           true,
         ),
@@ -306,7 +340,17 @@ export const actionChangeStrokeColor = register({
         : CaptureUpdateAction.EVENTUALLY,
     };
   },
-  PanelComponent: ({ elements, appState, updateData, appProps }) => (
+  PanelComponent: ({ elements, appState, updateData, appProps }) => {
+    // PIZARRA: escribiendo, el color de las palabras seleccionadas
+    useSyncExternalStore(
+      subscribeActiveRichTextEditor,
+      getActiveRichTextEditorVersion,
+    );
+    const richTextHandle = getEditingRichTextHandle(appState);
+    const selectionColor = richTextHandle?.hasSelection()
+      ? richTextHandle.getColor()
+      : null;
+    return (
     <>
       <h3 aria-hidden="true">{t("labels.stroke")}</h3>
       <ColorPicker
@@ -314,20 +358,24 @@ export const actionChangeStrokeColor = register({
         palette={DEFAULT_ELEMENT_STROKE_COLOR_PALETTE}
         type="elementStroke"
         label={t("labels.stroke")}
-        color={getFormValue(
-          elements,
-          appState,
-          (element) => element.strokeColor,
-          true,
-          appState.currentItemStrokeColor,
-        )}
+        color={
+          selectionColor ??
+          getFormValue(
+            elements,
+            appState,
+            (element) => element.strokeColor,
+            true,
+            appState.currentItemStrokeColor,
+          )
+        }
         onChange={(color) => updateData({ currentItemStrokeColor: color })}
         elements={elements}
         appState={appState}
         updateData={updateData}
       />
     </>
-  ),
+    );
+  },
 });
 
 export const actionChangeBackgroundColor = register({
@@ -647,37 +695,12 @@ export const actionChangeFontSize = register({
   perform: (elements, appState, value, app) => {
     return changeFontSize(elements, appState, app, () => value, value);
   },
+  // PIZARRA: casilla para el número + lista con los tamaños de Miro, en vez de
+  // los 4 botones (16, 20, 28 y 36).
   PanelComponent: ({ elements, appState, updateData, app }) => (
     <fieldset>
       <legend>{t("labels.fontSize")}</legend>
-      <ButtonIconSelect
-        group="font-size"
-        options={[
-          {
-            value: 16,
-            text: t("labels.small"),
-            icon: FontSizeSmallIcon,
-            testId: "fontSize-small",
-          },
-          {
-            value: 20,
-            text: t("labels.medium"),
-            icon: FontSizeMediumIcon,
-            testId: "fontSize-medium",
-          },
-          {
-            value: 28,
-            text: t("labels.large"),
-            icon: FontSizeLargeIcon,
-            testId: "fontSize-large",
-          },
-          {
-            value: 36,
-            text: t("labels.veryLarge"),
-            icon: FontSizeExtraLargeIcon,
-            testId: "fontSize-veryLarge",
-          },
-        ]}
+      <PizarraFontSize
         value={getFormValue(
           elements,
           appState,

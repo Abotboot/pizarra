@@ -23,7 +23,13 @@ import { NunitoFontFaces } from "./Nunito";
 import { VirgilFontFaces } from "./Virgil";
 import { XiaolaiFontFaces } from "./Xiaolai";
 
-import { FONT_METADATA, type FontMetadata } from "./FontMetadata";
+import {
+  FONT_METADATA,
+  getPizarraFontIcon,
+  type FontMetadata,
+} from "./FontMetadata";
+import { PIZARRA_FONTS } from "./Pizarra";
+import { PIZARRA_FONT_CATEGORY } from "./Pizarra/familias";
 import type {
   ExcalidrawElement,
   ExcalidrawTextElement,
@@ -32,6 +38,10 @@ import type {
 import type Scene from "../scene/Scene";
 import type { ValueOf } from "../utility-types";
 import { charWidth } from "../element/textMeasurements";
+import {
+  getRichTextExtraCharacters,
+  getRichTextFontVariants,
+} from "../element/richText";
 
 export class Fonts {
   // it's ok to track fonts across multiple instances only once, so let's use
@@ -143,8 +153,16 @@ export class Fonts {
     const charsPerFamily = Fonts.getCharsPerFamily(
       this.scene.getNonDeletedElements(),
     );
+    // PIZARRA: + la negrita y la cursiva de los textos con formato
+    const variantsPerFamily = Fonts.getVariantsPerFamily(
+      this.scene.getNonDeletedElements(),
+    );
 
-    return Fonts.loadFontFaces(sceneFamilies, charsPerFamily);
+    return Fonts.loadFontFaces(
+      sceneFamilies,
+      charsPerFamily,
+      variantsPerFamily,
+    );
   };
 
   /**
@@ -155,8 +173,10 @@ export class Fonts {
   ): Promise<FontFace[]> => {
     const fontFamilies = Fonts.getUniqueFamilies(elements);
     const charsPerFamily = Fonts.getCharsPerFamily(elements);
+    // PIZARRA: + la negrita y la cursiva de los textos con formato
+    const variantsPerFamily = Fonts.getVariantsPerFamily(elements);
 
-    return Fonts.loadFontFaces(fontFamilies, charsPerFamily);
+    return Fonts.loadFontFaces(fontFamilies, charsPerFamily, variantsPerFamily);
   };
 
   /**
@@ -202,6 +222,7 @@ export class Fonts {
   private static async loadFontFaces(
     fontFamilies: Array<ExcalidrawTextElement["fontFamily"]>,
     charsPerFamily: Record<number, Set<string>>,
+    variantsPerFamily: Record<number, Set<string>> = {},
   ) {
     // add all registered font faces into the `document.fonts` (if not added already)
     for (const { fontFaces, metadata } of Fonts.registered.values()) {
@@ -218,7 +239,11 @@ export class Fonts {
     }
 
     // loading 10 font faces at a time, in a controlled manner
-    const iterator = Fonts.fontFacesLoader(fontFamilies, charsPerFamily);
+    const iterator = Fonts.fontFacesLoader(
+      fontFamilies,
+      charsPerFamily,
+      variantsPerFamily,
+    );
     const concurrency = 10;
     const fontFaces = await new PromisePool(iterator, concurrency).all();
     return fontFaces.flat().filter(Boolean);
@@ -227,12 +252,15 @@ export class Fonts {
   private static *fontFacesLoader(
     fontFamilies: Array<ExcalidrawTextElement["fontFamily"]>,
     charsPerFamily: Record<number, Set<string>>,
+    variantsPerFamily: Record<number, Set<string>>,
   ): Generator<Promise<void | readonly [number, FontFace[]]>> {
     for (const [index, fontFamily] of fontFamilies.entries()) {
-      const font = getFontString({
+      // PIZARRA: la normal y, detrás, las variantes que usen (negrita…)
+      for (const variant of ["", ...(variantsPerFamily[fontFamily] ?? [])]) {
+      const font = `${variant}${getFontString({
         fontFamily,
         fontSize: 16,
-      });
+      })}`;
 
       // WARN: without "text" param it does not have to mean that all font faces are loaded as it could be just one irrelevant font face!
       // instead, we are always checking chars used in the family, so that no required font faces remain unloaded
@@ -256,6 +284,7 @@ export class Fonts {
             );
           }
         });
+      }
       }
     }
   }
@@ -383,6 +412,20 @@ export class Fonts {
     init("Nunito", ...NunitoFontFaces);
     init("Virgil", ...VirgilFontFaces);
 
+    // PIZARRA: las 26 fuentes añadidas, con sus medidas y su grupo.
+    for (const font of PIZARRA_FONTS) {
+      Fonts.register.call(
+        fonts,
+        font.name,
+        {
+          metrics: font.metrics,
+          icon: getPizarraFontIcon(font.family),
+          category: PIZARRA_FONT_CATEGORY[font.family],
+        },
+        ...font.faces,
+      );
+    }
+
     // fallback font faces
     init(CJK_HAND_DRAWN_FALLBACK_FONT, ...XiaolaiFontFaces);
     init(WINDOWS_EMOJI_FALLBACK_FONT, ...EmojiFontFaces);
@@ -422,7 +465,9 @@ export class Fonts {
       }
 
       // gather unique codepoints only when inlining fonts
-      for (const char of element.originalText) {
+      // PIZARRA: + las de las viñetas y los números de las listas
+      for (const char of element.originalText +
+        getRichTextExtraCharacters(element)) {
         if (!charsPerFamily[element.fontFamily]) {
           charsPerFamily[element.fontFamily] = new Set();
         }
@@ -432,6 +477,28 @@ export class Fonts {
     }
 
     return charsPerFamily;
+  }
+
+  /**
+   * PIZARRA: los estilos (negrita, cursiva…) que usan los textos con formato,
+   * por familia, para cargarlos junto a la letra normal.
+   */
+  private static getVariantsPerFamily(
+    elements: ReadonlyArray<ExcalidrawElement>,
+  ): Record<number, Set<string>> {
+    const variantsPerFamily: Record<number, Set<string>> = {};
+    for (const element of elements) {
+      if (!isTextElement(element)) {
+        continue;
+      }
+      for (const variant of getRichTextFontVariants(element)) {
+        if (!variantsPerFamily[element.fontFamily]) {
+          variantsPerFamily[element.fontFamily] = new Set();
+        }
+        variantsPerFamily[element.fontFamily].add(variant);
+      }
+    }
+    return variantsPerFamily;
   }
 
   /**

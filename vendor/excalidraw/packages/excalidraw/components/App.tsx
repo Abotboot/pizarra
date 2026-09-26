@@ -174,6 +174,7 @@ import type {
   ExcalidrawGenericElement,
   ExcalidrawLinearElement,
   ExcalidrawTextElement,
+  RichText,
   NonDeleted,
   InitializedExcalidrawImageElement,
   ExcalidrawImageElement,
@@ -191,6 +192,12 @@ import type {
   ExcalidrawNonSelectionElement,
   ExcalidrawArrowElement,
 } from "../element/types";
+// PIZARRA: texto con formato
+import {
+  getRichTextLinkAt,
+  hasRichText,
+  setRichTextFontLoadedListener,
+} from "../element/richText";
 import { getCenter, getDistance } from "../gesture";
 import {
   editGroupForSelectedElement,
@@ -2355,11 +2362,48 @@ class App extends React.Component<AppProps, AppState> {
 
     // manually loading the font faces seems faster even in browsers that do fire the loadingdone event
     this.fonts.loadSceneFonts().then((fontFaces) => {
+      // PIZARRA: los textos con formato, medidos ya con sus letras de verdad
+      this.remeasureRichTexts();
       this.fonts.onLoaded(fontFaces);
+    });
+
+    // PIZARRA: al llegar una negrita o una cursiva que el texto con formato
+    // pidió al dibujarse, se vuelve a medir y a dibujar (hasta entonces salía
+    // con la de reserva y la caja se quedaba corta o larga).
+    setRichTextFontLoadedListener((fontFaces) => {
+      if (!this.unmounted) {
+        this.remeasureRichTexts();
+        this.fonts.onLoaded(fontFaces);
+      }
     });
 
     if (isElementLink(window.location.href)) {
       this.scrollToContent(window.location.href, { animate: false });
+    }
+  };
+
+  /**
+   * PIZARRA: vuelve a medir los textos con formato (al llegar sus letras). Si
+   * la medida no cambia, el elemento no se toca (ni versión ni guardado).
+   */
+  private remeasureRichTexts = () => {
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    let didRemeasure = false;
+    for (const element of this.scene.getNonDeletedElements()) {
+      if (isTextElement(element) && hasRichText(element)) {
+        const before = `${element.width},${element.height},${element.text}`;
+        redrawTextBoundingBox(
+          element,
+          getContainerElement(element, elementsMap),
+          elementsMap,
+          false,
+        );
+        didRemeasure ||=
+          before !== `${element.width},${element.height},${element.text}`;
+      }
+    }
+    if (didRemeasure) {
+      this.scene.triggerUpdate();
     }
   };
 
@@ -2517,6 +2561,7 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   public componentWillUnmount() {
+    setRichTextFontLoadedListener(null); // PIZARRA
     (window as any).launchQueue?.setConsumer(() => {});
     this.renderer.destroy();
     this.scene.destroy();
@@ -4849,17 +4894,23 @@ class App extends React.Component<AppProps, AppState> {
   ) {
     const elementsMap = this.scene.getElementsMapIncludingDeleted();
 
-    const updateElement = (nextOriginalText: string, isDeleted: boolean) => {
+    // PIZARRA: + el formato (`null` = texto plano)
+    const updateElement = (
+      nextOriginalText: string,
+      isDeleted: boolean,
+      nextRichText: RichText | null,
+    ) => {
       this.scene.replaceAllElements([
         // Not sure why we include deleted elements as well hence using deleted elements map
         ...this.scene.getElementsIncludingDeleted().map((_element) => {
           if (_element.id === element.id && isTextElement(_element)) {
             return newElementWith(_element, {
               originalText: nextOriginalText,
+              richText: nextRichText,
               isDeleted: isDeleted ?? _element.isDeleted,
               // returns (wrapped) text and new dimensions
               ...refreshTextDimensions(
-                _element,
+                { ..._element, richText: nextRichText },
                 getContainerElement(_element, elementsMap),
                 elementsMap,
                 nextOriginalText,
@@ -4887,15 +4938,19 @@ class App extends React.Component<AppProps, AppState> {
           viewportY - this.state.offsetTop,
         ];
       },
-      onChange: withBatchedUpdates((nextOriginalText) => {
-        updateElement(nextOriginalText, false);
-        if (isNonDeletedElement(element)) {
-          updateBoundElements(element, this.scene.getNonDeletedElementsMap());
-        }
-      }),
-      onSubmit: withBatchedUpdates(({ viaKeyboard, nextOriginalText }) => {
+      // PIZARRA: `withBatchedUpdates` solo pasa UN argumento a la función
+      // (se perdería el formato): se envuelve una sin argumentos
+      onChange: (nextOriginalText, nextRichText) =>
+        withBatchedUpdates(() => {
+          updateElement(nextOriginalText, false, nextRichText);
+          if (isNonDeletedElement(element)) {
+            updateBoundElements(element, this.scene.getNonDeletedElementsMap());
+          }
+        })(),
+      onSubmit: withBatchedUpdates(
+        ({ viaKeyboard, nextOriginalText, nextRichText }) => {
         const isDeleted = !nextOriginalText.trim();
-        updateElement(nextOriginalText, isDeleted);
+        updateElement(nextOriginalText, isDeleted, nextRichText);
         // select the created text element only if submitting via keyboard
         // (when submitting via click it should act as signal to deselect)
         if (!isDeleted && viaKeyboard) {
@@ -4940,7 +4995,8 @@ class App extends React.Component<AppProps, AppState> {
         }
 
         this.focusContainer();
-      }),
+        },
+      ),
       element,
       excalidrawContainer: this.excalidrawContainerRef.current,
       app: this,
@@ -4955,7 +5011,7 @@ class App extends React.Component<AppProps, AppState> {
 
     // do an initial update to re-initialize element position since we were
     // modifying element's x/y for sake of editor (case: syncing to remote)
-    updateElement(element.originalText, false);
+    updateElement(element.originalText, false, element.richText ?? null);
   }
 
   private deselectElements() {
@@ -6326,6 +6382,42 @@ class App extends React.Component<AppProps, AppState> {
     }
   }
 
+  /**
+   * PIZARRA: si en ese punto hay una palabra con enlace (de un texto con
+   * formato), la abre en una pestaña nueva y devuelve `true`.
+   */
+  private openRichTextLinkAt = (event: React.PointerEvent<HTMLElement>) => {
+    const { x, y } = viewportCoordsToSceneCoords(event, this.state);
+    const elements = this.scene.getNonDeletedElements();
+    for (let index = elements.length - 1; index >= 0; index--) {
+      const element = elements[index];
+      if (!isTextElement(element) || !hasRichText(element)) {
+        continue;
+      }
+      // el punto, en las coordenadas de la caja sin girar
+      const cx = element.x + element.width / 2;
+      const cy = element.y + element.height / 2;
+      const cos = Math.cos(-element.angle);
+      const sin = Math.sin(-element.angle);
+      const localX = cos * (x - cx) - sin * (y - cy) + element.width / 2;
+      const localY = sin * (x - cx) + cos * (y - cy) + element.height / 2;
+      if (
+        localX < 0 ||
+        localY < 0 ||
+        localX > element.width ||
+        localY > element.height
+      ) {
+        continue;
+      }
+      const link = getRichTextLinkAt(element, localX, localY);
+      if (link) {
+        window.open(link, "_blank", "noopener,noreferrer");
+        return true;
+      }
+    }
+    return false;
+  };
+
   private handleCanvasPointerDown = (
     event: React.PointerEvent<HTMLElement>,
   ) => {
@@ -6362,6 +6454,16 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.updateGestureOnPointerDown(event);
+
+    // PIZARRA: Ctrl + clic (Cmd en Mac) en una palabra con enlace → se abre.
+    // Un clic normal sigue sirviendo para seleccionar.
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      event.button === POINTER_BUTTON.MAIN &&
+      this.openRichTextLinkAt(event)
+    ) {
+      return;
+    }
 
     // if dragging element is freedraw and another pointerdown event occurs
     // a second finger is on the screen

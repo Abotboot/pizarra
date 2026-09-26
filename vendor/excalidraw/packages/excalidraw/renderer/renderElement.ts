@@ -60,6 +60,7 @@ import { LinearElementEditor } from "../element/linearElementEditor";
 import { getContainingFrame } from "../frame";
 import { ShapeCache } from "../scene/ShapeCache";
 import { getVerticalOffset } from "../fonts";
+import { drawRichText, hasRichText } from "../element/richText";
 import { isRightAngleRads } from "@excalidraw/math";
 import { getCornerRadius } from "../shapes";
 import { getUncroppedImageElement } from "../element/cropElement";
@@ -478,6 +479,25 @@ const drawElementOnCanvas = (
           document.body.appendChild(context.canvas);
         }
         context.canvas.setAttribute("dir", rtl ? "rtl" : "ltr");
+        // PIZARRA: el texto con formato se dibuja trozo a trozo; si no puede
+        // (sin formato o sin casar con el reparto), como siempre.
+        if (
+          hasRichText(element) &&
+          drawRichText(
+            context,
+            element,
+            getVerticalOffset(
+              element.fontFamily,
+              element.fontSize,
+              getLineHeightInPx(element.fontSize, element.lineHeight),
+            ),
+          )
+        ) {
+          if (shouldTemporarilyAttach) {
+            context.canvas.remove();
+          }
+          break;
+        }
         context.save();
         context.font = getFontString(element);
         context.fillStyle = element.strokeColor;

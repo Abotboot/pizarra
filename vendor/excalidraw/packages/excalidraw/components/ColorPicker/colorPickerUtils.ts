@@ -130,4 +130,6 @@ export const getContrastYIQ = (bgHex: string, isCustomColor: boolean) => {
 export type ColorPickerType =
   | "canvasBackground"
   | "elementBackground"
-  | "elementStroke";
+  | "elementStroke"
+  // PIZARRA: el resaltado del texto (actionPizarraText.tsx)
+  | "textHighlight";

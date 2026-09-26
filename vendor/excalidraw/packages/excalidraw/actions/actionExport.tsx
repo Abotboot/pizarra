@@ -20,6 +20,7 @@ import type { Theme } from "../element/types";
 
 import "../components/ToolIcon.scss";
 import { CaptureUpdateAction } from "../store";
+import { hasRichTextShortcutTargets } from "./pizarraTextTargets"; // PIZARRA
 
 export const actionChangeProjectName = register({
   name: "changeProjectName",
@@ -224,8 +225,12 @@ export const actionSaveFileToDisk = register({
       return { captureUpdate: CaptureUpdateAction.EVENTUALLY };
     }
   },
-  keyTest: (event) =>
-    event.key === KEYS.S && event.shiftKey && event[KEYS.CTRL_OR_CMD],
+  // PIZARRA: con un texto seleccionado, Ctrl+Mayús+S es el tachado
+  keyTest: (event, appState, elements) =>
+    event.key === KEYS.S &&
+    event.shiftKey &&
+    event[KEYS.CTRL_OR_CMD] &&
+    !hasRichTextShortcutTargets(elements, appState),
   PanelComponent: ({ updateData }) => (
     <ToolButton
       type="button"

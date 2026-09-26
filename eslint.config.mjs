@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // La copia propia de Excalidraw: se revisa al construirla (su propio
+    // TypeScript, en vendor/excalidraw/scripts/construir.mjs), con sus reglas
+    "vendor/**",
   ]),
 ]);
 

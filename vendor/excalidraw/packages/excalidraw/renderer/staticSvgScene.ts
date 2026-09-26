@@ -38,6 +38,7 @@ import { getVerticalOffset } from "../fonts";
 import { getCornerRadius, isPathALoop } from "../shapes";
 import { getUncroppedWidthAndHeight } from "../element/cropElement";
 import { getLineHeightInPx } from "../element/textMeasurements";
+import { hasRichText, renderRichTextToSvg } from "../element/richText";
 
 const roughSVGDrawWithPrecision = (
   rsvg: RoughSVG,
@@ -624,6 +625,11 @@ const renderElementToSvg = (
           element.fontSize,
           lineHeightPx,
         );
+        // PIZARRA: el texto con formato, trozo a trozo (mismas posiciones que
+        // en el lienzo); si no puede, como siempre.
+        const richNodes = hasRichText(element)
+          ? renderRichTextToSvg(svgRoot.ownerDocument!, element, verticalOffset)
+          : null;
         const direction = isRTL(element.text) ? "rtl" : "ltr";
         const textAnchor =
           element.textAlign === "center"
@@ -631,7 +637,7 @@ const renderElementToSvg = (
             : element.textAlign === "right" || direction === "rtl"
             ? "end"
             : "start";
-        for (let i = 0; i < lines.length; i++) {
+        for (let i = 0; !richNodes && i < lines.length; i++) {
           const text = svgRoot.ownerDocument!.createElementNS(SVG_NS, "text");
           text.textContent = lines[i];
           text.setAttribute("x", `${horizontalOffset}`);
@@ -645,6 +651,7 @@ const renderElementToSvg = (
           text.setAttribute("dominant-baseline", "alphabetic");
           node.appendChild(text);
         }
+        richNodes?.forEach((richNode) => node.appendChild(richNode));
 
         const g = maybeWrapNodesInFrameClipPath(
           element,

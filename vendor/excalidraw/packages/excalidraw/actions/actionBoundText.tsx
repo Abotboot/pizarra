@@ -35,6 +35,7 @@ import { register } from "./register";
 import { syncMovedIndices } from "../fractionalIndex";
 import { CaptureUpdateAction } from "../store";
 import { measureText } from "../element/textMeasurements";
+import { measureTextElementText } from "../element/richText";
 
 export const actionUnbindText = register({
   name: "unbindText",
@@ -51,10 +52,10 @@ export const actionUnbindText = register({
     selectedElements.forEach((element) => {
       const boundTextElement = getBoundTextElement(element, elementsMap);
       if (boundTextElement) {
-        const { width, height } = measureText(
+        // PIZARRA: con su formato, si lo tiene
+        const { width, height } = measureTextElementText(
+          boundTextElement,
           boundTextElement.originalText,
-          getFontString(boundTextElement),
-          boundTextElement.lineHeight,
         );
         const originalContainerHeight = getOriginalContainerHeightFromCache(
           element.id,

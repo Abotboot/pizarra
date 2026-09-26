@@ -3,18 +3,25 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "predev": "node scripts/copiar-fuentes.mjs",
+    "postinstall": "node scripts/usar-excalidraw-propio.mjs",
+    "predev": "node scripts/usar-excalidraw-propio.mjs && node scripts/copiar-fuentes.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/copiar-fuentes.mjs",
+    "prebuild": "node scripts/usar-excalidraw-propio.mjs && node scripts/copiar-fuentes.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "fuentes": "node scripts/copiar-fuentes.mjs"
+    "fuentes": "node scripts/copiar-fuentes.mjs",
+    "excalidraw:construir": "npm --prefix vendor/excalidraw run construir && node scripts/usar-excalidraw-propio.mjs"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
     "@supabase/supabase-js": "^2.117.2",
     "@tabler/icons-react": "^3.48.0",
+    "@tiptap/core": "3.31.3",
+    "@tiptap/extension-highlight": "3.31.3",
+    "@tiptap/extension-text-style": "3.31.3",
+    "@tiptap/pm": "3.31.3",
+    "@tiptap/starter-kit": "3.31.3",
     "next": "16.3.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",

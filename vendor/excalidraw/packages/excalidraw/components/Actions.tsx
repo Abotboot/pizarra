@@ -181,6 +181,8 @@ export const SelectedShapeActions = ({
         <>
           {renderAction("changeFontFamily")}
           {renderAction("changeFontSize")}
+          {/* PIZARRA: Formato, Resaltado y «Listas y enlace» */}
+          {renderAction("changeRichText")}
           {(appState.activeTool.type === "text" ||
             suppportsHorizontalAlign(targetElements, elementsMap)) &&
             renderAction("changeTextAlign")}

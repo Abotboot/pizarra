@@ -1,4 +1,9 @@
-import { CODES, KEYS } from "../keys";
+// PIZARRA: este archivo es el de Excalidraw con UN cambio de fondo: la caja de
+// texto simple (<textarea>) es ahora un editor con formato (richTextEditor.ts).
+// Todo lo demás se conserva: cómo se coloca y escala con el zoom, cómo crece
+// la forma que lo contiene, Escape y Ctrl+Enter para terminar, y que pulsar el
+// panel de la izquierda no lo cierra. Los cambios van marcados con PIZARRA.
+import { KEYS } from "../keys";
 import {
   isWritableElement,
   getFontString,
@@ -17,6 +22,7 @@ import type {
   ExcalidrawLinearElement,
   ExcalidrawTextElementWithContainer,
   ExcalidrawTextElement,
+  RichText,
 } from "./types";
 import type { AppState } from "../types";
 import { bumpVersion, mutateElement } from "./mutateElement";
@@ -29,9 +35,7 @@ import {
   getBoundTextMaxWidth,
   computeContainerDimensionForBoundText,
   computeBoundTextPosition,
-  getBoundTextElement,
 } from "./textElement";
-import { wrapText } from "./textWrapping";
 import {
   actionDecreaseFontSize,
   actionIncreaseFontSize,
@@ -43,13 +47,14 @@ import {
 } from "../actions/actionCanvas";
 import type App from "../components/App";
 import { LinearElementEditor } from "./linearElementEditor";
-import { parseClipboard } from "../clipboard";
 import {
   originalContainerCache,
   updateOriginalContainerCache,
 } from "./containerCache";
-import { getTextWidth } from "./textMeasurements";
-import { normalizeText } from "./textMeasurements";
+import {
+  createRichTextEditor,
+  setActiveRichTextEditor,
+} from "./richTextEditor";
 
 const getTransform = (
   width: number,
@@ -89,9 +94,15 @@ export const textWysiwyg = ({
    *
    * Note: `text`, which can be wrapped and therefore different from `originalText`,
    *       is derived from `originalText`
+   *
+   * PIZARRA: + el formato (`null` si el texto no lleva ninguno)
    */
-  onChange?: (nextOriginalText: string) => void;
-  onSubmit: (data: { viaKeyboard: boolean; nextOriginalText: string }) => void;
+  onChange?: (nextOriginalText: string, nextRichText: RichText | null) => void;
+  onSubmit: (data: {
+    viaKeyboard: boolean;
+    nextOriginalText: string;
+    nextRichText: RichText | null;
+  }) => void;
   getViewportCoords: (x: number, y: number) => [number, number];
   element: ExcalidrawTextElement;
   canvas: HTMLCanvasElement;
@@ -101,7 +112,7 @@ export const textWysiwyg = ({
 }) => {
   const textPropertiesUpdated = (
     updatedTextElement: ExcalidrawTextElement,
-    editable: HTMLTextAreaElement,
+    editable: HTMLElement,
   ) => {
     if (!editable.style.fontFamily || !editable.style.fontSize) {
       return false;
@@ -216,22 +227,9 @@ export const textWysiwyg = ({
         }
       }
       const [viewportX, viewportY] = getViewportCoords(coordX, coordY);
-      const initialSelectionStart = editable.selectionStart;
-      const initialSelectionEnd = editable.selectionEnd;
-      const initialLength = editable.value.length;
 
-      // restore cursor position after value updated so it doesn't
-      // go to the end of text when container auto expanded
-      if (
-        initialSelectionStart === initialSelectionEnd &&
-        initialSelectionEnd !== initialLength
-      ) {
-        // get diff between length and selection end and shift
-        // the cursor by "diff" times to position correctly
-        const diff = initialLength - initialSelectionEnd;
-        editable.selectionStart = editable.value.length - diff;
-        editable.selectionEnd = editable.value.length - diff;
-      }
+      // PIZARRA: el editor con formato conserva solo el cursor al cambiar de
+      // tamaño; no hace falta recolocarlo como en la caja de texto simple.
 
       if (!container) {
         maxWidth = (appState.width - 8 - viewportX) / appState.zoom.value;
@@ -282,13 +280,12 @@ export const textWysiwyg = ({
     }
   };
 
-  const editable = document.createElement("textarea");
+  // PIZARRA: la caja que se coloca (antes, el propio <textarea>) y, dentro,
+  // el editor con formato.
+  const editable = document.createElement("div");
 
   editable.dir = "auto";
-  editable.tabIndex = 0;
   editable.dataset.type = "wysiwyg";
-  // prevent line wrapping on Safari
-  editable.wrap = "off";
   editable.classList.add("excalidraw-wysiwyg");
 
   let whiteSpace = "pre";
@@ -317,199 +314,68 @@ export const textWysiwyg = ({
     whiteSpace,
     overflowWrap: "break-word",
     boxSizing: "content-box",
+    // PIZARRA: el texto se escribe desde arriba, como en la caja simple
+    textAlign: "left",
   });
-  editable.value = element.originalText;
+
+  // PIZARRA: se crea el editor con el formato del texto (o su texto plano).
+  // Excalidraw a veces lo abre en un elemento con el texto ya actualizado;
+  // se lee siempre el de la escena por si acaso.
+  const initialElement =
+    Scene.getScene(element)?.getElement<ExcalidrawTextElement>(id) ?? element;
+  let submittedViaKeyboard = false;
+  const editor = createRichTextEditor({
+    mount: editable,
+    richText: initialElement.richText,
+    plainText: initialElement.originalText,
+    onUpdate: ({ plainText, richText }) => {
+      onChange?.(plainText, richText);
+    },
+    onKeyDown: (event) => {
+      if (!event.shiftKey && actionZoomIn.keyTest(event)) {
+        event.preventDefault();
+        app.actionManager.executeAction(actionZoomIn);
+        updateWysiwygStyle();
+        return true;
+      } else if (!event.shiftKey && actionZoomOut.keyTest(event)) {
+        event.preventDefault();
+        app.actionManager.executeAction(actionZoomOut);
+        updateWysiwygStyle();
+        return true;
+      } else if (!event.shiftKey && actionResetZoom.keyTest(event)) {
+        event.preventDefault();
+        app.actionManager.executeAction(actionResetZoom);
+        updateWysiwygStyle();
+        return true;
+      } else if (actionDecreaseFontSize.keyTest(event)) {
+        app.actionManager.executeAction(actionDecreaseFontSize);
+        return true;
+      } else if (actionIncreaseFontSize.keyTest(event)) {
+        app.actionManager.executeAction(actionIncreaseFontSize);
+        return true;
+      } else if (event.key === KEYS.ESCAPE) {
+        event.preventDefault();
+        submittedViaKeyboard = true;
+        handleSubmit();
+        return true;
+      } else if (event.key === KEYS.ENTER && event[KEYS.CTRL_OR_CMD]) {
+        event.preventDefault();
+        if (event.isComposing || event.keyCode === 229) {
+          return true;
+        }
+        submittedViaKeyboard = true;
+        handleSubmit();
+        return true;
+      }
+      return false;
+    },
+  });
+  const editorRoot = editor.root;
+  editorRoot.tabIndex = 0;
+  Object.assign(editorRoot.style, { whiteSpace, wordBreak });
+  setActiveRichTextEditor({ elementId: element.id, handle: editor });
+
   updateWysiwygStyle();
-
-  if (onChange) {
-    editable.onpaste = async (event) => {
-      const clipboardData = await parseClipboard(event, true);
-      if (!clipboardData.text) {
-        return;
-      }
-      const data = normalizeText(clipboardData.text);
-      if (!data) {
-        return;
-      }
-      const container = getContainerElement(
-        element,
-        app.scene.getNonDeletedElementsMap(),
-      );
-
-      const font = getFontString({
-        fontSize: app.state.currentItemFontSize,
-        fontFamily: app.state.currentItemFontFamily,
-      });
-      if (container) {
-        const boundTextElement = getBoundTextElement(
-          container,
-          app.scene.getNonDeletedElementsMap(),
-        );
-        const wrappedText = wrapText(
-          `${editable.value}${data}`,
-          font,
-          getBoundTextMaxWidth(container, boundTextElement),
-        );
-        const width = getTextWidth(wrappedText, font);
-        editable.style.width = `${width}px`;
-      }
-    };
-
-    editable.oninput = () => {
-      const normalized = normalizeText(editable.value);
-      if (editable.value !== normalized) {
-        const selectionStart = editable.selectionStart;
-        editable.value = normalized;
-        // put the cursor at some position close to where it was before
-        // normalization (otherwise it'll end up at the end of the text)
-        editable.selectionStart = selectionStart;
-        editable.selectionEnd = selectionStart;
-      }
-      onChange(editable.value);
-    };
-  }
-
-  editable.onkeydown = (event) => {
-    if (!event.shiftKey && actionZoomIn.keyTest(event)) {
-      event.preventDefault();
-      app.actionManager.executeAction(actionZoomIn);
-      updateWysiwygStyle();
-    } else if (!event.shiftKey && actionZoomOut.keyTest(event)) {
-      event.preventDefault();
-      app.actionManager.executeAction(actionZoomOut);
-      updateWysiwygStyle();
-    } else if (!event.shiftKey && actionResetZoom.keyTest(event)) {
-      event.preventDefault();
-      app.actionManager.executeAction(actionResetZoom);
-      updateWysiwygStyle();
-    } else if (actionDecreaseFontSize.keyTest(event)) {
-      app.actionManager.executeAction(actionDecreaseFontSize);
-    } else if (actionIncreaseFontSize.keyTest(event)) {
-      app.actionManager.executeAction(actionIncreaseFontSize);
-    } else if (event.key === KEYS.ESCAPE) {
-      event.preventDefault();
-      submittedViaKeyboard = true;
-      handleSubmit();
-    } else if (event.key === KEYS.ENTER && event[KEYS.CTRL_OR_CMD]) {
-      event.preventDefault();
-      if (event.isComposing || event.keyCode === 229) {
-        return;
-      }
-      submittedViaKeyboard = true;
-      handleSubmit();
-    } else if (
-      event.key === KEYS.TAB ||
-      (event[KEYS.CTRL_OR_CMD] &&
-        (event.code === CODES.BRACKET_LEFT ||
-          event.code === CODES.BRACKET_RIGHT))
-    ) {
-      event.preventDefault();
-      if (event.isComposing) {
-        return;
-      } else if (event.shiftKey || event.code === CODES.BRACKET_LEFT) {
-        outdent();
-      } else {
-        indent();
-      }
-      // We must send an input event to resize the element
-      editable.dispatchEvent(new Event("input"));
-    }
-  };
-
-  const TAB_SIZE = 4;
-  const TAB = " ".repeat(TAB_SIZE);
-  const RE_LEADING_TAB = new RegExp(`^ {1,${TAB_SIZE}}`);
-  const indent = () => {
-    const { selectionStart, selectionEnd } = editable;
-    const linesStartIndices = getSelectedLinesStartIndices();
-
-    let value = editable.value;
-    linesStartIndices.forEach((startIndex: number) => {
-      const startValue = value.slice(0, startIndex);
-      const endValue = value.slice(startIndex);
-
-      value = `${startValue}${TAB}${endValue}`;
-    });
-
-    editable.value = value;
-
-    editable.selectionStart = selectionStart + TAB_SIZE;
-    editable.selectionEnd = selectionEnd + TAB_SIZE * linesStartIndices.length;
-  };
-
-  const outdent = () => {
-    const { selectionStart, selectionEnd } = editable;
-    const linesStartIndices = getSelectedLinesStartIndices();
-    const removedTabs: number[] = [];
-
-    let value = editable.value;
-    linesStartIndices.forEach((startIndex) => {
-      const tabMatch = value
-        .slice(startIndex, startIndex + TAB_SIZE)
-        .match(RE_LEADING_TAB);
-
-      if (tabMatch) {
-        const startValue = value.slice(0, startIndex);
-        const endValue = value.slice(startIndex + tabMatch[0].length);
-
-        // Delete a tab from the line
-        value = `${startValue}${endValue}`;
-        removedTabs.push(startIndex);
-      }
-    });
-
-    editable.value = value;
-
-    if (removedTabs.length) {
-      if (selectionStart > removedTabs[removedTabs.length - 1]) {
-        editable.selectionStart = Math.max(
-          selectionStart - TAB_SIZE,
-          removedTabs[removedTabs.length - 1],
-        );
-      } else {
-        // If the cursor is before the first tab removed, ex:
-        // Line| #1
-        //     Line #2
-        // Lin|e #3
-        // we should reset the selectionStart to his initial value.
-        editable.selectionStart = selectionStart;
-      }
-      editable.selectionEnd = Math.max(
-        editable.selectionStart,
-        selectionEnd - TAB_SIZE * removedTabs.length,
-      );
-    }
-  };
-
-  /**
-   * @returns indices of start positions of selected lines, in reverse order
-   */
-  const getSelectedLinesStartIndices = () => {
-    let { selectionStart, selectionEnd, value } = editable;
-
-    // chars before selectionStart on the same line
-    const startOffset = value.slice(0, selectionStart).match(/[^\n]*$/)![0]
-      .length;
-    // put caret at the start of the line
-    selectionStart = selectionStart - startOffset;
-
-    const selected = value.slice(selectionStart, selectionEnd);
-
-    return selected
-      .split("\n")
-      .reduce(
-        (startIndices, line, idx, lines) =>
-          startIndices.concat(
-            idx
-              ? // curr line index is prev line's start + prev line's length + \n
-                startIndices[idx - 1] + lines[idx - 1].length + 1
-              : // first selected line
-                selectionStart,
-          ),
-        [] as number[],
-      )
-      .reverse();
-  };
 
   const stopEvent = (event: Event) => {
     if (event.target instanceof HTMLCanvasElement) {
@@ -520,13 +386,14 @@ export const textWysiwyg = ({
 
   // using a state variable instead of passing it to the handleSubmit callback
   // so that we don't need to create separate a callback for event handlers
-  let submittedViaKeyboard = false;
   const handleSubmit = () => {
     // prevent double submit
     if (isDestroyed) {
       return;
     }
     isDestroyed = true;
+    // PIZARRA: el valor se lee ANTES de destruir el editor
+    const { plainText, richText } = editor.getValue();
     // cleanup must be run before onSubmit otherwise when app blurs the wysiwyg
     // it'd get stuck in an infinite loop of blur→onSubmit after we re-focus the
     // wysiwyg on update
@@ -543,7 +410,7 @@ export const textWysiwyg = ({
     );
 
     if (container) {
-      if (editable.value.trim()) {
+      if (plainText.trim()) {
         const boundTextElementId = getBoundTextElementId(container);
         if (!boundTextElementId || boundTextElementId !== element.id) {
           mutateElement(container, {
@@ -575,15 +442,14 @@ export const textWysiwyg = ({
 
     onSubmit({
       viaKeyboard: submittedViaKeyboard,
-      nextOriginalText: editable.value,
+      nextOriginalText: plainText,
+      nextRichText: richText,
     });
   };
 
   const cleanup = () => {
     // remove events to ensure they don't late-fire
-    editable.onblur = null;
-    editable.oninput = null;
-    editable.onkeydown = null;
+    editorRoot.onblur = null;
 
     if (observer) {
       observer.disconnect();
@@ -598,7 +464,27 @@ export const textWysiwyg = ({
     unbindUpdate();
     unbindOnScroll();
 
+    // PIZARRA: el editor fuera del panel, y destruido
+    setActiveRichTextEditor(null);
+    editor.destroy();
     editable.remove();
+  };
+
+  // PIZARRA: si el foco se va al panel (la casilla del enlace con Ctrl+K, la
+  // del tamaño; en el móvil, su menú y el botón que lo abre), se sigue
+  // escribiendo: el panel se lo devuelve al acabar. Un clic en el lienzo
+  // sigue terminando (onPointerDown).
+  const handleBlur = (event: FocusEvent) => {
+    const next = event.relatedTarget;
+    if (
+      next instanceof Element &&
+      next.closest(
+        `.properties-content, .${CLASSES.SHAPE_ACTIONS_MENU}, .App-mobile-menu, .pizarra-mantener-edicion`,
+      )
+    ) {
+      return;
+    }
+    handleSubmit();
   };
 
   const bindBlurEvent = (event?: MouseEvent) => {
@@ -614,17 +500,20 @@ export const textWysiwyg = ({
       target.classList.contains("properties-trigger");
 
     setTimeout(() => {
-      editable.onblur = handleSubmit;
+      if (isDestroyed) {
+        return;
+      }
+      editorRoot.onblur = handleBlur;
 
       // case: clicking on the same property → no change → no update → no focus
       if (!isPropertiesTrigger) {
-        editable.focus();
+        editor.focus();
       }
     });
   };
 
   const temporarilyDisableSubmit = () => {
-    editable.onblur = null;
+    editorRoot.onblur = null;
     window.addEventListener("pointerup", bindBlurEvent);
     // handle edge-case where pointerup doesn't fire e.g. due to user
     // alt-tabbing away
@@ -638,7 +527,8 @@ export const textWysiwyg = ({
     // panning canvas
     if (event.button === POINTER_BUTTON.WHEEL) {
       // trying to pan by clicking inside text area itself -> handle here
-      if (target instanceof HTMLTextAreaElement) {
+      // PIZARRA: dentro del editor (antes, «si es el textarea»)
+      if (target instanceof Node && editable.contains(target)) {
         event.preventDefault();
         app.handleCanvasPanUsingWheelOrSpaceDrag(event);
       }
@@ -684,8 +574,13 @@ export const textWysiwyg = ({
     const isPopupOpened = !!document.activeElement?.closest(
       ".properties-content",
     );
-    if (!isPopupOpened) {
-      editable.focus();
+    // PIZARRA: tampoco si se está escribiendo en una casilla del panel
+    // (el tamaño de la letra o un enlace): se le robaría el foco
+    const isPanelInputFocused =
+      document.activeElement instanceof HTMLInputElement &&
+      !!document.activeElement.closest(`.${CLASSES.SHAPE_ACTIONS_MENU}`);
+    if (!isPopupOpened && !isPanelInputFocused && !isDestroyed) {
+      editor.focus();
     }
   });
 
@@ -700,7 +595,7 @@ export const textWysiwyg = ({
   if (autoSelect) {
     // select on init (focusing is done separately inside the bindBlurEvent()
     // because we need it to happen *after* the blur event from `pointerdown`)
-    editable.select();
+    editor.selectAll();
   }
   bindBlurEvent();
 

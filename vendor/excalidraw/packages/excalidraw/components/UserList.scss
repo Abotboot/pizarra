@@ -1,4 +1,6 @@
-@import "../css/variables.module";
+// PIZARRA: con la extensión. Sin ella, en Windows el plugin de sass toma
+// «.module» por la extensión y no encuentra el archivo (en Linux sí).
+@import "../css/variables.module.scss";
 
 .excalidraw {
   --avatar-size: 1.75rem;

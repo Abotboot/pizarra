@@ -6,6 +6,7 @@ import { CaptureUpdateAction } from "../store";
 import type { AppClassProperties } from "../types";
 import { getFontString } from "../utils";
 import { register } from "./register";
+import { measureTextElementText } from "../element/richText";
 
 export const actionTextAutoResize = register({
   name: "autoResize",
@@ -27,11 +28,8 @@ export const actionTextAutoResize = register({
       appState,
       elements: elements.map((element) => {
         if (element.id === selectedElements[0].id && isTextElement(element)) {
-          const metrics = measureText(
-            element.originalText,
-            getFontString(element),
-            element.lineHeight,
-          );
+          // PIZARRA: con su formato, si lo tiene
+          const metrics = measureTextElementText(element, element.originalText);
 
           return newElementWith(element, {
             autoResize: true,

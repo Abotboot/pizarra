@@ -50,7 +50,8 @@ export const Picker = ({
   onEscape,
 }: PickerProps) => {
   const [customColors] = React.useState(() => {
-    if (type === "canvasBackground") {
+    // PIZARRA: ni el resaltado (no es un color de los elementos)
+    if (type === "canvasBackground" || type === "textHighlight") {
       return [];
     }
     return getMostUsedCustomColors(elements, type, palette);
@@ -91,7 +92,8 @@ export const Picker = ({
 
   const [activeShade, setActiveShade] = useState(
     colorObj?.shade ??
-      (type === "elementBackground"
+      // PIZARRA: el resaltado, en los tonos claros como el fondo
+      (type === "elementBackground" || type === "textHighlight"
         ? DEFAULT_ELEMENT_BACKGROUND_COLOR_INDEX
         : DEFAULT_ELEMENT_STROKE_COLOR_INDEX),
   );

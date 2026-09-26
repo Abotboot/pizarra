@@ -521,5 +521,16 @@
     "description": "Actualmente sólo <flowchartLink>Flowchart</flowchartLink>,<sequenceLink> Secuencia, </sequenceLink> y <classLink>Class </classLink>Diagramas son soportados. Los otros tipos se renderizarán como imagen en Excalidraw.",
     "syntax": "Sintaxis Mermaid",
     "preview": "Vista previa"
+  },
+  "quickSearch": {
+    "placeholder": "Buscar"
+  },
+  "fontList": {
+    "badge": {
+      "old": "antigua"
+    },
+    "sceneFonts": "En esta pizarra",
+    "availableFonts": "Fuentes disponibles",
+    "empty": "No hay ninguna fuente con ese nombre"
   }
 }

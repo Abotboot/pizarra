@@ -29,6 +29,7 @@ import {
 } from "./containerCache";
 import type { ExtractSetType } from "../utility-types";
 import { measureText } from "./textMeasurements";
+import { measureTextElementText, wrapTextElementText } from "./richText";
 
 export const redrawTextBoundingBox = (
   textElement: ExcalidrawTextElement,
@@ -52,18 +53,15 @@ export const redrawTextBoundingBox = (
     maxWidth = container
       ? getBoundTextMaxWidth(container, textElement)
       : textElement.width;
-    boundTextUpdates.text = wrapText(
+    // PIZARRA: con su formato, si lo tiene (una negrita es más ancha)
+    boundTextUpdates.text = wrapTextElementText(
+      textElement,
       textElement.originalText,
-      getFontString(textElement),
       maxWidth,
     );
   }
 
-  const metrics = measureText(
-    boundTextUpdates.text,
-    getFontString(textElement),
-    textElement.lineHeight,
-  );
+  const metrics = measureTextElementText(textElement, boundTextUpdates.text);
 
   // Note: only update width for unwrapped text and bound texts (which always have autoResize set to true)
   if (textElement.autoResize) {
@@ -178,18 +176,15 @@ export const handleBindTextResize = (
       shouldMaintainAspectRatio ||
       (transformHandleType !== "n" && transformHandleType !== "s")
     ) {
+      // PIZARRA: con su formato, si lo tiene
       if (text) {
-        text = wrapText(
+        text = wrapTextElementText(
+          textElement,
           textElement.originalText,
-          getFontString(textElement),
           maxWidth,
         );
       }
-      const metrics = measureText(
-        text,
-        getFontString(textElement),
-        textElement.lineHeight,
-      );
+      const metrics = measureTextElementText(textElement, text);
       nextHeight = metrics.height;
       nextWidth = metrics.width;
     }
