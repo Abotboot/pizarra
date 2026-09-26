@@ -1,0 +1,55 @@
+# Separar la Pizarra de AI Studio
+
+> Hoy (2026-09-26) la Pizarra guarda sus datos **dentro del proyecto de Supabase de AI Studio**,
+> para no pagar un proyecto más mientras no se sabe si dará dinero. Alejandro quiere poder
+> separarla «sin complicaciones» el día que salga al público. Este documento es esa mudanza,
+> escrita ANTES de necesitarla para que no dependa de acordarse.
+>
+> **Cuándo toca:** antes de abrir el registro de usuarios al público (Golden Rule #5).
+> **Lo que la hace fácil:** la Golden Rule #7 — la Pizarra no depende de nada de AI Studio.
+> Si alguien la rompe, esta guía deja de valer: revisar antes de empezar.
+
+## Qué es de la Pizarra en el Supabase de AI Studio
+
+| Objeto | Tipo |
+|---|---|
+| `public.wb_pizarras` | Tabla |
+| `public.wb_carpetas` | Tabla |
+| `wb-archivos` | Espacio de archivos (imágenes de las pizarras) |
+
+**Nada más.** Si al separar aparece algo `wb_` que no está en esta lista, alguien se saltó la
+Golden Rule #7: añadirlo aquí antes de seguir. La lista completa de lo creado está en
+`db/migrations/` (todas las migraciones de la Pizarra empiezan por su número y `wb_`).
+
+## Comprobación previa (5 minutos)
+
+1. **Que nada de AI Studio apunte a la Pizarra ni al revés:** ninguna clave foránea entre
+   tablas `wb_` y tablas que no lo sean (consulta a `information_schema.table_constraints`).
+2. **Que el único usuario sea Alejandro.** Si ya hubiera más, hay que mudar también los
+   usuarios: es el único paso delicado y no está cubierto aquí.
+3. **Foto de AI Studio** (tablas y número de filas) para comparar al final.
+
+## La mudanza
+
+1. **Crear el proyecto nuevo** de Supabase para la Pizarra (unos 10 $/mes en el plan Pro).
+2. **Aplicar en él las migraciones de `db/migrations/`**, en orden. Crean las tablas y el
+   espacio de archivos vacíos.
+3. **Copiar los datos** de `wb_carpetas` y `wb_pizarras`, en ese orden (las pizarras
+   apuntan a las carpetas). Con `pg_dump --data-only -t public.wb_carpetas -t public.wb_pizarras`
+   desde el proyecto viejo y restaurar en el nuevo.
+4. **Copiar las imágenes** de `wb-archivos` con la herramienta de archivos de Supabase
+   (listar y copiar cada objeto, misma ruta `<id de pizarra>/<id de imagen>`).
+5. **Cambiar dos variables** en el `.env.local` de la Pizarra (y en el servidor donde esté
+   publicada): `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`, a las del proyecto nuevo.
+6. **Comprobar:** abrir varias pizarras, con imágenes, y ver que están todas. Comparar el
+   número de filas de las dos tablas entre el proyecto viejo y el nuevo.
+7. **Solo entonces, y con permiso de Alejandro, borrar lo viejo** del proyecto de AI Studio:
+   - Las tablas: `db/migrations/0001_wb_guardado.deshacer.sql`.
+   - El espacio de archivos: **con la herramienta de archivos de Supabase** (vaciarlo y
+     borrarlo), no con SQL.
+8. **Comprobar AI Studio:** la foto del principio tiene que coincidir con la de ahora.
+
+## Por qué no hay nada más que hacer
+
+Porque la Pizarra nunca habló con Supabase desde el navegador ni usó nada de AI Studio: todo
+pasa por `lib/pizarras.ts`, y lo que ese archivo sabe de Supabase son esas dos variables.

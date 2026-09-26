@@ -99,6 +99,26 @@ planes, ni registro. Primero que funcione y guste. Todo lo demás, después.
    Pizarra ensuciaría las métricas de AI Studio. **Abrir el registro y compartir BD son
    incompatibles: cuando llegue lo primero, toca separar.**
 
+7. **La Pizarra no depende de NADA de AI Studio** (decisión de Alejandro del 2026-09-26:
+   comparten el proyecto de Supabase para no pagar más, pero se tiene que poder separar
+   «sin complicaciones»). En concreto:
+   - Ni tablas, ni funciones, ni disparadores, ni espacios de archivos de AI Studio. Nada de
+     reaprovechar sus `folders`, `profiles`, `wallets` ni sus buckets `results`/`uploads`.
+   - Ninguna clave foránea hacia una tabla que no empiece por `wb_`.
+   - Las imágenes van al espacio propio **`wb-archivos`**.
+   - **Todo acceso a Supabase pasa por `lib/pizarras.ts`**, que tiene un guardia: solo
+     acepta tablas `wb_` y el espacio `wb-archivos`. Ningún otro archivo crea clientes de
+     Supabase. Así, auditar o separar es mirar UN archivo.
+   - El navegador nunca habla con Supabase: habla con el servidor de la Pizarra.
+   ⚠️ La clave de servidor que usa la Pizarra es la de AI Studio y **lo puede todo** en su
+   base de datos: lo único que protege a AI Studio es este guardia. Cómo separar, paso a
+   paso: [`docs/separar-de-ai-studio.md`](docs/separar-de-ai-studio.md).
+
+8. **Para LISTAR pizarras nunca se pide `documento`.** Solo las columnas ligeras (id,
+   nombre, carpeta, favorita, fechas). El documento entero se pide al ABRIR una. Medido en
+   `sfmap`: pedir los documentos para listar 129 páginas eran **31,92 MB y 8 s**; sin ellos,
+   **0,02 MB y 0,56 s**.
+
 ---
 
 ## 📓 Auto-Blindaje — lecciones que se pagaron caras
@@ -133,14 +153,31 @@ propósito: dos proyectos con el mismo stack significa que lo aprendido en uno s
 | Lenguaje | TypeScript | 5.x |
 | Estilos | Tailwind CSS | 4.x |
 | Lienzo | `@excalidraw/excalidraw` (MIT) | **0.18.1, congelada** (Golden Rule #6) |
-| BD/Auth/Storage | Supabase | *aún sin instalar* |
-| Persistencia hoy | **Ninguna**: el navegador guarda solo | — |
+| BD y archivos | Supabase — **el proyecto de AI Studio**, tablas `wb_` y espacio `wb-archivos` (Golden Rule #7) | `@supabase/supabase-js` 2.x |
+| Validación | Zod | 4.x |
+| Guardado | Automático, 1 s después del último cambio, vía el servidor de la Pizarra | — |
+| Login | **Ninguno todavía.** Llega DESPUÉS de separar de AI Studio (Golden Rule #5) | — |
 | Despliegue | Sin decidir (`localhost` mientras tanto) | — |
 | Pagos | **Ninguno.** Fuera de alcance | — |
 
 **Previsto pero NO instalado** (se instala cuando toque su fase, no antes):
-`@supabase/supabase-js` + `@supabase/ssr` · `@excalidraw/mermaid-to-excalidraw` (texto →
-diagrama) · Zod.
+`@supabase/ssr` (con el login) · `@excalidraw/mermaid-to-excalidraw` (texto → diagrama).
+
+### Supabase: lo que hay que saber
+
+- **Migraciones en `db/migrations/`**, numeradas, con su `.deshacer.sql`. Se escriben en el
+  repo y se aplican vía MCP de Supabase **solo si Alejandro lo pide**, con foto de AI Studio
+  ANTES y DESPUÉS (tablas y filas, disparadores, funciones, reglas, espacios, avisos de
+  seguridad). Así se hizo la 0001 el 2026-09-26: AI Studio quedó idéntico.
+- **Justo después de crear una tabla, la API de Supabase tarda unos segundos en verla**
+  («Could not find the table … in the schema cache»). Una petición en ese momento falla; las
+  siguientes no. No es un fallo del código: esperar y repetir.
+- **Los archivos de Supabase no se borran desde SQL** (disparador `protect_delete`): con su
+  herramienta de archivos. Y crear un espacio desde SQL SÍ se puede, mientras no se toque su
+  configuración de ciclo de vida.
+- **La clave vive en `.env.local`** (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`), copiada
+  del `.env.local` de AI Studio sin mostrarla. Si AI Studio la cambia, hay que copiarla otra
+  vez o la Pizarra deja de guardar (el aviso diría «Sin conexión»).
 
 ### Gotchas de esta versión de Next (respetar siempre)
 
@@ -155,12 +192,13 @@ de que la pizarra sea privada. Por eso:
 
 1. `scripts/copiar-fuentes.mjs` copia las fuentes a `public/fonts`, enganchado a `predev` y
    `prebuild` para que no se pueda olvidar.
-2. `app/page.tsx` pone `window.EXCALIDRAW_ASSET_PATH = "/"` **dentro del cargador de
-   `dynamic`**, no en un import: los imports se izan y Excalidraw se cargaría antes de que la
-   variable existiera.
+2. `components/CargadorPizarra.tsx` pone `window.EXCALIDRAW_ASSET_PATH = "/"` **dentro del
+   cargador de `dynamic`**, no en un import: los imports se izan y Excalidraw se cargaría
+   antes de que la variable existiera.
 
 **Cómo se comprueba:** abrir la pizarra y contar las peticiones de red a dominios que no sean
-`localhost`. **Tiene que salir cero.**
+`localhost`. **Tiene que salir cero** — también con el guardado: el navegador nunca habla con
+Supabase, lo hace el servidor de la Pizarra (medido el 2026-09-26: 31 peticiones, 0 externas).
 
 **Descartado y por qué** (el detalle, en `.claude/memory/base-excalidraw.md`):
 
@@ -176,14 +214,27 @@ de que la pizarra sea privada. Por eso:
 ```
 app/
   layout.tsx        html/body a pantalla completa, sin scroll del navegador
-  page.tsx          cliente. Pone EXCALIDRAW_ASSET_PATH y trae la pizarra con
-                    dynamic(ssr:false) — Excalidraw NO puede renderizar en servidor
-  globals.css       Tailwind + altura completa
+  page.tsx          ⚠️ TEMPORAL hasta el plan 2: abre la última pizarra o crea una
+  p/[id]/page.tsx   una pizarra. La lee en el SERVIDOR y se la pasa al lienzo
+  api/pizarras/[id]/route.ts                    PUT guardar (409 si otra pestaña se adelantó)
+  api/pizarras/[id]/imagenes/route.ts           POST subir una imagen
+  api/pizarras/[id]/imagenes/[imagenId]/route.ts  GET leer una imagen
+  globals.css       Tailwind + altura completa + estilos propios (menú, aviso)
+lib/
+  pizarras.ts       ⭐ EL ÚNICO que habla con Supabase, con el guardia wb_ (regla #7)
+  env.ts            variables del servidor (server-only)
+  tipos-pizarra.ts  tipos compartidos servidor/lienzo, sin código de Supabase
 components/
+  CargadorPizarra.tsx  trae el lienzo con dynamic(ssr:false) y pone
+                    EXCALIDRAW_ASSET_PATH antes — Excalidraw NO renderiza en servidor
   Pizarra.tsx       ⭐ EL SITIO DONDE SE PERSONALIZA. Envuelve <Excalidraw/>;
                     langCode, tema inicial y los UIOptions comentados viven aquí.
                     En `npm run dev` expone la pizarra como `window.__pizarra`
                     (para MEDIR desde la consola; en producción no existe)
+  useGuardado.ts    guardar solo: 1 s tras el último cambio, imágenes antes que el
+                    documento, versión para no pisar, copia en el navegador por si
+                    se cierra de golpe. Formato: serializeAsJSON(…, "database")
+  IndicadorGuardado.tsx  el aviso «Guardado» de arriba a la derecha (data-estado)
   useMoverTablero.ts  mover el tablero con el ratón, los DOS gestos en un sitio:
                     izquierdo en vacío (como AI Studio; quién decide «vacío» es
                     Excalidraw, su `onPointerDown` trae `hit`) y derecho en
@@ -195,9 +246,11 @@ components/
                     el selector «Rueda del ratón», calcado a sus filas
 scripts/
   copiar-fuentes.mjs  copia las fuentes a public/ (privacidad). predev + prebuild
-types/global.d.ts   declara window.EXCALIDRAW_ASSET_PATH
+types/global.d.ts   declara window.EXCALIDRAW_ASSET_PATH y window.__pizarra
 public/fonts/       GENERADO por el script. No se edita a mano
+db/migrations/      0001_wb_guardado.sql (+ .deshacer.sql). Aplicadas vía MCP
 docs/               auto-blindaje.md (errores) · auditorias.md (qué se ha revisado)
+                    · separar-de-ai-studio.md (la mudanza futura, paso a paso)
 ```
 
 **La pieza central es `components/Pizarra.tsx`**: ahí se monta el lienzo y se enchufan las
@@ -214,7 +267,8 @@ piezas de alrededor (gestos, rueda, menú). Todas por fuera del paquete (Golden 
 "Cambiar colores o tipografía"  → app/globals.css. Excalidraw expone variables CSS propias
 "Sale un aviso de fuentes" o
 "pide algo a un CDN"            → falló la copia: npm run fuentes, y revisa el orden en
-                                   app/page.tsx (la variable ANTES del import dinámico)
+                                   components/CargadorPizarra.tsx (la variable ANTES del
+                                   import dinámico)
 "La pizarra sale a 0 px"        → el contenedor perdió la altura: components/Pizarra.tsx
 "Cómo se mueve el tablero /
  arrastrar / seleccionar /
@@ -225,7 +279,14 @@ piezas de alrededor (gestos, rueda, menú). Todas por fuera del paquete (Golden 
 "Añadir/quitar algo del menú"   → components/MenuPrincipal.tsx. Una fila nueva se CALCA a
                                    sus vecinas midiendo (margen 1, borde 1, relleno 8, icono
                                    16×16 con trazo 1): ver sus reglas en app/globals.css
-"Añadir guardado"               → todavía NO existe. Es otra fase, con su propio plan
+"El guardado / sale «Sin
+ conexión» / «Cambiada en otra
+ pestaña»"                      → components/useGuardado.ts (navegador) y lib/pizarras.ts
+                                   (servidor). Repetir las pruebas G-1…G-6 de abajo
+"Tocar la base de datos"        → migración nueva en db/migrations/ con su .deshacer.sql,
+                                   foto de AI Studio antes y después, y SOLO con permiso.
+                                   Nunca algo sin prefijo wb_ (regla #7)
+"Listar pizarras"               → lib/pizarras.ts, SIN pedir `documento` (regla #8)
 ```
 
 ### Cómo se prueba desde aquí (comprobado, no volver a descubrirlo)
@@ -281,6 +342,28 @@ piezas de alrededor (gestos, rueda, menú). Todas por fuera del paquete (Golden 
 
 ⚠️ **Al acabar, dejar la rueda en «Desplazar»**: la elección vive en el navegador de
 Alejandro, y si se prueba en su pestaña se queda cambiada para él.
+
+**Las pruebas del guardado** (todas pasadas el 2026-09-26). Si se toca `useGuardado.ts` o
+`lib/pizarras.ts`, se repiten todas. El estado se lee en `.pizarra-guardado[data-estado]` y
+lo guardado, en la base de datos (versión, elementos, ids):
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| G-1 | Dibujar, esperar, recargar | Mismos elementos, mismos ids, misma posición y zoom |
+| G-2 | Soltar una imagen y recargar | Sube a `wb-archivos/<pizarra>/<imagen>`, se ve al recargar |
+| G-3 | «Cortar la red» (bloquear los `PUT`), dibujar, recargar | El cambio vuelve de la copia del navegador y se sube solo |
+| G-4 | Lo mismo recargando EN EL MISMO INSTANTE de dibujar | Vuelve con su tamaño final (la copia se completa al cerrar) |
+| G-5 | Dos pestañas: guarda B, luego intenta A | A dice «Cambiada en otra pestaña» (409); lo de A NO llega a la BD |
+| G-6 | Sin dibujar: pasar el ratón, abrir el menú, perder el foco | 0 escrituras de la copia del navegador |
+
+⚠️ **Probar en una pizarra de PRUEBAS, nunca en una de Alejandro.** Bloquear el guardado
+(`PUT`) NO basta para que las pruebas no se guarden: con cambios sin subir, la red de
+seguridad deja la copia al cerrar la pestaña y al volver a abrirla la sube — que es justo lo
+que debe hacer. Pasó el 2026-09-26: un rectángulo de prueba acabó guardado. Para medir sin
+tocar datos: una pizarra creada para la prueba.
+
+⚠️ **Las imágenes se meten SOLTÁNDOLAS** (`DragEvent` `drop` con `DataTransfer` sobre el
+lienzo). Pegarlas con un `ClipboardEvent` fabricado no funciona en una pestaña oculta.
 
 ---
 

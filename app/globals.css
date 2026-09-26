@@ -43,3 +43,39 @@ body.pizarra-moviendo .excalidraw canvas {
   width: auto;
   padding: 0 0.5rem;
 }
+
+/* Aviso «Guardado» de arriba a la derecha (components/IndicadorGuardado.tsx).
+   Texto discreto a la izquierda de «Biblioteca»; el punto de color dice el
+   estado de un vistazo. Solo el conflicto usa el color de peligro.
+   Calcado a «Biblioteca» (medido): misma altura, 40 px, para que los centros
+   coincidan; misma letra, Assistant de 12 px. */
+.excalidraw .pizarra-guardado {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 2.5rem;
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: var(--color-gray-60, #7a7a7a);
+  user-select: none;
+}
+.excalidraw .pizarra-guardado__punto {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-success, #2f9e44);
+}
+.excalidraw .pizarra-guardado[data-estado="pendiente"] .pizarra-guardado__punto,
+.excalidraw .pizarra-guardado[data-estado="guardando"] .pizarra-guardado__punto {
+  background: var(--color-gray-40, #b0b0b0);
+}
+.excalidraw .pizarra-guardado[data-estado="sin-conexion"] .pizarra-guardado__punto {
+  background: var(--color-warning, #f08c00);
+}
+.excalidraw .pizarra-guardado[data-estado="conflicto"] {
+  color: var(--color-danger, #e03131);
+}
+.excalidraw .pizarra-guardado[data-estado="conflicto"] .pizarra-guardado__punto {
+  background: var(--color-danger, #e03131);
+}

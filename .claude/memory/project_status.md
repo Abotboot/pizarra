@@ -4,10 +4,18 @@
 
 ## Dónde estamos
 
-**Fase 1 CERRADA — la pizarra corre en local.** Next.js 16.3.4 + React 19.2.8 +
-`@excalidraw/excalidraw` 0.18.1. Se arranca con `npm run dev` y se abre en
-`http://localhost:3000`. En español, a pantalla completa, y **sin una sola petición a un
-servidor externo**.
+**Plan 1 de 2 HECHO (2026-09-26): las pizarras se guardan solas en Supabase**, dentro del
+proyecto de AI Studio y separables (Golden Rule #7, `docs/separar-de-ai-studio.md`). Se
+arranca con `npm run dev`; `http://localhost:3000` abre la última pizarra (temporal) y cada
+una vive en `/p/<id>`. El navegador sigue sin hablar con ningún servidor externo.
+
+**Siguiente: plan 2** — Inicio, Favoritos, Carpetas y Papelera (maqueta aprobada: barra
+lateral con buscador opcional, «Nueva pizarra», «+» de carpetas; SIN plantillas, SIN botón de
+IA, SIN MCP). La base de datos ya lo tiene preparado: el plan 2 no toca AI Studio.
+
+⚠️ **La única pizarra que hay en la base de datos (`670109d0…`, «Sin título») es de PRUEBAS**:
+rectángulos, una imagen de un color, una elipse… Nada de Alejandro. Se puede borrar cuando
+exista la papelera.
 
 ## Decidido
 
@@ -20,7 +28,9 @@ servidor externo**.
 | **Base del lienzo** | **Excalidraw** (MIT). Ver [[base-excalidraw]] | 2026-09-06 |
 | Registro de usuarios | No, todavía no | 2026-09-06 |
 | Pagos y cobros | Fuera de alcance | 2026-09-06 |
-| Persistencia | Ninguna todavía: al recargar, el lienzo se vacía | 2026-09-06 |
+| Persistencia | ~~Ninguna~~ → **Supabase, dentro del proyecto de AI Studio**, para no pagar más; separable cuando salga al público (antes de abrir el registro) | 2026-09-26 |
+| AI Studio intacto | Condición suya: «no dañar nada». Foto antes/después al aplicar la migración: idéntico (29 tablas y sus filas, 14 disparadores, funciones y reglas con la misma huella) | 2026-09-26 |
+| Dos planes, no uno | Primero el guardado (este), luego la interfaz. Lo propuso él: validar el guardado antes de construir encima | 2026-09-26 |
 | Repo | `github.com/alejoo93/pizarra`, **privado**, uno propio (no dentro de `reglas-universales`) | 2026-09-07 |
 | **Gestos como el Canvas de AI Studio** | Arrastrar en vacío mueve el tablero; Mayúsculas + arrastrar = recuadro. Lo pidió porque ir a pinchar la mano le hacía perder tiempo | 2026-09-26 |
 | **Excalidraw CONGELADO** | **0.18.1 exacta, sin actualizar nunca.** Alejandro lleva el programa por su cuenta y va a hacerle muchos cambios. Sabe que tampoco llegarán arreglos ni novedades de Excalidraw. Es la Golden Rule #6 | 2026-09-26 |
@@ -50,7 +60,13 @@ servidor externo**.
   nombrarlos en público; quitarlos es borrar unas líneas en `MenuPrincipal.tsx`. Sin decidir.
 - **Trackpad en modo «Zoom»:** deslizar dos dedos hace zoom en vez de mover. Miro lo detecta
   solo; aquí no, de momento.
-- Guardado en Supabase (tablas `wb_*`), login, compartir, tiempo real, IA, despliegue,
-  landing page. Cada una es su propia fase.
+- **AI Studio ya sabe que `wb_*` y `wb-archivos` son de la Pizarra**: Alejandro pegó el
+  aviso en su sesión de AI Studio el 2026-09-26. Si AI Studio cambia su clave de servidor, la
+  Pizarra deja de guardar hasta copiarla otra vez.
+- Login, compartir, tiempo real, IA/MCP, despliegue, landing page. Cada una es su propia
+  fase. El login va DESPUÉS de separar de AI Studio.
+- **Límites conocidos del guardado:** la copia del navegador no lleva imágenes (una imagen
+  soltada justo antes de cerrar de golpe puede perderse); con la misma pizarra en dos
+  pestañas, la segunda avisa y no pisa, pero no mezcla.
 - **El nicho.** Sigue sin decidir a quién se le vende. Sin eso, el producto es «Excalidraw con
   un botón de IA», y eso ya lo tiene Excalidraw+.

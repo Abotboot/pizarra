@@ -2,30 +2,56 @@
 
 import { Excalidraw } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type {
+  AppState,
+  ExcalidrawImperativeAPI,
+  ExcalidrawInitialDataState,
+} from "@excalidraw/excalidraw/types";
 import { useEffect, useState } from "react";
+import type { PizarraInicial } from "@/lib/tipos-pizarra";
+import { IndicadorGuardado } from "./IndicadorGuardado";
 import { MenuPrincipal } from "./MenuPrincipal";
+import { leerCopiaLocal, useGuardado } from "./useGuardado";
 import { useMoverTablero } from "./useMoverTablero";
 import { useRuedaRaton } from "./useRuedaRaton";
 
 /**
- * El lienzo.
+ * El lienzo de UNA pizarra.
  *
  * ⚠️ Este componente SOLO puede montarse en el navegador: Excalidraw toca
- * `window` al cargarse. Por eso `app/page.tsx` lo trae con
+ * `window` al cargarse. Por eso `components/CargadorPizarra.tsx` lo trae con
  * `dynamic(..., { ssr: false })` y no con un import normal.
  *
- * 📌 AQUÍ se personaliza (Golden Rule #1: configuración antes que tocar el
- * paquete). Todo lo de abajo son props suyas — cambiarlas no nos aleja de sus
- * actualizaciones. Los ejemplos comentados son los ajustes que más se piden.
+ * 📌 AQUÍ se personaliza (Golden Rule #1: por fuera antes que por dentro).
+ * Los ejemplos comentados de abajo son los ajustes que más se piden.
  */
-export default function Pizarra() {
-  // El tema arranca siguiendo al del sistema, pero NO se pasa la prop `theme`:
-  // esa manda sobre todo y dejaría el botón de tema de Excalidraw sin efecto.
-  // Puesto en el estado inicial, arranca bien y el usuario puede cambiarlo.
-  const [temaInicial] = useState<"light" | "dark">(() =>
-    window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
-  );
+export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
+  // Lo que se abre: la pizarra del servidor o, si en este navegador quedó una
+  // copia sin subir que parte de la misma versión, esa copia (y se sube ya).
+  // Se decide UNA vez: Excalidraw solo lee `initialData` al montar.
+  const [inicio] = useState(() => {
+    const copia = leerCopiaLocal(pizarra.id, pizarra.version);
+    const documento = copia?.documento ?? pizarra.documento;
+    const vista = copia?.vista ?? pizarra.vista;
+    // El tema arranca siguiendo al del sistema, pero NO se pasa la prop `theme`:
+    // esa manda sobre todo y dejaría el botón de tema de Excalidraw sin efecto.
+    const tema: AppState["theme"] = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    // Excalidraw repara él solo lo que recibe aquí (llama a su `restore()` al
+    // montar): no se duplica esa reparación (Golden Rule #2).
+    const datos: ExcalidrawInitialDataState = {
+      elements: documento.elements as ExcalidrawInitialDataState["elements"],
+      appState: {
+        ...(documento.appState as Partial<AppState>),
+        theme: tema,
+        ...(vista
+          ? { scrollX: vista.scrollX, scrollY: vista.scrollY, zoom: { value: vista.zoom as AppState["zoom"]["value"] } }
+          : {}),
+      },
+      // Sin vista guardada (pizarra nueva o antigua), se encuadra el contenido.
+      scrollToContent: !vista,
+    };
+    return { datos, documento, recuperada: copia !== null };
+  });
 
   // Mover el tablero sin pinchar la mano: izquierdo en un hueco (como el
   // Canvas de AI Studio) o derecho en cualquier sitio (como Miro).
@@ -35,6 +61,15 @@ export default function Pizarra() {
   // Qué hace la rueda del ratón: desplazar (por defecto) o zoom. Se elige en
   // el menú de las tres rayas.
   const [rueda, setRueda] = useRuedaRaton();
+
+  // Guardar solo en Supabase, a través del servidor de la Pizarra.
+  const { estado, alCambiar } = useGuardado({
+    api,
+    pizarraId: pizarra.id,
+    versionInicial: pizarra.version,
+    documentoInicial: inicio.documento,
+    recuperada: inicio.recuperada,
+  });
 
   // Solo en `npm run dev`: deja la pizarra accesible desde la consola como
   // `window.__pizarra`, para MEDIR comportamientos (posición del tablero,
@@ -52,11 +87,10 @@ export default function Pizarra() {
       <Excalidraw
         excalidrawAPI={setApi}
         onPointerDown={alPulsarEnLienzo}
+        onChange={alCambiar}
         langCode="es-ES"
-        initialData={{
-          appState: { theme: temaInicial },
-          scrollToContent: true,
-        }}
+        initialData={inicio.datos}
+        renderTopRightUI={() => <IndicadorGuardado estado={estado} />}
         // ── PERSONALIZACIÓN ─────────────────────────────────────────────
         // Descomenta y ajusta según lo que no guste. Ejemplos reales:
         //
@@ -75,7 +109,6 @@ export default function Pizarra() {
         //   zenModeEnabled  · arranca sin barras laterales
         //   gridModeEnabled · arranca con cuadrícula
         //   viewModeEnabled · solo lectura
-        //   renderTopRightUI={() => <MiBoton />}  · mete UI propia
         // ────────────────────────────────────────────────────────────────
       >
         <MenuPrincipal rueda={rueda} alCambiarRueda={setRueda} />
