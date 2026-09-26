@@ -1,6 +1,6 @@
 "use client";
 
-import { hashElementsVersion, serializeAsJSON } from "@excalidraw/excalidraw";
+import { exportToBlob, hashElementsVersion, serializeAsJSON } from "@excalidraw/excalidraw";
 import type {
   AppState,
   BinaryFileData,
@@ -26,12 +26,18 @@ import type { Documento, Vista } from "@/lib/tipos-pizarra";
  *     (`serializeAsJSON(…, "database")`).
  *  3. Nunca se pisa: se guarda diciendo «partía de la versión N». Si otra
  *     pestaña se adelantó, el servidor dice 409 y aquí se para en seco y se
- *     avisa: no se vuelve a intentar hasta recargar.
+ *     avisa: no se vuelve a intentar hasta recargar. (Si lo que se adelantó
+ *     era este MISMO dibujo —pasa al recargar rápido—, el servidor lo da por
+ *     guardado: ver `guardarPizarra` en lib/pizarras.ts.)
  *  4. Nada se pierde al cerrar de golpe: mientras un cambio no se ha subido,
  *     hay una COPIA en este navegador (localStorage). Al volver a abrir, si la
  *     copia partía de la misma versión que tiene el servidor, se usa y se sube.
  *     Si el servidor ya va por otra versión, la copia se descarta (lo guardado
  *     en el servidor manda).
+ *  5. La MINIATURA de la tarjeta del panel se rehace tras guardar, como mucho
+ *     cada 20 s, y al salir con «← Mis pizarras» (`salir()`).
+ *  6. Si la pizarra se tira a la papelera mientras está abierta (otra pestaña),
+ *     el servidor dice 404: se avisa «En la papelera» y se deja de intentar.
  *
  * ⚠️ Límites conocidos:
  *  - La copia del navegador NO lleva imágenes. Una imagen pegada justo antes de
@@ -41,7 +47,13 @@ import type { Documento, Vista } from "@/lib/tipos-pizarra";
  *    descarta al ver que el servidor ya avanzó.
  */
 
-export type EstadoGuardado = "guardado" | "pendiente" | "guardando" | "sin-conexion" | "conflicto";
+export type EstadoGuardado =
+  | "guardado"
+  | "pendiente"
+  | "guardando"
+  | "sin-conexion"
+  | "conflicto"
+  | "papelera";
 
 type Elementos = Parameters<NonNullable<ExcalidrawProps["onChange"]>>[0];
 
@@ -49,6 +61,10 @@ const ESPERA_MS = 1000; // guardar 1 s después del último cambio
 const REINTENTO_MS = 5000; // sin conexión: volver a probar cada 5 s
 const COPIA_CADA_MS = 300; // la copia del navegador, como mucho cada 300 ms
 const MAX_KEEPALIVE = 60 * 1024; // el navegador no deja mandar más al cerrar
+const MINIATURA_CADA_MS = 20_000; // la miniatura del panel, como mucho cada 20 s
+const MINIATURA_PX = 480;
+
+const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Copia = { version: number; documento: Documento; vista: Vista | null; hora: number };
 
@@ -153,11 +169,62 @@ export function useGuardado({
   // entera mientras hubiera algo sin subir.
   const huellaCopiada = useRef<number | null>(null);
   const copiaRetrasada = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // La miniatura del panel: huella del dibujo que tiene y cuándo se hizo.
+  const huellaMiniatura = useRef<number | null>(null);
+  const ultimaMiniatura = useRef(0);
 
   const cambiarEstado = useCallback((nuevo: EstadoGuardado) => {
-    if (nuevo === "conflicto") parado.current = true;
+    // Otra pestaña se adelantó, o la pizarra está en la papelera: no se vuelve
+    // a guardar desde aquí (se pisaría, o se escribiría en algo tirado).
+    if (nuevo === "conflicto" || nuevo === "papelera") parado.current = true;
     setEstado(nuevo);
   }, []);
+
+  /**
+   * Rehace la miniatura de la tarjeta del panel (exportToBlob de Excalidraw,
+   * 480 px como mucho). Como mucho cada 20 s, salvo que se fuerce al salir.
+   * Si la pizarra se queda vacía, se borra (que no enseñe el dibujo viejo).
+   * No es crítica: si falla, se avisa en consola y ya está.
+   */
+  const generarMiniatura = useCallback(
+    async (forzar: boolean) => {
+      if (!api || parado.current) return;
+      const huella = hashElementsVersion(api.getSceneElementsIncludingDeleted());
+      if (huella === huellaMiniatura.current) return;
+      if (!forzar && Date.now() - ultimaMiniatura.current < MINIATURA_CADA_MS) return;
+      ultimaMiniatura.current = Date.now();
+      try {
+        const elementos = api.getSceneElements();
+        const direccion = `/api/pizarras/${pizarraId}/miniatura`;
+        if (elementos.length === 0) {
+          await fetch(direccion, { method: "DELETE" });
+        } else {
+          const imagen = await exportToBlob({
+            elements: elementos,
+            appState: {
+              exportBackground: true,
+              exportWithDarkMode: false,
+              viewBackgroundColor: api.getAppState().viewBackgroundColor,
+            },
+            files: api.getFiles(),
+            maxWidthOrHeight: MINIATURA_PX,
+            mimeType: "image/png",
+            exportPadding: 16,
+          });
+          const respuesta = await fetch(direccion, {
+            method: "POST",
+            headers: { "content-type": "image/png" },
+            body: imagen,
+          });
+          if (!respuesta.ok) throw new Error(`La miniatura no se pudo subir (${respuesta.status})`);
+        }
+        huellaMiniatura.current = huella;
+      } catch (error) {
+        console.warn("[miniatura]", error);
+      }
+    },
+    [api, pizarraId],
+  );
 
   const copiaAhora = useCallback(() => {
     if (!api) return;
@@ -254,6 +321,11 @@ export function useGuardado({
         cambiarEstado("conflicto");
         return;
       }
+      if (respuesta.status === 404) {
+        // No existe o está en la papelera (se tiró desde otra pestaña).
+        cambiarEstado("papelera");
+        return;
+      }
       if (!respuesta.ok) throw new Error(`No se pudo guardar (${respuesta.status})`);
       version.current = ((await respuesta.json()) as { version: number }).version;
       huellaGuardada.current = huella;
@@ -276,6 +348,7 @@ export function useGuardado({
         huellaCopiada.current = null;
         borrarCopia(pizarraId);
         hayPendiente.current = false;
+        void generarMiniatura(false); // como mucho cada 20 s
       }
       cambiarEstado(cambioDurante ? "pendiente" : "guardado");
     } catch (error) {
@@ -289,11 +362,23 @@ export function useGuardado({
         programar(ESPERA_MS);
       }
     }
-  }, [api, pizarraId, subirImagen, copiaAhora, cambiarEstado, programar]);
+  }, [api, pizarraId, subirImagen, copiaAhora, cambiarEstado, programar, generarMiniatura]);
 
   useEffect(() => {
     guardarRef.current = guardar;
   }, [guardar]);
+
+  /**
+   * Antes de salir con «← Mis pizarras»: sube lo que falte (sin esperar al
+   * segundo de pausa) y rehace la miniatura para que la tarjeta salga al día.
+   */
+  const salir = useCallback(async () => {
+    if (temporizador.current) clearTimeout(temporizador.current);
+    while (guardando.current) await pausa(50);
+    if (hayPendiente.current && !parado.current) await guardarRef.current();
+    while (guardando.current) await pausa(50);
+    await generarMiniatura(true);
+  }, [generarMiniatura]);
 
   /** Para la prop `onChange` de Excalidraw. */
   const alCambiar = useCallback<NonNullable<ExcalidrawProps["onChange"]>>(
@@ -394,5 +479,5 @@ export function useGuardado({
     [],
   );
 
-  return { estado, alCambiar };
+  return { estado, alCambiar, salir };
 }

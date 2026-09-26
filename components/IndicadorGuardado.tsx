@@ -21,6 +21,10 @@ const TEXTOS: Record<EstadoGuardado, { texto: string; ayuda: string }> = {
     texto: "Cambiada en otra pestaña",
     ayuda: "Esta pizarra se guardó desde otra pestaña. Recarga para ver la última versión; aquí ya no se guarda nada",
   },
+  papelera: {
+    texto: "En la papelera",
+    ayuda: "Esta pizarra está en la papelera: aquí ya no se guarda nada. Restáurala desde «Mis pizarras» para seguir",
+  },
 };
 
 export function IndicadorGuardado({ estado }: { estado: EstadoGuardado }) {

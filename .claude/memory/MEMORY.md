@@ -10,7 +10,7 @@ el código, ni lo que ya está en `CLAUDE.md`.
 explícitamente («hazlo», «decidido», «anótalo»). Ante la duda, preguntar antes de guardar.
 
 ## Project (estado, decisiones, en curso)
-- [Project Status](project_status.md) — 2026-09-26: guardado en Supabase HECHO (dentro de AI Studio, tablas wb_, separable; AI Studio intacto medido); siguiente: plan 2 (Inicio, Favoritos, Carpetas, Papelera); Excalidraw CONGELADO en 0.18.1; la pizarra que hay en BD es de pruebas
+- [Project Status](project_status.md) — 2026-09-26: guardado en Supabase HECHO; plan 2 (panel Inicio/Favoritos/Carpetas/Papelera, blanco y negro, también en móvil) HECHO sin commitear, esperando que Alejandro revise el diseño; falso conflicto al recargar, arreglado; sin mano y barra de herramientas vertical a la izquierda como Miro (opción A), hechas; BD vacía a propósito; Excalidraw CONGELADO en 0.18.1
 - [Por qué Excalidraw y no las otras](base-excalidraw.md) — sfmap es nativo de macOS (26k líneas Swift, no se convierte); tldraw cuesta 6.000 $/año; la colocación de diagramas ya la resuelven dos paquetes oficiales
 
 ## Feedback (preferencias del usuario y correcciones)

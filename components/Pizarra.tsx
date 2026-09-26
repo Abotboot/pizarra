@@ -9,6 +9,7 @@ import type {
 } from "@excalidraw/excalidraw/types";
 import { useEffect, useState } from "react";
 import type { PizarraInicial } from "@/lib/tipos-pizarra";
+import { BotonMisPizarras } from "./BotonMisPizarras";
 import { IndicadorGuardado } from "./IndicadorGuardado";
 import { MenuPrincipal } from "./MenuPrincipal";
 import { leerCopiaLocal, useGuardado } from "./useGuardado";
@@ -63,7 +64,7 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
   const [rueda, setRueda] = useRuedaRaton();
 
   // Guardar solo en Supabase, a través del servidor de la Pizarra.
-  const { estado, alCambiar } = useGuardado({
+  const { estado, alCambiar, salir } = useGuardado({
     api,
     pizarraId: pizarra.id,
     versionInicial: pizarra.version,
@@ -88,9 +89,13 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
         excalidrawAPI={setApi}
         onPointerDown={alPulsarEnLienzo}
         onChange={alCambiar}
+        name={pizarra.nombre}
         langCode="es-ES"
         initialData={inicio.datos}
-        renderTopRightUI={() => <IndicadorGuardado estado={estado} />}
+        // En el móvil, arriba solo caben las herramientas: el aviso ensanchaba
+        // esa fila más que la pantalla (medido a 375 px: se cortaban «Selección»
+        // y el propio aviso). Allí va abajo, junto a «← Mis pizarras».
+        renderTopRightUI={(esMovil) => (esMovil ? null : <IndicadorGuardado estado={estado} />)}
         // ── PERSONALIZACIÓN ─────────────────────────────────────────────
         // Descomenta y ajusta según lo que no guste. Ejemplos reales:
         //
@@ -113,6 +118,7 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
       >
         <MenuPrincipal rueda={rueda} alCambiarRueda={setRueda} />
       </Excalidraw>
+      <BotonMisPizarras nombre={pizarra.nombre} estado={estado} alSalir={salir} />
     </div>
   );
 }

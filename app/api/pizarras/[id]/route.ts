@@ -9,7 +9,8 @@ import { esIdPizarra, guardarPizarra } from "@/lib/pizarras";
  * supera. Las imágenes NO vienen aquí: se suben aparte (ver `imagenes/`).
  *
  * Respuestas: 200 { version } · 409 { versionActual } si otra pestaña guardó
- * antes · 404 si no existe o está en la papelera · 400 si el cuerpo no vale.
+ * antes OTRO dibujo (si guardó este mismo, es 200: ver `guardarPizarra`) ·
+ * 404 si no existe o está en la papelera · 400 si el cuerpo no vale.
  */
 
 const Cuerpo = z.object({

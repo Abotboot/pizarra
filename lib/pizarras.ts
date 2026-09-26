@@ -2,7 +2,7 @@ import "server-only";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { env } from "./env";
-import type { Documento, Vista } from "./tipos-pizarra";
+import type { Carpeta, Documento, Filtro, PizarraResumen, Vista } from "./tipos-pizarra";
 
 /**
  * EL ÚNICO ARCHIVO QUE HABLA CON SUPABASE (Golden Rule #7).
@@ -77,6 +77,8 @@ export type ResultadoGuardar =
   | { tipo: "conflicto"; versionActual: number }
   | { tipo: "no-existe" };
 
+export type { Carpeta, Filtro, PizarraResumen } from "./tipos-pizarra";
+
 // ── Pizarras ────────────────────────────────────────────────────────────────
 
 /** Una pizarra entera, para ABRIRLA. `null` si no existe o está en la papelera. */
@@ -99,24 +101,10 @@ export async function obtenerPizarra(id: string): Promise<Pizarra | null> {
   };
 }
 
-/**
- * La última pizarra editada (solo su id). Golden Rule #8: aquí NO se pide el
- * documento — para elegir una no hace falta traérselas enteras.
- */
-export async function ultimaPizarra(): Promise<string | null> {
-  const { data, error } = await db("pizarras")
-    .select("id")
-    .is("borrada_en", null)
-    .order("actualizada_en", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw new Error(`No se pudo buscar la última pizarra: ${error.message}`);
-  return data?.id ?? null;
-}
-
-/** Una pizarra nueva y vacía. Devuelve su id. */
-export async function crearPizarra(): Promise<string> {
-  const { data, error } = await db("pizarras").insert({}).select("id").single();
+/** Una pizarra nueva y vacía, dentro de una carpeta si se da. Devuelve su id. */
+export async function crearPizarra(carpetaId: string | null = null): Promise<string> {
+  if (carpetaId !== null && !esIdPizarra(carpetaId)) throw new Error("Carpeta no válida");
+  const { data, error } = await db("pizarras").insert({ carpeta_id: carpetaId }).select("id").single();
   if (error) throw new Error(`No se pudo crear la pizarra: ${error.message}`);
   return data.id;
 }
@@ -126,6 +114,13 @@ export async function crearPizarra(): Promise<string> {
  * nunca pisar en silencio). Si otra pestaña se adelantó, la actualización no
  * encuentra la fila con esa versión y se devuelve `conflicto`: cero filas
  * afectadas es un error visible, nunca un «guardado».
+ *
+ * Salvo que lo que se guardó antes sea EXACTAMENTE este mismo dibujo: entonces
+ * no hay nada que pisar y se da por guardado. Pasa de verdad (medido el
+ * 2026-09-26): al recargar justo después de dibujar, el «último intento» de la
+ * página que se cierra llega DESPUÉS de que la nueva haya leído la versión
+ * anterior, y las dos suben lo mismo partiendo de ella. Y también cuando un
+ * guardado llegó pero su respuesta se perdió por la red y se reintenta.
  */
 export async function guardarPizarra(
   id: string,
@@ -134,6 +129,35 @@ export async function guardarPizarra(
   vista: Vista | null,
 ): Promise<ResultadoGuardar> {
   if (!esIdPizarra(id)) return { tipo: "no-existe" };
+  const guardada = await escribirSiVersion(id, versionBase, documento, vista);
+  if (guardada !== null) return { tipo: "guardado", version: guardada };
+
+  // Cero filas: o no existe (o está en la papelera), o alguien guardó antes.
+  const { data: actual, error } = await db("pizarras")
+    .select("version, documento, vista")
+    .eq("id", id)
+    .is("borrada_en", null)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo comprobar la pizarra: ${error.message}`);
+  if (!actual) return { tipo: "no-existe" };
+  const versionActual = Number(actual.version);
+
+  if (mismoDibujo(actual.documento as Documento, documento)) {
+    if (mismaVista(actual.vista as Vista | null, vista)) return { tipo: "guardado", version: versionActual };
+    // El dibujo ya está; solo cambia dónde se dejó la vista.
+    const conVista = await escribirSiVersion(id, versionActual, documento, vista);
+    if (conVista !== null) return { tipo: "guardado", version: conVista };
+  }
+  return { tipo: "conflicto", versionActual };
+}
+
+/** La versión nueva, o `null` si la fila no estaba en `versionBase` (o no existe). */
+async function escribirSiVersion(
+  id: string,
+  versionBase: number,
+  documento: Documento,
+  vista: Vista | null,
+): Promise<number | null> {
   const { data, error } = await db("pizarras")
     .update({
       documento,
@@ -146,17 +170,191 @@ export async function guardarPizarra(
     .is("borrada_en", null)
     .select("version");
   if (error) throw new Error(`No se pudo guardar la pizarra: ${error.message}`);
-  if (data.length === 1) return { tipo: "guardado", version: Number(data[0].version) };
+  return data.length === 1 ? Number(data[0].version) : null;
+}
 
-  // Cero filas: o no existe (o está en la papelera), o alguien guardó antes.
-  const { data: actual, error: errorActual } = await db("pizarras")
-    .select("version")
+/**
+ * ¿Es el mismo dibujo? Mismos elementos, en el mismo orden, con la misma
+ * `version` y `versionNonce` (lo que Excalidraw cambia en CADA edición de un
+ * elemento), y los mismos ajustes del lienzo (color de fondo, cuadrícula…).
+ * Los ajustes se comparan sin fijarse en el orden de las claves: la base de
+ * datos (jsonb) las devuelve reordenadas.
+ */
+function mismoDibujo(a: Documento | null, b: Documento): boolean {
+  if (!a || !Array.isArray(a.elements) || a.elements.length !== b.elements.length) return false;
+  type Huella = { id?: unknown; version?: unknown; versionNonce?: unknown };
+  const mismosElementos = a.elements.every((x, i) => {
+    const p = x as Huella;
+    const q = b.elements[i] as Huella;
+    return p.id === q.id && p.version === q.version && p.versionNonce === q.versionNonce;
+  });
+  return mismosElementos && igual(a.appState, b.appState);
+}
+
+function mismaVista(a: Vista | null, b: Vista | null): boolean {
+  if (b === null) return true; // no trae vista: no hay nada nuevo que guardar
+  return a !== null && a.scrollX === b.scrollX && a.scrollY === b.scrollY && a.zoom === b.zoom;
+}
+
+/** Igualdad profunda de JSON, sin importar el orden de las claves. */
+function igual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  return (
+    ka.length === kb.length &&
+    ka.every((k) => igual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+  );
+}
+
+// ── Listar (Golden Rule #8: NUNCA el documento) ─────────────────────────────
+
+const COLUMNAS_LISTA = "id, nombre, carpeta_id, favorita, version, creada_en, actualizada_en, borrada_en";
+
+type FilaLista = {
+  id: string;
+  nombre: string;
+  carpeta_id: string | null;
+  favorita: boolean;
+  version: number | string;
+  creada_en: string;
+  actualizada_en: string;
+  borrada_en: string | null;
+};
+
+const aResumen = (f: FilaLista): PizarraResumen => ({
+  id: f.id,
+  nombre: f.nombre,
+  carpetaId: f.carpeta_id,
+  favorita: f.favorita,
+  version: Number(f.version),
+  creadaEn: f.creada_en,
+  actualizadaEn: f.actualizada_en,
+  borradaEn: f.borrada_en,
+});
+
+/** Las pizarras de una vista: todas, favoritas, las de una carpeta o la papelera. */
+export async function listarPizarras(filtro: Filtro): Promise<PizarraResumen[]> {
+  let consulta = db("pizarras").select(COLUMNAS_LISTA);
+  if (filtro.tipo === "papelera") {
+    consulta = consulta.not("borrada_en", "is", null).order("borrada_en", { ascending: false });
+  } else {
+    consulta = consulta.is("borrada_en", null).order("actualizada_en", { ascending: false });
+    if (filtro.tipo === "favoritas") consulta = consulta.eq("favorita", true);
+    if (filtro.tipo === "carpeta") {
+      if (!esIdPizarra(filtro.id)) return [];
+      consulta = consulta.eq("carpeta_id", filtro.id);
+    }
+  }
+  const { data, error } = await consulta;
+  if (error) throw new Error(`No se pudieron listar las pizarras: ${error.message}`);
+  return (data as FilaLista[]).map(aResumen);
+}
+
+/** Todas las carpetas vivas, por nombre. */
+export async function listarCarpetas(): Promise<Carpeta[]> {
+  const { data, error } = await db("carpetas").select("id, nombre").is("borrada_en", null).order("nombre");
+  if (error) throw new Error(`No se pudieron listar las carpetas: ${error.message}`);
+  return data as Carpeta[];
+}
+
+export async function obtenerCarpeta(id: string): Promise<Carpeta | null> {
+  if (!esIdPizarra(id)) return null;
+  const { data, error } = await db("carpetas").select("id, nombre").eq("id", id).is("borrada_en", null).maybeSingle();
+  if (error) throw new Error(`No se pudo leer la carpeta: ${error.message}`);
+  return (data as Carpeta | null) ?? null;
+}
+
+// ── Cambiar una pizarra ─────────────────────────────────────────────────────
+// Ninguno de estos cambios toca `actualizada_en`: esa fecha es la de la última
+// vez que se DIBUJÓ, que es la que ordena «Recientes». Renombrar, marcar como
+// favorita o mover de carpeta no la adelanta.
+
+/** Cambia una fila y exige que exista: cero filas afectadas es un error, no un «hecho». */
+async function cambiarUna(cual: keyof typeof TABLAS, id: string, cambios: Record<string, unknown>, que: string) {
+  if (!esIdPizarra(id)) throw new Error(`${que}: identificador no válido`);
+  const { data, error } = await db(cual).update(cambios).eq("id", id).select("id");
+  if (error) throw new Error(`${que}: ${error.message}`);
+  if (data.length !== 1) throw new Error(`${que}: no existe`);
+}
+
+export const renombrarPizarra = (id: string, nombre: string) =>
+  cambiarUna("pizarras", id, { nombre }, "No se pudo renombrar la pizarra");
+
+export const marcarFavorita = (id: string, favorita: boolean) =>
+  cambiarUna("pizarras", id, { favorita }, "No se pudo cambiar la favorita");
+
+export async function moverPizarra(id: string, carpetaId: string | null) {
+  if (carpetaId !== null && !esIdPizarra(carpetaId)) throw new Error("Carpeta no válida");
+  await cambiarUna("pizarras", id, { carpeta_id: carpetaId }, "No se pudo mover la pizarra");
+}
+
+export const enviarAPapelera = (id: string) =>
+  cambiarUna("pizarras", id, { borrada_en: new Date().toISOString() }, "No se pudo enviar a la papelera");
+
+export const restaurarPizarra = (id: string) =>
+  cambiarUna("pizarras", id, { borrada_en: null }, "No se pudo restaurar la pizarra");
+
+/**
+ * Borra una pizarra PARA SIEMPRE, con sus imágenes y su miniatura. Solo si ya
+ * está en la papelera: nunca se borra de golpe una pizarra viva.
+ * Los archivos se quitan con la herramienta de archivos (desde SQL, Supabase
+ * lo prohíbe: dejaría los archivos de verdad huérfanos).
+ */
+export async function eliminarPizarraParaSiempre(id: string): Promise<void> {
+  if (!esIdPizarra(id)) throw new Error("Identificador no válido");
+  const { data: fila, error: errorFila } = await db("pizarras")
+    .select("id")
     .eq("id", id)
-    .is("borrada_en", null)
+    .not("borrada_en", "is", null)
     .maybeSingle();
-  if (errorActual) throw new Error(`No se pudo comprobar la pizarra: ${errorActual.message}`);
-  if (!actual) return { tipo: "no-existe" };
-  return { tipo: "conflicto", versionActual: Number(actual.version) };
+  if (errorFila) throw new Error(`No se pudo comprobar la pizarra: ${errorFila.message}`);
+  if (!fila) throw new Error("Solo se borra para siempre lo que está en la papelera");
+
+  // Sus archivos: <id>/<imagen> y <id>/_miniatura.png
+  for (;;) {
+    const { data: objetos, error } = await archivos().list(id, { limit: 100 });
+    if (error) throw new Error(`No se pudieron listar sus archivos: ${error.message}`);
+    if (!objetos || objetos.length === 0) break;
+    const { error: errorBorrar } = await archivos().remove(objetos.map((o) => `${id}/${o.name}`));
+    if (errorBorrar) throw new Error(`No se pudieron borrar sus archivos: ${errorBorrar.message}`);
+    if (objetos.length < 100) break;
+  }
+
+  const { error } = await db("pizarras").delete().eq("id", id).not("borrada_en", "is", null);
+  if (error) throw new Error(`No se pudo borrar la pizarra: ${error.message}`);
+}
+
+/** Vacía la papelera entera. Devuelve cuántas se borraron. */
+export async function vaciarPapelera(): Promise<number> {
+  const enPapelera = await listarPizarras({ tipo: "papelera" });
+  for (const p of enPapelera) await eliminarPizarraParaSiempre(p.id);
+  return enPapelera.length;
+}
+
+// ── Carpetas ────────────────────────────────────────────────────────────────
+
+export async function crearCarpeta(nombre: string): Promise<string> {
+  const { data, error } = await db("carpetas").insert({ nombre }).select("id").single();
+  if (error) throw new Error(`No se pudo crear la carpeta: ${error.message}`);
+  return data.id;
+}
+
+export const renombrarCarpeta = (id: string, nombre: string) =>
+  cambiarUna("carpetas", id, { nombre, actualizada_en: new Date().toISOString() }, "No se pudo renombrar la carpeta");
+
+/**
+ * Borra una carpeta. Sus pizarras NO se borran: la base de datos las deja sin
+ * carpeta (`on delete set null`) y siguen en Inicio. Una carpeta es una
+ * etiqueta; no se pierde trabajo por quitarla.
+ */
+export async function eliminarCarpeta(id: string): Promise<void> {
+  if (!esIdPizarra(id)) throw new Error("Identificador no válido");
+  const { data, error } = await db("carpetas").delete().eq("id", id).select("id");
+  if (error) throw new Error(`No se pudo borrar la carpeta: ${error.message}`);
+  if (data.length !== 1) throw new Error("La carpeta no existe");
 }
 
 // ── Imágenes de las pizarras ────────────────────────────────────────────────
@@ -192,4 +390,33 @@ export async function leerImagen(pizarraId: string, imagenId: string): Promise<B
     throw new Error(`No se pudo leer la imagen: ${error.message}`);
   }
   return data;
+}
+
+// ── Miniatura de la tarjeta ─────────────────────────────────────────────────
+// <id>/_miniatura.png. El punto del nombre hace imposible que choque con una
+// imagen de Excalidraw (sus ids no llevan puntos: ver ID_IMAGEN).
+
+const rutaMiniatura = (pizarraId: string) => `${pizarraId}/_miniatura.png`;
+
+export async function subirMiniatura(pizarraId: string, bytes: ArrayBuffer): Promise<void> {
+  if (!esIdPizarra(pizarraId)) throw new Error("Identificador no válido");
+  const { error } = await archivos().upload(rutaMiniatura(pizarraId), bytes, {
+    contentType: "image/png",
+    upsert: true, // la miniatura se rehace: se sustituye
+  });
+  if (error) throw new Error(`No se pudo subir la miniatura: ${error.message}`);
+}
+
+export async function leerMiniatura(pizarraId: string): Promise<Blob | null> {
+  if (!esIdPizarra(pizarraId)) return null;
+  const { data, error } = await archivos().download(rutaMiniatura(pizarraId));
+  if (error) return null; // sin miniatura todavía: la tarjeta pinta un hueco
+  return data;
+}
+
+/** Una pizarra que se queda vacía no debe seguir enseñando su dibujo viejo. */
+export async function borrarMiniatura(pizarraId: string): Promise<void> {
+  if (!esIdPizarra(pizarraId)) throw new Error("Identificador no válido");
+  const { error } = await archivos().remove([rutaMiniatura(pizarraId)]);
+  if (error) throw new Error(`No se pudo borrar la miniatura: ${error.message}`);
 }

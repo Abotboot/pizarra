@@ -13,9 +13,30 @@ export type Documento = { elements: unknown[]; appState: Record<string, unknown>
 /** Dónde lo dejaste. Excalidraw no guarda esto en base de datos: va aparte. */
 export type Vista = { scrollX: number; scrollY: number; zoom: number };
 
+/** Lo que se necesita para LISTAR: nada del documento (Golden Rule #8). */
+export type PizarraResumen = {
+  id: string;
+  nombre: string;
+  carpetaId: string | null;
+  favorita: boolean;
+  version: number;
+  creadaEn: string;
+  actualizadaEn: string;
+  borradaEn: string | null;
+};
+
+export type Carpeta = { id: string; nombre: string };
+
+export type Filtro =
+  | { tipo: "todas" }
+  | { tipo: "favoritas" }
+  | { tipo: "carpeta"; id: string }
+  | { tipo: "papelera" };
+
 /** Lo que el lienzo necesita para abrir una pizarra. */
 export type PizarraInicial = {
   id: string;
+  nombre: string;
   documento: Documento;
   vista: Vista | null;
   version: number;

@@ -18,6 +18,94 @@ body.pizarra-moviendo .excalidraw canvas {
   cursor: grabbing !important;
 }
 
+/* Sin el botón de la MANO en la barra de herramientas del ordenador (decisión
+   de Alejandro, 2026-09-26, como en Miro: solo la flecha). Con ratón sobra: el
+   tablero ya se mueve arrastrando en un hueco o con el botón derecho
+   (components/useMoverTablero.ts), y la tecla H sigue funcionando.
+   Solo en `.App-toolbar`, la barra del ORDENADOR: en el MÓVIL la mano vive en
+   otra columna y se queda, porque allí no hay ratón y un dedo sin la mano hace
+   un recuadro de selección (dos dedos sí mueven el tablero: lo hace Excalidraw).
+   Su botón es un <label> con el <input data-testid="toolbar-hand"> dentro: de
+   ahí el `:has()`. Se esconde con CSS, sin tocar el paquete (Golden Rule #1). */
+.excalidraw .App-toolbar label.ToolIcon:has(> input[data-testid="toolbar-hand"]) {
+  display: none;
+}
+
+/* ── Barra de herramientas a la IZQUIERDA, en vertical, como Miro ─────────────
+   Decisión de Alejandro (2026-09-26, maqueta, opción A): la barra arriba a la
+   izquierda, debajo del menú, y el panel de colores pegado a su derecha.
+   Solo CSS, sin tocar Excalidraw (Golden Rule #1); usa sus nombres internos,
+   que no cambian porque está congelado (Golden Rule #6). Medido:
+   - La barra mide 48 × 558 con botones de 40 px (pantallas de más de 1920 px,
+     como la de Alejandro); con 36 (el resto de pantallas), algo menos.
+   - Con menos de 720 px de alto pisaba el zoom de abajo: botones de 32 px.
+   - Con menos de 620 px ni así cabe: la barra se queda arriba, en horizontal.
+   - En el MÓVIL no se toca (`:not(.excalidraw--mobile)`): allí va su barra.
+   `body` delante para ganar a su CSS, que se carga después de este. */
+@media (min-height: 620px) {
+  /* La barra, fuera de la fila de arriba: debajo del menú. */
+  body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .shapes-section {
+    position: absolute;
+    left: 0;
+    top: 64px;
+  }
+  /* Sin esto, al quedarse vacía la columna del centro, «Guardado» y
+     «Biblioteca» se iban al centro de la pantalla (medido). */
+  body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .layer-ui__wrapper__top-right {
+    grid-column: 3;
+  }
+  body .excalidraw:not(.excalidraw--mobile) .App-toolbar {
+    width: auto;
+  }
+  body .excalidraw:not(.excalidraw--mobile) .App-toolbar .Stack_horizontal {
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    grid-template-columns: auto;
+    grid-auto-columns: auto;
+    grid-auto-rows: min-content;
+  }
+  body .excalidraw:not(.excalidraw--mobile) .App-toolbar__divider {
+    width: 1.5rem;
+    height: 1px;
+    margin: 0.25rem 0;
+    justify-self: center;
+  }
+  /* «Más herramientas»: a la derecha de la barra, a la altura de su botón. */
+  body .excalidraw:not(.excalidraw--mobile) .App-toolbar__extra-tools-dropdown {
+    top: auto;
+    bottom: 0;
+    left: calc(100% + 0.75rem);
+    right: auto;
+    margin-top: 0;
+  }
+  /* Los avisos de ayuda («Haz clic para…»), arriba en el centro, donde antes
+     iba la barra (debajo de una barra de 48 px de ancho no caben). */
+  body .excalidraw:not(.excalidraw--mobile) .App-toolbar .HintViewer {
+    position: fixed;
+    top: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 40vw;
+    margin: 0;
+  }
+  /* El panel de colores, pegado a la derecha de la barra (48 + 8 px). */
+  body .excalidraw:not(.excalidraw--mobile) .App-menu__left {
+    left: 56px;
+  }
+}
+@media (min-height: 620px) and (max-height: 719px) {
+  body .excalidraw:not(.excalidraw--mobile) .App-toolbar-container .ToolIcon__icon,
+  body .excalidraw:not(.excalidraw--mobile) .App-toolbar .App-toolbar__extra-tools-trigger {
+    width: 2rem;
+    height: 2rem;
+  }
+  /* La barra mide entonces 40 de ancho: el panel, a los mismos 8 px de ella. */
+  body .excalidraw:not(.excalidraw--mobile) .App-menu__left {
+    left: 48px;
+  }
+}
+
 /* Selector «Rueda del ratón» del menú (components/MenuPrincipal.tsx). Reusa el
    RadioGroup del selector de tema de Excalidraw, pero con TEXTO: sus opciones
    miden 32 px fijos porque están pensadas para un icono, y «Desplazar» no cabe.
@@ -73,9 +161,121 @@ body.pizarra-moviendo .excalidraw canvas {
 .excalidraw .pizarra-guardado[data-estado="sin-conexion"] .pizarra-guardado__punto {
   background: var(--color-warning, #f08c00);
 }
-.excalidraw .pizarra-guardado[data-estado="conflicto"] {
+.excalidraw .pizarra-guardado[data-estado="conflicto"],
+.excalidraw .pizarra-guardado[data-estado="papelera"] {
   color: var(--color-danger, #e03131);
 }
-.excalidraw .pizarra-guardado[data-estado="conflicto"] .pizarra-guardado__punto {
+.excalidraw .pizarra-guardado[data-estado="conflicto"] .pizarra-guardado__punto,
+.excalidraw .pizarra-guardado[data-estado="papelera"] .pizarra-guardado__punto {
   background: var(--color-danger, #e03131);
+}
+
+/* ── Blanco y negro también dentro de la pizarra ─────────────────────────────
+   Decisión de Alejandro (2026-09-26): colores principales blanco y negro, en
+   todo. Excalidraw pinta su interfaz (herramienta elegida, selección del menú,
+   selectores) con un violeta en estas variables; aquí se cambian por negro y
+   grises, sin tocar su código (Golden Rule #1). Lo DIBUJADO no se toca.
+   `body .excalidraw` gana a su `.excalidraw` aunque su CSS cargue después.
+   Para volver al violeta: borrar estos dos bloques. */
+body .excalidraw {
+  --color-primary: #1b1b1f;
+  --color-primary-darker: #000000;
+  --color-primary-darkest: #000000;
+  --color-primary-light: #ececf0;
+  --color-primary-light-darker: #e0e0e6;
+  --color-primary-hover: #3a3a40;
+  --color-brand-hover: #3a3a40;
+  --color-brand-active: #000000;
+  --color-surface-primary-container: #ececf0;
+  --color-on-primary-container: #1b1b1f;
+  /* La barrita de «Opacidad» (su parte llena) y el recuadro de la figura
+     seleccionada, que Excalidraw dibuja en el lienzo leyendo esta variable. */
+  --color-slider-track: #1b1b1f;
+  --color-selection: #1b1b1f;
+}
+body .excalidraw.theme--dark {
+  --color-primary: #f1f1f4;
+  --color-primary-darker: #ffffff;
+  --color-primary-darkest: #ffffff;
+  --color-primary-light: #3a3a40;
+  --color-primary-light-darker: #4a4a52;
+  --color-primary-hover: #d6d6dc;
+  --color-brand-hover: #d6d6dc;
+  --color-brand-active: #ffffff;
+  --color-surface-primary-container: #3a3a40;
+  --color-on-primary-container: #f1f1f4;
+  --color-slider-track: #f1f1f4;
+  /* OSCURO a propósito: en tema oscuro Excalidraw INVIERTE los lienzos
+     (`--theme-filter`), así que este casi negro se ve casi blanco. */
+  --color-selection: #1b1b1f;
+}
+
+/* La opción ELEGIDA en el panel de colores (Rellenar, Grosor, Estilo, Bordes…)
+   con un aro fino en el mismo color que el del color elegido en «Trazo» y
+   «Fondo» (`--color-primary-darkest`); el fondo, igual que el de las demás.
+   Decisión de Alejandro (2026-09-26, maqueta, opción B): con el blanco y negro,
+   el fondo gris de la elegida casi no se distinguía del de las demás.
+   Solo en `.buttonList` (los botones del panel): esas variables las usan
+   también el menú, la Biblioteca y la ayuda, que no se tocan. */
+body .excalidraw .buttonList {
+  --button-selected-bg: var(--button-bg, var(--island-bg-color));
+  --button-selected-hover-bg: var(--button-hover-bg, var(--island-bg-color));
+  --button-selected-border: var(--color-primary-darkest);
+}
+
+/* Botón «← Mis pizarras» y el nombre de la pizarra, arriba a la izquierda
+   junto al menú de Excalidraw (components/BotonMisPizarras.tsx). Va DENTRO del
+   contenedor de Excalidraw con su clase `dropdown-menu-button`: hereda del
+   botón del menú radio, alto, letra, tema y el fondo al pasar el ratón.
+   El botón del menú lleva además `main-menu-trigger`, que le quita el borde y
+   le pone fondo y contorno propios: esas tres cosas se copian aquí (medido con
+   getComputedStyle, 2026-09-26) en vez de usar su clase, que Excalidraw
+   podría usar para algo más que pintar. El ancho va con `width` y no con
+   `--button-width`: su regla pone después `width: var(--lg-button-size)`.
+   Letra de 12 px como «Biblioteca», el otro botón con texto.
+   `body` delante para ganar a su CSS, que se carga después de este. */
+.pizarra-volver {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.pizarra-volver > * { pointer-events: auto; }
+body .excalidraw .pizarra-volver__boton {
+  width: auto;
+  gap: 6px;
+  padding: 0 0.75rem;
+  border: none;
+  box-shadow: 0 0 0 1px var(--color-surface-lowest);
+  background-color: var(--color-surface-low);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+body .excalidraw .pizarra-volver__boton:active {
+  box-shadow: 0 0 0 1px var(--color-brand-active);
+}
+body .excalidraw .pizarra-volver__boton svg {
+  width: 16px;
+  height: 16px;
+}
+.excalidraw .pizarra-volver__nombre {
+  font-size: 0.75rem;
+  color: var(--color-gray-60, #7a7a7a);
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: none;
+}
+/* En el móvil el aviso de guardado va aquí abajo (no arriba): mide lo que el
+   botón del menú de al lado, no sus 40 px de escritorio. */
+.excalidraw .pizarra-volver .pizarra-guardado {
+  height: 100%;
+  padding: 0 0.25rem;
+}
+/* En ventanas estrechas el nombre pisaría la barra de herramientas. */
+@media (max-width: 1000px) {
+  .excalidraw .pizarra-volver__nombre { display: none; }
 }

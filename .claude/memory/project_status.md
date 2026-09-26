@@ -4,18 +4,20 @@
 
 ## Dónde estamos
 
-**Plan 1 de 2 HECHO (2026-09-26): las pizarras se guardan solas en Supabase**, dentro del
-proyecto de AI Studio y separables (Golden Rule #7, `docs/separar-de-ai-studio.md`). Se
-arranca con `npm run dev`; `http://localhost:3000` abre la última pizarra (temporal) y cada
-una vive en `/p/<id>`. El navegador sigue sin hablar con ningún servidor externo.
+**Plan 1 HECHO (2026-09-26): las pizarras se guardan solas en Supabase**, dentro del
+proyecto de AI Studio y separables (Golden Rule #7, `docs/separar-de-ai-studio.md`).
 
-**Siguiente: plan 2** — Inicio, Favoritos, Carpetas y Papelera (maqueta aprobada: barra
-lateral con buscador opcional, «Nueva pizarra», «+» de carpetas; SIN plantillas, SIN botón de
-IA, SIN MCP). La base de datos ya lo tiene preparado: el plan 2 no toca AI Studio.
+**Plan 2 HECHO en el código (2026-09-26), SIN commitear y pendiente de que Alejandro lo
+vea:** `localhost:3000` abre «Mis pizarras» (Inicio, Favoritos, Carpetas, Papelera,
+buscador, tarjetas con miniatura o lista) y cada pizarra tiene «← Mis pizarras». Pruebas
+P-1…P-12, M-1…M-3 (móvil y páginas de error) y G-1…G-6 pasadas. Dijo: «hazlo como lo tenías
+planeado y una vez implementado te diré si cambiar algo» → **esperar su revisión del diseño
+antes de tocar nada más.** Después pidió «arregla cualquier fallo que veas» (2026-09-26): se
+arreglaron el falso «Cambiada en otra pestaña» al recargar rápido, el panel y la pizarra en
+el móvil, y las páginas de error en inglés (ver `docs/auto-blindaje.md`).
 
-⚠️ **La única pizarra que hay en la base de datos (`670109d0…`, «Sin título») es de PRUEBAS**:
-rectángulos, una imagen de un color, una elipse… Nada de Alejandro. Se puede borrar cuando
-exista la papelera.
+**La base de datos quedó VACÍA a propósito** (0 pizarras, 0 carpetas, 0 archivos): las de
+prueba se borraron al terminar, con la autorización del plan 2.
 
 ## Decidido
 
@@ -36,6 +38,12 @@ exista la papelera.
 | **Excalidraw CONGELADO** | **0.18.1 exacta, sin actualizar nunca.** Alejandro lleva el programa por su cuenta y va a hacerle muchos cambios. Sabe que tampoco llegarán arreglos ni novedades de Excalidraw. Es la Golden Rule #6 | 2026-09-26 |
 | **Botón derecho + arrastrar** | Mueve el tablero, pinches donde pinches y con cualquier herramienta (como Miro). No sustituye al izquierdo: conviven. Se lo recomendé para cuando dibujas o el tablero está lleno | 2026-09-26 |
 | **La rueda, a elegir** | En el menú de las tres rayas: «Desplazar» (por defecto, lo de siempre) o «Zoom» (como Miro). Se programó aquí porque, con Excalidraw congelado, ya no llegaría de ellos | 2026-09-26 |
+| **Colores: BLANCO Y NEGRO** | Dicho por él: «los colores principales sean el blanco y el negro… sencillo y claro». Se aplicó también a la interfaz de Excalidraw (su violeta → negro/grises) por coherencia; lo dibujado no se toca. La estrella de favorita es negra rellena, no amarilla | 2026-09-26 |
+| Diseño del panel | No quiso decidir sin verlo: «hazlo como lo tenías planeado». Se aplicaron mis recomendaciones: botón «← Mis pizarras» a la vista, tarjetas + lista (tarjetas por defecto), buscador en la barra, estrella siempre visible, papelera con «Eliminar para siempre» y «Vaciar». **Todo revisable cuando lo vea** | 2026-09-26 |
+| Sin plantillas, sin botón de IA, sin MCP | En el panel. La IA/MCP es otra fase | 2026-09-26 |
+| **Opción elegida del panel de colores con aro negro** (maqueta, opción B) | Pedido por él: en Rellenar, Grosor, Estilos y Bordes no se veía cuál estaba puesta (el gris de «elegida» del blanco y negro era casi igual al de las demás). Descartadas: A, apagar las no elegidas (su idea; parecen desactivadas), y C, rellenar de negro (pesado). También a negro: la barrita de Opacidad y el recuadro de la figura seleccionada (dijo «sí») | 2026-09-26 |
+| **Sin la MANO en la barra** (como Miro: solo la flecha) | Pedido por él. Solo en la barra del ORDENADOR, con CSS en `globals.css`: con ratón sobra. En el MÓVIL se queda (allí no hay ratón y un dedo sin mano hace recuadro; dos dedos sí mueven, lo hace Excalidraw). La tecla H sigue funcionando | 2026-09-26 |
+| **Barra de herramientas a la IZQUIERDA, en vertical, como Miro** | Pedido por él. HECHO (plan 3). Eligió en maqueta la **opción A**: barra arriba a la izquierda bajo el menú y el panel de colores pegado a su derecha (descartadas: barra centrada con el panel a la derecha, porque la Biblioteca sin fijar lo tapa; y centrada con el panel al lado, porque no quedan alineados). Solo CSS en `globals.css`. En pantallas de menos de 620 px de alto sigue en horizontal; entre 620 y 719, botones de 32 px. El zoom y deshacer siguen abajo a la izquierda (en Miro no: posible siguiente paso) | 2026-09-26 |
 
 ## Verificado midiendo (no «se ve bien»)
 
@@ -50,6 +58,10 @@ exista la papelera.
 | Consola | Filtrada por error/warn/failed | Solo el aviso normal de React DevTools |
 
 ## Pendiente / abierto
+
+- **Revisión del diseño por Alejandro** (ver «Dónde estamos»). La versión móvil del panel
+  (barra lateral plegable con tres rayas, tarjetas en una columna) la decidí yo al arreglar
+  que no cabía: también entra en su revisión.
 
 - **Personalización.** Hechos: gestos del izquierdo y del derecho, y el ajuste de la rueda.
   El resto sale de lo que Alejandro vaya diciendo al probarla.

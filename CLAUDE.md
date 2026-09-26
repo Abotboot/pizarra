@@ -13,8 +13,9 @@
 > decisiones, preferencias). Este archivo describe la arquitectura estática; la memoria
 > describe qué ha pasado y por qué se decidió lo que se decidió.
 
-**Estado:** la pizarra corre en local (Excalidraw sobre Next.js), sin guardado todavía. El
-detalle y lo verificado, en `.claude/memory/project_status.md`. **Un mapa inventado es peor
+**Estado:** corre en local. Panel «Mis pizarras» (Inicio, Favoritos, Carpetas, Papelera) y
+cada pizarra se guarda sola en Supabase. El detalle y lo verificado, en
+`.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
 
 ---
@@ -135,8 +136,17 @@ planes, ni registro. Primero que funcione y guste. Todo lo demás, después.
 > La columna que importa es **«Qué se pensaba» vs «Realidad»**: casi siempre el bug no está
 > en el código sino en una creencia falsa sobre cómo funcionaba algo.
 
-*(Vacío: el proyecto no ha tenido todavía ningún incidente propio. Lo genérico —compilar ≠
-funcionar, el lint con ruido, las pestañas ocultas, el dato que llega dos veces— está en el
+Lo que vale para cualquier tarea de este repo (el caso completo, en el historial):
+
+- **Si algo se decide «al moverse», un clic también se mueve**: hace falta umbral.
+- **Bloquear el guardado no aísla una prueba**: la red de seguridad rescata lo pendiente.
+  Se prueba en una pizarra de pruebas.
+- **Un 409 no siempre es otra pestaña**: el mismo guardado puede llegar dos veces. La
+  comprobación de versión tiene que reconocer «esto ya lo tengo».
+- **Lo que se enchufa en la interfaz de Excalidraw se mide también a 375 px**: en el móvil
+  sus piezas cambian de sitio y de tamaño.
+
+*(Lo genérico —compilar ≠ funcionar, el lint con ruido, las pestañas ocultas— está en el
 CLAUDE.md universal.)*
 
 ---
@@ -214,17 +224,39 @@ Supabase, lo hace el servidor de la Pizarra (medido el 2026-09-26: 31 peticiones
 ```
 app/
   layout.tsx        html/body a pantalla completa, sin scroll del navegador
-  page.tsx          ⚠️ TEMPORAL hasta el plan 2: abre la última pizarra o crea una
-  p/[id]/page.tsx   una pizarra. La lee en el SERVIDOR y se la pasa al lienzo
-  api/pizarras/[id]/route.ts                    PUT guardar (409 si otra pestaña se adelantó)
+  (panel)/          ⭐ «Mis pizarras»: la barra lateral común + las cuatro vistas
+    layout.tsx        barra lateral + contenido (lee carpetas en el servidor)
+    page.tsx          Inicio (/) · favoritas/ · carpetas/[id]/ · papelera/
+    panel.css         TODO el aspecto del panel: tokens en blanco y negro (.panel)
+  acciones.ts       Server Actions del panel (crear, renombrar, favorita, mover,
+                    papelera, eliminar para siempre, carpetas). Validadas con Zod
+  p/[id]/page.tsx   una pizarra. La lee en el SERVIDOR y se la pasa al lienzo;
+                    el título de la pestaña es su nombre
+  p/[id]/not-found.tsx  «Esta pizarra no está» (no existe o está en la papelera)
+  not-found.tsx     «Esta página no existe» (sin esto, Next la da en inglés)
+  (panel)/carpetas/[id]/not-found.tsx  «Esta carpeta no está», dentro del panel
+  api/pizarras/[id]/route.ts                    PUT guardar (409 otra pestaña, 404 papelera)
   api/pizarras/[id]/imagenes/route.ts           POST subir una imagen
   api/pizarras/[id]/imagenes/[imagenId]/route.ts  GET leer una imagen
-  globals.css       Tailwind + altura completa + estilos propios (menú, aviso)
+  api/pizarras/[id]/miniatura/route.ts          GET/POST/DELETE la miniatura de la tarjeta
+  globals.css       Tailwind + estilos propios DENTRO de la pizarra (menú, aviso,
+                    botón «← Mis pizarras») + Excalidraw en blanco y negro
 lib/
   pizarras.ts       ⭐ EL ÚNICO que habla con Supabase, con el guardia wb_ (regla #7)
   env.ts            variables del servidor (server-only)
   tipos-pizarra.ts  tipos compartidos servidor/lienzo, sin código de Supabase
+  fechas.ts         «Editada hoy / ayer / hace 3 días» y buscar sin tildes
 components/
+  panel/            las piezas del panel: BarraLateral, VistaPizarras (cabecera,
+                    orden, tarjetas/lista, vacíos), ElementoPizarra (tarjeta o fila
+                    con su menú «⋯»), Desplegable, CampoNombre (Enter/Escape/salir
+                    en UN sitio), Proveedor (avisos de confirmar y de error, y la
+                    barra lateral plegable del móvil), usePreferencia
+                    (tarjetas/lista y orden, en localStorage)
+  BotonMisPizarras.tsx  «← Mis pizarras» + nombre, junto al menú de Excalidraw.
+                    Posición y alto MEDIDOS en el botón del menú (con setTimeout,
+                    no rAF). En el móvil el menú está abajo: ahí va, y en vez del
+                    nombre lleva el aviso de guardado (arriba no cabe)
   CargadorPizarra.tsx  trae el lienzo con dynamic(ssr:false) y pone
                     EXCALIDRAW_ASSET_PATH antes — Excalidraw NO renderiza en servidor
   Pizarra.tsx       ⭐ EL SITIO DONDE SE PERSONALIZA. Envuelve <Excalidraw/>;
@@ -233,7 +265,9 @@ components/
                     (para MEDIR desde la consola; en producción no existe)
   useGuardado.ts    guardar solo: 1 s tras el último cambio, imágenes antes que el
                     documento, versión para no pisar, copia en el navegador por si
-                    se cierra de golpe. Formato: serializeAsJSON(…, "database")
+                    se cierra de golpe. Formato: serializeAsJSON(…, "database").
+                    También la miniatura (≤480 px, como mucho cada 20 s y al salir
+                    con «← Mis pizarras») en wb-archivos/<id>/_miniatura.png
   IndicadorGuardado.tsx  el aviso «Guardado» de arriba a la derecha (data-estado)
   useMoverTablero.ts  mover el tablero con el ratón, los DOS gestos en un sitio:
                     izquierdo en vacío (como AI Studio; quién decide «vacío» es
@@ -287,6 +321,28 @@ piezas de alrededor (gestos, rueda, menú). Todas por fuera del paquete (Golden 
                                    foto de AI Studio antes y después, y SOLO con permiso.
                                    Nunca algo sin prefijo wb_ (regla #7)
 "Listar pizarras"               → lib/pizarras.ts, SIN pedir `documento` (regla #8)
+"El panel: barra lateral,
+ tarjetas, lista, carpetas,
+ papelera"                      → components/panel/* (qué se ve) + app/acciones.ts (qué
+                                   cambia) + app/(panel)/panel.css (cómo se ve). Repetir
+                                   las pruebas P-… de abajo
+"Colores"                       → blanco y negro, decisión de Alejandro (2026-09-26).
+                                   Panel: tokens --p-* en app/(panel)/panel.css. Dentro de
+                                   la pizarra: el bloque «Blanco y negro» de globals.css
+                                   (sustituye el violeta de Excalidraw; lo dibujado no).
+                                   Incluye la opción elegida del panel de colores (aro
+                                   negro, solo en `.buttonList`), la barrita de Opacidad y
+                                   el recuadro de selección (`--color-selection`: casi
+                                   negro también en oscuro, porque ahí el lienzo se invierte)
+"El botón «← Mis pizarras»"     → components/BotonMisPizarras.tsx + sus reglas en
+                                   globals.css, calcadas al botón del menú (medido)
+"La barra de herramientas"      → app/globals.css, bloques «Sin el botón de la MANO» y
+                                   «Barra de herramientas a la IZQUIERDA». Solo CSS sobre
+                                   nombres internos de Excalidraw (congelado). Repetir las
+                                   pruebas B-… de abajo
+"Se ve mal en el móvil"         → panel: el bloque «Móvil» al final de panel.css (≤720 px).
+                                   Pizarra: lo que va en renderTopRightUI (Pizarra.tsx) y
+                                   BotonMisPizarras.tsx. Medir con las pruebas M-… de abajo
 ```
 
 ### Cómo se prueba desde aquí (comprobado, no volver a descubrirlo)
@@ -317,6 +373,20 @@ piezas de alrededor (gestos, rueda, menú). Todas por fuera del paquete (Golden 
   de 400 ms que anula el menú. **En oculta, esperar con `MessageChannel`**, que no se frena:
   `new Promise(r => { const ch = new MessageChannel(); ch.port1.onmessage = r; ch.port2.postMessage(0); })`.
   Y no se le quita la pantalla para ponerla delante: suele estar trabajando en otra cosa.
+- ⚠️ **Lo que más engaña en una pestaña oculta** (medido el 2026-09-26 con el panel):
+  - **Una página del panel ABIERTA DE CERO** (navegar, recargar) se queda a medio arrancar:
+    React 19.2 destapa las partes que llegan por streaming con `requestAnimationFrame`, que
+    está congelado, así que las tarjetas no reaccionan a clics. **Arreglo para probar:**
+    entrar desde el panel con un clic en la barra lateral (navegación interna). En una
+    pestaña a la vista no pasa.
+  - **Antes de pulsar, esperar a que React haya tomado el botón:**
+    `Object.keys(boton).some(k => k.startsWith('__react'))`. Si no, el clic no hace nada.
+  - **Las imágenes `loading="lazy"` no se cargan** (las miniaturas): para medirlas, ponerles
+    `loading = 'eager'` desde la consola.
+  - **`focus()`/`blur()` no lanzan eventos** si la ventana no tiene el foco: para confirmar
+    un campo de nombre, `dispatchEvent(new FocusEvent('focusout', { bubbles: true }))`.
+  - **Leer una página con `fetch` y devolver su HTML entero** lo bloquea el plugin («Cookie/
+    query string data»): devolver solo booleanos y números.
 
 **Las pruebas de mover el tablero y de la rueda** (todas pasadas el 2026-09-26). Si se toca
 `useMoverTablero.ts` o `useRuedaRaton.ts`, se repiten todas:
@@ -364,6 +434,64 @@ tocar datos: una pizarra creada para la prueba.
 
 ⚠️ **Las imágenes se meten SOLTÁNDOLAS** (`DragEvent` `drop` con `DataTransfer` sobre el
 lienzo). Pegarlas con un `ClipboardEvent` fabricado no funciona en una pestaña oculta.
+
+⚠️ **G-4 provoca una carrera de verdad, y está resuelta en el servidor** (2026-09-26): el
+«último intento» al cerrar (`keepalive`) llega DESPUÉS de que la página nueva lea la versión
+anterior, y las dos suben lo mismo partiendo de ella. Antes daba un falso «Cambiada en otra
+pestaña»; ahora `guardarPizarra` reconoce que el dibujo ya está y responde 200. En el
+registro del servidor se ve así: `GET /p/…` → `PUT 200` → `PUT 200` (el segundo, más lento:
+hace la comparación). **Un 409 solo sale si el dibujo o los ajustes del lienzo son otros.**
+Detalle en `docs/auto-blindaje.md`.
+
+**Las pruebas del panel** (todas pasadas el 2026-09-26). Si se toca `components/panel/*`,
+`app/acciones.ts`, `app/(panel)/*` o `BotonMisPizarras.tsx`, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| P-1 | Abrir Inicio | La página NO trae `documento` ni `elements` (se busca en el HTML y en el RSC) |
+| P-2 | «Nueva pizarra» y volver | Abre `/p/<id>`; al volver sale la primera |
+| P-3 | Renombrar | Cambia en la tarjeta y en el título de la pestaña |
+| P-4 | Estrella | Aparece y desaparece de Favoritos |
+| P-5 | Carpetas | Crear, meter una pizarra, renombrar; Escape NO renombra; borrar la carpeta → la pizarra sigue, sin carpeta |
+| P-6 | Papelera | Enviar → fuera de Inicio y `/p/<id>` da 404; Restaurar → vuelve; Cancelar NO borra; Eliminar para siempre y Vaciar → 0 filas y 0 archivos en `wb-archivos` |
+| P-7 | Miniatura | Tras dibujar existe `<id>/_miniatura.png`; la tarjeta la pinta (tamaño real > 0) |
+| P-8 | Buscar | «optica» encuentra «Óptica»; algo que no existe dice «Ninguna pizarra se llama así» |
+| P-9 | Orden | «Nombre» respeta tildes (Óptica antes que Zeta); «Recientes» = orden de `actualizada_en` en la BD |
+| P-10 | «← Mis pizarras» | Calcado al botón del menú (alto, radio, fondo, borde, sombra, color, letra); dibujar y pulsar YA → llega a la BD y la miniatura se rehace |
+| P-11 | Tirada a la papelera con la pizarra abierta en otra pestaña | La abierta dice «En la papelera» y NO vuelve a mandar `PUT` |
+| P-12 | Privacidad | 0 peticiones a dominios de fuera, en el panel y en la pizarra |
+| M-1 | Panel a 375 px | Nada se sale (`scrollWidth` = `clientWidth`); barra lateral escondida; las tres rayas la abren (0→280 px, por encima del fondo oscuro); Escape, tocar el fondo o un enlace la cierran; tarjeta y menú «⋯» dentro de la pantalla |
+| M-2 | Pizarra a 375 px | Las herramientas de arriba caben (antes se cortaban); el aviso de guardado sale ABAJO, junto a «← Mis pizarras», y ese botón mide lo que el menú (36 px) |
+| M-3 | Direcciones que no existen | Carpeta que no existe → «Esta carpeta no está» dentro del panel; cualquier otra → «Esta página no existe». Nada en inglés |
+
+**Las pruebas de la barra de herramientas vertical** (todas pasadas el 2026-09-26). Si se toca
+su bloque de `globals.css`, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| B-1 | Colocación (1710 × 1229) | Barra 48 × 558 en x 16→64, y 80→638; panel de colores x 72→272; «Guardado/Biblioteca» a la derecha (sin `grid-column: 3` se iban al centro); aviso de ayuda arriba en el centro |
+| B-2 | Calco | Los 12 botones del mismo tamaño y en una sola columna |
+| B-3 | Portátil (1366 × 657, 1280 × 640) | Botones de 32, barra de 40 de ancho, panel a 8 px de ella, sin pisar el zoom (hueco ≥ 40 px) |
+| B-4 | Pantalla baja (1280 × 600) | Barra horizontal arriba, como antes |
+| B-5 | Móvil (375 × 812) | Su barra de siempre; la mano sigue en su columna |
+| B-6 | «Más herramientas» | Se abre a la derecha de la barra, junto a su botón, y por encima del panel de colores |
+| B-7 | Herramientas | Clic en las 10 cambia la herramienta; atajos 1-8 y 0; el candado |
+| B-8 | Lo de antes | Modo zen, tema oscuro, dibujar y guardar, izquierdo en vacío, derecho, rueda |
+
+⚠️ **Excalidraw hace los botones de 40 px solo si la PANTALLA física mide más de 1920 px**
+(`min-device-width: 1921px`, como la de Alejandro); en el resto, de 36. Un `<iframe>` pequeño
+NO simula eso: mide con los 40 de la pantalla de verdad. Los cortes de 720 y 620 px de alto
+valen para los dos tamaños (con 36 sobra más sitio).
+
+**Cómo se prueba el móvil sin tocar la ventana de Alejandro:** un `<iframe>` de 375×812
+dentro de la pestaña de pruebas (`document.body.innerHTML = ''` y se añade), y se mide dentro
+con `iframe.contentDocument`. Dos trampas: **las animaciones CSS no avanzan en pestaña
+oculta** (la barra se queda a medio abrir: para medir, `style.transition = 'none'`), y
+**guardar un archivo recarga la página anfitriona** (Fast Refresh) y se lleva el `<iframe>`:
+hay que volver a crearlo.
+
+Ojo al renombrar: **cambiar el nombre NO cuenta como «Editada»** (no mueve `actualizada_en`).
+Es a propósito: «Editada» es el dibujo.
 
 ---
 
