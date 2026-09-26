@@ -286,7 +286,8 @@ components/
   useRuedaRaton.ts  qué hace la rueda: «desplazar» (defecto) o «zoom» (como
                     Miro, relanzando el giro con Ctrl). Guardado en localStorage
   MenuPrincipal.tsx el menú de las tres rayas: las opciones de fábrica de
-                    Excalidraw (copiadas, un <MainMenu> propio las sustituye) +
+                    Excalidraw (copiadas, un <MainMenu> propio las sustituye),
+                    SIN sus enlaces a Excalidraw (GitHub, redes, Discord) +
                     el selector «Rueda del ratón», calcado a sus filas
 scripts/
   copiar-fuentes.mjs  copia las fuentes a public/ (privacidad). predev + prebuild
@@ -408,6 +409,10 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
     pestaña a la vista no pasa.
   - **Antes de pulsar, esperar a que React haya tomado el botón:**
     `Object.keys(boton).some(k => k.startsWith('__react'))`. Si no, el clic no hace nada.
+    **Si no llega nunca, una captura de pantalla de la pestaña la despierta** (obliga a
+    pintar un fotograma): medido el 2026-09-27, 20 s sin arrancar y lista justo después de
+    la captura. Y no esperar con bucles de `setTimeout` largos: tras un rato oculta, Chrome
+    los deja en uno por minuto y la herramienta corta a los 45 s.
   - **Las imágenes `loading="lazy"` no se cargan** (las miniaturas): para medirlas, ponerles
     `loading = 'eager'` desde la consola.
   - **`focus()`/`blur()` no lanzan eventos** si la ventana no tiene el foco: para confirmar

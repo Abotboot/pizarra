@@ -8,7 +8,8 @@ import type { ModoRueda } from "./useRuedaRaton";
  *
  * Poner un <MainMenu> propio SUSTITUYE al de Excalidraw entero, así que aquí se
  * repiten sus opciones de fábrica en su mismo orden (copiadas de su
- * `DefaultMainMenu`, versión 0.18.1) y se añade la nuestra.
+ * `DefaultMainMenu`, versión 0.18.1), menos los enlaces a Excalidraw, y se
+ * añade la nuestra.
  *
  * El selector de la rueda usa el mismo `RadioGroup` que el selector de tema de
  * Excalidraw —sus clases y su CSS— para que no desentone. Con texto en vez de
@@ -65,10 +66,10 @@ export function MenuPrincipal({
       <MainMenu.DefaultItems.SearchMenu />
       <MainMenu.DefaultItems.Help />
       <MainMenu.DefaultItems.ClearCanvas />
-      <MainMenu.Separator />
-      <MainMenu.Group title="Excalidraw links">
-        <MainMenu.DefaultItems.Socials />
-      </MainMenu.Group>
+      {/* Sin el apartado «Excalidraw links» de fábrica (GitHub, redes y Discord
+          de Excalidraw): llevaban fuera de la Pizarra. Decisión de Alejandro,
+          2026-09-27. El aviso de la licencia MIT no está aquí: sigue en su
+          sitio (vendor/excalidraw/LICENSE). */}
       <MainMenu.Separator />
       <MainMenu.DefaultItems.ToggleTheme />
       <MainMenu.ItemCustom className="dropdown-menu-item-bare pizarra-rueda">

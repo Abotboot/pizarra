@@ -67,7 +67,7 @@ en el 3001. Se para por el puerto.
 | `actions/actionLink.tsx`, `actions/actionExport.tsx` | Sus atajos (Ctrl+K, Ctrl+Mayús+S) ceden cuando hay un texto seleccionado |
 | `actions/actionMenu.tsx` | En el móvil, abrir el panel mientras se escribe no termina de escribir |
 | `components/ColorPicker/*`, `types.ts` | El tipo de paleta `textHighlight` (resaltado) |
-| `locales/es-ES.json` | Los textos del selector de fuentes en español (el original los tenía en inglés) |
+| `locales/es-ES.json` | Los 91 textos que al original le faltaban en español y salían en inglés: el selector de fuentes (2026-09-27) y los otros 86 (tipos de flecha, buscador, menú, estadísticas, recortar imagen, paleta de comandos… 2026-09-27). Solo AÑADIDOS: ninguno de los que ya había se cambió. Y rellenados los 15 que el original dejó VACÍOS (`""`, p. ej. `toolBar.frame` → «Marco», `colorPicker.shades` → «Tonos»): un vacío cuenta como «sin traducir» y salía el inglés. Medido: 0 claves sin traducir, 0 vacías, y las marcas (`{{…}}`, `<bold>`…) iguales que en inglés en todo el archivo. Es JSON, así que aquí no va la marca `PIZARRA` |
 | `components/UserList.scss` | Una ruta de import que en Windows no compila (no cambia nada visible) |
 
 ## Lo que no se puede romper

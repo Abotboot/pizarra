@@ -23,7 +23,9 @@ var labels = {
   copyStyles: "Copiar estilos",
   pasteStyles: "Pegar estilos",
   stroke: "Trazo",
+  changeStroke: "Cambiar el color del trazo",
   background: "Fondo",
+  changeBackground: "Cambiar el color de fondo",
   fill: "Rellenar",
   strokeWidth: "Grosor del trazo",
   strokeStyle: "Estilo del trazo",
@@ -46,6 +48,14 @@ var labels = {
   arrowhead_triangle_outline: "Tri\xE1ngulo (contorno)",
   arrowhead_diamond: "Diamante",
   arrowhead_diamond_outline: "Diamante (contorno)",
+  arrowhead_crowfoot_many: "Pata de gallo (muchos)",
+  arrowhead_crowfoot_one: "Pata de gallo (uno)",
+  arrowhead_crowfoot_one_or_many: "Pata de gallo (uno o muchos)",
+  more_options: "M\xE1s opciones",
+  arrowtypes: "Tipo de flecha",
+  arrowtype_sharp: "Flecha recta",
+  arrowtype_round: "Flecha curva",
+  arrowtype_elbowed: "Flecha en \xE1ngulo",
   fontSize: "Tama\xF1o de la fuente",
   fontFamily: "Tipo de fuente",
   addWatermark: 'Agregar "Hecho con Excalidraw"',
@@ -74,6 +84,7 @@ var labels = {
   canvasColors: "Usado en lienzo",
   canvasBackground: "Fondo del lienzo",
   drawingCanvas: "Lienzo de dibujo",
+  clearCanvas: "Borrar lienzo",
   layers: "Capas",
   actions: "Acciones",
   language: "Idioma",
@@ -86,12 +97,14 @@ var labels = {
   group: "Agrupar selecci\xF3n",
   ungroup: "Desagrupar selecci\xF3n",
   collaborators: "Colaboradores",
+  toggleGrid: "Mostrar u ocultar la cuadr\xEDcula",
   showGrid: "Mostrar cuadr\xEDcula",
   addToLibrary: "A\xF1adir a la biblioteca",
   removeFromLibrary: "Eliminar de la biblioteca",
   libraryLoadingMessage: "Cargando biblioteca\u2026",
   libraries: "Explorar bibliotecas",
   loadingScene: "Cargando escena\u2026",
+  loadScene: "Abrir una escena desde un archivo",
   align: "Alinear",
   alignTop: "Alineaci\xF3n superior",
   alignBottom: "Alineaci\xF3n inferior",
@@ -107,7 +120,9 @@ var labels = {
   share: "Compartir",
   showStroke: "Mostrar selector de color de trazo",
   showBackground: "Mostrar el selector de color de fondo",
+  showFonts: "Ver las fuentes",
   toggleTheme: "Cambiar tema",
+  theme: "Tema",
   personalLib: "Biblioteca personal",
   excalidrawLib: "Biblioteca Excalidraw",
   decreaseFontSize: "Disminuir tama\xF1o de letra",
@@ -122,10 +137,13 @@ var labels = {
     createEmbed: "Crear enlace e incrustar",
     label: "Enlace",
     labelEmbed: "Enlazar e incrustar",
-    empty: "No se ha establecido un enlace"
+    empty: "No se ha establecido un enlace",
+    hint: "Escribe o pega aqu\xED el enlace",
+    goToElement: "Ir al elemento enlazado"
   },
   lineEditor: {
     edit: "Editar l\xEDnea",
+    editArrow: "Editar flecha",
     exit: "Salir del editor en l\xEDnea"
   },
   elementLock: {
@@ -140,12 +158,36 @@ var labels = {
   removeAllElementsFromFrame: "Eliminar todos los elementos del marco",
   eyeDropper: "Seleccionar un color del lienzo",
   textToDiagram: "Texto a diagrama",
-  prompt: "Sugerencia"
+  prompt: "Sugerencia",
+  followUs: "S\xEDguenos",
+  discordChat: "Chat de Discord",
+  zoomToFitViewport: "Ajustar a la pantalla",
+  zoomToFitSelection: "Ajustar a la selecci\xF3n",
+  zoomToFit: "Ver todos los elementos",
+  installPWA: "Instalar Excalidraw en el equipo (PWA)",
+  autoResize: "Ajustar el tama\xF1o del texto autom\xE1ticamente",
+  imageCropping: "Recortar imagen",
+  unCroppedDimension: "Tama\xF1o sin recortar",
+  copyElementLink: "Copiar enlace al objeto",
+  linkToElement: "Enlazar a un objeto",
+  wrapSelectionInFrame: "Meter la selecci\xF3n en un marco"
+};
+var elementLink = {
+  title: "Enlazar a un objeto",
+  desc: "Haz clic en una forma del lienzo o pega un enlace.",
+  notFound: "No se ha encontrado el objeto enlazado en el lienzo."
 };
 var library = {
   noItems: "No hay elementos a\xF1adidos todav\xEDa...",
   hint_emptyLibrary: "Seleccione un elemento en el lienzo para a\xF1adirlo aqu\xED, o instale una biblioteca del repositorio p\xFAblico, a continuaci\xF3n.",
   hint_emptyPrivateLibrary: "Seleccione un elemento del lienzo para a\xF1adirlo aqu\xED."
+};
+var search = {
+  title: "Buscar en el lienzo",
+  noMatch: "No se ha encontrado nada...",
+  singleResult: "resultado",
+  multipleResults: "resultados",
+  placeholder: "Buscar texto en el lienzo..."
 };
 var buttons = {
   clearReset: "Limpiar lienzo y reiniciar el color de fondo",
@@ -153,6 +195,7 @@ var buttons = {
   exportImage: "Exportar imagen...",
   export: "Guardar en...",
   copyToClipboard: "Copiar al portapapeles",
+  copyLink: "Copiar enlace",
   save: "Guardar en archivo actual",
   saveAs: "Guardar como",
   load: "Abrir",
@@ -173,13 +216,14 @@ var buttons = {
   fullScreen: "Pantalla completa",
   darkMode: "Modo oscuro",
   lightMode: "Modo claro",
+  systemMode: "Modo del sistema",
   zenMode: "Modo Zen",
   objectsSnapMode: "Ajustar a los objetos",
   exitZenMode: "Salir del modo Zen",
   cancel: "Cancelar",
   clear: "Borrar",
   remove: "Eliminar",
-  embed: "",
+  embed: "Activar o desactivar la incrustaci\xF3n",
   publishLibrary: "Publicar",
   submit: "Enviar",
   confirm: "Confirmar",
@@ -217,19 +261,20 @@ var errors = {
   invalidSVGString: "SVG no v\xE1lido.",
   cannotResolveCollabServer: "No se pudo conectar al servidor colaborador. Por favor, vuelva a cargar la p\xE1gina y vuelva a intentarlo.",
   importLibraryError: "No se pudo cargar la librer\xEDa",
+  saveLibraryError: "No se ha podido guardar la biblioteca. Gu\xE1rdala en un archivo en tu equipo para no perder los cambios.",
   collabSaveFailed: "No se pudo guardar en la base de datos del backend. Si los problemas persisten, deber\xEDa guardar su archivo localmente para asegurarse de que no pierde su trabajo.",
   collabSaveFailed_sizeExceeded: "No se pudo guardar en la base de datos del backend, el lienzo parece ser demasiado grande. Deber\xEDa guardar el archivo localmente para asegurarse de que no pierde su trabajo.",
-  imageToolNotSupported: "",
+  imageToolNotSupported: "Las im\xE1genes est\xE1n desactivadas.",
   brave_measure_text_error: {
     line1: "Parece que est\xE1s usando el navegador Brave con el ajuste <bold>Forzar el bloqueo de huellas digitales</bold> habilitado.",
     line2: "Esto podr\xEDa resultar en errores en los <bold>Elementos de Texto</bold> en tus dibujos.",
     line3: "Recomendamos fuertemente deshabilitar esta configuraci\xF3n. Puedes seguir <link>estos pasos</link> sobre c\xF3mo hacerlo.",
-    line4: ""
+    line4: "Si desactivar este ajuste no arregla c\xF3mo se ven los textos, abre una <issueLink>incidencia</issueLink> en nuestro GitHub o escr\xEDbenos en <discordLink>Discord</discordLink>"
   },
   libraryElementTypeError: {
-    embeddable: "",
+    embeddable: "Los elementos incrustados no se pueden a\xF1adir a la biblioteca.",
     iframe: "Los elementos IFrame no se pueden agregar a la biblioteca.",
-    image: ""
+    image: "\xA1Pronto se podr\xE1n a\xF1adir im\xE1genes a la biblioteca!"
   },
   asyncPasteFailedOnRead: "No se pudo pegar (no se pudo leer desde el portapapeles del sistema).",
   asyncPasteFailedOnParse: "No se pudo pegar.",
@@ -250,7 +295,7 @@ var toolBar = {
   penMode: "Modo L\xE1piz - previene toque",
   link: "A\xF1adir/Actualizar enlace para una forma seleccionada",
   eraser: "Borrar",
-  frame: "",
+  frame: "Marco",
   magicframe: "Esquema a c\xF3digo",
   embeddable: "Incrustar Web",
   laser: "Puntero l\xE1ser",
@@ -259,14 +304,32 @@ var toolBar = {
   mermaidToExcalidraw: "Mermaid a Excalidraw",
   magicSettings: "Ajustes AI"
 };
+var element = {
+  rectangle: "Rect\xE1ngulo",
+  diamond: "Diamante",
+  ellipse: "Elipse",
+  arrow: "Flecha",
+  line: "L\xEDnea",
+  freedraw: "Dibujo a mano",
+  text: "Texto",
+  image: "Imagen",
+  group: "Grupo",
+  frame: "Marco",
+  magicframe: "Esquema a c\xF3digo",
+  embeddable: "Web incrustada",
+  selection: "Selecci\xF3n",
+  iframe: "IFrame"
+};
 var headings = {
   canvasActions: "Acciones del lienzo",
   selectedShapeActions: "Acciones de la forma seleccionada",
   shapes: "Formas"
 };
 var hints = {
+  dismissSearch: "Pulsa Escape para cerrar la b\xFAsqueda",
   canvasPanning: "Para mover el lienzo, mantenga la rueda del rat\xF3n o la barra espaciadora mientras arrastra o utilice la herramienta de mano",
   linearElement: "Haz clic para dibujar m\xFAltiples puntos, arrastrar para solo una l\xEDnea",
+  arrowTool: "Haz clic para marcar varios puntos o arrastra para una sola l\xEDnea. Pulsa {{arrowShortcut}} otra vez para cambiar el tipo de flecha.",
   freeDraw: "Haz clic y arrastra, suelta al terminar",
   text: "Consejo: tambi\xE9n puedes a\xF1adir texto haciendo doble clic en cualquier lugar con la herramienta de selecci\xF3n",
   embeddable: "Haga clic y arrastre para crear un sitio web incrustado",
@@ -283,10 +346,13 @@ var hints = {
   placeImage: "Haga clic para colocar la imagen o haga click y arrastre para establecer su tama\xF1o manualmente",
   publishLibrary: "Publica tu propia biblioteca",
   bindTextToElement: "Presione Entrar para agregar",
+  createFlowchart: "Mant\xE9n CtrlOrCmd y pulsa una flecha del teclado para crear un diagrama de flujo",
   deepBoxSelect: "Mant\xE9n CtrlOrCmd para seleccionar en profundidad, y para evitar arrastrar",
   eraserRevert: "Mantenga pulsado Alt para revertir los elementos marcados para su eliminaci\xF3n",
   firefox_clipboard_write: 'Esta caracter\xEDstica puede ser habilitada estableciendo la bandera "dom.events.asyncClipboard.clipboardItem" a "true". Para cambiar las banderas del navegador en Firefox, visite la p\xE1gina "about:config".',
-  disableSnapping: "Mant\xE9n pulsado CtrlOrCmd para desactivar el ajuste"
+  disableSnapping: "Mant\xE9n pulsado CtrlOrCmd para desactivar el ajuste",
+  enterCropEditor: "Haz doble clic en la imagen o pulsa ENTER para recortarla",
+  leaveCropEditor: "Haz clic fuera de la imagen o pulsa ENTER o ESCAPE para terminar de recortar"
 };
 var canvasError = {
   cannotShowPreview: "No se puede mostrar la vista previa",
@@ -300,6 +366,9 @@ var errorSplash = {
   trackedToSentry: "El error con el identificador {{eventId}} fue rastreado en nuestro sistema.",
   openIssueMessage: "Fuimos muy cautelosos de no incluir la informaci\xF3n de tu escena en el error. Si tu escena no es privada, por favor considera seguir nuestro <button>rastreador de errores.</button> Por favor, incluya la siguiente informaci\xF3n copi\xE1ndola y peg\xE1ndola en el issue de GitHub.",
   sceneContent: "Contenido de la escena:"
+};
+var shareDialog = {
+  or: "O"
 };
 var roomDialog = {
   desc_intro: "Puede invitar a otras personas a tu actual escena para que colaboren contigo.",
@@ -330,6 +399,8 @@ var helpDialog = {
   click: "click",
   deepSelect: "Selecci\xF3n profunda",
   deepBoxSelect: "Seleccione en profundidad dentro de la caja, y evite arrastrar",
+  createFlowchart: "Crear un diagrama de flujo desde un elemento",
+  navigateFlowchart: "Moverse por un diagrama de flujo",
   curvedArrow: "Flecha curva",
   curvedLine: "L\xEDnea curva",
   documentation: "Documentaci\xF3n",
@@ -352,7 +423,9 @@ var helpDialog = {
   zoomToSelection: "Ampliar selecci\xF3n",
   toggleElementLock: "Bloquear/desbloquear selecci\xF3n",
   movePageUpDown: "Mover p\xE1gina hacia arriba/abajo",
-  movePageLeftRight: "Mover p\xE1gina hacia la izquierda/derecha"
+  movePageLeftRight: "Mover p\xE1gina hacia la izquierda/derecha",
+  cropStart: "Recortar imagen",
+  cropFinish: "Terminar de recortar la imagen"
 };
 var clearCanvasDialog = {
   title: "Borrar lienzo"
@@ -404,7 +477,7 @@ var imageExportDialog = {
     padding: "Espaciado"
   },
   tooltip: {
-    embedScene: ""
+    embedScene: "Los datos de la escena se guardan dentro del PNG/SVG exportado, para poder recuperarla desde \xE9l.\nEl archivo ocupar\xE1 m\xE1s."
   },
   title: {
     exportToPng: "Exportar a PNG",
@@ -423,13 +496,17 @@ var encrypted = {
 };
 var stats = {
   angle: "\xC1ngulo",
+  shapes: "Formas",
   element: "Elemento",
   elements: "Elementos",
   height: "Alto",
   scene: "Escena",
   selected: "Seleccionado",
   storage: "Almacenamiento",
+  fullTitle: "Propiedades del lienzo y de las formas",
   title: "Estad\xEDsticas para nerds",
+  generalStats: "General",
+  elementProperties: "Propiedades de la forma",
   total: "Total",
   version: "Versi\xF3n",
   versionCopy: "Click para copiar",
@@ -441,13 +518,15 @@ var toast = {
   copyStyles: "Estilos copiados.",
   copyToClipboard: "Copiado en el portapapeles.",
   copyToClipboardAsPng: "Copiado {{exportSelection}} al portapapeles como PNG\n({{exportColorScheme}})",
+  copyToClipboardAsSvg: "Copiado {{exportSelection}} al portapapeles como SVG\n({{exportColorScheme}})",
   fileSaved: "Archivo guardado.",
   fileSavedToFilename: "Guardado en {filename}",
   canvas: "lienzo",
   selection: "selecci\xF3n",
   pasteAsSingleElement: "Usa {{shortcut}} para pegar como un solo elemento,\no pegar en un editor de texto existente",
-  unableToEmbed: "",
-  unrecognizedLinkFormat: ""
+  unableToEmbed: "Por ahora no se puede incrustar esta direcci\xF3n. Abre una incidencia en GitHub para pedir que se permita",
+  unrecognizedLinkFormat: "El enlace que has incrustado no tiene el formato esperado. Prueba a pegar el c\xF3digo para \xABincrustar\xBB que da la web de origen",
+  elementLinkCopied: "Enlace copiado al portapapeles"
 };
 var colors = {
   transparent: "Transparente",
@@ -482,16 +561,16 @@ var welcomeScreen = {
 var colorPicker = {
   mostUsedCustomColors: "Colores personalizados m\xE1s utilizados",
   colors: "Colores",
-  shades: "",
+  shades: "Tonos",
   hexCode: "C\xF3digo Hexadecimal",
-  noShades: ""
+  noShades: "Este color no tiene tonos"
 };
 var overwriteConfirm = {
   action: {
     exportToImage: {
       title: "Exportar como imagen",
       button: "Exportar como imagen",
-      description: ""
+      description: "Exporta los datos de la escena como una imagen desde la que podr\xE1s importarla m\xE1s tarde."
     },
     saveToDisk: {
       title: "Guardar en el disco",
@@ -499,16 +578,16 @@ var overwriteConfirm = {
       description: "Exporta los datos de la escena a un archivo desde el cual podr\xE1s importar m\xE1s tarde."
     },
     excalidrawPlus: {
-      title: "",
+      title: "Excalidraw+",
       button: "Exportar a Excalidraw+",
-      description: ""
+      description: "Guarda la escena en tu espacio de trabajo de Excalidraw+."
     }
   },
   modal: {
     loadFromFile: {
       title: "Cargar desde un archivo",
       button: "Cargar desde un archivo",
-      description: ""
+      description: "Cargar desde un archivo <bold>reemplazar\xE1 tu contenido existente</bold>.<br></br>Puedes primero hacer una copia de seguridad de tu dibujo usando una de las opciones de abajo."
     },
     shareableLink: {
       title: "Cargar desde un enlace",
@@ -535,17 +614,46 @@ var fontList = {
   availableFonts: "Fuentes disponibles",
   empty: "No hay ninguna fuente con ese nombre"
 };
+var userList = {
+  empty: "No se ha encontrado ning\xFAn usuario",
+  hint: {
+    text: "Haz clic en un usuario para seguirle",
+    followStatus: "Est\xE1s siguiendo a este usuario",
+    inCall: "El usuario est\xE1 en una llamada de voz",
+    micMuted: "El usuario tiene el micr\xF3fono silenciado",
+    isSpeaking: "El usuario est\xE1 hablando"
+  }
+};
+var commandPalette = {
+  title: "Paleta de comandos",
+  shortcuts: {
+    select: "Seleccionar",
+    confirm: "Confirmar",
+    close: "Cerrar"
+  },
+  recents: "Usados hace poco",
+  search: {
+    placeholder: "Busca men\xFAs y comandos, y descubre funciones escondidas",
+    noMatch: "Ning\xFAn comando coincide..."
+  },
+  itemNotAvailable: "Este comando no est\xE1 disponible...",
+  shortcutHint: "Para la paleta de comandos, usa {{shortcut}}"
+};
 var es_ES_default = {
   labels,
+  elementLink,
   library,
+  search,
   buttons,
   alerts,
   errors,
   toolBar,
+  element,
   headings,
   hints,
   canvasError,
   errorSplash,
+  shareDialog,
   roomDialog,
   errorDialog,
   exportDialog,
@@ -564,7 +672,9 @@ var es_ES_default = {
   overwriteConfirm,
   mermaid,
   quickSearch,
-  fontList
+  fontList,
+  userList,
+  commandPalette
 };
 export {
   alerts,
@@ -573,8 +683,11 @@ export {
   clearCanvasDialog,
   colorPicker,
   colors,
+  commandPalette,
   confirmDialog,
   es_ES_default as default,
+  element,
+  elementLink,
   encrypted,
   errorDialog,
   errorSplash,
@@ -593,9 +706,12 @@ export {
   publishSuccessDialog,
   quickSearch,
   roomDialog,
+  search,
+  shareDialog,
   stats,
   toast,
   toolBar,
+  userList,
   welcomeScreen
 };
-//# sourceMappingURL=es-ES-BVFKETYH.js.map
+//# sourceMappingURL=es-ES-AHSIZ2CC.js.map

@@ -53,6 +53,7 @@ prueba se borraron al terminar, con la autorización del plan 2.
 | **Opción elegida del panel de colores con aro negro** (maqueta, opción B) | Pedido por él: en Rellenar, Grosor, Estilos y Bordes no se veía cuál estaba puesta (el gris de «elegida» del blanco y negro era casi igual al de las demás). Descartadas: A, apagar las no elegidas (su idea; parecen desactivadas), y C, rellenar de negro (pesado). También a negro: la barrita de Opacidad y el recuadro de la figura seleccionada (dijo «sí») | 2026-09-26 |
 | **Sin la MANO en la barra** (como Miro: solo la flecha) | Pedido por él. Solo en la barra del ORDENADOR, con CSS en `globals.css`: con ratón sobra. En el MÓVIL se queda (allí no hay ratón y un dedo sin mano hace recuadro; dos dedos sí mueven, lo hace Excalidraw). La tecla H sigue funcionando | 2026-09-26 |
 | **Texto como en Miro (Plan 4)** | Pedido por él, «de una, en one shot». Eligió en maqueta: **todas las fuentes, A–Z** (las 24 gratis de Miro + Inter y Montserrat, agrupadas) y los **botones en el panel de la izquierda (opción A)**, no en una barra flotante. Tamaños: los 12 de Miro (sacados de su código) + casilla de 1 a 999; por defecto sigue 20. Por palabra: negrita, cursiva, subrayado, tachado, color, resaltado, enlace; por caja: fuente, tamaño, alineación (como Miro); por párrafo: listas de un nivel | 2026-09-27 |
+| **Sin los enlaces de Excalidraw en el menú y todo en español** | Aceptó mi recomendación: fuera el apartado «Excalidraw links» (GitHub, redes y Discord de Excalidraw: llevaban fuera de la Pizarra; el aviso de la licencia MIT sigue en `vendor/excalidraw/LICENSE`). Y traducidos los 106 textos de Excalidraw que salían en inglés (91 que faltaban + 15 vacíos), en `es-ES.json`. Sin commitear | 2026-09-27 |
 | **Copia propia de Excalidraw** (`vendor/excalidraw/`) | Necesaria para el formato por palabra: cambia cómo se guarda, mide, dibuja y escribe el texto. Descartado un «embebido» HTML encima del lienzo: no iría dentro de formas ni flechas ni en las miniaturas. Editor: TipTap (miré tres: TipTap, Lexical, a mano). El `dist/` va al repo. **Actualizar Excalidraw desde npm lo borraría todo** | 2026-09-27 |
 | **Barra de herramientas a la IZQUIERDA, en vertical, como Miro** | Pedido por él. HECHO (plan 3). Eligió en maqueta la **opción A**: barra arriba a la izquierda bajo el menú y el panel de colores pegado a su derecha (descartadas: barra centrada con el panel a la derecha, porque la Biblioteca sin fijar lo tapa; y centrada con el panel al lado, porque no quedan alineados). Solo CSS en `globals.css`. En pantallas de menos de 620 px de alto sigue en horizontal; entre 620 y 719, botones de 32 px. El zoom y deshacer siguen abajo a la izquierda (en Miro no: posible siguiente paso) | 2026-09-26 |
 
@@ -72,9 +73,6 @@ prueba se borraron al terminar, con la autorización del plan 2.
 
 - **Que Alejandro pruebe el texto con formato** y diga si cambia algo (colores del
   resaltado, tamaños, grupos de fuentes). Luego, el commit y el push si los pide.
-- **Excalidraw tiene 91 textos sin traducir al español** (salen en inglés: tipos de flecha,
-  buscador, estadísticas, recortar imagen…). Se tradujeron solo los del selector de fuentes.
-  Es rellenar `vendor/excalidraw/packages/excalidraw/locales/es-ES.json` y compilar.
 - **Fuera de la Pizarra se pierde el formato** (en excalidraw.com el texto se ve sin él) y
   **las listas son de un solo nivel**: límites aceptados en el plan.
 - **En `npm run dev`, exportar a SVG saca un aviso rojo** («Failed to use workers for
@@ -89,9 +87,6 @@ prueba se borraron al terminar, con la autorización del plan 2.
   El resto sale de lo que Alejandro vaya diciendo al probarla.
 - **Probar con su ratón el botón derecho.** Desde aquí solo se pudo simular: la herramienta
   del navegador no sabe arrastrar con ese botón.
-- **El menú de las tres rayas lleva enlaces de Excalidraw** («Excalidraw links»: GitHub,
-  Follow us, Discord chat) y «Find on canvas» sin traducir. Choca con que no quiere
-  nombrarlos en público; quitarlos es borrar unas líneas en `MenuPrincipal.tsx`. Sin decidir.
 - **Trackpad en modo «Zoom»:** deslizar dos dedos hace zoom en vez de mover. Miro lo detecta
   solo; aquí no, de momento.
 - **AI Studio ya sabe que `wb_*` y `wb-archivos` son de la Pizarra**: Alejandro pegó el
