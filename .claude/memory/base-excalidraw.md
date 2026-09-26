@@ -1,6 +1,8 @@
 # Por qué Excalidraw y no las otras
 
-**Fecha:** 2026-09-06. **Estado:** recomendación aceptada de hecho; ver [[project_status]].
+**Fecha:** 2026-09-06. **Estado:** decidido; ver [[project_status]].
+**Desde 2026-09-26, congelado en la 0.18.1** (Golden Rule #6): la Pizarra ya no recibe
+actualizaciones de Excalidraw. Lo que traigan sus versiones nuevas, si interesa, se programa aquí.
 
 Esto está escrito para **no volver a debatirlo desde cero**. Si alguien propone reabrirlo,
 que sea con un dato nuevo, no con una intuición.

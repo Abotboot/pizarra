@@ -10,7 +10,7 @@ el código, ni lo que ya está en `CLAUDE.md`.
 explícitamente («hazlo», «decidido», «anótalo»). Ante la duda, preguntar antes de guardar.
 
 ## Project (estado, decisiones, en curso)
-- [Project Status](project_status.md) — 2026-09-06: sin código, solo base documental; stack (Next + Supabase) PROVISIONAL; sin persistencia y sin registro por decisión
+- [Project Status](project_status.md) — 2026-09-26: pizarra en local, repo privado; Excalidraw CONGELADO en 0.18.1 (decisión suya); gestos izq. (AI Studio) + der. (Miro) y rueda a elegir, hechos; sin guardado ni registro
 - [Por qué Excalidraw y no las otras](base-excalidraw.md) — sfmap es nativo de macOS (26k líneas Swift, no se convierte); tldraw cuesta 6.000 $/año; la colocación de diagramas ya la resuelven dos paquetes oficiales
 
 ## Feedback (preferencias del usuario y correcciones)
@@ -18,5 +18,4 @@ explícitamente («hazlo», «decidido», «anótalo»). Ante la duda, preguntar
 hereda solo. Aquí solo irá el feedback que sea ESPECÍFICO de Pizarra.)*
 
 ## Reference (dónde encontrar qué)
-*(Vacío. Aquí van los punteros a documentación externa que haya costado encontrar: API de
-Excalidraw, formato del documento, endpoints de proveedores…)*
+- [Miro, el competidor](referencia-miro.md) — su patrón medido (izquierdo selecciona, derecho mueve, rueda = zoom, detecta ratón/trackpad) y cómo probar en su cuenta sin romper nada (plan gratis en el límite: no crear tableros)

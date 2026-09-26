@@ -17,11 +17,11 @@
 
 ## Zonas que ya han mordido
 
-*(Ninguna todavía. A medida que se llene la tabla, esta lista nombra las zonas que hay que
-consultar antes de tocarlas — es el atajo para no leer la tabla entera.)*
+- **Gestos del lienzo** (`components/useMoverTablero.ts`, antes `useMoverEnVacio.ts`):
+  arrastrar, clic, selección, botón derecho.
 
 ---
 
 | Fecha | Error | Qué se pensaba | Realidad | Fix |
 |---|---|---|---|---|
-| — | *(sin incidentes: el proyecto no tiene código todavía)* | — | — | — |
+| 2026-09-26 | Recién hecho «arrastrar en vacío mueve el tablero», **un clic simple en vacío dejó de deseleccionar** | Que un clic es `pointerdown` + `pointerup`, sin `pointermove` en medio, así que el código del arrastre ni se enteraba | Entre pulsar y soltar llega un `pointermove` **de 0 px**. El hook lo contaba como arrastre y, al soltar, restauraba la selección de antes — deshaciendo el deseleccionar que Excalidraw había hecho al pulsar. Medido con una traza: `updateScene(scrollX,scrollY)` + `updateScene(selectedElementIds…)` en un clic que no movió nada. Y el primer espía **no vio** ese movimiento, porque el propio hook se lo comía con `stopImmediatePropagation` antes de que le llegara | `UMBRAL_ARRASTRE = 4` px: por debajo es un clic y no se toca nada. Verificado: el clic deselecciona (0 seleccionados) y las otras 6 pruebas siguen pasando. **Lección: si algo se decide «al moverse», un clic también se mueve — hace falta umbral** |

@@ -9,3 +9,37 @@ body {
   height: 100%;
   overscroll-behavior: none;
 }
+
+/* Mientras se arrastra el tablero (components/useMoverTablero.ts):
+   mano cerrada. El !important hace falta porque Excalidraw pone el cursor en
+   línea sobre su lienzo, y una regla normal perdería contra eso. */
+body.pizarra-moviendo,
+body.pizarra-moviendo .excalidraw canvas {
+  cursor: grabbing !important;
+}
+
+/* Selector «Rueda del ratón» del menú (components/MenuPrincipal.tsx). Reusa el
+   RadioGroup del selector de tema de Excalidraw, pero con TEXTO: sus opciones
+   miden 32 px fijos porque están pensadas para un icono, y «Desplazar» no cabe.
+   Caja calcada de las demás filas (son <button>; medido con getComputedStyle
+   en «Modo oscuro»): margen 1 px, borde transparente de 1 px, relleno lateral
+   de 8 px, esquinas de 6 px. `dropdown-menu-item-custom` traía en cambio 0.5rem
+   arriba y nada de lo demás: el icono y el texto quedaban 2 px a la izquierda.
+   ⚠️ El selector lleva `.dropdown-menu-item-custom` a propósito: con la misma
+   precisión que la regla de Excalidraw, gana la suya (su CSS se carga después
+   que este archivo) y el hueco de arriba volvía a ser de 8 px. */
+.excalidraw .dropdown-menu .dropdown-menu-item-custom.pizarra-rueda {
+  width: auto; /* 100% + 1 px de margen a cada lado se salía 2 px */
+  margin: 1px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0 8px;
+}
+.excalidraw .pizarra-rueda .dropdown-menu-item__text {
+  flex: 1;
+  white-space: nowrap;
+}
+.excalidraw .pizarra-rueda .RadioGroup__choice {
+  width: auto;
+  padding: 0 0.5rem;
+}

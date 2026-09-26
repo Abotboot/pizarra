@@ -1,6 +1,6 @@
 # Project Status
 
-**Última actualización:** 2026-09-06
+**Última actualización:** 2026-09-26
 
 ## Dónde estamos
 
@@ -21,6 +21,11 @@ servidor externo**.
 | Registro de usuarios | No, todavía no | 2026-09-06 |
 | Pagos y cobros | Fuera de alcance | 2026-09-06 |
 | Persistencia | Ninguna todavía: al recargar, el lienzo se vacía | 2026-09-06 |
+| Repo | `github.com/alejoo93/pizarra`, **privado**, uno propio (no dentro de `reglas-universales`) | 2026-09-07 |
+| **Gestos como el Canvas de AI Studio** | Arrastrar en vacío mueve el tablero; Mayúsculas + arrastrar = recuadro. Lo pidió porque ir a pinchar la mano le hacía perder tiempo | 2026-09-26 |
+| **Excalidraw CONGELADO** | **0.18.1 exacta, sin actualizar nunca.** Alejandro lleva el programa por su cuenta y va a hacerle muchos cambios. Sabe que tampoco llegarán arreglos ni novedades de Excalidraw. Es la Golden Rule #6 | 2026-09-26 |
+| **Botón derecho + arrastrar** | Mueve el tablero, pinches donde pinches y con cualquier herramienta (como Miro). No sustituye al izquierdo: conviven. Se lo recomendé para cuando dibujas o el tablero está lleno | 2026-09-26 |
+| **La rueda, a elegir** | En el menú de las tres rayas: «Desplazar» (por defecto, lo de siempre) o «Zoom» (como Miro). Se programó aquí porque, con Excalidraw congelado, ya no llegaría de ellos | 2026-09-26 |
 
 ## Verificado midiendo (no «se ve bien»)
 
@@ -36,10 +41,15 @@ servidor externo**.
 
 ## Pendiente / abierto
 
-- **Git: sin inicializar a propósito.** `create-next-app` hizo un commit por su cuenta y se
-  borró: la regla universal dice que no se commitea sin que Alejandro lo pida.
-- **Personalización.** El sitio está preparado (`components/Pizarra.tsx`, con los `UIOptions`
-  comentados), pero **falta que Alejandro diga qué no le gusta.**
+- **Personalización.** Hechos: gestos del izquierdo y del derecho, y el ajuste de la rueda.
+  El resto sale de lo que Alejandro vaya diciendo al probarla.
+- **Probar con su ratón el botón derecho.** Desde aquí solo se pudo simular: la herramienta
+  del navegador no sabe arrastrar con ese botón.
+- **El menú de las tres rayas lleva enlaces de Excalidraw** («Excalidraw links»: GitHub,
+  Follow us, Discord chat) y «Find on canvas» sin traducir. Choca con que no quiere
+  nombrarlos en público; quitarlos es borrar unas líneas en `MenuPrincipal.tsx`. Sin decidir.
+- **Trackpad en modo «Zoom»:** deslizar dos dedos hace zoom en vez de mover. Miro lo detecta
+  solo; aquí no, de momento.
 - Guardado en Supabase (tablas `wb_*`), login, compartir, tiempo real, IA, despliegue,
   landing page. Cada una es su propia fase.
 - **El nicho.** Sigue sin decidir a quién se le vende. Sin eso, el producto es «Excalidraw con

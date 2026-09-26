@@ -1,0 +1,101 @@
+"use client";
+
+import { MainMenu } from "@excalidraw/excalidraw";
+import type { ModoRueda } from "./useRuedaRaton";
+
+/**
+ * El menú de las tres rayas (arriba a la izquierda).
+ *
+ * Poner un <MainMenu> propio SUSTITUYE al de Excalidraw entero, así que aquí se
+ * repiten sus opciones de fábrica en su mismo orden (copiadas de su
+ * `DefaultMainMenu`, versión 0.18.1) y se añade la nuestra.
+ *
+ * El selector de la rueda usa el mismo `RadioGroup` que el selector de tema de
+ * Excalidraw —sus clases y su CSS— para que no desentone. Con texto en vez de
+ * iconos, eso sí: el ancho de cada opción se ajusta en app/globals.css.
+ */
+
+/**
+ * Un ratón, dibujado como el icono de su vecina «Modo oscuro» (caja de 20×20,
+ * trazo del color del texto y de grosor 1, medido) para que no desentone.
+ */
+const IconoRaton = (
+  <svg
+    aria-hidden="true"
+    focusable="false"
+    role="img"
+    viewBox="0 0 20 20"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <rect x="5.5" y="2.5" width="9" height="15" rx="4.5" />
+    <path d="M10 5.5v3" />
+  </svg>
+);
+
+const OPCIONES_RUEDA: { valor: ModoRueda; texto: string; ayuda: string }[] = [
+  {
+    valor: "desplazar",
+    texto: "Desplazar",
+    ayuda: "La rueda mueve el tablero. Ctrl + rueda hace zoom",
+  },
+  {
+    valor: "zoom",
+    texto: "Zoom",
+    ayuda: "La rueda acerca y aleja, como en Miro",
+  },
+];
+
+export function MenuPrincipal({
+  rueda,
+  alCambiarRueda,
+}: {
+  rueda: ModoRueda;
+  alCambiarRueda: (modo: ModoRueda) => void;
+}) {
+  return (
+    <MainMenu>
+      <MainMenu.DefaultItems.LoadScene />
+      <MainMenu.DefaultItems.SaveToActiveFile />
+      <MainMenu.DefaultItems.Export />
+      <MainMenu.DefaultItems.SaveAsImage />
+      <MainMenu.DefaultItems.SearchMenu />
+      <MainMenu.DefaultItems.Help />
+      <MainMenu.DefaultItems.ClearCanvas />
+      <MainMenu.Separator />
+      <MainMenu.Group title="Excalidraw links">
+        <MainMenu.DefaultItems.Socials />
+      </MainMenu.Group>
+      <MainMenu.Separator />
+      <MainMenu.DefaultItems.ToggleTheme />
+      <MainMenu.ItemCustom className="dropdown-menu-item-bare pizarra-rueda">
+        {/* Mismo hueco de icono que las demás filas: sin él, el texto
+            empezaba 36 px más a la izquierda que el de sus vecinas. */}
+        <div className="dropdown-menu-item__icon">{IconoRaton}</div>
+        <span className="dropdown-menu-item__text">Rueda del ratón</span>
+        <div className="RadioGroup" role="radiogroup" aria-label="Qué hace la rueda del ratón">
+          {OPCIONES_RUEDA.map((o) => (
+            <div
+              key={o.valor}
+              className={`RadioGroup__choice${o.valor === rueda ? " active" : ""}`}
+              title={o.ayuda}
+            >
+              <input
+                name="pizarra-rueda"
+                type="radio"
+                checked={o.valor === rueda}
+                onChange={() => alCambiarRueda(o.valor)}
+                aria-label={o.ayuda}
+              />
+              {o.texto}
+            </div>
+          ))}
+        </div>
+      </MainMenu.ItemCustom>
+      <MainMenu.DefaultItems.ChangeCanvasBackground />
+    </MainMenu>
+  );
+}
