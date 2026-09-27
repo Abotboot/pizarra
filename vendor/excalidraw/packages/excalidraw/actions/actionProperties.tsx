@@ -72,6 +72,8 @@ import {
   redrawTextBoundingBox,
 } from "../element";
 import { mutateElement, newElementWith } from "../element/mutateElement";
+// PIZARRA: las notas adhesivas
+import { esPizarraNota } from "../element/pizarraNota";
 import { getBoundTextElement } from "../element/textElement";
 import {
   isArrowElement,
@@ -234,7 +236,12 @@ const changeFontSize = (
     elements,
     appState,
     (oldElement) => {
-      if (isTextElement(oldElement)) {
+      // PIZARRA: en una nota la letra se ajusta sola (pizarraNota.ts): cambiarla
+      // aquí dejaría un paso de deshacer vacío y un tamaño de fábrica falso
+      if (
+        isTextElement(oldElement) &&
+        !esPizarraNota(app.scene.getContainerElement(oldElement))
+      ) {
         const newFontSize = getNewFontSize(oldElement);
         newFontSizes.add(newFontSize);
 

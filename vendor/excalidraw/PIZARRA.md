@@ -184,6 +184,25 @@ Unir cajas como Miro y Canva: el gesto, la vista previa y el menú viven en la P
 | `element/textElement.ts` | `getContainerCenter`: el editor de un texto deslizado se abre donde está (Enter, doble clic, «Texto en la flecha») |
 | `components/App.tsx` | El gesto: al pulsar en el texto de una flecha (sin teclas, sin bloquear, no junto a sus puntas, no en un grupo sin editar) se elige la flecha y se desliza el texto (a partir de 4 px; `customData` NUEVO + x/y). Gana al punto del medio de una flecha en codo. Al soltar, UN paso de deshacer, sin pasar por lo de las flechas (no se vuelven a enganchar las puntas). Doble clic en el texto de una flecha en codo: escribir, no `deleteFixedSegment`. El cursor de mover encima. Y `pizarraSitioTexto`: el texto de una flecha lo coloca Excalidraw AL PINTARLO, su x/y guardado se queda viejo; los «¿el ratón está encima?» (el gesto, el doble clic y Ctrl+clic en un enlace, `openRichTextLinkAt`) usan el sitio calculado |
 
+## Qué hemos cambiado (2026-09-27: las notas adhesivas)
+
+El panel, crear la nota y el Tab viven en la Pizarra (`components/notas/`). Una nota es un
+RECTÁNGULO normal con `customData.pizarraNota`. Aquí, lo que no se puede desde fuera (desde
+fuera, la nota crecería y encogería a cada tecla y el deshacer se ensuciaría: medido):
+
+| Archivo | Por qué |
+|---|---|
+| `element/pizarraNota.ts` (nuevo, sin imports) | Qué es una nota, su margen interior (7 % del lado corto) y su letra máxima (12 %, o el tamaño ELEGIDO: `customData.pizarraNota.tamano`, `pizarraTamanoDeNota`) y mínima (2,5 %), y el negro de su texto |
+| `element/textElement.ts` | `pizarraLetraDeNota`: el TOPE (el tamaño elegido o, en «Auto», el 12 %) si cabe; si no, la letra más grande por debajo (en pasos de lado ÷ 400) con la que el texto, partido y medido como siempre (también con formato), cabe sin agrandar la nota **y sin cortar ninguna palabra** (si una palabra sola no cabe ni con la mínima, entonces sí se corta). Solo depende del texto, de su letra y del tamaño de la nota (nunca del tamaño que tenía): deshacer y volver a medir no cambian la versión. Se usa en `redrawTextBoundingBox` (al terminar, deshacer, pegar, cambiar la letra) y `handleBindTextResize` (al estirar la nota); en una nota, ninguno de los dos agranda la caja. El margen, en `getBoundTextMaxWidth/Height` y `getContainerCoords` |
+| `element/newElement.ts` | `refreshTextDimensions` (cada tecla): en una nota, mide con la letra que cabe y la devuelve (`fontSize`), así se aplica en la misma tecla |
+| `element/textWysiwyg.tsx` | Mientras se escribe, una nota no crece ni encoge. Y el editor activo se puede terminar desde fuera (`submit`, como un Escape) |
+| `element/richTextEditor.ts` | El editor activo lleva su `submit` |
+| `components/App.tsx`, `types.ts` | `startTextEditing`: en una nota, la letra grande, negra (`#1b1b1f`) y opaca, sin agrandar la nota. `remeasureRichTexts` vuelve a medir también el texto de las notas al llegar su letra. API nueva `pizarraTerminarTexto()` (el Tab de las notas: termina de escribir sin depender de que llegue el Escape, que la barra de las formas se come si tiene una ventanita abierta) |
+| `actions/actionProperties.tsx` | `changeFontSize` no toca el texto de una nota (su letra se ajusta sola; si no, dejaría un paso de deshacer vacío y un tamaño de fábrica falso) |
+| `element/flowchart.ts` | El «+» y Ctrl+flecha desde una nota crean una NOTA: `pizarraNuevoNodo` (Plan 7) copia su `customData` (también el tamaño elegido). Y la flecha que las une sale negra (la de siempre copia el borde, y una nota no tiene) |
+| `element/pizarraUnir.ts` | `pizarraFlechaEntre` (unir arrastrando el «+», Plan 7): lo mismo, desde algo sin borde (una nota o una forma «Sin borde») la flecha sale negra en vez de invisible |
+| `actions/actionPizarraNota.ts` (nuevo), `actions/index.ts`, `actions/types.ts`, `components/App.tsx` (`PIZARRA_ACCIONES`) | Acción `pizarraTamanoNota` (maqueta aprobada, A + E): el tamaño de la barra de encima de una nota, `null` = «Auto» o un número = TOPE. Se guarda en la NOTA (sobrevive a borrar el texto) y vuelve a ajustar su texto en UN paso de deshacer |
+
 ## Lo que no se puede romper
 
 - **Un texto SIN formato va por el código original, entero.** Medido el 2026-09-27: la misma

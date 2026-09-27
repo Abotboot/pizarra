@@ -4,6 +4,7 @@ import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/t
 import { useCallback, useEffect, useState, type ComponentType, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { PanelAdjuntar } from "./adjuntar/PanelAdjuntar";
+import { PanelNotas } from "./notas/PanelNotas";
 import { EstucheDibujo } from "./EstucheDibujo";
 import type { IdFlecha } from "./flechas/catalogo";
 import { getFlechaElegida } from "./flechas/eleccion";
@@ -44,8 +45,8 @@ import {
  *   pantallas bajas (barra en horizontal), en modo zen y en solo lectura, no
  *   sale. En pantallas de poco alto puede pisar el zoom: aceptado mientras sea
  *   temporal (se arregla al quitar la de Excalidraw).
- * - «Notas» todavía no hace nada: las notas no existen en Excalidraw. Espera a
- *   que Alejandro diga cómo la quiere.
+ * - «Notas» abre su panel de 12 colores (components/notas/PanelNotas.tsx): un
+ *   color = una nota en el centro, ya escribiendo. Pulsado otra vez, lo cierra.
  * - «Dibujo» abre su estuche (components/EstucheDibujo.tsx), «Formas», la
  *   cuadrícula de las 12 formas (components/formas/, Plan 6), y «Flecha», el
  *   panel con Línea, Recta, Curva y En codo (components/flechas/), con la última
@@ -73,7 +74,7 @@ type Boton = {
    * Excalidraw o la propia de las formas de dibujo). «flechas»: la flecha,
    * como la última elegida en su panel.
    */
-  herramienta: Herramienta | "formas" | "flechas" | null;
+  herramienta: Herramienta | "formas" | "flechas" | "notas" | null;
 };
 
 const BOTONES: readonly Boton[] = [
@@ -83,7 +84,7 @@ const BOTONES: readonly Boton[] = [
   { nombre: "Formas", Icono: IconoFormas, tipos: [], herramienta: "formas" },
   // elegido: lo decide `flechaDeEstado` (también la línea de Excalidraw, tecla L)
   { nombre: "Flecha", Icono: IconoFlecha, tipos: [], herramienta: "flechas" },
-  { nombre: "Notas", Icono: IconoNotas, tipos: [], herramienta: null },
+  { nombre: "Notas", Icono: IconoNotas, tipos: [], herramienta: "notas" },
   { nombre: "Texto", Icono: IconoTexto, tipos: ["text"], herramienta: "text" },
   { nombre: "Borrador", Icono: IconoBorrador, tipos: ["eraser"], herramienta: "eraser" },
   { nombre: "Adjuntar", Icono: IconoAdjuntar, tipos: ["image"], herramienta: "image" },
@@ -109,9 +110,11 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
   const [nombre, setNombre] = useState<Nombre | null>(null);
   // La barra en sí: el estuche de Dibujo se coloca midiéndola.
   const [barra, setBarra] = useState<HTMLDivElement | null>(null);
-  // El panel de «Adjuntar», abierto o no
+  // Los paneles de «Adjuntar» y de «Notas», abiertos o no (nunca los dos)
   const [adjuntando, setAdjuntando] = useState(false);
   const cerrarAdjuntar = useCallback(() => setAdjuntando(false), []);
+  const [anotando, setAnotando] = useState(false);
+  const cerrarNotas = useCallback(() => setAnotando(false), []);
 
   // Dónde va: debajo de la barra de Excalidraw, midiéndola.
   useEffect(() => {
@@ -200,7 +203,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
 
   if (!sitio || !api || estado.oculta) return null;
 
-  const elegir = (herramienta: Herramienta | "formas" | "flechas") => {
+  const elegir = (herramienta: Herramienta | "formas" | "flechas" | "notas") => {
     if (herramienta === "formas") {
       if (estado.forma) api.setActiveTool({ type: "selection" });
       else ponerForma(api, getFormaElegida());
@@ -209,10 +212,12 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       else ponerFlecha(api, getFlechaElegida());
     } else if (herramienta === "freedraw" && estado.tipo === "freedraw") {
       api.setActiveTool({ type: "selection" });
-    } else if (herramienta === "image") {
+    } else if (herramienta === "image" || herramienta === "notas") {
       // Su panel; el lápiz, las formas… se sueltan (el panel se cerraría solo)
-      if (!adjuntando && api.getAppState().activeTool.type !== "selection") api.setActiveTool({ type: "selection" });
-      setAdjuntando(!adjuntando);
+      const abierto = herramienta === "image" ? adjuntando : anotando;
+      if (!abierto && api.getAppState().activeTool.type !== "selection") api.setActiveTool({ type: "selection" });
+      setAdjuntando(herramienta === "image" && !abierto);
+      setAnotando(herramienta === "notas" && !abierto);
     } else {
       api.setActiveTool({ type: herramienta });
     }
@@ -298,7 +303,9 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
                 ? estado.flecha !== null
                 : herramienta === "image"
                   ? adjuntando || tipos.includes(estado.tipo)
-                  : tipos.includes(estado.tipo),
+                  : herramienta === "notas"
+                    ? anotando
+                    : tipos.includes(estado.tipo),
             herramienta ? () => elegir(herramienta) : null,
             <Icono />,
           ),
@@ -314,6 +321,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       {adjuntando && barra && (
         <PanelAdjuntar api={api} contenedor={sitio.contenedor} barra={barra} alCerrar={cerrarAdjuntar} />
       )}
+      {anotando && barra && <PanelNotas api={api} contenedor={sitio.contenedor} barra={barra} alCerrar={cerrarNotas} />}
       {nombre && (
         <span className="pizarra-barra__nombre" style={{ left: nombre.left, top: nombre.top }} aria-hidden="true">
           {nombre.texto}

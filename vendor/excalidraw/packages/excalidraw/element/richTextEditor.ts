@@ -389,7 +389,12 @@ export const createRichTextEditor = ({
 // El editor activo, para el panel (useSyncExternalStore)
 // -----------------------------------------------------------------------------
 
-type ActiveEditor = { elementId: string; handle: RichTextEditorHandle };
+type ActiveEditor = {
+  elementId: string;
+  handle: RichTextEditorHandle;
+  /** PIZARRA: terminar de escribir como un Escape (api.pizarraTerminarTexto) */
+  submit?: () => void;
+};
 
 let activeEditor: ActiveEditor | null = null;
 let version = 0;

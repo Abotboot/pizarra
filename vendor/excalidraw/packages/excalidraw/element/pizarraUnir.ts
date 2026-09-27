@@ -27,6 +27,8 @@ import { LinearElementEditor } from "./linearElementEditor";
 import { mutateElement } from "./mutateElement";
 import { newArrowElement } from "./newElement";
 import { isPizarraFormaCerrada } from "./pizarraFormaCerrada";
+// PIZARRA (notas): sin borde (una nota), la flecha sale negra
+import { PIZARRA_NOTA_TINTA } from "./pizarraNota";
 import {
   pizarraBordeEnEje,
   pizarraComoCaja,
@@ -105,7 +107,11 @@ export const pizarraFlechaEntre = (
     y: a[1],
     startArrowhead: null,
     endArrowhead: appState.currentItemEndArrowhead,
-    strokeColor: origen.strokeColor,
+    // sin borde (una nota, o una forma «Sin borde») saldría invisible: negra
+    strokeColor:
+      origen.strokeColor === "transparent"
+        ? PIZARRA_NOTA_TINTA
+        : origen.strokeColor,
     strokeStyle: origen.strokeStyle,
     strokeWidth: origen.strokeWidth,
     opacity: origen.opacity,

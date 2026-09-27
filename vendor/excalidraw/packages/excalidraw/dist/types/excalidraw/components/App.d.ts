@@ -33,7 +33,10 @@ export declare const useDevice: () => Readonly<{
     };
     editor: {
         isMobile: boolean;
-        canFitSidebar: boolean;
+        canFitSidebar: boolean; /**
+         * Returns gridSize taking into account `gridModeEnabled`.
+         * If disabled, returns null.
+         */
     };
     isTouchScreen: boolean;
 }>;
@@ -908,6 +911,13 @@ declare class App extends React.Component<AppProps, AppState> {
      * Excalidraw), ni se cambia con el teclado (`pizarraBloqueo.ts`).
      */
     pizarraElegirBloqueado: (sceneX: number, sceneY: number) => boolean;
+    /**
+     * PIZARRA (notas): terminar de escribir como con Escape (se guarda el texto y
+     * queda elegida su caja), sin depender de que la tecla llegue: la barra de las
+     * formas se come el Escape si tiene una ventanita abierta. Lo usa el Tab de
+     * las notas (components/notas/useNotas.ts). `false` si no se estaba escribiendo.
+     */
+    pizarraTerminarTexto: () => boolean;
     /**
      * PIZARRA (Plan 6): empezar a escribir dentro de una forma, como al pulsar
      * Enter con ella seleccionada (la rama de Enter de `onKeyDown`).

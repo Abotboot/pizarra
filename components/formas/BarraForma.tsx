@@ -51,6 +51,7 @@ import { PUNTAS, TIPOS, type IdFlecha } from "../flechas/catalogo";
 import { IconoPunta, IconoTipoFlecha } from "../flechas/IconosFlecha";
 import { ListaFlechas } from "../flechas/PanelFlechas";
 import { IconoCandadoAbierto, IconoCandadoCerrado } from "../iconosBarra";
+import { COLORES_NOTA, esNota } from "../notas/catalogo";
 import { FORMA_POR_ID, formaDe, type IdForma } from "./catalogo";
 import { Colores, FilaMuestras, useColoresUsados } from "./Colores";
 import { cajaAlCambiar, cajaDe, conEsquinasDe, construirForma, estiloDe } from "./construirForma";
@@ -87,6 +88,9 @@ import { CapaUnir, Silueta } from "./VistaUnir";
  * - Con algo BLOQUEADO elegido (cualquier cosa, no solo formas) sale solo el
  *   candado, para soltarlo. Lo bloqueado se elige con un clic
  *   (`useClicBloqueado`).
+ * - Con NOTAS (components/notas/): el relleno son los 12 colores de las notas,
+ *   y fuera «Cambiar forma», «Borde» y «Tamaño» (la letra se ajusta sola). Tras
+ *   un «+» en una nota, a escribir en la nueva.
  * - El grosor y la opacidad del relleno se ven EN DIRECTO mientras se arrastra
  *   su barra, y al soltar cuentan como un solo paso de deshacer.
  */
@@ -159,6 +163,9 @@ type Info = {
   bloqueadas: boolean;
   /** Flechas o líneas (no las formas de dibujo): su barra, con tipo y puntas. */
   flechas: boolean;
+  /** Todas son notas (components/notas/) / alguna lo es. */
+  notas: boolean;
+  algunaNota: boolean;
 };
 
 const esNativa = (e: ExcalidrawElement) => !!FORMA_POR_ID.get(formaDe(e) as IdForma)?.nativa;
@@ -202,13 +209,33 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
   // Algo BLOQUEADO, sea lo que sea (forma, texto, dibujo, flecha, imagen): la
   // barra enseña solo el candado. Se elige con un clic (useClicBloqueado).
   if (!editando && formas.every((e) => e.locked)) {
-    return { contenedor, formas, texto: null, editando: false, nativas: false, bloqueadas: true, flechas: false };
+    return {
+      contenedor,
+      formas,
+      texto: null,
+      editando: false,
+      nativas: false,
+      bloqueadas: true,
+      flechas: false,
+      notas: false,
+      algunaNota: false,
+    };
   }
   // Flechas y líneas: su barra. Escribiendo en una flecha, no: sale el panel de
   // Excalidraw, con lo del texto.
   if (formas.every(esFlecha)) {
     if (editando) return null;
-    return { contenedor, formas, texto: null, editando: false, nativas: false, bloqueadas: false, flechas: true };
+    return {
+      contenedor,
+      formas,
+      texto: null,
+      editando: false,
+      nativas: false,
+      bloqueadas: false,
+      flechas: true,
+      notas: false,
+      algunaNota: false,
+    };
   }
   if (!formas.every((e) => formaDe(e))) return null;
   if (editando && !editando.containerId) return null;
@@ -225,6 +252,8 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
     nativas: formas.every(esNativa),
     bloqueadas: formas.every((e) => e.locked),
     flechas: false,
+    notas: formas.every(esNota),
+    algunaNota: formas.some(esNota),
   };
 }
 
@@ -361,7 +390,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
       setPos((p) => (p && p.left === left && p.top === top && p.encima === encima ? p : { left, top, encima }));
     };
     colocar();
-  }, [centro, arriba, abajo, hueco, contenedor, info.nativas, info.bloqueadas]);
+  }, [centro, arriba, abajo, hueco, contenedor, info.nativas, info.bloqueadas, info.notas]);
   const sitio =
     pos && !escondida
       ? { left: pos.left, top: pos.top }
@@ -411,6 +440,11 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
   const conEsquinas = formas.every((e) => e.type === "rectangle" || e.type === "diamond");
   const letra = texto?.fontFamily ?? s.currentItemFontFamily;
   const tamano = texto ? Math.round(texto.fontSize) : s.currentItemFontSize;
+  // el de las notas: 0 = «Auto» en todas; null = distintos
+  const tamanoNota = comun(formas, (e) => {
+    const t = e.customData?.pizarraNota?.tamano;
+    return typeof t === "number" ? t : 0;
+  });
   // sin texto todavía: el de dentro de una forma sale centrado (Excalidraw)
   const alinear = texto?.textAlign ?? "center";
   const colorTexto = texto?.strokeColor ?? s.currentItemStrokeColor;
@@ -588,6 +622,22 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
           />
         );
       case "relleno":
+        // Una nota: sus 12 colores (sin «Sin relleno» ni opacidad)
+        if (info.notas) {
+          return (
+            <>
+              <div className="pizarra-estuche__titulo">Color de la nota</div>
+              <FilaMuestras
+                colores={COLORES_NOTA.map((c) => c.color)}
+                elegido={relleno}
+                alElegir={(color) => {
+                  accionForma("pizarraRelleno", { color });
+                  alLienzo();
+                }}
+              />
+            </>
+          );
+        }
         return (
           <PanelRelleno
             relleno={relleno}
@@ -965,17 +1015,18 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
         data-debajo={pos && !pos.encima ? true : undefined}
         style={sitio}
       >
+        {!info.algunaNota &&
+          boton(
+            "Cambiar forma",
+            <>
+              {actual && <IconoForma id={actual} />}
+              <IconChevronDown className="pizarra-barra-forma__flecha" />
+            </>,
+            abrir("forma"),
+            { ventanita: "forma", ancho: true },
+          )}
         {boton(
-          "Cambiar forma",
-          <>
-            {actual && <IconoForma id={actual} />}
-            <IconChevronDown className="pizarra-barra-forma__flecha" />
-          </>,
-          abrir("forma"),
-          { ventanita: "forma", ancho: true },
-        )}
-        {boton(
-          "Relleno (color de dentro)",
+          info.notas ? "Color de la nota" : "Relleno (color de dentro)",
           <span
             className={`pizarra-barra-forma__muestra${!relleno || relleno === "transparent" ? " pizarra-barra-forma__muestra--sin" : ""}`}
             style={{ "--pizarra-color": relleno ?? "transparent" } as CSSProperties}
@@ -983,15 +1034,16 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
           abrir("relleno"),
           { ventanita: "relleno" },
         )}
-        {boton(
-          "Borde (color de la raya)",
-          <span
-            className={`pizarra-barra-forma__aro${!borde || borde === "transparent" ? " pizarra-barra-forma__aro--sin" : ""}`}
-            style={{ "--pizarra-color": borde ?? "#1b1b1f" } as CSSProperties}
-          />,
-          abrir("borde"),
-          { ventanita: "borde" },
-        )}
+        {!info.notas &&
+          boton(
+            "Borde (color de la raya)",
+            <span
+              className={`pizarra-barra-forma__aro${!borde || borde === "transparent" ? " pizarra-barra-forma__aro--sin" : ""}`}
+              style={{ "--pizarra-color": borde ?? "#1b1b1f" } as CSSProperties}
+            />,
+            abrir("borde"),
+            { ventanita: "borde" },
+          )}
         {info.nativas && (
           <>
             <div className="pizarra-barra-forma__separador" />
@@ -1008,13 +1060,27 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
             >
               <OpcionesLetra extra={letra} />
             </select>
-            <SelectorTamano
-              valor={tamano}
-              alCambiar={(t) => accion("changeFontSize", t)}
-              alTerminar={alLienzo}
-              alPasar={mostrarNombre}
-              alSalir={() => setNombre(null)}
-            />
+            {/* en una nota, «Auto» (se ajusta sola) o un tope: si no cabe, la letra
+                baja lo justo (opciones A + E; vendor actions/actionPizarraNota.ts) */}
+            {info.notas ? (
+              <SelectorTamano
+                valor={tamanoNota || tamano}
+                auto={tamanoNota === 0}
+                alAuto={() => accionForma("pizarraTamanoNota", null)}
+                alCambiar={(t) => accionForma("pizarraTamanoNota", t)}
+                alTerminar={alLienzo}
+                alPasar={mostrarNombre}
+                alSalir={() => setNombre(null)}
+              />
+            ) : (
+              <SelectorTamano
+                valor={tamano}
+                alCambiar={(t) => accion("changeFontSize", t)}
+                alTerminar={alLienzo}
+                alPasar={mostrarNombre}
+                alSalir={() => setNombre(null)}
+              />
+            )}
             {boton("Formato", <IconBold />, abrir("formato"), { ventanita: "formato" })}
             {boton(
               "Alinear",
@@ -1195,15 +1261,22 @@ function BarraYCasilla({
  * un doble clic deja escribir el número (1 a 999; Enter lo pone, Escape lo
  * deja como estaba). Pedido por Alejandro el 2026-09-27. La lista es propia
  * (no la del sistema) para que se vea como el resto de la Pizarra.
+ *
+ * Con `alAuto` (las notas), la lista empieza por «Auto» y el botón lo enseña
+ * mientras `auto`; elegir un número (o escribirlo) sale de «Auto».
  */
 function SelectorTamano({
   valor,
+  auto = false,
+  alAuto,
   alCambiar,
   alTerminar,
   alPasar,
   alSalir,
 }: {
   valor: number;
+  auto?: boolean;
+  alAuto?: () => void;
   alCambiar: (tamano: number) => void;
   alTerminar: () => void;
   alPasar: (e: ReactPointerEvent<HTMLElement>, texto: string) => void;
@@ -1248,11 +1321,12 @@ function SelectorTamano({
     const n = Math.round(Number(texto));
     if (texto.trim() !== "" && Number.isFinite(n)) {
       const v = Math.min(TAMANO_MAXIMO, Math.max(1, n));
-      if (v !== valor) alCambiar(v);
+      if (v !== valor || auto) alCambiar(v);
     }
     alTerminar();
   };
-  const tamanos = TAMANOS.includes(valor) ? TAMANOS : [...TAMANOS, valor].sort((a, b) => a - b);
+  // en «Auto», `valor` es la letra de ahora (p. ej. 11): no se añade a la lista
+  const tamanos = auto || TAMANOS.includes(valor) ? TAMANOS : [...TAMANOS, valor].sort((a, b) => a - b);
 
   return (
     <div ref={caja} className="pizarra-tamano">
@@ -1301,22 +1375,40 @@ function SelectorTamano({
             setEditando(true);
           }}
         >
-          {valor}
+          {auto ? "Auto" : valor}
           <IconChevronDown className="pizarra-barra-forma__flecha" />
         </button>
       )}
       {abierta && !editando && (
         <div className="pizarra-tamano__lista" role="listbox" aria-label="Tamaños">
+          {alAuto && (
+            <>
+              <button
+                type="button"
+                role="option"
+                aria-selected={auto}
+                onMouseDown={sinFoco}
+                onClick={() => {
+                  setAbierta(false);
+                  if (!auto) alAuto();
+                  alTerminar();
+                }}
+              >
+                Auto
+              </button>
+              <div className="pizarra-tamano__separador" />
+            </>
+          )}
           {tamanos.map((t) => (
             <button
               key={t}
               type="button"
               role="option"
-              aria-selected={t === valor}
+              aria-selected={!auto && t === valor}
               onMouseDown={sinFoco}
               onClick={() => {
                 setAbierta(false);
-                if (t !== valor) alCambiar(t);
+                if (t !== valor || auto) alCambiar(t);
                 alTerminar();
               }}
             >

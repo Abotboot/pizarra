@@ -38,6 +38,9 @@ export {
   actionPizarraInvertirPuntas,
 } from "./actionPizarraFormas";
 
+// PIZARRA (notas): el tamaño de la letra de una nota («Auto» o un tope)
+export { actionPizarraTamanoNota } from "./actionPizarraNota";
+
 export {
   actionChangeViewBackgroundColor,
   actionClearCanvas,

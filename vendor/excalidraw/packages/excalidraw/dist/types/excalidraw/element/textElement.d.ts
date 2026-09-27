@@ -2,7 +2,20 @@ import type { ElementsMap, ExcalidrawElement, ExcalidrawElementType, ExcalidrawT
 import type { MaybeTransformHandleType } from "./transformHandles";
 import type { AppState } from "../types";
 import type { ExtractSetType } from "../utility-types";
-export declare const redrawTextBoundingBox: (textElement: ExcalidrawTextElement, container: ExcalidrawElement | null, elementsMap: ElementsMap, informMutation?: boolean) => void;
+/**
+ * PIZARRA: la LETRA que cabe en una nota: el tope (el tamaño elegido en la
+ * barra o, en «Auto», el 12 % del lado) si cabe; si no, la más grande por
+ * debajo (en pasos del lado ÷ 400) con la que el texto, partido y medido como
+ * siempre (también con formato), cabe en la nota sin agrandarla y sin cortar
+ * ninguna palabra por la mitad (si una sola palabra no cabe ni con la letra más
+ * pequeña, entonces sí se corta). Solo depende
+ * del texto, de su letra, del tope y del tamaño de la nota, NUNCA del tamaño que
+ * tenía: así deshacer, rehacer y volver a medir dan siempre lo mismo y no
+ * cambian la versión. Si ni con la más pequeña cabe, la más pequeña (el texto
+ * se sale por abajo: la nota no crece).
+ */
+export declare const pizarraLetraDeNota: (textElement: ExcalidrawTextElement, container: ExcalidrawElement, originalText?: string) => number;
+export declare const redrawTextBoundingBox: (textElementIn: ExcalidrawTextElement, container: ExcalidrawElement | null, elementsMap: ElementsMap, informMutation?: boolean) => void;
 export declare const bindTextToShapeAfterDuplication: (newElements: ExcalidrawElement[], oldElements: ExcalidrawElement[], oldIdToDuplicatedId: Map<ExcalidrawElement["id"], ExcalidrawElement["id"]>) => void;
 export declare const handleBindTextResize: (container: NonDeletedExcalidrawElement, elementsMap: ElementsMap, transformHandleType: MaybeTransformHandleType, shouldMaintainAspectRatio?: boolean) => void;
 export declare const computeBoundTextPosition: (container: ExcalidrawElement, boundTextElement: ExcalidrawTextElementWithContainer, elementsMap: ElementsMap) => {

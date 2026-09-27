@@ -8,6 +8,8 @@ import {
   type Heading,
 } from "./heading";
 import { bindLinearElement } from "./binding";
+// PIZARRA: las notas adhesivas
+import { esPizarraNota, PIZARRA_NOTA_TINTA } from "./pizarraNota";
 import { LinearElementEditor } from "./linearElementEditor";
 import { newArrowElement, newElement, newLinearElement } from "./newElement";
 import {
@@ -97,6 +99,9 @@ const pizarraNuevoNodo = (
     width: modelo.width,
     height: modelo.height,
     ...estilo,
+    // PIZARRA (notas): desde una nota, otra nota (su `customData`, también el
+    // tamaño de letra elegido)
+    customData: esPizarraNota(modelo) ? modelo.customData : undefined,
   });
 };
 
@@ -514,7 +519,11 @@ const createBindingArrow = (
     y: startY,
     startArrowhead: null,
     endArrowhead: appState.currentItemEndArrowhead,
-    strokeColor: startBindingElement.strokeColor,
+    // PIZARRA: una nota no tiene borde: su flecha, negra (si no, invisible)
+    strokeColor:
+      startBindingElement.strokeColor === "transparent"
+        ? PIZARRA_NOTA_TINTA
+        : startBindingElement.strokeColor,
     strokeStyle: startBindingElement.strokeStyle,
     strokeWidth: startBindingElement.strokeWidth,
     opacity: startBindingElement.opacity,

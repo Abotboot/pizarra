@@ -16,6 +16,8 @@ import {
   isBoundToContainer,
   isTextElement,
 } from "./typeChecks";
+// PIZARRA: las notas adhesivas
+import { esPizarraNota } from "./pizarraNota";
 import { CLASSES, POINTER_BUTTON } from "../constants";
 import type {
   ExcalidrawElement,
@@ -197,7 +199,9 @@ export const textWysiwyg = ({
         );
 
         // autogrow container height if text exceeds
-        if (!isArrowElement(container) && height > maxHeight) {
+        // PIZARRA: una nota no crece ni encoge (la letra se ajusta: pizarraNota.ts)
+        const esNota = esPizarraNota(container);
+        if (!esNota && !isArrowElement(container) && height > maxHeight) {
           const targetContainerHeight = computeContainerDimensionForBoundText(
             height,
             container.type,
@@ -208,6 +212,7 @@ export const textWysiwyg = ({
         } else if (
           // autoshrink container height until original container height
           // is reached when text is removed
+          !esNota &&
           !isArrowElement(container) &&
           container.height > originalContainerData.height &&
           height < maxHeight
@@ -373,7 +378,16 @@ export const textWysiwyg = ({
   const editorRoot = editor.root;
   editorRoot.tabIndex = 0;
   Object.assign(editorRoot.style, { whiteSpace, wordBreak });
-  setActiveRichTextEditor({ elementId: element.id, handle: editor });
+  setActiveRichTextEditor({
+    elementId: element.id,
+    handle: editor,
+    // PIZARRA: terminar de escribir desde fuera, como un Escape (el Tab de las
+    // notas: api.pizarraTerminarTexto)
+    submit: () => {
+      submittedViaKeyboard = true;
+      handleSubmit();
+    },
+  });
 
   updateWysiwygStyle();
 

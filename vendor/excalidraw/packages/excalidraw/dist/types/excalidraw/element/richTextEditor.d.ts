@@ -43,6 +43,8 @@ export declare const createRichTextEditor: ({ mount, richText, plainText, onUpda
 type ActiveEditor = {
     elementId: string;
     handle: RichTextEditorHandle;
+    /** PIZARRA: terminar de escribir como un Escape (api.pizarraTerminarTexto) */
+    submit?: () => void;
 };
 export declare const setActiveRichTextEditor: (next: ActiveEditor | null) => void;
 export declare const getActiveRichTextEditor: () => ActiveEditor | null;

@@ -30,7 +30,14 @@ export declare const newTextElement: (opts: {
     /** PIZARRA: el formato, si lo trae (ver richText.ts) */
     richText?: ExcalidrawTextElement["richText"];
 } & ElementConstructorOpts) => NonDeleted<ExcalidrawTextElement>;
-export declare const refreshTextDimensions: (textElement: ExcalidrawTextElement, container: ExcalidrawTextContainer | null, elementsMap: ElementsMap, text?: string) => {
+export declare const refreshTextDimensions: (textElementIn: ExcalidrawTextElement, container: ExcalidrawTextContainer | null, elementsMap: ElementsMap, text?: string) => {
+    fontSize: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    text: string;
+} | {
     x: number;
     y: number;
     width: number;
