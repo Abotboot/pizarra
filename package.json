@@ -11,6 +11,7 @@
     "start": "next start",
     "lint": "eslint",
     "probar:formas": "node --experimental-strip-types --no-warnings --test scripts/probar-formas.mjs",
+    "probar:poligonos": "node --experimental-strip-types --no-warnings --test scripts/probar-poligonos.mjs",
     "fuentes": "node scripts/copiar-fuentes.mjs",
     "excalidraw:construir": "npm --prefix vendor/excalidraw run construir && node scripts/usar-excalidraw-propio.mjs"
   },

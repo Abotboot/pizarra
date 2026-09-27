@@ -53,6 +53,13 @@ export const resizeTest = <Point extends GlobalPoint | LocalPoint>(
     return false;
   }
 
+  // PIZARRA (candado): lo bloqueado no se estira. Excalidraw escondía las asas
+  // de las esquinas, pero los LADOS (la raya de alrededor) seguían estirando, y
+  // sacaban la doble flecha al pasar por encima
+  if (element.locked) {
+    return false;
+  }
+
   const { rotation: rotationTransformHandle, ...transformHandles } =
     getTransformHandles(
       element,

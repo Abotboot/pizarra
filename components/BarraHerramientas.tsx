@@ -4,6 +4,9 @@ import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/t
 import { useEffect, useState, type ComponentType, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { EstucheDibujo } from "./EstucheDibujo";
+import { PanelFormas } from "./formas/CuadriculaFormas";
+import { getFormaElegida } from "./formas/eleccion";
+import { esHerramientaForma, HERRAMIENTA_FORMA, ponerForma } from "./formas/herramienta";
 import {
   IconoAdjuntar,
   IconoBorrador,
@@ -37,11 +40,11 @@ import {
  *   pantallas bajas (barra en horizontal), en modo zen y en solo lectura, no
  *   sale. En pantallas de poco alto puede pisar el zoom: aceptado mientras sea
  *   temporal (se arregla al quitar la de Excalidraw).
- * - «Formas» elige de momento el rectángulo, y «Notas» todavía no hace nada:
- *   las notas no existen en Excalidraw. Los dos esperan a que Alejandro diga
- *   cómo los quiere.
- * - «Dibujo» abre su estuche (components/EstucheDibujo.tsx) y, pulsado otra
- *   vez, vuelve a Selección.
+ * - «Notas» todavía no hace nada: las notas no existen en Excalidraw. Espera a
+ *   que Alejandro diga cómo la quiere.
+ * - «Dibujo» abre su estuche (components/EstucheDibujo.tsx) y «Formas», la
+ *   cuadrícula de las 12 formas (components/formas/, Plan 6) con la última
+ *   elegida puesta. Pulsados otra vez, vuelven a Selección.
  *
  * ⚠️ Se mide con `setTimeout`, NO con `requestAnimationFrame` (Chrome congela
  * rAF en las pestañas ocultas): ver `BotonMisPizarras`.
@@ -55,14 +58,19 @@ type Boton = {
   Icono: ComponentType;
   /** Con cuál de estas herramientas puestas sale el botón como elegido. */
   tipos: readonly Tipo[];
-  /** La que pone al pulsarlo (`null`: todavía no hace nada). */
-  herramienta: Herramienta | null;
+  /**
+   * La que pone al pulsarlo (`null`: todavía no hace nada). «formas»: la
+   * última forma elegida en la cuadrícula (una de las 4 herramientas de
+   * Excalidraw o la propia de las formas de dibujo).
+   */
+  herramienta: Herramienta | "formas" | null;
 };
 
 const BOTONES: readonly Boton[] = [
   { nombre: "Selección", Icono: IconoSeleccion, tipos: ["selection"], herramienta: "selection" },
   { nombre: "Dibujo", Icono: IconoDibujo, tipos: ["freedraw"], herramienta: "freedraw" },
-  { nombre: "Formas", Icono: IconoFormas, tipos: ["rectangle", "diamond", "ellipse"], herramienta: "rectangle" },
+  // elegido: lo decide `esHerramientaForma` (también la herramienta propia)
+  { nombre: "Formas", Icono: IconoFormas, tipos: [], herramienta: "formas" },
   { nombre: "Flecha", Icono: IconoFlecha, tipos: ["arrow"], herramienta: "arrow" },
   { nombre: "Línea", Icono: IconoLinea, tipos: ["line"], herramienta: "line" },
   { nombre: "Notas", Icono: IconoNotas, tipos: [], herramienta: null },
@@ -76,12 +84,12 @@ const MAX_INTENTOS = 60; // ~3 s buscando la barra de Excalidraw
 const HUECO = 8; // px entre las dos barras, y entre la barra y el nombre
 
 type Sitio = { contenedor: HTMLElement; left: number; top: number };
-type Estado = { tipo: Tipo; bloqueada: boolean; oculta: boolean };
+type Estado = { tipo: Tipo; forma: boolean; bloqueada: boolean; oculta: boolean };
 type Nombre = { texto: string; left: number; top: number };
 
 export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null }) {
   const [sitio, setSitio] = useState<Sitio | null>(null);
-  const [estado, setEstado] = useState<Estado>({ tipo: "selection", bloqueada: false, oculta: false });
+  const [estado, setEstado] = useState<Estado>({ tipo: "selection", forma: false, bloqueada: false, oculta: false });
   const [nombre, setNombre] = useState<Nombre | null>(null);
   // La barra en sí: el estuche de Dibujo se coloca midiéndola.
   const [barra, setBarra] = useState<HTMLDivElement | null>(null);
@@ -152,11 +160,15 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
     const leer = (s: AppState) => {
       const nuevo: Estado = {
         tipo: s.activeTool.type,
+        forma: esHerramientaForma(s.activeTool),
         bloqueada: s.activeTool.locked,
         oculta: s.zenModeEnabled || s.viewModeEnabled,
       };
       setEstado((antes) =>
-        antes.tipo === nuevo.tipo && antes.bloqueada === nuevo.bloqueada && antes.oculta === nuevo.oculta
+        antes.tipo === nuevo.tipo &&
+        antes.forma === nuevo.forma &&
+        antes.bloqueada === nuevo.bloqueada &&
+        antes.oculta === nuevo.oculta
           ? antes
           : nuevo,
       );
@@ -169,8 +181,11 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
 
   // `puntero`: con qué se pulsó (ratón, dedo, lápiz). Adjuntar lo necesita,
   // como en su barra: con el ratón, la imagen se coloca con un clic después.
-  const elegir = (herramienta: Herramienta, puntero: string) => {
-    if (herramienta === "freedraw" && estado.tipo === "freedraw") {
+  const elegir = (herramienta: Herramienta | "formas", puntero: string) => {
+    if (herramienta === "formas") {
+      if (estado.forma) api.setActiveTool({ type: "selection" });
+      else ponerForma(api, getFormaElegida());
+    } else if (herramienta === "freedraw" && estado.tipo === "freedraw") {
       api.setActiveTool({ type: "selection" });
     } else if (herramienta === "image") {
       api.setActiveTool({ type: "image", insertOnCanvasDirectly: puntero !== "mouse" });
@@ -186,6 +201,11 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
     const { activeTool } = api.getAppState();
     if (activeTool.locked) {
       api.setActiveTool({ type: "selection", locked: false });
+      return;
+    }
+    // la herramienta propia de las formas de dibujo sí se queda (Plan 6)
+    if (activeTool.type === "custom" && activeTool.customType === HERRAMIENTA_FORMA) {
+      api.setActiveTool({ type: "custom", customType: HERRAMIENTA_FORMA, locked: true });
       return;
     }
     const tipo = activeTool.type === "image" || activeTool.type === "custom" ? "selection" : activeTool.type;
@@ -248,7 +268,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
         {BOTONES.map(({ nombre: texto, Icono, tipos, herramienta }) =>
           boton(
             texto,
-            tipos.includes(estado.tipo),
+            herramienta === "formas" ? estado.forma : tipos.includes(estado.tipo),
             herramienta ? (puntero) => elegir(herramienta, puntero) : null,
             <Icono />,
           ),
@@ -257,6 +277,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       {estado.tipo === "freedraw" && barra && (
         <EstucheDibujo api={api} contenedor={sitio.contenedor} barra={barra} />
       )}
+      {estado.forma && barra && <PanelFormas api={api} contenedor={sitio.contenedor} barra={barra} />}
       {nombre && (
         <span className="pizarra-barra__nombre" style={{ left: nombre.left, top: nombre.top }} aria-hidden="true">
           {nombre.texto}

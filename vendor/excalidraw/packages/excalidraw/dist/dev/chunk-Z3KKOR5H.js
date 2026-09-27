@@ -8772,6 +8772,19 @@ var pointOnPolyline = (point, polyline, threshold = 1e-4) => {
   return polyline.some((line2) => pointOnLineSegment(point, line2, threshold));
 };
 
+// element/pizarraFormaCerrada.ts
+var PIZARRA_FORMAS_CERRADAS = /* @__PURE__ */ new Set([
+  "triangulo",
+  "pentagono",
+  "hexagono",
+  "estrella",
+  "corazon",
+  "flechaGruesa",
+  "bocadillo",
+  "nube"
+]);
+var isPizarraFormaCerrada = (element) => !!element && element.type === "line" && typeof element.customData?.pizarraForma === "string" && PIZARRA_FORMAS_CERRADAS.has(element.customData.pizarraForma);
+
 // ../math/ellipse.ts
 function ellipse(center, halfWidth, halfHeight) {
   return {
@@ -9146,11 +9159,13 @@ function deconstructDiamondElement(element, offset = 0) {
 }
 
 // element/collision.ts
+var pizarraAgarreSoloInterior = (element) => (element.type === "rectangle" || element.type === "ellipse" || element.type === "diamond" || isPizarraFormaCerrada(element)) && isTransparent(element.backgroundColor) && !hasBoundTextElement(element);
 var shouldTestInside = (element) => {
   if (element.type === "arrow") {
     return false;
   }
-  const isDraggableFromInside = !isTransparent(element.backgroundColor) || hasBoundTextElement(element) || isIframeLikeElement(element) || isTextElement(element);
+  const isDraggableFromInside = !isTransparent(element.backgroundColor) || hasBoundTextElement(element) || isIframeLikeElement(element) || isTextElement(element) || // PIZARRA (Plan 6): como en Miro, una forma vacía también se agarra por dentro
+  pizarraAgarreSoloInterior(element);
   if (element.type === "line") {
     return isDraggableFromInside && isPathALoop(element.points);
   }
@@ -24681,6 +24696,9 @@ var resizeTest = (element, elementsMap, appState, x, y, zoom, pointerType, devic
   if (!appState.selectedElementIds[element.id]) {
     return false;
   }
+  if (element.locked) {
+    return false;
+  }
   const { rotation: rotationTransformHandle, ...transformHandles } = getTransformHandles(
     element,
     zoom,
@@ -26100,7 +26118,7 @@ var parseFileContents = async (blob) => {
   let contents;
   if (blob.type === MIME_TYPES.png) {
     try {
-      return await (await import("./data/image-L4QHOKIL.js")).decodePngMetadata(blob);
+      return await (await import("./data/image-GQ6QSZQB.js")).decodePngMetadata(blob);
     } catch (error) {
       if (error.message === "INVALID") {
         throw new ImageSceneDataError(
@@ -26949,6 +26967,7 @@ export {
   duplicateElement,
   duplicateElements,
   getSelectionBoxShape,
+  isPointOnShape,
   isPointInShape,
   CODES,
   KEYS,
@@ -26957,6 +26976,8 @@ export {
   shouldResizeFromCenter,
   shouldMaintainAspectRatio,
   shouldRotateWithDiscreteAngle,
+  isPizarraFormaCerrada,
+  pizarraAgarreSoloInterior,
   hitElementItself,
   hitElementBoundingBox,
   hitElementBoundingBoxOnly,
@@ -27193,4 +27214,4 @@ export {
   getNormalizedZoom,
   getNormalizedGridStep
 };
-//# sourceMappingURL=chunk-XWZP6ALD.js.map
+//# sourceMappingURL=chunk-Z3KKOR5H.js.map

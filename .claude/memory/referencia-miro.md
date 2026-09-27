@@ -33,13 +33,44 @@ El derecho sí se trajo de Miro, para quien venga de allí. Ver [[project_status
 **Lo que Miro hace mejor y aún no tenemos:** distinguir ratón de trackpad sin preguntar. Con
 la rueda en «Zoom», un trackpad en la Pizarra hace zoom al deslizar dos dedos.
 
+## Las formas de Miro (medido el 2026-09-27)
+
+- **Botón «Formas y líneas»**: un menú de 240 px con filas de 40 px y nombre: Línea (L),
+  Flecha, Flecha curva, Flecha de bloque | Rectángulo (R), Óvalo (O), Rombo, Triángulo,
+  Divisor | «Más formas» | Diagrama. El menú se queda abierto mientras la herramienta está
+  elegida. «Más formas» abre un panel lateral de 340 px con buscador: 23 formas básicas (con
+  «Aplicar colores»), diagramas de flujo y bibliotecas (AWS, UML, Azure…).
+- **Al crear**: un clic = forma de tamaño fijo (a zoom 12 % sale diminuta); arrastrar = del
+  tamaño que quieras. Recién creada queda **escribiendo dentro** (una tecla va al texto). La
+  herramienta vuelve a Selección. Por defecto: sin relleno y borde negro fino.
+- **Al seleccionarla**, barra flotante encima (48 px de alto): Cambiar forma (12: tarjeta,
+  texto, 2 notas, rectángulo, redondeado, círculo, triángulo, rombo, bocadillo,
+  paralelogramo, estrella + «Más formas») · Letra (43) · Tamaño con flechas · Negrita,
+  cursiva, subrayado, tachado · Alinear (horizontal y vertical) · Enlace · Color del texto
+  (23 + propio) · Resaltado (sin color + 23 + propio) · **Borde** (continuo/discontinuo/
+  punteado, grosor en 8 pasos, opacidad, esquinas redondeadas con casilla, color) ·
+  **Relleno** (sin color + 23 + propio, pasteles primero; opacidad) · Comentario ·
+  Bloquear · IA · «⋯» (copiar, duplicar, eliminar, copiar/pegar estilo, organizar, bloquear…).
+- **Puntos azules a los cuatro lados**: al pasar el ratón salen con «+»; un clic crea otra
+  forma igual al lado, unida con una línea con punta, y la deja seleccionada.
+- **Al seleccionar la línea que las une**: punta inicial, invertir, punta final, tipo
+  (recta/codo/curva), estilo, texto, bloquear.
+
 ## Probar en su cuenta de Miro sin romper nada
 
 - **Plan gratis y en el límite: 3 tableros editables.** Tiene 4; «RESUMEN» sale en **solo
   lectura** por eso. **No crear tableros**: podría bloquear otro.
 - **No probar en «RESUMEN»**: en solo lectura los gestos pueden ir distintos.
-- **Usar «Sin título»**, y solo mover y hacer zoom. Si se selecciona algo, Escape; nunca
-  arrastrar lo seleccionado.
+- **Usar «Project Tasks»** (el 2026-09-27 ya no hay «Sin título»: sus 4 tableros son Project
+  Tasks, RESUMEN, Oferta - Inmobiliarias y Call Center - Plano general). Ahí tiene un círculo
+  amarillo suyo: no tocarlo. Si se selecciona algo, Escape; nunca arrastrar lo suyo.
+- **Para probar formas**: crear las propias en un hueco y, al acabar, pulsar Deshacer (el
+  botón de la barra) hasta que se apague. La pestaña recién abierta empieza sin historial,
+  así que Deshacer solo quita lo de la prueba. Pasó así el 2026-09-27: quedó como estaba.
+- **Sus menús y ventanitas se abren sin ratón**: `pointerdown`/`mouseup`/`click` fabricados
+  sobre el `[data-testid]` del botón (p. ej. `border-item__iconBox`,
+  `background-item_button`, `widget-type-item__iconBox`). Más fiable que las coordenadas,
+  que en su pestaña oculta bailan entre capturas.
 - **La rueda de la herramienta del navegador NO llega al lienzo de Miro** (no cambió nada).
   Hay que fabricar el `WheelEvent` y lanzarlo sobre su `<canvas>`, y el zoom se lee en el
   texto «NN %» de abajo a la derecha. Giro grande (deltaY 120) = ratón; muchos pequeños

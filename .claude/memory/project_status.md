@@ -1,6 +1,6 @@
 # Project Status
 
-**Última actualización:** 2026-09-27 (estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-27 (candado y grosor en directo HECHOS; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
 
@@ -104,6 +104,53 @@ prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el
 | Consola | Filtrada por error/warn/failed | Solo el aviso normal de React DevTools |
 
 ## Pendiente / abierto
+
+- **Botón «Formas»: PLAN 6 HECHO en local, SIN commit (2026-09-27)**
+  (`~/.claude/plans/cheerful-discovering-cook.md`). Eligió «1 B, 2 A» (cuadrícula de 12 +
+  barra encima de la forma), **los 4 extras de Miro** (clic = tamaño normal, escribir al
+  momento, «+» de los lados, líneas limpias) y **texto dentro solo en las 4 nativas** (A).
+  Pruebas FO/BF/MA de CLAUDE.md pasadas; tipos, lint, build y las dos de node en verde.
+  Cambios respecto al plan, a contarle: los «+» son 3 (derecha, abajo, izquierda; arriba
+  están el asa de girar y la barra) y la barra va 40 px encima de la forma (no 12) para
+  no tapar el asa. Falta: que lo pruebe él, y el commit si lo pide.
+  **Retoques tras probarlo (2026-09-27, aprobados sobre maqueta y HECHOS, sin commit):**
+  borde con estilos que se distinguen, grosor exacto (barra + casilla, 1 a 20) y esquinas
+  dibujadas como en Excalidraw; títulos claros («Color de dentro», «Color del borde»,
+  «Color del texto», «Ya usados en esta pizarra»); botón «Otro color…» en vez del «+»;
+  nombre de cada color al pasar el ratón («Rojo claro»); opacidad del relleno con casilla;
+  tamaño con lista PROPIA hacia abajo y doble clic para escribirlo (1 a 999). Lo de los
+  colores también en el estuche (pieza compartida). Arreglado de paso: «Sin relleno» no
+  quitaba el relleno. Pruebas BF-3, BF-4, BF-9, BF-10 pasadas.
+  **Tras probarlo otra vez (2026-09-27), eligió sobre maqueta «1 B, 2 A, 3 A, 4 A» y está
+  HECHO, sin commit:** (1 B) el grosor y la opacidad del relleno se ven en directo al
+  arrastrar y al soltar son UN paso de deshacer; (2 A) un clic elige lo bloqueado (forma,
+  texto, dibujo, flecha, imagen) y encima sale solo el candado; ni el teclado, ni el doble
+  clic, ni arrastrar lo cambian (arrastrar encima mueve el tablero). Antes solo se podía con
+  el clic derecho, y un doble clic encima creaba un texto vacío; (3 A) **Flecha y Línea se
+  quedan cada una con su botón** (decidido por él; yo recomendaba meter solo Línea en
+  Formas); (4 A) las pestañas de pruebas de Claude se cierran al acabar, avisándole.
+  Pruebas BF-11 y CA-1…CA-6 pasadas, más I-1…I-4, D-4, tipos, lint, build y las de node.
+  **Al probarlo él, se estiraba y «se movía» bloqueada** (ver `docs/auto-blindaje.md`):
+  los LADOS estiraban (Excalidraw solo escondía las esquinas) y arrastrar encima movía el
+  tablero entero, que parecía mover la figura. Arreglado el mismo día: **1 sí, 2 B** (eligió
+  que arrastrar encima de algo bloqueado no haga nada; con el botón derecho el tablero sí
+  se mueve). Pruebas CA-4, CA-7, CA-8, I-1…I-8, D-1…D-4, R-1 y R-3 con arrastres de
+  verdad. Falta: que lo vuelva a probar él, y el commit si lo pide.
+- **Recompilar Excalidraw con la página abierta sube un dibujo viejo** (ver
+  `docs/auto-blindaje.md`, 2026-09-27). **Decidido (2026-09-27): ni seguro en el guardado
+  ni cerrojo en el comando.** Sus palabras: «estamos en modo pruebas» y le da igual que se
+  borre algo ahora; solo pasa mientras Claude programa. Basta la regla: parar el servidor
+  ANTES de recompilar. No volver a preguntarle por su pizarra (35c9efc5…) por esto.
+  Pidió inspirarse en Miro (medido: [[referencia-miro]]) y que sea intuitivo y sencillo. Vio
+  una maqueta en el chat (no hay archivo): **1 · al pulsar Formas**, A lista con nombres o
+  **B cuadrícula de 12 dibujos** (recomendada); **2 · al pulsar una forma puesta**, **A barra
+  encima de la forma como Miro** (recomendada: Cambiar forma, Relleno, Borde | letra, tamaño,
+  negrita, alinear, color | bloquear, «⋯») o B el panel de la izquierda ordenado. Extras de
+  Miro propuestos, sin elegir: un clic = forma de tamaño normal, escribir dentro nada más
+  ponerla, los «+» de los lados (Excalidraw ya lo tiene: `FlowChartCreator`, Ctrl+flechas),
+  formas limpias por defecto. ⚠️ Techo: en Excalidraw solo rectángulo, redondeado, círculo y
+  rombo admiten texto dentro; triángulo, estrella… son líneas cerradas (como en
+  `formasPerfectas/construir.ts`): texto dentro = tocar vendor/. No se toca hasta que elija.
 
 - **El estuche de Dibujo NO cabe en un portátil: esperando que Alejandro elija A, B o C.**
   Con «Pasar a texto» encendido y «A mi gusto», el estuche mide ~830 px de alto; en un

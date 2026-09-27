@@ -76,6 +76,10 @@ export type ActionName =
   | "toggleTextUnderline"
   | "toggleTextStrike"
   | "textLink"
+  // PIZARRA (Plan 6): los colores de la barra de las formas
+  | "pizarraRelleno"
+  | "pizarraColorBorde"
+  | "pizarraColorTexto"
   | "toggleCanvasMenu"
   | "toggleEditMenu"
   | "undo"

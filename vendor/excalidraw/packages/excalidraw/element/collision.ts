@@ -19,6 +19,7 @@ import {
   isTextElement,
 } from "./typeChecks";
 import { getBoundTextShape, isPathALoop } from "../shapes";
+import { isPizarraFormaCerrada } from "./pizarraFormaCerrada";
 import type {
   GlobalPoint,
   LineSegment,
@@ -45,6 +46,20 @@ import {
   deconstructRectanguloidElement,
 } from "./utils";
 
+/**
+ * PIZARRA (Plan 6): ¿se agarra por dentro SOLO por nuestra regla? Una forma
+ * vacía (sin relleno ni texto): antes solo se agarraba por el borde. La usa App
+ * para que lo que haya debajo (un texto dentro de una caja dibujada después)
+ * siga ganando si no se toca el borde.
+ */
+export const pizarraAgarreSoloInterior = (element: ExcalidrawElement) =>
+  (element.type === "rectangle" ||
+    element.type === "ellipse" ||
+    element.type === "diamond" ||
+    isPizarraFormaCerrada(element)) &&
+  isTransparent(element.backgroundColor) &&
+  !hasBoundTextElement(element);
+
 export const shouldTestInside = (element: ExcalidrawElement) => {
   if (element.type === "arrow") {
     return false;
@@ -54,7 +69,9 @@ export const shouldTestInside = (element: ExcalidrawElement) => {
     !isTransparent(element.backgroundColor) ||
     hasBoundTextElement(element) ||
     isIframeLikeElement(element) ||
-    isTextElement(element);
+    isTextElement(element) ||
+    // PIZARRA (Plan 6): como en Miro, una forma vacía también se agarra por dentro
+    pizarraAgarreSoloInterior(element);
 
   if (element.type === "line") {
     return isDraggableFromInside && isPathALoop(element.points);

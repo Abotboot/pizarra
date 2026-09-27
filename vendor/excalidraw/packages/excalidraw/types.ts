@@ -767,6 +767,24 @@ export interface ExcalidrawImperativeAPI {
   pizarraReemplazarConHistorial: InstanceType<
     typeof App
   >["pizarraReemplazarConHistorial"];
+  /**
+   * PIZARRA (Plan 6): lanzar una acción de la lista de la barra de las formas
+   * (sobre `ids` en vez de la selección, si se dan; `provisional`: se ve pero
+   * aún no ocupa un paso de deshacer).
+   */
+  pizarraEjecutarAccion: InstanceType<typeof App>["pizarraEjecutarAccion"];
+  /** PIZARRA (Plan 6): empezar a escribir dentro de una forma (como Enter). */
+  pizarraEditarTexto: InstanceType<typeof App>["pizarraEditarTexto"];
+  /** PIZARRA (candado): elegir lo bloqueado de ese punto (tras un clic). */
+  pizarraElegirBloqueado: InstanceType<typeof App>["pizarraElegirBloqueado"];
+  /** PIZARRA (candado): lo bloqueado de ese punto (sin nada encima), o `null`. */
+  pizarraBloqueadoEn: InstanceType<typeof App>["pizarraBloqueadoEn"];
+  /** PIZARRA (Plan 6): el «+» de los lados (Ctrl+flecha, de una vez). */
+  pizarraCrearNodoEnlazado: InstanceType<
+    typeof App
+  >["pizarraCrearNodoEnlazado"];
+  /** PIZARRA (Plan 6): cambiar entre rectángulo, óvalo y rombo. */
+  pizarraCambiarTipo: InstanceType<typeof App>["pizarraCambiarTipo"];
   updateLibrary: InstanceType<typeof Library>["updateLibrary"];
   resetScene: InstanceType<typeof App>["resetScene"];
   getSceneElementsIncludingDeleted: InstanceType<

@@ -31,8 +31,10 @@ node vendor/excalidraw/scripts/importar-fuentes.mjs
 ```
 
 `scripts/construir.mjs` hace lo mismo que su `yarn build:esm` («borrar dist, esbuild y
-tsc»), pero en Node para que funcione en Windows. Tras compilar hay que **reiniciar
-`npm run dev`** (Turbopack guarda el paquete viejo). En Windows, parar el servidor con la
+tsc»), pero en Node para que funcione en Windows. **ANTES de compilar hay que PARAR
+`npm run dev`, y arrancarlo después** (Turbopack guarda el paquete viejo). ⚠️ Compilar con
+el servidor encendido y una pizarra abierta la re-monta con el dibujo de cuando se abrió y
+el guardado lo sube encima (pasó el 2026-09-27: `docs/auto-blindaje.md`). En Windows, parar el servidor con la
 tarea NO basta: el `node` de Next se queda escuchando en el puerto 3000 y el nuevo arranca
 en el 3001. Se para por el puerto.
 
@@ -101,6 +103,45 @@ El gesto, el reconocedor y la construcción de las formas viven en la Pizarra
 | `components/App.tsx`, `types.ts` | `api.pizarraReemplazarConHistorial(elementos)`: cambia la escena en SU paso de deshacer, como hacen las acciones de Excalidraw (`store.shouldCaptureIncrement`). A diferencia de `updateScene` con `IMMEDIATELY`, no pasa por `filterUncomittedElements`, que cambia por la foto guardada todo elemento que vaya «por delante» de ella (y Excalidraw retoca algunos en el sitio). Es por prudencia: no se llegó a medir que ese filtro mordiera |
 | `change.ts` | **Deshacer una propiedad que antes no existía.** Un texto sin formato no tiene `richText`; al deshacer su primer formato, la propiedad vuelve como `undefined` y `newElementWith` se salta los `undefined`: el deshacer no hacía nada (el subrayado seguía, y la negrita de Excalifont, que no cambia el ancho, tampoco se iba). Ahora, si alguna propiedad vuelve a no existir, se fuerza el cambio. Vale para cualquier propiedad opcional (`customData` también) |
 | `index.tsx` | Exporta `pizarraEngancharFlecha` y `getPizarraSubrayadoTexto`. Y para «Pasar a texto» (letra y tamaño a elegir en el estuche, con las mismas listas que el panel): `PIZARRA_FONT_CATEGORY` (los grupos del selector de fuentes), `PIZARRA_FONT_SIZES` (los 12 de Miro) y sus límites |
+
+## Qué hemos cambiado (Plan 6, 2026-09-27: las formas como en Miro)
+
+La cuadrícula, la herramienta y la barra de encima de la forma viven en la Pizarra
+(`components/formas/`). Aquí, lo que no se puede desde fuera: la API de Excalidraw no
+deja lanzar sus acciones ni empezar a escribir.
+
+| Archivo | Por qué |
+|---|---|
+| `components/App.tsx`, `types.ts` | Cuatro métodos más en la API, junto a `pizarraReemplazarConHistorial`. `pizarraEjecutarAccion(nombre, valor, ids?)`: una acción de una lista cerrada (`PIZARRA_ACCIONES`), con toda su lógica; con `ids`, sobre esos elementos (escribiendo dentro de una forma, Excalidraw deja la selección vacía) y SIN cambiar la selección ni el `currentItem*` (la forma siguiente no hereda). `pizarraEditarTexto(id)`: la rama de Enter (`startTextEditing` en el centro). `pizarraCrearNodoEnlazado(dirección)`: Ctrl+flecha y soltar Ctrl de una vez (el «+»), en UN paso de deshacer. `pizarraCambiarTipo(ids, tipo, redondeada)`: rectángulo ↔ óvalo ↔ rombo, volviendo a partir el texto (`redrawTextBoundingBox`) y recolocando las flechas (`updateBoundElements`) |
+| `components/App.tsx` | Las formas cerradas de la Pizarra no crean su `LinearElementEditor` al seleccionarlas (clic, recuadro, doble clic con Ctrl, Ctrl+Enter): se estiran como una caja. Y en `getElementAtPosition`, una forma vacía tocada solo «por dentro» cede ante lo que tenga debajo (salvo otra forma vacía) |
+| `element/pizarraFormaCerrada.ts` (nuevo) | Qué es una forma de dibujo: una línea con `customData.pizarraForma` de la lista (también el triángulo, la estrella y el corazón de «formas perfectas»). Sin imports de código, para no crear ciclos |
+| `element/collision.ts` | `pizarraAgarreSoloInterior`: una forma vacía (rectángulo, óvalo, rombo o forma cerrada, sin relleno ni texto) se agarra también por dentro, como en Miro. **Vale para las formas de antes**: arrastrar dentro de una caja vacía la mueve (antes, el tablero) |
+| `actions/actionPizarraFormas.ts` (nuevo), `actions/index.ts`, `actions/types.ts` | `pizarraRelleno` (relleno liso, sin tocar el texto), `pizarraColorBorde` (sin tocar el texto) y `pizarraColorTexto` (solo el texto; escribiendo, solo las palabras elegidas). El «Trazo» de Excalidraw cambia borde y texto a la vez |
+| `components/HintViewer.tsx` | Sin el aviso «editar puntos» en las formas cerradas |
+| `element/textWysiwyg.tsx` | Una casilla de `.pizarra-mantener-edicion` (el enlace de la barra) no pierde el foco en cada cambio de la escena, como las del panel |
+
+Fuera de la Pizarra, las formas de dibujo se ven igual pero se editan punto a punto, y una
+caja vacía se agarra solo por el borde.
+
+## Qué hemos cambiado (2026-09-27: el candado y el grosor en directo)
+
+Alejandro bloqueó una forma y no encontraba cómo soltarla: en Excalidraw un clic no elige
+nada bloqueado (solo el clic derecho, «Desbloquear»), y un doble clic encima empezaba un texto
+vacío. Ahora un CLIC lo elige y la barra de encima enseña solo el candado (eligió la opción
+A sobre maqueta). El clic lo decide la Pizarra (`components/useClicBloqueado.ts`): un
+arrastre encima sigue moviendo el tablero, y aquí dentro no se distinguiría de un clic.
+
+| Archivo | Por qué |
+|---|---|
+| `components/App.tsx`, `types.ts` | `pizarraElegirBloqueado(x, y)` en la API: elige lo bloqueado de ese punto si no hay nada sin bloquear encima (`pizarraBloqueadoEn`). El doble clic en algo bloqueado (o con todo lo elegido bloqueado) no hace nada. Las flechas del teclado no mueven lo bloqueado, y Enter no lo edita. Y `pizarraEjecutarAccion` acepta `{ provisional: true }`: el cambio se ve (`EVENTUALLY`) sin paso de deshacer; la llamada normal de después guarda en UN paso todo el cambio desde antes de empezar (el grosor y la opacidad del relleno mientras se arrastra su barra) |
+| `actions/manager.tsx` | Con TODO lo elegido bloqueado, los atajos que lo cambiarían (Supr, Ctrl+D, Ctrl+X, girar, capas, negrita…) no hacen nada y se «gastan» (el navegador tampoco hace lo suyo). Siguen desbloquear (Ctrl+Mayús+L), copiar y pegar |
+| `element/pizarraBloqueo.ts` (nuevo) | `pizarraSeleccionBloqueada` y `pizarraCambiaLoElegido` (qué atajos cambian lo elegido: los de categoría «element» y «hyperlink» y los del texto con formato). Sin imports de código |
+| `element/resizeTest.ts` | Lo bloqueado no se estira: Excalidraw escondía las asas de las esquinas pero los LADOS (la raya de alrededor) seguían estirando, con la doble flecha al pasar. Lo encontró Alejandro probándolo (2026-09-27) |
+| `components/App.tsx` (más) | Con VARIAS cosas bloqueadas elegidas (un grupo), ni asas invisibles para estirar o girar, ni el cursor de mover encima (solo si hay algo sin bloquear, como al pintar las asas). Y `pizarraBloqueadoEn(x, y)` también en la API: la usa `useMoverTablero` para que arrastrar encima de algo bloqueado no haga NADA (eligió él: si el tablero se movía, parecía que se movía la figura) |
+
+Lo que NO cambia, a propósito: arrastrar un recuadro sigue sin coger lo bloqueado, y el menú
+del clic derecho sigue igual (también «Borrar» y «Desbloquear todo»). Arrastrar lo
+bloqueado ya no lo movía Excalidraw; estirarlo SÍ (ver `element/resizeTest.ts`).
 
 ## Lo que no se puede romper
 

@@ -5,22 +5,14 @@ import {
   exportToCanvas,
   FONT_FAMILY,
   getPizarraTrazoMuestra,
-  PIZARRA_FONT_CATEGORY,
-  PIZARRA_FONT_SIZES,
   setPizarraLapiz,
-  type PizarraFontCategory,
   type PizarraTipoLapiz,
 } from "@excalidraw/excalidraw";
-import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Colores, useColoresUsados } from "./formas/Colores";
+import { LETRAS, OpcionesLetra, OpcionesTamano, TAMANOS } from "./formas/ListasTexto";
+import { useNombreAlPasar } from "./formas/NombreAlPasar";
 import { useFormasPerfectas, type VistaPrevia } from "./formasPerfectas/useFormasPerfectas";
 import { setPasarATexto, type ModoTexto } from "./pasarATexto/interruptor";
 
@@ -96,7 +88,6 @@ const LAPICES: readonly {
 const PUNTOS_GROSOR = [5, 8, 11, 15];
 const CLAVE = "pizarra-lapices";
 const HUECO = 8;
-const MAX_USADOS = 8;
 const COLOR = /^#[0-9a-f]{6}$/i;
 
 /** La onda de la «Muestra»: un trazo de izquierda a derecha. */
@@ -105,41 +96,9 @@ for (let x = 16; x <= 188; x += 3) PUNTOS_MUESTRA.push([x, 22 + 6 * Math.sin(x /
 
 const entre = (valor: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(valor)));
 
-/**
- * Las letras de «A mi gusto», con los mismos grupos y el mismo orden (por
- * nombre) que el selector de fuentes del panel. «De Excalidraw» son las que ese
- * selector enseña de las suyas (las antiguas y la de servidor no salen).
- */
-const NOMBRE_LETRA = Object.fromEntries(Object.entries(FONT_FAMILY).map(([nombre, id]) => [id, nombre])) as Record<
-  number,
-  string
->;
-const porNombre = (a: number, b: number) => NOMBRE_LETRA[a].localeCompare(NOMBRE_LETRA[b], "es");
-const GRUPOS_LETRA: { titulo: string; letras: number[] }[] = [
-  {
-    titulo: "De Excalidraw",
-    letras: [FONT_FAMILY.Excalifont, FONT_FAMILY.Nunito, FONT_FAMILY["Lilita One"], FONT_FAMILY["Comic Shanns"]].sort(
-      porNombre,
-    ),
-  },
-  ...(
-    [
-      ["sans", "Sin remates"],
-      ["serif", "Con remates"],
-      ["display", "Llamativas"],
-      ["hand", "A mano"],
-      ["mono", "De código"],
-    ] as [PizarraFontCategory, string][]
-  ).map(([grupo, titulo]) => ({
-    titulo,
-    letras: Object.entries(PIZARRA_FONT_CATEGORY)
-      .filter(([, g]) => g === grupo)
-      .map(([id]) => Number(id))
-      .sort(porNombre),
-  })),
-];
-const LETRAS = new Set(GRUPOS_LETRA.flatMap((g) => g.letras));
-const TAMANOS: readonly number[] = PIZARRA_FONT_SIZES;
+// Las letras y tamaños de «A mi gusto» (los mismos del panel) y los colores
+// (muestras, «+» y «Usados en la pizarra») viven en components/formas/: los
+// comparte la barra de las formas (Plan 6).
 
 function inicial(): Estado {
   const lapices = Object.fromEntries(
@@ -177,25 +136,6 @@ function inicial(): Estado {
     // sin almacenamiento o con algo roto: los de fábrica
   }
   return estado;
-}
-
-type ConColor = { strokeColor: string; backgroundColor: string; updated: number; isDeleted: boolean };
-
-/** Los colores de la pizarra, del último usado al primero. */
-function coloresUsados(elementos: readonly ConColor[]) {
-  const ultimo = new Map<string, number>();
-  for (const e of elementos) {
-    if (e.isDeleted) continue;
-    for (const c of [e.strokeColor, e.backgroundColor]) {
-      if (!COLOR.test(c)) continue; // fuera «transparent» y los de 3 cifras
-      const clave = c.toLowerCase();
-      ultimo.set(clave, Math.max(ultimo.get(clave) ?? 0, e.updated));
-    }
-  }
-  return [...ultimo.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, MAX_USADOS)
-    .map(([c]) => c);
 }
 
 function IconoLapiz({ tipo, color }: { tipo: PizarraTipoLapiz; color: string }) {
@@ -372,11 +312,12 @@ export function EstucheDibujo({
   barra: HTMLElement;
 }) {
   const [estado, setEstado] = useState<Estado>(inicial);
-  const [usados, setUsados] = useState<string[]>(() => coloresUsados(api.getSceneElements()));
+  const usados = useColoresUsados(api);
+  // el nombre de cada color al pasar el ratón («Rojo», «Azul intenso»…)
+  const nombres = useNombreAlPasar();
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const caja = useRef<HTMLDivElement>(null);
   const anillo = useRef<HTMLDivElement>(null);
-  const selector = useRef<HTMLInputElement>(null);
   // mientras se pinta, el estuche se aparta (a prueba: Alejandro, Plan 5)
   const [pintando, setPintando] = useState(false);
   const vistaPrevia = useFormasPerfectas({
@@ -433,23 +374,12 @@ export function EstucheDibujo({
     return () => observador.disconnect();
   }, [barra, contenedor]);
 
-  // Los colores de la pizarra, cuando se termina un cambio (no a cada
-  // movimiento mientras se dibuja).
-  useEffect(
-    () =>
-      api.onChange((elementos, s: AppState) => {
-        if (s.newElement) return;
-        const nuevos = coloresUsados(elementos);
-        setUsados((antes) => (antes.join() === nuevos.join() ? antes : nuevos));
-      }),
-    [api],
-  );
-
   // Escape vuelve a Selección (en Excalidraw no hace nada con el lápiz).
   useEffect(() => {
     const alPulsar = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
-      const objetivo = e.target as HTMLElement | null;
+      // `instanceof`: una tecla lanzada sobre `document` no tiene `closest`
+      const objetivo = e.target instanceof Element ? e.target : null;
       if (objetivo?.closest("input, textarea, select, [contenteditable='true']")) return;
       const s = api.getAppState();
       if (s.activeTool.type !== "freedraw" || s.newElement) return;
@@ -503,22 +433,6 @@ export function EstucheDibujo({
   const sinFoco = (e: { preventDefault: () => void }) => e.preventDefault();
   const muestra = getPizarraTrazoMuestra(tipo, Math.min(ajustes.grosor, 36), PUNTOS_MUESTRA);
 
-  const botonColor = (c: string) => (
-    <button
-      key={c}
-      type="button"
-      className="pizarra-estuche__color"
-      // El color va en una variable: en tema oscuro se invierte como en el
-      // lienzo (CSS), pero el aro de «elegido» no.
-      style={{ "--pizarra-color": c } as CSSProperties}
-      title={c}
-      aria-label={c}
-      aria-pressed={c.toLowerCase() === ajustes.color.toLowerCase()}
-      onMouseDown={sinFoco}
-      onClick={() => cambiar({ color: c })}
-    />
-  );
-
   return (
     <>
       <div
@@ -529,6 +443,7 @@ export function EstucheDibujo({
         aria-label="Dibujo"
         data-pintando={pintando || undefined}
         style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden" }}
+        {...nombres.props}
       >
         <div className="pizarra-estuche__titulo">Muestra</div>
         <svg className="pizarra-estuche__muestra" viewBox="0 0 204 44" aria-hidden="true">
@@ -610,15 +525,7 @@ export function EstucheDibujo({
                         e.currentTarget.blur(); // que las teclas vuelvan a la pizarra
                       }}
                     >
-                      {GRUPOS_LETRA.map((g) => (
-                        <optgroup key={g.titulo} label={g.titulo}>
-                          {g.letras.map((l) => (
-                            <option key={l} value={l}>
-                              {NOMBRE_LETRA[l]}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
+                      <OpcionesLetra />
                     </select>
                     <label className="pizarra-estuche__etiqueta" htmlFor="pizarra-texto-tamano">
                       Tamaño
@@ -633,11 +540,7 @@ export function EstucheDibujo({
                         e.currentTarget.blur();
                       }}
                     >
-                      {TAMANOS.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
+                      <OpcionesTamano />
                     </select>
                   </>
                 )}
@@ -655,39 +558,13 @@ export function EstucheDibujo({
         )}
 
         <div className="pizarra-estuche__titulo">Color</div>
-        <div className="pizarra-estuche__colores">
-          {colores.map(botonColor)}
-          <button
-            type="button"
-            className="pizarra-estuche__color pizarra-estuche__color--mas"
-            title="Otro color"
-            aria-label="Otro color"
-            onMouseDown={sinFoco}
-            onClick={() => {
-              if (!selector.current) return;
-              selector.current.value = ajustes.color;
-              selector.current.click();
-            }}
-          >
-            +
-          </button>
-          <input
-            ref={selector}
-            type="color"
-            className="pizarra-estuche__selector"
-            tabIndex={-1}
-            aria-hidden="true"
-            onChange={(e: ChangeEvent<HTMLInputElement>) => cambiar({ color: e.target.value, propio: e.target.value })}
-          />
-        </div>
-        <div className="pizarra-estuche__subtitulo">Usados en la pizarra</div>
-        <div className="pizarra-estuche__colores">
-          {usados.length ? (
-            usados.map(botonColor)
-          ) : (
-            <span className="pizarra-estuche__vacio">Aparecerán aquí los que uses</span>
-          )}
-        </div>
+        <Colores
+          colores={colores}
+          elegido={ajustes.color}
+          alElegir={(color) => cambiar({ color })}
+          alElegirPropio={(color) => cambiar({ color, propio: color })}
+          usados={usados}
+        />
 
         <div className="pizarra-estuche__titulo">Grosor</div>
         <div className="pizarra-estuche__grosores">
@@ -732,6 +609,7 @@ export function EstucheDibujo({
           />
           <CampoNumero valor={ajustes.opacidad} etiqueta="Opacidad exacta" alCambiar={(opacidad) => cambiar({ opacidad })} />
         </div>
+        {nombres.etiqueta}
       </div>
       <div ref={anillo} className="pizarra-estuche__anillo" aria-hidden="true" />
       {vistaPrevia && <VistaPreviaForma api={api} vistaPrevia={vistaPrevia} />}

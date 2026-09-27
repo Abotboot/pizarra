@@ -14,6 +14,10 @@ import type {
 import type { AppClassProperties, AppState } from "../types";
 import { trackEvent } from "../analytics";
 import { isPromiseLike } from "../utils";
+import {
+  pizarraCambiaLoElegido,
+  pizarraSeleccionBloqueada,
+} from "../element/pizarraBloqueo";
 
 const trackAction = (
   action: Action,
@@ -114,6 +118,18 @@ export class ActionManager {
     const elements = this.getElementsIncludingDeleted();
     const appState = this.getAppState();
     const value = null;
+
+    // PIZARRA (candado): con TODO lo elegido bloqueado, el teclado no lo
+    // cambia (ni Supr, ni Ctrl+D, ni Ctrl+B…): solo desbloquear, copiar y
+    // pegar. Se «gasta» la tecla para que el navegador no haga lo suyo.
+    if (
+      pizarraCambiaLoElegido(action) &&
+      pizarraSeleccionBloqueada(elements, appState)
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      return true;
+    }
 
     trackAction(action, "keyboard", appState, elements, this.app, null);
 

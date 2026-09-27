@@ -295,18 +295,53 @@ body .excalidraw .pizarra-estuche__color {
 body .excalidraw .pizarra-estuche__color[aria-pressed="true"] {
   box-shadow: 0 0 0 2px var(--island-bg-color), 0 0 0 3.5px var(--color-primary);
 }
-body .excalidraw .pizarra-estuche__color--mas {
+/* «Otro color…»: un botón que se entiende (antes era un «+» pequeño que no se
+   veía para qué servía; Alejandro, 2026-09-27). El círculo de colores, con el
+   filtro del lienzo en tema oscuro. */
+body .excalidraw .pizarra-colores__otro {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 1px solid var(--default-border-color);
+  border-radius: var(--border-radius-lg);
   background-color: var(--island-bg-color);
-  box-shadow: inset 0 0 0 1px var(--default-border-color);
-  color: var(--color-gray-60, #7a7a7a);
-  font-size: 15px;
-  line-height: 1;
+  color: var(--icon-fill-color);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
 }
-.pizarra-estuche__color--mas::before {
-  display: none;
+body .excalidraw .pizarra-colores__otro:hover {
+  background-color: var(--button-hover-bg);
+}
+.pizarra-colores__arco {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: conic-gradient(#e03131, #f76707, #fab005, #2f9e44, #1971c2, #7048e8, #e03131);
+  filter: var(--theme-filter);
+}
+/* El nombre de lo que hay debajo del ratón («Rojo claro», «Discontinuo»…),
+   encima de ello, en la etiqueta negra de la barra (NombreAlPasar.tsx). */
+.pizarra-nombre-flotante {
+  position: absolute;
+  z-index: var(--zIndex-popup);
+  transform: translate(-50%, calc(-100% - 6px));
+  padding: 4px 8px;
+  border-radius: 6px;
+  background-color: var(--color-primary);
+  color: var(--island-bg-color);
+  font-family: var(--ui-font);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .pizarra-estuche__selector {
   position: absolute;
@@ -523,6 +558,424 @@ body .excalidraw .pizarra-estuche__lista {
   height: auto;
   filter: var(--theme-filter);
 }
+/* ── Las FORMAS (Plan 6, components/formas/) ──────────────────────────────────
+   Aprobado por Alejandro el 2026-09-27 sobre maqueta: «Formas» abre una
+   cuadrícula de 12 dibujos (1 B) y una forma seleccionada lleva encima una
+   barra como la de Miro (2 A). Calcado de la barra nueva y del estuche: sus
+   islas, sus botones (40 en la cuadrícula; 32 en la barra de encima, que es más
+   densa) y el blanco y negro. Mientras salen, el panel de Excalidraw sobra. */
+body .excalidraw:has(.pizarra-formas) .App-menu__left,
+body .excalidraw:has(.pizarra-barra-forma) .App-menu__left {
+  display: none;
+}
+.pizarra-formas {
+  position: absolute;
+  z-index: 3;
+  padding: 4px;
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  border-radius: var(--border-radius-lg);
+}
+.pizarra-formas__cuadricula {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, var(--lg-button-size));
+  gap: 4px;
+}
+body .excalidraw .pizarra-formas__forma {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--lg-button-size);
+  height: var(--lg-button-size);
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--border-radius-lg);
+  background-color: transparent;
+  color: var(--icon-fill-color);
+  cursor: pointer;
+}
+body .excalidraw .pizarra-formas__forma:hover {
+  background-color: var(--button-hover-bg);
+}
+body .excalidraw .pizarra-formas__forma[aria-pressed="true"] {
+  background-color: var(--color-surface-primary-container);
+  color: var(--color-on-primary-container);
+}
+body .excalidraw .pizarra-formas__forma[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+body .excalidraw .pizarra-formas__forma[aria-disabled="true"]:hover {
+  background-color: transparent;
+}
+.pizarra-formas__forma svg {
+  width: 22px;
+  height: 22px;
+}
+/* El nombre de la forma, debajo del botón, como el de la barra. */
+.pizarra-formas__nombre {
+  position: absolute;
+  z-index: var(--zIndex-popup);
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background-color: var(--color-primary);
+  color: var(--island-bg-color);
+  font-family: var(--ui-font);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* La forma de dibujo mientras se arrastra: su contorno, en gris. */
+.pizarra-formas__previa {
+  position: absolute;
+  z-index: 3;
+  overflow: visible;
+  pointer-events: none;
+  filter: var(--theme-filter);
+}
+.pizarra-formas__previa polyline {
+  fill: none;
+  stroke: rgba(27, 27, 31, 0.6);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+}
+/* La barra encima de la forma. `left` es su centro. */
+.pizarra-barra-forma {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  transform: translateX(-50%);
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  border-radius: var(--border-radius-lg);
+  color: var(--icon-fill-color);
+  font-family: var(--ui-font);
+  font-size: 14px;
+  white-space: nowrap;
+}
+body .excalidraw .pizarra-barra-forma__boton {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--border-radius-lg);
+  background-color: transparent;
+  color: var(--icon-fill-color);
+  cursor: pointer;
+}
+body .excalidraw .pizarra-barra-forma__boton--ancho {
+  width: auto;
+  padding: 0 4px 0 6px;
+}
+body .excalidraw .pizarra-barra-forma__boton:hover {
+  background-color: var(--button-hover-bg);
+}
+body .excalidraw .pizarra-barra-forma__boton[aria-pressed="true"] {
+  background-color: var(--color-surface-primary-container);
+  color: var(--color-on-primary-container);
+}
+.pizarra-barra-forma__boton svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
+}
+.pizarra-barra-forma__boton svg.pizarra-barra-forma__flecha {
+  width: 12px;
+  height: 12px;
+}
+.pizarra-barra-forma__separador {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 3px;
+  background-color: var(--default-border-color);
+}
+/* Relleno: el color de la forma; sin color, la raya de «nada». Con el filtro
+   del lienzo: en oscuro se ve como saldrá. */
+.pizarra-barra-forma__muestra {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background-color: var(--pizarra-color);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  filter: var(--theme-filter);
+}
+.pizarra-barra-forma__muestra--sin,
+body .excalidraw .pizarra-estuche__color--sin::before {
+  background: linear-gradient(
+      to top right,
+      transparent calc(50% - 0.75px),
+      #8a8a93 calc(50% - 0.75px),
+      #8a8a93 calc(50% + 0.75px),
+      transparent calc(50% + 0.75px)
+    ),
+    #ffffff;
+}
+/* Borde: un aro del color del borde. */
+.pizarra-barra-forma__aro {
+  display: block;
+  box-sizing: border-box;
+  width: 17px;
+  height: 17px;
+  border: 3px solid var(--pizarra-color);
+  border-radius: 50%;
+  filter: var(--theme-filter);
+}
+.pizarra-barra-forma__aro--sin {
+  border: 1.5px dashed #8a8a93;
+}
+/* Color del texto: la «A» con su raya de color debajo. */
+.pizarra-barra-forma__letra {
+  position: relative;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+}
+.pizarra-barra-forma__letra::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  bottom: -4px;
+  height: 3px;
+  border-radius: 2px;
+  background-color: var(--pizarra-color);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+  filter: var(--theme-filter);
+}
+body .excalidraw .pizarra-barra-forma__lista {
+  box-sizing: border-box;
+  height: 32px;
+  margin: 0;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--border-radius-lg);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+body .excalidraw .pizarra-barra-forma__lista:hover {
+  background-color: var(--button-hover-bg);
+}
+body .excalidraw .pizarra-barra-forma__lista--letra {
+  width: 112px;
+}
+/* El tamaño: lista PROPIA hacia abajo (un clic) y casilla para escribirlo
+   (doble clic). Pedido por Alejandro el 2026-09-27: la del sistema salía con
+   el azul de Windows. */
+.pizarra-tamano {
+  position: relative;
+}
+body .excalidraw .pizarra-tamano__boton {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  min-width: 48px;
+  margin: 0;
+  padding: 0 4px 0 8px;
+  border: none;
+  border-radius: var(--border-radius-lg);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+body .excalidraw .pizarra-tamano__boton:hover,
+body .excalidraw .pizarra-tamano__boton[aria-expanded="true"] {
+  background-color: var(--button-hover-bg);
+}
+.pizarra-tamano__boton svg.pizarra-barra-forma__flecha {
+  width: 12px;
+  height: 12px;
+}
+body .excalidraw .pizarra-tamano__campo {
+  box-sizing: border-box;
+  width: 48px;
+  height: 28px;
+  margin: 2px 0;
+  padding: 0 6px;
+  border: 1px solid var(--color-primary);
+  border-radius: 6px;
+  background-color: var(--island-bg-color);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.pizarra-tamano__lista {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 6px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: 64px;
+  padding: 4px;
+  box-sizing: border-box;
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  border-radius: var(--border-radius-lg);
+}
+body .excalidraw .pizarra-tamano__lista button {
+  height: 26px;
+  margin: 0;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--icon-fill-color);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+body .excalidraw .pizarra-tamano__lista button:hover {
+  background-color: var(--button-hover-bg);
+}
+body .excalidraw .pizarra-tamano__lista button[aria-selected="true"] {
+  background-color: var(--color-primary);
+  color: var(--island-bg-color);
+}
+/* La ventanita de cada botón, debajo de la barra. */
+.pizarra-barra-forma__ventanita {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  box-sizing: border-box;
+  min-width: 160px;
+  padding: 10px;
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  border-radius: var(--border-radius-lg);
+  color: var(--icon-fill-color);
+  font-size: 14px;
+  white-space: normal;
+}
+.pizarra-barra-forma__ventanita[data-ancha] {
+  width: 226px;
+}
+.pizarra-barra-forma__opciones {
+  display: flex;
+  gap: 6px;
+}
+.pizarra-barra-forma__opciones .pizarra-estuche__grosor {
+  min-width: 30px;
+  color: var(--icon-fill-color);
+  font: inherit;
+  font-size: 12px;
+}
+/* Los iconos (negrita, alinear…) a 18; los dibujos del borde (estilo, grosor,
+   esquinas), a su tamaño: son dibujos de lo que hacen. */
+.pizarra-barra-forma__opciones .tabler-icon {
+  width: 18px;
+  height: 18px;
+}
+.pizarra-barra-forma__dibujo {
+  flex: none;
+}
+.pizarra-estuche__barra[data-apagada] {
+  opacity: 0.4;
+}
+.pizarra-barra-forma__enlace {
+  width: 220px;
+}
+.pizarra-barra-forma__enlace .pizarra-barra-forma__opciones {
+  margin-top: 8px;
+}
+.pizarra-barra-forma__menu {
+  display: flex;
+  flex-direction: column;
+  margin: -4px;
+}
+body .excalidraw .pizarra-barra-forma__menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  margin: 0;
+  padding: 0 10px 0 8px;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+body .excalidraw .pizarra-barra-forma__menu button:hover {
+  background-color: var(--button-hover-bg);
+}
+.pizarra-barra-forma__menu svg {
+  width: 18px;
+  height: 18px;
+}
+/* El nombre del botón, encima de la barra. */
+.pizarra-barra-forma__nombre {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background-color: var(--color-primary);
+  color: var(--island-bg-color);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* Los «+» de los lados de una forma. `left`/`top` son su centro. */
+body .excalidraw .pizarra-formas__mas {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--default-border-color);
+  border-radius: 50%;
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  color: var(--icon-fill-color);
+  cursor: pointer;
+}
+body .excalidraw .pizarra-formas__mas:hover {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+  color: var(--island-bg-color);
+}
+.pizarra-formas__mas svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.25;
+}
+
 /* La vista previa de la forma limpia, encima del garabato. Con el filtro del
    tema, como el lienzo (en oscuro se invierte igual que lo dibujado). */
 .pizarra-forma-previa {

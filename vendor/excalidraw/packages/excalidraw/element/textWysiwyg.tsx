@@ -576,9 +576,12 @@ export const textWysiwyg = ({
     );
     // PIZARRA: tampoco si se está escribiendo en una casilla del panel
     // (el tamaño de la letra o un enlace): se le robaría el foco
+    // (y en la barra de las formas, Plan 6: `.pizarra-mantener-edicion`)
     const isPanelInputFocused =
       document.activeElement instanceof HTMLInputElement &&
-      !!document.activeElement.closest(`.${CLASSES.SHAPE_ACTIONS_MENU}`);
+      !!document.activeElement.closest(
+        `.${CLASSES.SHAPE_ACTIONS_MENU}, .pizarra-mantener-edicion`,
+      );
     if (!isPopupOpened && !isPanelInputFocused && !isDestroyed) {
       editor.focus();
     }

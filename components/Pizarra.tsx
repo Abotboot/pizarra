@@ -17,10 +17,13 @@ import { useEffect, useState } from "react";
 import type { PizarraInicial } from "@/lib/tipos-pizarra";
 import { BarraHerramientas } from "./BarraHerramientas";
 import { BotonMisPizarras } from "./BotonMisPizarras";
+import { BarraForma } from "./formas/BarraForma";
+import { HerramientaForma } from "./formas/HerramientaForma";
 import { IndicadorGuardado } from "./IndicadorGuardado";
 import { MenuPrincipal } from "./MenuPrincipal";
 import { AvisoLeyendo } from "./pasarATexto/AvisoLeyendo";
 import { usePasarATexto } from "./pasarATexto/usePasarATexto";
+import { useClicBloqueado } from "./useClicBloqueado";
 import { leerCopiaLocal, useGuardado } from "./useGuardado";
 import { useMoverTablero } from "./useMoverTablero";
 import { useRuedaRaton } from "./useRuedaRaton";
@@ -67,6 +70,10 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
   // Canvas de AI Studio) o derecho en cualquier sitio (como Miro).
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const alPulsarEnLienzo = useMoverTablero(api);
+
+  // Un clic en algo bloqueado lo elige, para poder desbloquearlo (el candado
+  // sale encima). Arrastrar encima sigue moviendo el tablero.
+  useClicBloqueado(api);
 
   // Qué hace la rueda del ratón: desplazar (por defecto) o zoom. Se elige en
   // el menú de las tres rayas.
@@ -137,6 +144,10 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
       <BotonMisPizarras nombre={pizarra.nombre} estado={estado} alSalir={salir} />
       {/* La barra nueva, en construcción, debajo de la de Excalidraw. */}
       <BarraHerramientas api={api} />
+      {/* Las formas (Plan 6): poner una (clic, escribir al momento, las de
+          dibujo) y la barra que sale encima de una forma seleccionada. */}
+      <HerramientaForma api={api} />
+      <BarraForma api={api} />
       <AvisoLeyendo api={api} leyendo={leyendo} />
     </div>
   );

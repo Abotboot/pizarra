@@ -22,7 +22,10 @@ herramientas nueva debajo de la de Excalidraw, que Alejandro va definiendo botó
 Su botón «Dibujo» ya está: estuche con 3 lápices, **formas perfectas** (un garabato
 aguantado medio segundo se vuelve una forma limpia) y **subrayado inteligente** (el
 subrayador resalta las palabras de un texto) y **«Pasar a texto»** (lo escrito a mano se lee
-con Gemini y se vuelve texto). El detalle y lo verificado, en
+con Gemini y se vuelve texto). Y su botón «Formas» (Plan 6, como Miro): una **cuadrícula de 12
+formas**, un clic pone una de tamaño normal y se escribe dentro al momento, y una forma
+seleccionada lleva **encima una barra** (relleno, borde, texto…) y **«+» a los lados** para
+crear otra unida con flecha. El detalle y lo verificado, en
 `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
 
@@ -308,9 +311,17 @@ components/
   useMoverTablero.ts  mover el tablero con el ratón, los DOS gestos en un sitio:
                     izquierdo en vacío (como AI Studio; quién decide «vacío» es
                     Excalidraw, su `onPointerDown` trae `hit`) y derecho en
-                    cualquier sitio y con cualquier herramienta (como Miro)
+                    cualquier sitio y con cualquier herramienta (como Miro).
+                    Izquierdo encima de algo BLOQUEADO: nada (para Excalidraw ahí
+                    está «vacío»; se pregunta a `pizarraBloqueadoEn`)
   useRuedaRaton.ts  qué hace la rueda: «desplazar» (defecto) o «zoom» (como
                     Miro, relanzando el giro con Ctrl). Guardado en localStorage
+  useClicBloqueado.ts  un CLIC (menos de 4 px) en algo bloqueado lo elige, para
+                    desbloquearlo con el candado de la barra de encima. Un arrastre
+                    no: ese no hace nada (`useMoverTablero`), y dentro de Excalidraw
+                    no se distingue de un clic. Ni el teclado (vendor:
+                    `element/pizarraBloqueo.ts`, `actions/manager.tsx`) ni los lados
+                    (`element/resizeTest.ts`) lo cambian
   MenuPrincipal.tsx el menú de las tres rayas: las opciones de fábrica de
                     Excalidraw (copiadas, un <MainMenu> propio las sustituye),
                     SIN sus enlaces a Excalidraw (GitHub, redes, Discord) +
@@ -320,8 +331,9 @@ components/
                     con su `setActiveTool` y marca la elegida leyendo `activeTool`: las
                     dos barras marcan siempre lo mismo. Sin números; el nombre sale
                     al pasar el ratón. Solo en el ordenador y con la barra de
-                    Excalidraw en vertical. «Notas» aún no hace nada y «Formas» pone
-                    el rectángulo, hasta que Alejandro diga cómo los quiere
+                    Excalidraw en vertical. «Notas» aún no hace nada, hasta que
+                    Alejandro diga cómo la quiere. «Dibujo» abre el estuche y
+                    «Formas», la cuadrícula (components/formas/)
   EstucheDibujo.tsx el estuche de «Dibujo» (aprobado sobre maqueta): Muestra, 3 lápices
                     (bolígrafo, rotulador, subrayador) cada uno con su color, grosor y
                     opacidad, todo a la vista, y los interruptores «Formas perfectas»
@@ -361,9 +373,50 @@ components/
   iconosBarra.tsx   sus iconos: 5 de Excalidraw (MIT) y 5 REDIBUJADOS (Selección,
                     Formas, Notas, Texto, Adjuntar) — parecidos a los de Canva y AI
                     Studio pero NO copias, a propósito (licencias)
+  formas/           ⭐ el botón «Formas», como Miro (Plan 6, aprobado sobre maqueta: 1 B
+                    cuadrícula, 2 A barra encima). Solo en el ordenador:
+    catalogo.ts       las 12 (orden de la cuadrícula, tamaño de un clic). 4 NATIVAS de
+                      Excalidraw (rectángulo, redondeado, círculo, rombo: texto dentro,
+                      flechas, «+») y 8 DE DIBUJO = líneas cerradas con
+                      `customData.pizarraForma` (sin texto ni flechas enganchadas)
+    poligonos.ts      PURO (se prueba con node): el contorno de las de dibujo, que llena
+                      su caja. El corazón es el de formasPerfectas/reconocer.ts
+    IconoForma.tsx    los dibujos de la cuadrícula: el MISMO contorno que sale
+    eleccion.ts       la forma elegida (valor del módulo, `pizarra-formas` en localStorage)
+    herramienta.ts    qué herramienta pone cada una: las nativas, la de Excalidraw (y
+                      R/O/D); las de dibujo, una propia (`custom` «pizarra-forma»)
+    CuadriculaFormas.tsx  la cuadrícula (nombre al pasar el ratón) y su sitio junto a la
+                      barra (como el estuche). La usa también «Cambiar forma»
+    HerramientaForma.tsx  PONER: las nativas se retocan en `onPointerUp` (llega antes de
+                      que Excalidraw borre lo diminuto): clic = tamaño de un clic ÷ zoom,
+                      `roughness 0`, esquinas; luego, sin candado, a escribir dentro
+                      (`pizarraEditarTexto`). Las de dibujo: el gesto entero (vista previa,
+                      Mayúsculas = proporcionada, Escape), en UN paso de deshacer
+    construirForma.ts forma + caja + estilo → pieza de Excalidraw (poner y cambiar)
+    BarraForma.tsx    la barra ENCIMA de la forma seleccionada (40 px por encima: el asa
+                      de girar queda libre) y sus ventanitas: Cambiar forma, Relleno (con
+                      opacidad SOLO del relleno, `#rrggbbaa`), Borde, Letra, Tamaño,
+                      Formato (B I U S, listas, enlace/Ctrl+K), Alinear, Color del texto
+                      (+ resaltado), Bloquear, «⋯». Y los «+» de derecha, abajo e
+                      izquierda. Todo con las acciones de Excalidraw
+                      (`pizarraEjecutarAccion`); las de la FORMA, con sus ids (escribiendo
+                      dentro, Excalidraw deja la selección vacía) y sin tocar el estilo
+                      de lo siguiente que se dibuje. El grosor y la opacidad del
+                      relleno se ven EN DIRECTO al arrastrar su barra (`provisional`) y
+                      al soltar son UN paso de deshacer. Con algo BLOQUEADO elegido (lo
+                      que sea: forma, texto, dibujo, flecha, imagen), solo el candado
+    Colores.tsx       muestras, «Otro color…» y «Ya usados en esta pizarra» (los comparte
+                      el estuche); dos colores que se ven igual cuentan como uno
+    nombresColor.ts   el NOMBRE de cada color («Rojo claro»): los de las paletas, puestos;
+                      cualquier otro, por su tono y su luz
+    NombreAlPasar.tsx la etiqueta negra con el nombre de lo que hay bajo el ratón
+                      (`data-nombre`), en la barra y en el estuche
+    ListasTexto.tsx   las listas Letra y Tamaño del panel (las comparte el estuche)
 scripts/
   probar-formas.mjs   las pruebas del reconocedor (`npm run probar:formas`): formas con
                     temblor, tamaños y giros, y letras que NO se pueden convertir
+  probar-poligonos.mjs  las de las 8 formas de dibujo (`npm run probar:poligonos`):
+                    cerradas, sin puntos repetidos, llenan su caja a cualquier tamaño
   copiar-fuentes.mjs  copia las fuentes a public/ (privacidad). predev + prebuild
   usar-excalidraw-propio.mjs  pone el dist/ de vendor/excalidraw encima del paquete
                     de npm (marca dist/PIZARRA.txt). postinstall + predev + prebuild
@@ -375,6 +428,9 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
   packages/excalidraw/element/pizarraLapiz.ts    cómo dibuja cada lápiz del estuche
   packages/excalidraw/element/pizarraFormas.ts   enganchar una flecha a una caja
   packages/excalidraw/element/pizarraSubrayado.ts  qué palabras toca el subrayador
+  packages/excalidraw/element/pizarraFormaCerrada.ts  qué es una forma de dibujo
+  packages/excalidraw/actions/actionPizarraFormas.ts  relleno, color del borde y color
+                    del texto POR SEPARADO (la barra de las formas)
   packages/excalidraw/dist/  COMPILADO y en el repo. No se edita a mano
 types/global.d.ts   declara window.EXCALIDRAW_ASSET_PATH, __pizarra y __pizarraHerramientas
 public/fonts/       GENERADO por el script. No se edita a mano
@@ -464,6 +520,32 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
 "El gesto: quieto, vista previa,
  Ctrl+Z"                        → components/formasPerfectas/useFormasPerfectas.ts. F-2,
                                    F-3 y S-3 SIEMPRE (el deshacer es lo que más se rompe)
+"Las formas (botón «Formas»):
+ qué formas hay, cómo salen"    → components/formas/catalogo.ts (cuáles y el tamaño de un
+                                   clic), poligonos.ts (el contorno de las de dibujo:
+                                   `npm run probar:poligonos`) y HerramientaForma.tsx (poner
+                                   una: clic, arrastrar, escribir al momento). Pruebas FO-…
+"La barra de encima de una forma,
+ una ventanita, un color"       → components/formas/BarraForma.tsx (+ Colores.tsx, que
+                                   comparte el estuche: repetir E-5). Los colores por
+                                   separado, en vendor/…/actions/actionPizarraFormas.ts.
+                                   Pruebas BF-…
+"Los «+» de los lados"          → BotonesMas en BarraForma.tsx y `pizarraCrearNodoEnlazado`
+                                   (vendor: App.tsx, el `flowChartCreator` de Excalidraw).
+                                   Pruebas MA-…
+"Bloquear / desbloquear, el
+ candado, «no puedo soltarlo»,
+ «lo bloqueado se mueve/estira»" → el clic: components/useClicBloqueado.ts; arrastrar
+                                   encima: useMoverTablero.ts; el candado encima:
+                                   BarraForma.tsx; el teclado y el doble clic:
+                                   vendor/…/element/pizarraBloqueo.ts, actions/manager.tsx
+                                   y App.tsx (`pizarraElegirBloqueado`); estirar:
+                                   element/resizeTest.ts. Pruebas CA-… e I-1…I-8, con
+                                   ARRASTRES DE VERDAD (los simulados no mueven nada)
+"Una forma vacía no se agarra
+ por dentro / gana a lo de debajo" → vendor/…/element/collision.ts
+                                   (`pizarraAgarreSoloInterior`) y `getElementAtPosition` en
+                                   App.tsx. Repetir MA-2 e I-1…I-4
 "El subrayador no resalta las
  palabras que toca"             → vendor/…/element/pizarraSubrayado.ts (qué palabras) y
                                    components/formasPerfectas/subrayado.ts (qué textos y el
@@ -542,6 +624,7 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
 | I-5 | Mayúsculas + izquierdo en vacío | Recuadro de selección; el tablero, quieto |
 | I-6 | Izquierdo con otra herramienta (rectángulo…) | Dibuja, como siempre |
 | I-7 | Ctrl+Z después de mover el tablero | Deshace el último dibujo, no el movimiento |
+| I-8 | Izquierdo encima de algo BLOQUEADO | Nada: ni ello, ni el tablero, ni recuadro (lo que pase por encima no queda elegido) |
 | D-1 | Derecho en vacío | Se mueve el tablero; al soltar NO sale el menú |
 | D-2 | Derecho empezando encima de un elemento | Se mueve el tablero, no el elemento; sin menú |
 | D-3 | Derecho con el rectángulo elegido | Se mueve el tablero, no dibuja, la herramienta sigue siendo rectángulo |
@@ -752,6 +835,59 @@ oculta** (la barra se queda a medio abrir: para medir, `style.transition = 'none
 **guardar un archivo recarga la página anfitriona** (Fast Refresh) y se lleva el `<iframe>`:
 hay que volver a crearlo.
 
+**Las pruebas de las formas** (Plan 6, todas pasadas el 2026-09-27). Si se toca
+`components/formas/*`, `actionPizarraFormas.ts`, `pizarraFormaCerrada.ts`, `collision.ts` o
+los `pizarra*` de la API en `App.tsx`, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| FO-1 | Abrir | «Formas» (barra nueva o de Excalidraw), R, D u O → la cuadrícula a la derecha de la barra y el panel de Excalidraw escondido; nombre al pasar el ratón; «Formas» marcado |
+| FO-2 | Un clic | Rectángulo a zoom 100 % → 160 × 100 centrado en el clic; rombo a 50 % → 280 × 220 (140 × 110 ÷ 0,5); `roughness 0`; seleccionado y en Selección |
+| FO-3 | Arrastrar | El tamaño arrastrado; con Mayúsculas, ancho = alto (hexágono 200 × 60 → 200 × 200) |
+| FO-4 | Escribir al momento | Tras poner una nativa, el editor abierto; lo escrito queda dentro (`containerId`). Con candado: 2 clics → 2 formas de 120 × 120, sin editor, herramienta sigue |
+| FO-5 | Deshacer | Un Ctrl+Z quita la forma entera (también las de dibujo); «Cambiar forma» ×3 → 3 Ctrl+Z vuelven de triángulo a rectángulo, estrella, hexágono; rehacer las devuelve |
+| FO-6 | Las de dibujo | Cerradas (último punto = primero) y con `customData.pizarraForma`; seleccionadas SIN editar puntos (`selectedLinearElement` vacío), 4 asas que estiran la forma entera; sin el aviso «editar puntos»; al recargar siguen igual |
+| FO-7 | Escape | Con la herramienta propia, vuelve a Selección; a media forma, la cancela |
+| BF-1 | Sale y se coloca | Centrada 40 px encima (el asa de girar, libre); se mueve con el tablero y el zoom; se esconde al arrastrar, estirar y girar |
+| BF-2 | Dónde no sale | Selección mezclada (forma + flecha) → el panel de Excalidraw; móvil (375, en `<iframe>`): ni barra ni «+» |
+| BF-3 | Relleno | «Color de dentro» → `backgroundColor` y `fillStyle` liso; «Sin relleno» → `transparent` y la opacidad apagada; opacidad 50 (barra al soltar o casilla al salir) → `#rrggbb80` con `opacity` 100; en el PNG, rojo al 50 % sobre blanco = (255,127,127); el SVG lleva `#rrggbbaa`; no cambia el `currentItem*` |
+| BF-4 | Borde | Estilo (continuo, rayitas, puntos: se ven distintos), 4 grosores + barra (al soltar) y casilla (al salir, 45 → 20); esquinas (solo rectángulo y rombo); el color cambia el borde y NO el texto; no cambia el `currentItem*` |
+| BF-9 | Nombres y colores | Al pasar el ratón, la etiqueta negra 6 px encima y centrada: «Rojo», «Sin borde», «Discontinuo», «Amarillo claro»; también en el estuche; «Otro color…» abre el selector; en «Ya usados», #1b1b1f y #1e1e1e salen como UN negro |
+| BF-10 | Tamaño | Un clic → la lista propia hacia abajo (a los 220 ms: si llega el doble clic, no se abre), la elegida en negro; doble clic → casilla solo con números (máx. 3 cifras), Enter o salir la pone, Escape la deja; Enter NO empieza a escribir en la forma |
+| BF-5 | Texto | Escribiendo con «mundo» elegida: color solo a «mundo» y el editor sigue abierto; relleno mientras se escribe → llega a la forma; sin escribir: color, letra, tamaño, negrita, vertical → al texto; Ctrl+K → la ventanita del enlace y el enlace en la palabra |
+| BF-6 | Cambiar forma | Rectángulo con texto y flecha → círculo: el texto se vuelve a partir, la flecha se recoloca; las 8 de dibujo apagadas con su motivo; dibujo ↔ dibujo ↔ nativa: misma caja, misma capa |
+| BF-7 | Bloquear y «⋯» | Bloquear → solo «Desbloquear»; los 6 del «⋯» (duplicar +1, eliminar −1) |
+| BF-8 | Tema oscuro | Las muestras con el filtro del lienzo; la barra con los colores de las islas |
+| MA-1 | Los «+» | Derecha → otra igual a +100 px, flecha enganchada a las dos, la nueva seleccionada; UN Ctrl+Z la quita (y la flecha); no salen con una ventanita abierta |
+| MA-2 | Agarrar por dentro | Caja vacía: clic dentro → seleccionada; arrastrar dentro → se mueve; un texto debajo de una caja vacía dibujada después se sigue eligiendo; con cajas una dentro de otra, gana la de dentro; en un hueco, el tablero se mueve |
+| BF-11 | Grosor y opacidad en directo | Arrastrando la barra del grosor, la forma cambia en cada paso (5, 9, 14); al soltar, UN Ctrl+Z vuelve al de antes (2) y rehacer, al último (14). Igual la opacidad del relleno (`#ffc6c6cc` → `80` → `4d`), también soltando FUERA de la barra. No cambia el `currentItem*` |
+| CA-1 | Clic en lo bloqueado | Forma, texto, dibujo y flecha bloqueados: un clic → elegido y encima SOLO «Desbloquear»; el panel de Excalidraw, escondido; sin editor de puntos |
+| CA-2 | No se cambia | Elegido y bloqueado: Supr, Retroceso, Ctrl+D, Ctrl+X, flechas del teclado, Enter, Mayús+H → nada. **Control**: desbloqueado, la flecha lo mueve (500 → 501) y Ctrl+D duplica (sin el control, parecería que las teclas no llegan) |
+| CA-3 | Doble clic | Encima de lo bloqueado → ni texto nuevo ni editar; queda elegido |
+| CA-4 | Arrastrar encima (ratón de verdad, `left_click_drag`) | NADA: ni lo bloqueado ni el tablero (antes se movía el tablero y parecía moverse la figura; lo eligió Alejandro). Con el DERECHO, el tablero sí se mueve |
+| CA-7 | Estirar | Bloqueado y elegido: pasar por la raya de alrededor NO saca la doble flecha y arrastrarla no cambia el tamaño (340 → 340). **Control**: sin bloquear, doble flecha `ew-resize` y se estira (200 → 266) |
+| CA-8 | Grupo bloqueado | Un clic elige el grupo entero con el candado; esquina y lados no estiran; dentro no sale el cursor de mover |
+| CA-5 | Desbloquear | Clic en el candado → `locked` falso, sigue elegido y sale la barra entera |
+| CA-6 | Lo de antes | Clic derecho encima → menú con «Desbloquear» (D-4); en vacío, «Desbloquear todo»; clic en una forma sin bloquear → la elige ella |
+
+Y las de siempre que tocan: E-1, E-2, E-5, X-14 (el estuche usa los colores y las listas
+compartidos), I-1…I-4, G-1, P-12/T-14, tipos, lint, build y las dos de node.
+
+- ⚠️ **Un dibujo a mano hecho con `convertToExcalidrawElements` sale INCOMPLETO** (sin
+  colores, sin `groupIds`, sin `pressures`): al tocarlo, Excalidraw falla y la página entera
+  se cae («This page couldn't load»). Pasó el 2026-09-27 probando el candado: parecía un
+  fallo del código y era la prueba. Para un trazo de prueba, dibujarlo con `PointerEvent` o
+  recargar la pizarra (al abrirla, Excalidraw completa lo que falta).
+- ⚠️ **Arrastrar un ELEMENTO en una pestaña oculta no funciona** ni cambiando
+  `requestAnimationFrame` (sí mover el tablero). Para I-2, un `left_click_drag` real.
+- ⚠️ **En la Papelera, buscar la tarjeta por el contenedor MÁS PEQUEÑO que tenga su id y su
+  botón «Opciones de…»**: subir un número fijo de padres llega a la barra lateral y abre el
+  menú de una carpeta de Alejandro (pasó el 2026-09-27; no se pulsó nada).
+
+⚠️ **Recompilar Excalidraw con la Pizarra ABIERTA en `npm run dev` puede subir un dibujo
+viejo.** Pasó el 2026-09-27 (ver `docs/auto-blindaje.md`). Orden obligatorio: parar el
+servidor por el puerto → `npm run excalidraw:construir` → `npm run dev`.
+
 **Las pruebas del texto con formato** (todas pasadas el 2026-09-27). Si se toca algo del
 texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:
 
@@ -827,8 +963,11 @@ npm run start     # sirve el build
 npm run lint      # eslint
 npm run fuentes   # recopia las fuentes a mano, si hiciera falta
 npm run probar:formas  # pruebas del reconocedor de formas perfectas (node --test)
+npm run probar:poligonos  # pruebas de las 8 formas de dibujo del botón «Formas»
 npm run excalidraw:construir  # compila vendor/excalidraw y lo pone en node_modules.
-                              # Después, reiniciar `npm run dev` (por el puerto: ver arriba)
+                              # ANTES, parar `npm run dev` (por el puerto: ver arriba);
+                              # con la Pizarra abierta puede subir un dibujo viejo.
+                              # Después, arrancarlo otra vez
 ```
 
 ---

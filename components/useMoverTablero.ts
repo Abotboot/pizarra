@@ -16,6 +16,9 @@ import { useCallback, useEffect, useRef } from "react";
  *   BOTÓN IZQUIERDO (como el Canvas de AI Studio), con la flecha elegida:
  *     · arrastrar en un hueco vacío      → se mueve el tablero
  *     · arrastrar encima de algo         → Excalidraw hace lo de siempre (moverlo)
+ *     · arrastrar encima de algo BLOQUEADO → nada: ni ello ni el tablero. Para
+ *       Excalidraw ahí «no hay nada», y mover el tablero parecía moverlo a él
+ *       (Alejandro, 2026-09-27: eligió «que no pase nada»)
  *     · Mayúsculas + arrastrar en vacío  → recuadro de selección, como siempre
  *
  *   BOTÓN DERECHO (como Miro), con CUALQUIER herramienta:
@@ -69,6 +72,8 @@ type Gesto = {
   frame: number | null;
   seMovio: boolean;
   seleccion: Seleccion | null;
+  /** Empezó encima de algo bloqueado: el arrastre se come y no mueve nada. */
+  quieto: boolean;
 };
 
 const CLASE_MOVIENDO = "pizarra-moviendo";
@@ -116,6 +121,7 @@ export function useMoverTablero(api: ExcalidrawImperativeAPI | null) {
           frame: null,
           seMovio: false,
           seleccion: null,
+          quieto: false,
         };
         return;
       }
@@ -166,7 +172,7 @@ export function useMoverTablero(api: ExcalidrawImperativeAPI | null) {
         const distancia = Math.hypot(e.clientX - g.inicioX, e.clientY - g.inicioY);
         if (distancia < UMBRAL_ARRASTRE) return; // todavía es un clic
         g.seMovio = true;
-        document.body.classList.add(CLASE_MOVIENDO);
+        if (!g.quieto) document.body.classList.add(CLASE_MOVIENDO);
         // Excalidraw ya deseleccionó al PULSAR en vacío. En cuanto se sabe que
         // es un arrastre, la selección vuelve: así no desaparece mientras te
         // mueves (como en AI Studio). Al soltar se repite, por si acaso.
@@ -181,6 +187,9 @@ export function useMoverTablero(api: ExcalidrawImperativeAPI | null) {
           });
         }
       }
+      // Encima de algo bloqueado: el arrastre no llega a Excalidraw (ni recuadro
+      // de selección) y el tablero tampoco se mueve
+      if (g.quieto) return;
       g.pendienteX += e.clientX - g.x;
       g.pendienteY += e.clientY - g.y;
       g.x = e.clientX;
@@ -254,6 +263,8 @@ export function useMoverTablero(api: ExcalidrawImperativeAPI | null) {
         !estado.hit.hasHitCommonBoundingBoxOfSelectedElements &&
         !estado.resize.handleType;
       if (!enVacio) return;
+      // ¿«Vacío» porque debajo solo hay algo bloqueado? (Excalidraw no lo cuenta)
+      const quieto = !!api?.pizarraBloqueadoEn(estado.origin.x, estado.origin.y);
       gesto.current = {
         boton: "izquierdo",
         // En píxeles de pantalla, del `pointerdown` real (el `origin` de
@@ -267,9 +278,10 @@ export function useMoverTablero(api: ExcalidrawImperativeAPI | null) {
         frame: null,
         seMovio: false,
         seleccion: p.seleccion,
+        quieto,
       };
     },
-    [],
+    [api],
   );
 
   return alPulsarEnLienzo;

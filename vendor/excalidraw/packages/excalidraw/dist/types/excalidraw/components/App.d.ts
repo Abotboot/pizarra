@@ -1,11 +1,11 @@
 import React from "react";
 import type { RoughCanvas } from "roughjs/bin/canvas";
 import { ActionManager } from "../actions/manager";
-import type { ActionResult } from "../actions/types";
+import type { ActionName, ActionResult } from "../actions/types";
 import { type EXPORT_IMAGE_TYPES } from "../constants";
 import type { ExportedElements } from "../data";
 import { LinearElementEditor } from "../element/linearElementEditor";
-import type { ExcalidrawElement, NonDeleted, InitializedExcalidrawImageElement, ExcalidrawImageElement, NonDeletedExcalidrawElement, ExcalidrawFrameLikeElement, ExcalidrawIframeElement, ExcalidrawEmbeddableElement, Ordered } from "../element/types";
+import type { ExcalidrawElement, RichText, NonDeleted, InitializedExcalidrawImageElement, ExcalidrawImageElement, FileId, NonDeletedExcalidrawElement, ExcalidrawFrameLikeElement, ExcalidrawIframeElement, ExcalidrawEmbeddableElement, Ordered, MagicGenerationData } from "../element/types";
 import { History } from "../history";
 import Scene from "../scene/Scene";
 import type { AppClassProperties, AppProps, AppState, ExcalidrawImperativeAPI, BinaryFiles, LibraryItems, SceneData, Device, FrameNameBoundsCache, SidebarName, SidebarTabName, ToolType, OnUserFollowedPayload, GenerateDiagramToCode, NullableGridSize, Offsets } from "../types";
@@ -17,7 +17,8 @@ import { Store } from "../store";
 import { AnimationFrameHandler } from "../animation-frame-handler";
 import { AnimatedTrail } from "../animated-trail";
 import { LaserTrails } from "../laser-trails";
-import { FlowChartCreator } from "../element/flowchart";
+import { FlowChartCreator, getLinkDirectionFromKey } from "../element/flowchart";
+import type { LocalPoint, Radians } from "@excalidraw/math";
 export declare const ExcalidrawContainerContext: React.Context<{
     container: HTMLDivElement | null;
     id: string | null;
@@ -398,6 +399,533 @@ declare class App extends React.Component<AppProps, AppState> {
      * la copia vieja. Lo usan las «formas perfectas» y el subrayado inteligente.
      */
     pizarraReemplazarConHistorial: (elements: readonly ExcalidrawElement[]) => void;
+    /**
+     * PIZARRA (Plan 6): lanzar una acción de Excalidraw desde fuera (la barra de
+     * las formas), con TODA su lógica: deshacer, texto de dentro, flechas. Solo
+     * las de la lista: son las que usa la barra.
+     *
+     * `ids`: sobre qué elementos (en vez de la selección). Hace falta mientras
+     * se escribe dentro de una forma: al empezar a escribir, Excalidraw deja la
+     * selección vacía (`handleTextWysiwyg` → `deselectElements`), y el relleno o
+     * el borde no llegarían a la forma. La selección de verdad no se toca.
+     *
+     * `provisional`: se ve, pero aún no ocupa un paso de deshacer (el grosor
+     * mientras se arrastra su barra). La llamada normal de después, al soltar,
+     * guarda en UN paso todo el cambio desde antes de empezar: el historial
+     * compara con su última foto, y lo provisional no la mueve.
+     */
+    pizarraEjecutarAccion: (name: ActionName, value?: unknown, ids?: readonly string[], opciones?: {
+        provisional?: boolean;
+    }) => boolean;
+    /**
+     * PIZARRA (candado): lo BLOQUEADO que hay en ese punto, si no hay nada sin
+     * bloquear encima (para Excalidraw, ahí «no hay nada»). También lo usa la
+     * Pizarra: arrastrar encima de algo bloqueado no mueve el tablero.
+     */
+    pizarraBloqueadoEn: (sceneX: number, sceneY: number) => (Readonly<{
+        id: string;
+        x: number;
+        y: number;
+        strokeColor: string;
+        backgroundColor: string;
+        fillStyle: import("../element/types").FillStyle;
+        strokeWidth: number;
+        strokeStyle: import("../element/types").StrokeStyle;
+        roundness: {
+            type: import("../element/types").RoundnessType;
+            value?: number | undefined;
+        } | null;
+        roughness: number;
+        opacity: number;
+        width: number;
+        height: number;
+        angle: Radians;
+        seed: number;
+        version: number;
+        versionNonce: number;
+        index: import("../element/types").FractionalIndex | null;
+        isDeleted: boolean;
+        groupIds: readonly string[];
+        frameId: string | null;
+        boundElements: readonly Readonly<{
+            id: string;
+            type: "text" | "arrow";
+        }>[] | null;
+        updated: number;
+        link: string | null;
+        locked: boolean;
+        customData?: Record<string, any> | undefined;
+    }> & {
+        type: "rectangle";
+    } & {
+        isDeleted: boolean;
+    }) | (Readonly<{
+        id: string;
+        x: number;
+        y: number;
+        strokeColor: string;
+        backgroundColor: string;
+        fillStyle: import("../element/types").FillStyle;
+        strokeWidth: number;
+        strokeStyle: import("../element/types").StrokeStyle;
+        roundness: {
+            type: import("../element/types").RoundnessType;
+            value?: number | undefined;
+        } | null;
+        roughness: number;
+        opacity: number;
+        width: number;
+        height: number;
+        angle: Radians;
+        seed: number;
+        version: number;
+        versionNonce: number;
+        index: import("../element/types").FractionalIndex | null;
+        isDeleted: boolean;
+        groupIds: readonly string[];
+        frameId: string | null;
+        boundElements: readonly Readonly<{
+            id: string;
+            type: "text" | "arrow";
+        }>[] | null;
+        updated: number;
+        link: string | null;
+        locked: boolean;
+        customData?: Record<string, any> | undefined;
+    }> & {
+        type: "diamond";
+    } & {
+        isDeleted: boolean;
+    }) | (Readonly<{
+        id: string;
+        x: number;
+        y: number;
+        strokeColor: string;
+        backgroundColor: string;
+        fillStyle: import("../element/types").FillStyle;
+        strokeWidth: number;
+        strokeStyle: import("../element/types").StrokeStyle;
+        roundness: {
+            type: import("../element/types").RoundnessType;
+            value?: number | undefined;
+        } | null;
+        roughness: number;
+        opacity: number;
+        width: number;
+        height: number;
+        angle: Radians;
+        seed: number;
+        version: number;
+        versionNonce: number;
+        index: import("../element/types").FractionalIndex | null;
+        isDeleted: boolean;
+        groupIds: readonly string[];
+        frameId: string | null;
+        boundElements: readonly Readonly<{
+            id: string;
+            type: "text" | "arrow";
+        }>[] | null;
+        updated: number;
+        link: string | null;
+        locked: boolean;
+        customData?: Record<string, any> | undefined;
+    }> & {
+        type: "ellipse";
+    } & {
+        isDeleted: boolean;
+    }) | (Readonly<{
+        id: string;
+        x: number;
+        y: number;
+        strokeColor: string;
+        backgroundColor: string;
+        fillStyle: import("../element/types").FillStyle;
+        strokeWidth: number;
+        strokeStyle: import("../element/types").StrokeStyle;
+        roundness: {
+            type: import("../element/types").RoundnessType;
+            value?: number | undefined;
+        } | null;
+        roughness: number;
+        opacity: number;
+        width: number;
+        height: number;
+        angle: Radians;
+        seed: number;
+        version: number;
+        versionNonce: number;
+        index: import("../element/types").FractionalIndex | null;
+        isDeleted: boolean;
+        groupIds: readonly string[];
+        frameId: string | null;
+        boundElements: readonly Readonly<{
+            id: string;
+            type: "text" | "arrow";
+        }>[] | null;
+        updated: number;
+        link: string | null;
+        locked: boolean;
+        customData?: Record<string, any> | undefined;
+    }> & Readonly<{
+        type: "text";
+        fontSize: number;
+        fontFamily: number;
+        text: string;
+        textAlign: string;
+        verticalAlign: string;
+        containerId: string | null;
+        originalText: string;
+        autoResize: boolean;
+        lineHeight: number & {
+            _brand: "unitlessLineHeight";
+        };
+        richText?: RichText | null | undefined;
+    }> & {
+        isDeleted: boolean;
+    }) | (Readonly<{
+        id: string;
+        x: number;
+        y: number;
+        strokeColor: string;
+        backgroundColor: string;
+        fillStyle: import("../element/types").FillStyle;
+        strokeWidth: number;
+        strokeStyle: import("../element/types").StrokeStyle;
+        roundness: {
+            type: import("../element/types").RoundnessType;
+            value?: number | undefined;
+        } | null;
+        roughness: number;
+        opacity: number;
+        width: number;
+        height: number;
+        angle: Radians;
+        seed: number;
+        version: number;
+        versionNonce: number;
+        index: import("../element/types").FractionalIndex | null;
+        isDeleted: boolean;
+        groupIds: readonly string[];
+        frameId: string | null;
+        boundElements: readonly Readonly<{
+            id: string;
+            type: "text" | "arrow";
+        }>[] | null;
+        updated: number;
+        link: string | null;
+        locked: boolean;
+        customData?: Record<string, any> | undefined;
+    }> & Readonly<{
+        type: "line" | "arrow";
+        points: readonly LocalPoint[];
+        lastCommittedPoint: LocalPoint | null;
+        startBinding: import("../element/types").PointBinding | null;
+        endBinding: import("../element/types").PointBinding | null;
+        startArrowhead: import("../element/types").Arrowhead | null;
+        endArrowhead: import("../element/types").Arrowhead | null;
+    }> & {
+        isDeleted: boolean;
+    }) | (Readonly<{
+        id: string;
+        x: number;
+        y: number;
+        strokeColor: string;
+        backgroundColor: string;
+        fillStyle: import("../element/types").FillStyle;
+        strokeWidth: number;
+        strokeStyle: import("../element/types").StrokeStyle;
+        roundness: {
+            type: import("../element/types").RoundnessType;
+            value?: number | undefined;
+        } | null;
+        roughness: number;
+        opacity: number;
+        width: number;
+        height: number;
+        angle: Radians;
+        seed: number;
+        version: number;
+        versionNonce: number;
+        index: import("../element/types").FractionalIndex | null;
+        isDeleted: boolean;
+        groupIds: readonly string[];
+        frameId: string | null;
+        boundElements: readonly Readonly<{
+            id: string;
+            type: "text" | "arrow";
+        }>[] | null;
+        updated: number;
+        link: string | null;
+        locked: boolean;
+        customData?: Record<string, any> | undefined;
+    }> & Readonly<{
+        type: "freedraw";
+        points: readonly LocalPoint[];
+        pressures: readonly number[];
+        simulatePressure: boolean;
+        lastCommittedPoint: LocalPoint | null;
+    }> & {
+        isDeleted: boolean;
+    }) | (Readonly<{
+        id: string;
+        x: number;
+        y: number;
+        strokeColor: string;
+        backgroundColor: string;
+        fillStyle: import("../element/types").FillStyle;
+        strokeWidth: number;
+        strokeStyle: import("../element/types").StrokeStyle;
+        roundness: {
+            type: import("../element/types").RoundnessType;
+            value?: number | undefined;
+        } | null;
+        roughness: number;
+        opacity: number;
+        width: number;
+        height: number;
+        angle: Radians;
+        seed: number;
+        version: number;
+        versionNonce: number;
+        index: import("../element/types").FractionalIndex | null;
+        isDeleted: boolean;
+        groupIds: readonly string[];
+        frameId: string | null;
+        boundElements: readonly Readonly<{
+            id: string;
+            type: "text" | "arrow";
+        }>[] | null;
+        updated: number;
+        link: string | null;
+        locked: boolean;
+        customData?: Record<string, any> | undefined;
+    }> & Readonly<{
+        type: "image";
+        fileId: FileId | null;
+        status: "error" | "pending" | "saved";
+        scale: [number, number];
+        crop: import("../element/types").ImageCrop | null;
+    }> & {
+        isDeleted: boolean;
+    }) | (Readonly<{
+        id: string;
+        x: number;
+        y: number;
+        strokeColor: string;
+        backgroundColor: string;
+        fillStyle: import("../element/types").FillStyle;
+        strokeWidth: number;
+        strokeStyle: import("../element/types").StrokeStyle;
+        roundness: {
+            type: import("../element/types").RoundnessType;
+            value?: number | undefined;
+        } | null;
+        roughness: number;
+        opacity: number;
+        width: number;
+        height: number;
+        angle: Radians;
+        seed: number;
+        version: number;
+        versionNonce: number;
+        index: import("../element/types").FractionalIndex | null;
+        isDeleted: boolean;
+        groupIds: readonly string[];
+        frameId: string | null;
+        boundElements: readonly Readonly<{
+            id: string;
+            type: "text" | "arrow";
+        }>[] | null;
+        updated: number;
+        link: string | null;
+        locked: boolean;
+        customData?: Record<string, any> | undefined;
+    }> & {
+        type: "frame";
+        name: string | null;
+    } & {
+        isDeleted: boolean;
+    }) | (Readonly<{
+        id: string;
+        x: number;
+        y: number;
+        strokeColor: string;
+        backgroundColor: string;
+        fillStyle: import("../element/types").FillStyle;
+        strokeWidth: number;
+        strokeStyle: import("../element/types").StrokeStyle;
+        roundness: {
+            type: import("../element/types").RoundnessType;
+            value?: number | undefined;
+        } | null;
+        roughness: number;
+        opacity: number;
+        width: number;
+        height: number;
+        angle: Radians;
+        seed: number;
+        version: number;
+        versionNonce: number;
+        index: import("../element/types").FractionalIndex | null;
+        isDeleted: boolean;
+        groupIds: readonly string[];
+        frameId: string | null;
+        boundElements: readonly Readonly<{
+            id: string;
+            type: "text" | "arrow";
+        }>[] | null;
+        updated: number;
+        link: string | null;
+        locked: boolean;
+        customData?: Record<string, any> | undefined;
+    }> & {
+        type: "magicframe";
+        name: string | null;
+    } & {
+        isDeleted: boolean;
+    }) | (Readonly<{
+        id: string;
+        x: number;
+        y: number;
+        strokeColor: string;
+        backgroundColor: string;
+        fillStyle: import("../element/types").FillStyle;
+        strokeWidth: number;
+        strokeStyle: import("../element/types").StrokeStyle;
+        roundness: {
+            type: import("../element/types").RoundnessType;
+            value?: number | undefined;
+        } | null;
+        roughness: number;
+        opacity: number;
+        width: number;
+        height: number;
+        angle: Radians;
+        seed: number;
+        version: number;
+        versionNonce: number;
+        index: import("../element/types").FractionalIndex | null;
+        isDeleted: boolean;
+        groupIds: readonly string[];
+        frameId: string | null;
+        boundElements: readonly Readonly<{
+            id: string;
+            type: "text" | "arrow";
+        }>[] | null;
+        updated: number;
+        link: string | null;
+        locked: boolean;
+        customData?: Record<string, any> | undefined;
+    }> & Readonly<{
+        type: "iframe";
+        customData?: {
+            generationData?: MagicGenerationData | undefined;
+        } | undefined;
+    }> & {
+        isDeleted: boolean;
+    }) | (Readonly<{
+        id: string;
+        x: number;
+        y: number;
+        strokeColor: string;
+        backgroundColor: string;
+        fillStyle: import("../element/types").FillStyle;
+        strokeWidth: number;
+        strokeStyle: import("../element/types").StrokeStyle;
+        roundness: {
+            type: import("../element/types").RoundnessType;
+            value?: number | undefined;
+        } | null;
+        roughness: number;
+        opacity: number;
+        width: number;
+        height: number;
+        angle: Radians;
+        seed: number;
+        version: number;
+        versionNonce: number;
+        index: import("../element/types").FractionalIndex | null;
+        isDeleted: boolean;
+        groupIds: readonly string[];
+        frameId: string | null;
+        boundElements: readonly Readonly<{
+            id: string;
+            type: "text" | "arrow";
+        }>[] | null;
+        updated: number;
+        link: string | null;
+        locked: boolean;
+        customData?: Record<string, any> | undefined;
+    }> & Readonly<{
+        type: "embeddable";
+    }> & {
+        isDeleted: boolean;
+    }) | (Readonly<{
+        id: string;
+        x: number;
+        y: number;
+        strokeColor: string;
+        backgroundColor: string;
+        fillStyle: import("../element/types").FillStyle;
+        strokeWidth: number;
+        strokeStyle: import("../element/types").StrokeStyle;
+        roundness: {
+            type: import("../element/types").RoundnessType;
+            value?: number | undefined;
+        } | null;
+        roughness: number;
+        opacity: number;
+        width: number;
+        height: number;
+        angle: Radians;
+        seed: number;
+        version: number;
+        versionNonce: number;
+        index: import("../element/types").FractionalIndex | null;
+        isDeleted: boolean;
+        groupIds: readonly string[];
+        frameId: string | null;
+        boundElements: readonly Readonly<{
+            id: string;
+            type: "text" | "arrow";
+        }>[] | null;
+        updated: number;
+        link: string | null;
+        locked: boolean;
+        customData?: Record<string, any> | undefined;
+    }> & {
+        type: "selection";
+    } & {
+        isDeleted: boolean;
+    }) | null;
+    /**
+     * PIZARRA (candado, como Miro): un CLIC en algo bloqueado lo elige, para que
+     * la barra de encima enseñe el candado y se pueda desbloquear. Lo llama la
+     * Pizarra al soltar un clic (no un arrastre: arrastrar encima de lo
+     * bloqueado sigue moviendo el tablero, que es lo que se quiere con un fondo
+     * bloqueado). Elegido no se mueve ni se estira (eso ya lo impide
+     * Excalidraw), ni se cambia con el teclado (`pizarraBloqueo.ts`).
+     */
+    pizarraElegirBloqueado: (sceneX: number, sceneY: number) => boolean;
+    /**
+     * PIZARRA (Plan 6): empezar a escribir dentro de una forma, como al pulsar
+     * Enter con ella seleccionada (la rama de Enter de `onKeyDown`).
+     */
+    pizarraEditarTexto: (containerId: string) => boolean;
+    /**
+     * PIZARRA (Plan 6): el «+» de los lados de una forma, como Miro. Lo mismo que
+     * Ctrl+flecha y soltar Ctrl (`onKeyDown` y `onKeyUp`), pero de una vez: otra
+     * forma igual (sin su texto) unida con una flecha, seleccionada, en UN paso
+     * de deshacer. Devuelve el id de la nueva, o `null`.
+     */
+    pizarraCrearNodoEnlazado: (direction: ReturnType<typeof getLinkDirectionFromKey>) => string | null;
+    /**
+     * PIZARRA (Plan 6): «Cambiar forma» entre rectángulo, óvalo y rombo, sin
+     * perder el texto ni las flechas: el texto se vuelve a partir para su hueco
+     * nuevo (distinto en cada forma) y las flechas enganchadas se recolocan en el
+     * borde nuevo. En UN paso de deshacer.
+     */
+    pizarraCambiarTipo: (ids: readonly string[], type: "rectangle" | "ellipse" | "diamond", rounded: boolean) => boolean;
     private triggerRender;
     /**
      * @returns whether the menu was toggled on or off

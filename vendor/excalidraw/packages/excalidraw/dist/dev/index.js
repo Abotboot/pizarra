@@ -460,9 +460,11 @@ import {
   isMemberOf,
   isNonDeletedElement,
   isPathALoop,
+  isPizarraFormaCerrada,
   isPointHittingLink,
   isPointHittingLinkIcon,
   isPointInShape,
+  isPointOnShape,
   isPromiseLike,
   isRTL,
   isRichTextMarkEverywhere,
@@ -529,6 +531,7 @@ import {
   parseClipboard,
   parseElementLinkFromURL,
   parseLibraryJSON,
+  pizarraAgarreSoloInterior,
   pngIcon,
   pointDistance,
   pointFrom,
@@ -637,7 +640,7 @@ import {
   wrapText,
   youtubeIcon,
   zoomAreaIcon
-} from "./chunk-XWZP6ALD.js";
+} from "./chunk-Z3KKOR5H.js";
 import {
   define_import_meta_env_default
 } from "./chunk-XVLJCLW2.js";
@@ -6665,6 +6668,90 @@ var actionTextLink = register({
   }
 });
 
+// actions/actionPizarraFormas.ts
+var COLOR = /^(transparent|#[0-9a-f]{6}([0-9a-f]{2})?)$/i;
+var colorValido = (value) => value && typeof value === "object" && "color" in value && typeof value.color === "string" && COLOR.test(value.color) ? value.color : null;
+var actionPizarraRelleno = register({
+  name: "pizarraRelleno",
+  label: "labels.background",
+  trackEvent: false,
+  perform: (elements, appState, value) => {
+    const color = colorValido(value);
+    if (!color) {
+      return false;
+    }
+    return {
+      elements: changeProperty(
+        elements,
+        appState,
+        (el) => isTextElement(el) ? el : newElementWith(el, { backgroundColor: color, fillStyle: "solid" })
+      ),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY
+    };
+  }
+});
+var actionPizarraColorBorde = register({
+  name: "pizarraColorBorde",
+  label: "labels.stroke",
+  trackEvent: false,
+  perform: (elements, appState, value) => {
+    const color = colorValido(value);
+    if (!color) {
+      return false;
+    }
+    return {
+      elements: changeProperty(
+        elements,
+        appState,
+        (el) => isTextElement(el) ? el : newElementWith(el, { strokeColor: color })
+      ),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY
+    };
+  }
+});
+var actionPizarraColorTexto = register({
+  name: "pizarraColorTexto",
+  label: "labels.stroke",
+  trackEvent: false,
+  perform: (elements, appState, value) => {
+    const color = colorValido(value);
+    if (!color || color === "transparent") {
+      return false;
+    }
+    const richTextHandle = getEditingRichTextHandle(appState);
+    if (richTextHandle?.hasSelection()) {
+      richTextHandle.setColor(color);
+      return { captureUpdate: CaptureUpdateAction.EVENTUALLY };
+    }
+    richTextHandle?.clearColors();
+    return {
+      elements: changeProperty(
+        elements,
+        appState,
+        (el) => {
+          if (!isTextElement(el)) {
+            return el;
+          }
+          if (hasRichText(el)) {
+            return newElementWith(el, {
+              strokeColor: color,
+              richText: richTextHandle && el.id === appState.editingTextElement?.id ? richTextHandle.getValue().richText : setRichTextMarkEverywhere(
+                el.richText,
+                el.originalText,
+                "color",
+                null
+              )
+            });
+          }
+          return newElementWith(el, { strokeColor: color });
+        },
+        true
+      ),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY
+    };
+  }
+});
+
 // scene/zoom.ts
 var getStateForZoom = ({
   viewportX,
@@ -7498,7 +7585,7 @@ var exportCanvas = async (type, elements, appState, files, {
     let blob = canvasToBlob(tempCanvas);
     if (appState.exportEmbedScene) {
       blob = blob.then(
-        (blob2) => import("./data/image-L4QHOKIL.js").then(
+        (blob2) => import("./data/image-GQ6QSZQB.js").then(
           ({ encodePngMetadata }) => encodePngMetadata({
             blob: blob2,
             metadata: serializeAsJSON(elements, appState, files, "local")
@@ -14846,6 +14933,31 @@ var createRedoAction = (history, store) => ({
   }
 });
 
+// element/pizarraBloqueo.ts
+var pizarraSeleccionBloqueada = (elements, appState) => {
+  const elegidos = elements.filter(
+    (element) => !element.isDeleted && appState.selectedElementIds[element.id]
+  );
+  return elegidos.length > 0 && elegidos.every((element) => element.locked);
+};
+var PERMITIDAS_BLOQUEADO = /* @__PURE__ */ new Set([
+  "toggleElementLock",
+  "copy",
+  "copyAsPng",
+  "copyAsSvg",
+  "copyText",
+  "paste"
+]);
+var pizarraCambiaLoElegido = (action) => {
+  if (PERMITIDAS_BLOQUEADO.has(action.name)) {
+    return false;
+  }
+  if (action.name.startsWith("toggleText") || action.name === "textLink" || action.name === "changeRichText") {
+    return true;
+  }
+  return typeof action.trackEvent === "object" && (action.trackEvent.category === "element" || action.trackEvent.category === "hyperlink");
+};
+
 // actions/manager.tsx
 import { jsx as jsx79 } from "react/jsx-runtime";
 var trackAction = (action, source, appState, elements, app, value) => {
@@ -14956,6 +15068,11 @@ var ActionManager = class {
     const elements = this.getElementsIncludingDeleted();
     const appState = this.getAppState();
     const value = null;
+    if (pizarraCambiaLoElegido(action) && pizarraSeleccionBloqueada(elements, appState)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return true;
+    }
     trackAction(action, "keyboard", appState, elements, this.app, null);
     event.preventDefault();
     event.stopPropagation();
@@ -16264,6 +16381,9 @@ var getHints = ({
       return t("hints.canvasPanning");
     }
     if (selectedElements.length === 1) {
+      if (isPizarraFormaCerrada(selectedElements[0])) {
+        return null;
+      }
       if (isLinearElement(selectedElements[0])) {
         if (appState.editingLinearElement) {
           return appState.editingLinearElement.selectedPointsIndices ? t("hints.lineEditor_pointSelected") : t("hints.lineEditor_nothingSelected");
@@ -25385,7 +25505,9 @@ var textWysiwyg = ({
     const isPopupOpened = !!document.activeElement?.closest(
       ".properties-content"
     );
-    const isPanelInputFocused = document.activeElement instanceof HTMLInputElement && !!document.activeElement.closest(`.${CLASSES.SHAPE_ACTIONS_MENU}`);
+    const isPanelInputFocused = document.activeElement instanceof HTMLInputElement && !!document.activeElement.closest(
+      `.${CLASSES.SHAPE_ACTIONS_MENU}, .pizarra-mantener-edicion`
+    );
     if (!isPopupOpened && !isPanelInputFocused && !isDestroyed) {
       editor.focus();
     }
@@ -25572,6 +25694,31 @@ var NewElementCanvas_default = NewElementCanvas;
 
 // components/App.tsx
 import { Fragment as Fragment24, jsx as jsx150, jsxs as jsxs80 } from "react/jsx-runtime";
+var PIZARRA_ACCIONES = /* @__PURE__ */ new Set([
+  "pizarraRelleno",
+  "pizarraColorBorde",
+  "pizarraColorTexto",
+  "changeStrokeWidth",
+  "changeStrokeStyle",
+  "changeRoundness",
+  "changeFontFamily",
+  "changeFontSize",
+  "changeTextAlign",
+  "changeVerticalAlign",
+  "changeRichText",
+  "toggleTextBold",
+  "toggleTextItalic",
+  "toggleTextUnderline",
+  "toggleTextStrike",
+  "textLink",
+  "toggleElementLock",
+  "duplicateSelection",
+  "copyStyles",
+  "pasteStyles",
+  "bringToFront",
+  "sendToBack",
+  "deleteSelectedElements"
+]);
 var AppContext = React43.createContext(null);
 var AppPropsContext = React43.createContext(null);
 var deviceContextInitialValue = {
@@ -26938,6 +27085,230 @@ var App = class _App extends React43.Component {
       this.scene.replaceAllElements(syncInvalidIndices(elements));
       this.setState({});
     });
+    /**
+     * PIZARRA (Plan 6): lanzar una acción de Excalidraw desde fuera (la barra de
+     * las formas), con TODA su lógica: deshacer, texto de dentro, flechas. Solo
+     * las de la lista: son las que usa la barra.
+     *
+     * `ids`: sobre qué elementos (en vez de la selección). Hace falta mientras
+     * se escribe dentro de una forma: al empezar a escribir, Excalidraw deja la
+     * selección vacía (`handleTextWysiwyg` → `deselectElements`), y el relleno o
+     * el borde no llegarían a la forma. La selección de verdad no se toca.
+     *
+     * `provisional`: se ve, pero aún no ocupa un paso de deshacer (el grosor
+     * mientras se arrastra su barra). La llamada normal de después, al soltar,
+     * guarda en UN paso todo el cambio desde antes de empezar: el historial
+     * compara con su última foto, y lo provisional no la mueve.
+     */
+    __publicField(this, "pizarraEjecutarAccion", (name, value, ids, opciones) => {
+      if (!PIZARRA_ACCIONES.has(name)) {
+        return false;
+      }
+      const action = this.actionManager.actions[name];
+      if (!action) {
+        return false;
+      }
+      if (!ids && !opciones?.provisional) {
+        this.actionManager.executeAction(action, "api", value ?? null);
+        return true;
+      }
+      const appState = ids ? {
+        ...this.state,
+        selectedElementIds: Object.fromEntries(ids.map((id) => [id, true]))
+      } : this.state;
+      const result = action.perform(
+        this.scene.getElementsIncludingDeleted(),
+        appState,
+        value ?? null,
+        this
+      );
+      if (result && !isPromiseLike(result) && opciones?.provisional) {
+        result.captureUpdate = CaptureUpdateAction.EVENTUALLY;
+      }
+      if (result && !isPromiseLike(result) && result.appState && ids) {
+        const currentItems = Object.fromEntries(
+          Object.entries(this.state).filter(
+            ([key]) => key.startsWith("currentItem")
+          )
+        );
+        result.appState = {
+          ...result.appState,
+          ...currentItems,
+          selectedElementIds: this.state.selectedElementIds,
+          selectedGroupIds: this.state.selectedGroupIds
+        };
+      }
+      if (result && !isPromiseLike(result)) {
+        this.syncActionResult(result);
+      }
+      return true;
+    });
+    /**
+     * PIZARRA (candado): lo BLOQUEADO que hay en ese punto, si no hay nada sin
+     * bloquear encima (para Excalidraw, ahí «no hay nada»). También lo usa la
+     * Pizarra: arrastrar encima de algo bloqueado no mueve el tablero.
+     */
+    __publicField(this, "pizarraBloqueadoEn", (sceneX, sceneY) => {
+      if (this.getElementAtPosition(sceneX, sceneY)) {
+        return null;
+      }
+      const element = this.getElementAtPosition(sceneX, sceneY, {
+        includeLockedElements: true
+      });
+      return element?.locked ? element : null;
+    });
+    /**
+     * PIZARRA (candado, como Miro): un CLIC en algo bloqueado lo elige, para que
+     * la barra de encima enseñe el candado y se pueda desbloquear. Lo llama la
+     * Pizarra al soltar un clic (no un arrastre: arrastrar encima de lo
+     * bloqueado sigue moviendo el tablero, que es lo que se quiere con un fondo
+     * bloqueado). Elegido no se mueve ni se estira (eso ya lo impide
+     * Excalidraw), ni se cambia con el teclado (`pizarraBloqueo.ts`).
+     */
+    __publicField(this, "pizarraElegirBloqueado", (sceneX, sceneY) => {
+      if (this.state.activeTool.type !== "selection" || this.state.viewModeEnabled || this.state.editingTextElement || this.state.editingLinearElement || this.state.newElement || this.state.multiElement || this.state.selectionElement) {
+        return false;
+      }
+      const element = this.pizarraBloqueadoEn(sceneX, sceneY);
+      if (!element) {
+        return false;
+      }
+      this.setState((prevState) => ({
+        ...selectGroupsForSelectedElements(
+          { editingGroupId: null, selectedElementIds: { [element.id]: true } },
+          this.scene.getNonDeletedElements(),
+          prevState,
+          this
+        ),
+        selectedLinearElement: null,
+        showHyperlinkPopup: false
+      }));
+      return true;
+    });
+    /**
+     * PIZARRA (Plan 6): empezar a escribir dentro de una forma, como al pulsar
+     * Enter con ella seleccionada (la rama de Enter de `onKeyDown`).
+     */
+    __publicField(this, "pizarraEditarTexto", (containerId) => {
+      const container = this.scene.getNonDeletedElementsMap().get(containerId);
+      if (!container || !isValidTextContainer(container)) {
+        return false;
+      }
+      const midPoint = getContainerCenter(
+        container,
+        this.state,
+        this.scene.getNonDeletedElementsMap()
+      );
+      this.startTextEditing({
+        sceneX: midPoint.x,
+        sceneY: midPoint.y,
+        container
+      });
+      return true;
+    });
+    /**
+     * PIZARRA (Plan 6): el «+» de los lados de una forma, como Miro. Lo mismo que
+     * Ctrl+flecha y soltar Ctrl (`onKeyDown` y `onKeyUp`), pero de una vez: otra
+     * forma igual (sin su texto) unida con una flecha, seleccionada, en UN paso
+     * de deshacer. Devuelve el id de la nueva, o `null`.
+     */
+    __publicField(this, "pizarraCrearNodoEnlazado", (direction) => {
+      const selectedElements = getSelectedElements(
+        this.scene.getNonDeletedElementsMap(),
+        this.state
+      );
+      if (selectedElements.length !== 1 || !isFlowchartNodeElement(selectedElements[0])) {
+        return null;
+      }
+      this.flowChartCreator.clear();
+      this.flowChartCreator.createNodes(
+        selectedElements[0],
+        this.scene.getNonDeletedElementsMap(),
+        this.state,
+        direction
+      );
+      const pendingNodes = this.flowChartCreator.pendingNodes;
+      const firstNode = pendingNodes?.[0];
+      if (!pendingNodes?.length || !firstNode) {
+        this.flowChartCreator.clear();
+        return null;
+      }
+      this.scene.insertElements(pendingNodes);
+      this.setState((prevState) => ({
+        selectedElementIds: makeNextSelectedElementIds(
+          { [firstNode.id]: true },
+          prevState
+        )
+      }));
+      if (!isElementCompletelyInViewport(
+        [firstNode],
+        this.canvas.width / window.devicePixelRatio,
+        this.canvas.height / window.devicePixelRatio,
+        {
+          offsetLeft: this.state.offsetLeft,
+          offsetTop: this.state.offsetTop,
+          scrollX: this.state.scrollX,
+          scrollY: this.state.scrollY,
+          zoom: this.state.zoom
+        },
+        this.scene.getNonDeletedElementsMap(),
+        this.getEditorUIOffsets()
+      )) {
+        this.scrollToContent(firstNode, {
+          animate: true,
+          duration: 300,
+          canvasOffsets: this.getEditorUIOffsets()
+        });
+      }
+      this.flowChartCreator.clear();
+      this.syncActionResult({
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY
+      });
+      return firstNode.id;
+    });
+    /**
+     * PIZARRA (Plan 6): «Cambiar forma» entre rectángulo, óvalo y rombo, sin
+     * perder el texto ni las flechas: el texto se vuelve a partir para su hueco
+     * nuevo (distinto en cada forma) y las flechas enganchadas se recolocan en el
+     * borde nuevo. En UN paso de deshacer.
+     */
+    __publicField(this, "pizarraCambiarTipo", (ids, type, rounded) => {
+      const elementsMap = this.scene.getNonDeletedElementsMap();
+      const wanted = new Set(ids);
+      const copies = /* @__PURE__ */ new Map();
+      for (const element of this.scene.getNonDeletedElements()) {
+        if (!wanted.has(element.id) || !isFlowchartNodeElement(element)) {
+          continue;
+        }
+        const roundness = !rounded ? null : type === "rectangle" ? { type: ROUNDNESS.ADAPTIVE_RADIUS } : type === "diamond" ? { type: ROUNDNESS.PROPORTIONAL_RADIUS } : null;
+        copies.set(
+          element.id,
+          newElementWith(element, { type, roundness }, true)
+        );
+        const boundText = getBoundTextElement(element, elementsMap);
+        if (boundText) {
+          copies.set(boundText.id, newElementWith(boundText, {}, true));
+        }
+      }
+      if (!copies.size) {
+        return false;
+      }
+      const nextElements = this.scene.getElementsIncludingDeleted().map((element) => copies.get(element.id) ?? element);
+      const nextMap = arrayToMap(nextElements);
+      for (const id of ids) {
+        const container = copies.get(id);
+        if (!container) {
+          continue;
+        }
+        const boundText = getBoundTextElement(container, nextMap);
+        if (boundText) {
+          redrawTextBoundingBox(boundText, container, nextMap, false);
+        }
+        updateBoundElements(container, nextMap);
+      }
+      this.pizarraReemplazarConHistorial(nextElements);
+      return true;
+    });
     __publicField(this, "triggerRender", (force) => {
       if (force === true) {
         this.scene.triggerUpdate();
@@ -27201,7 +27572,8 @@ var App = class _App extends React43.Component {
             return startElementNotInSelection || endElementNotInSelection;
           }).forEach((arrow) => arrowIdsToRemove.add(arrow.id));
           selectedElements = selectedElements.filter(
-            (el) => !arrowIdsToRemove.has(el.id)
+            // PIZARRA (candado): lo bloqueado no se mueve con las flechas
+            (el) => !arrowIdsToRemove.has(el.id) && !el.locked
           );
           const step = this.getEffectiveGridSize() && (event.shiftKey ? ELEMENT_TRANSLATE_AMOUNT : this.getEffectiveGridSize()) || (event.shiftKey ? ELEMENT_SHIFT_TRANSLATE_AMOUNT : ELEMENT_TRANSLATE_AMOUNT);
           let offsetX = 0;
@@ -27241,10 +27613,10 @@ var App = class _App extends React43.Component {
           event.preventDefault();
         } else if (event.key === KEYS.ENTER) {
           const selectedElements = this.scene.getSelectedElements(this.state);
-          if (selectedElements.length === 1) {
+          if (selectedElements.length === 1 && !selectedElements[0].locked) {
             const selectedElement = selectedElements[0];
             if (event[KEYS.CTRL_OR_CMD]) {
-              if (isLinearElement(selectedElement)) {
+              if (isLinearElement(selectedElement) && !isPizarraFormaCerrada(selectedElement)) {
                 if (!this.state.editingLinearElement || this.state.editingLinearElement.elementId !== selectedElements[0].id) {
                   this.store.shouldCaptureIncrement();
                   if (!isElbowArrow(selectedElement)) {
@@ -27711,7 +28083,11 @@ var App = class _App extends React43.Component {
         event,
         this.state
       );
-      if (selectedElements.length === 1 && isLinearElement(selectedElements[0])) {
+      if (selectedElements.length > 0 && selectedElements.every((element) => element.locked) || this.pizarraBloqueadoEn(sceneX, sceneY)) {
+        return;
+      }
+      if (selectedElements.length === 1 && isLinearElement(selectedElements[0]) && // PIZARRA (Plan 6): las formas cerradas no se editan punto a punto
+      !isPizarraFormaCerrada(selectedElements[0])) {
         if (event[KEYS.CTRL_OR_CMD] && (!this.state.editingLinearElement || this.state.editingLinearElement.elementId !== selectedElements[0].id) && !isElbowArrow(selectedElements[0])) {
           this.store.shouldCaptureIncrement();
           this.setState({
@@ -28161,7 +28537,9 @@ var App = class _App extends React43.Component {
             return;
           }
         }
-      } else if (selectedElements.length > 1 && !isOverScrollBar && this.state.openDialog?.name !== "elementLinkSelector") {
+      } else if (selectedElements.length > 1 && // PIZARRA (candado): varias cosas bloqueadas elegidas tampoco se estiran
+      // (como al pintar las asas: solo si hay algo sin bloquear)
+      selectedElements.some((element) => !element.locked) && !isOverScrollBar && this.state.openDialog?.name !== "elementLinkSelector") {
         const transformHandleType = getTransformHandleTypeFromCoords(
           getCommonBounds(selectedElements),
           scenePointerX,
@@ -28226,7 +28604,9 @@ var App = class _App extends React43.Component {
           if ((hitElement || this.isHittingCommonBoundingBoxOfSelectedElements(
             scenePointer,
             selectedElements
-          )) && !hitElement?.locked) {
+          ) && // PIZARRA (candado): varias cosas bloqueadas elegidas no se
+          // mueven: sin el cursor de mover encima
+          selectedElements.some((element) => !element.locked)) && !hitElement?.locked) {
             if (hitElement && isIframeLikeElement(hitElement) && this.isIframeLikeElementCenter(
               hitElement,
               event,
@@ -28789,7 +29169,8 @@ var App = class _App extends React43.Component {
               pointerDownState.resize.handleType = elementWithTransformHandleType.transformHandleType;
             }
           }
-        } else if (selectedElements.length > 1) {
+        } else if (selectedElements.length > 1 && // PIZARRA (candado): varias bloqueadas elegidas no se estiran ni giran
+        selectedElements.some((element) => !element.locked)) {
           pointerDownState.resize.handleType = getTransformHandleTypeFromCoords(
             getCommonBounds(selectedElements),
             pointerDownState.origin.x,
@@ -29932,7 +30313,8 @@ var App = class _App extends React43.Component {
               this.state,
               this
             ),
-            selectedLinearElement: isLinearElement(element) ? new LinearElementEditor(element) : null
+            selectedLinearElement: isLinearElement(element) && // PIZARRA (Plan 6): las formas cerradas, como una caja
+            !isPizarraFormaCerrada(element) ? new LinearElementEditor(element) : null
           } : this.state,
           showHyperlinkPopup: false
         },
@@ -30457,7 +30839,14 @@ var App = class _App extends React43.Component {
         onScrollChange: (cb) => this.onScrollChangeEmitter.on(cb),
         onUserFollow: (cb) => this.onUserFollowEmitter.on(cb),
         // PIZARRA: ver `pizarraReemplazarConHistorial`
-        pizarraReemplazarConHistorial: this.pizarraReemplazarConHistorial
+        pizarraReemplazarConHistorial: this.pizarraReemplazarConHistorial,
+        // PIZARRA (Plan 6): la barra de las formas
+        pizarraEjecutarAccion: this.pizarraEjecutarAccion,
+        pizarraEditarTexto: this.pizarraEditarTexto,
+        pizarraElegirBloqueado: this.pizarraElegirBloqueado,
+        pizarraBloqueadoEn: this.pizarraBloqueadoEn,
+        pizarraCrearNodoEnlazado: this.pizarraCrearNodoEnlazado,
+        pizarraCambiarTipo: this.pizarraCambiarTipo
       };
       if (typeof excalidrawAPI === "function") {
         excalidrawAPI(api);
@@ -31845,14 +32234,29 @@ var App = class _App extends React43.Component {
         }
       }
       const elementWithHighestZIndex = allHitElements[allHitElements.length - 1];
+      const highestShape = getElementShape(
+        elementWithHighestZIndex,
+        this.scene.getNonDeletedElementsMap()
+      );
+      const pizarraTocaBorde = (element) => isPointOnShape(
+        pointFrom(x, y),
+        getElementShape(element, this.scene.getNonDeletedElementsMap()),
+        this.getElementHitThreshold() / 2
+      );
+      if (pizarraAgarreSoloInterior(elementWithHighestZIndex) && !pizarraTocaBorde(elementWithHighestZIndex)) {
+        for (let index = allHitElements.length - 2; index >= 0; index--) {
+          const below = allHitElements[index];
+          if (!pizarraAgarreSoloInterior(below) || pizarraTocaBorde(below)) {
+            return below;
+          }
+        }
+        return elementWithHighestZIndex;
+      }
       return hitElementItself({
         x,
         y,
         element: elementWithHighestZIndex,
-        shape: getElementShape(
-          elementWithHighestZIndex,
-          this.scene.getNonDeletedElementsMap()
-        ),
+        shape: highestShape,
         // when overlapping, we would like to be more precise
         // this also avoids the need to update past tests
         threshold: this.getElementHitThreshold() / 2,
@@ -32757,7 +33161,8 @@ var App = class _App extends React43.Component {
                 this
               ),
               // select linear element only when we haven't box-selected anything else
-              selectedLinearElement: elementsWithinSelection.length === 1 && isLinearElement(elementsWithinSelection[0]) ? new LinearElementEditor(elementsWithinSelection[0]) : null,
+              selectedLinearElement: elementsWithinSelection.length === 1 && isLinearElement(elementsWithinSelection[0]) && // PIZARRA (Plan 6): las formas cerradas se estiran como una caja
+              !isPizarraFormaCerrada(elementsWithinSelection[0]) ? new LinearElementEditor(elementsWithinSelection[0]) : null,
               showHyperlinkPopup: elementsWithinSelection.length === 1 && (elementsWithinSelection[0].link || isEmbeddableElement(elementsWithinSelection[0])) ? "info" : false
             };
           });
@@ -33193,7 +33598,8 @@ var App = class _App extends React43.Component {
         this.scene.replaceAllElements(nextElements);
       }
       const hitElement = pointerDownState.hit.element;
-      if (this.state.selectedLinearElement?.elementId !== hitElement?.id && isLinearElement(hitElement)) {
+      if (this.state.selectedLinearElement?.elementId !== hitElement?.id && isLinearElement(hitElement) && // PIZARRA (Plan 6): las formas cerradas se estiran como una caja
+      !isPizarraFormaCerrada(hitElement)) {
         const selectedElements = this.scene.getSelectedElements(this.state);
         if (selectedElements.length === 1) {
           this.setState({
@@ -33289,7 +33695,8 @@ var App = class _App extends React43.Component {
                     this
                   ),
                   // set selectedLinearElement only if thats the only element selected
-                  selectedLinearElement: newSelectedElements.length === 1 && isLinearElement(newSelectedElements[0]) ? new LinearElementEditor(newSelectedElements[0]) : prevState.selectedLinearElement
+                  selectedLinearElement: newSelectedElements.length === 1 && isLinearElement(newSelectedElements[0]) && // PIZARRA (Plan 6): las formas cerradas, como una caja
+                  !isPizarraFormaCerrada(newSelectedElements[0]) ? new LinearElementEditor(newSelectedElements[0]) : prevState.selectedLinearElement
                 };
               });
             }
@@ -33340,7 +33747,8 @@ var App = class _App extends React43.Component {
               prevState,
               this
             ),
-            selectedLinearElement: isLinearElement(hitElement) && // Don't set `selectedLinearElement` if its same as the hitElement, this is mainly to prevent resetting the `hoverPointIndex` to -1.
+            selectedLinearElement: isLinearElement(hitElement) && // PIZARRA (Plan 6): las formas cerradas, como una caja
+            !isPizarraFormaCerrada(hitElement) && // Don't set `selectedLinearElement` if its same as the hitElement, this is mainly to prevent resetting the `hoverPointIndex` to -1.
             // Future we should update the API to take care of setting the correct `hoverPointIndex` when initialized
             prevState.selectedLinearElement?.elementId !== hitElement.id ? new LinearElementEditor(hitElement) : prevState.selectedLinearElement
           }));

@@ -1,0 +1,1208 @@
+"use client";
+
+import { CaptureUpdateAction, getCommonBounds, newElementWith } from "@excalidraw/excalidraw";
+import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import {
+  IconAlignCenter,
+  IconAlignLeft,
+  IconAlignRight,
+  IconArrowBarToDown,
+  IconArrowBarToUp,
+  IconBold,
+  IconBrush,
+  IconChevronDown,
+  IconClipboard,
+  IconCopy,
+  IconDots,
+  IconItalic,
+  IconLayoutAlignBottom,
+  IconLayoutAlignMiddle,
+  IconLayoutAlignTop,
+  IconLink,
+  IconList,
+  IconListNumbers,
+  IconPlus,
+  IconStrikethrough,
+  IconTrash,
+  IconUnderline,
+} from "@tabler/icons-react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+import { IconoCandadoAbierto, IconoCandadoCerrado } from "../iconosBarra";
+import { FORMA_POR_ID, formaDe, type IdForma } from "./catalogo";
+import { Colores, FilaMuestras, useColoresUsados } from "./Colores";
+import { cajaDe, construirForma, estiloDe } from "./construirForma";
+import { CuadriculaFormas } from "./CuadriculaFormas";
+import { IconoForma } from "./IconoForma";
+import { OpcionesLetra, TAMANOS } from "./ListasTexto";
+import { useNombreAlPasar } from "./NombreAlPasar";
+
+/**
+ * La barra ENCIMA de una forma seleccionada (Plan 6, como Miro; maqueta
+ * aprobada: opción 2 A). Sustituye, solo para las formas, al panel de la
+ * izquierda de Excalidraw (se esconde con CSS, como con el estuche).
+ *
+ * - Sale con una o varias formas seleccionadas (las 12 de la cuadrícula, con
+ *   su texto) y también mientras se escribe dentro, para dar formato a las
+ *   palabras elegidas. Con algo más (una flecha, un texto suelto…), sale el
+ *   panel de Excalidraw, como siempre.
+ * - Cada botón abre su ventanita (una a la vez; Escape o un clic fuera la
+ *   cierran) y lanza la acción de Excalidraw que toca, con toda su lógica
+ *   (`pizarraEjecutarAccion`, de nuestra copia): deshacer, texto de dentro,
+ *   flechas. El color del borde y el del texto van por separado, y la opacidad
+ *   del relleno solo aclara el relleno (con `#rrggbbaa`).
+ * - Los «+» de los lados (derecha, abajo, izquierda) crean otra forma igual
+ *   unida con una flecha (`pizarraCrearNodoEnlazado`). Arriba no hay: ahí
+ *   están el asa de girar de Excalidraw y esta barra.
+ * - `pizarra-mantener-edicion`: tocar la barra mientras se escribe no termina
+ *   de escribir (vendor: textWysiwyg).
+ * - Con algo BLOQUEADO elegido (cualquier cosa, no solo formas) sale solo el
+ *   candado, para soltarlo. Lo bloqueado se elige con un clic
+ *   (`useClicBloqueado`).
+ * - El grosor y la opacidad del relleno se ven EN DIRECTO mientras se arrastra
+ *   su barra, y al soltar cuentan como un solo paso de deshacer.
+ */
+
+const HUECO_ARRIBA = 40; // px: por encima del asa de girar de Excalidraw (~28 px)
+const HUECO_ABAJO = 48; // px: por debajo del «+» de abajo
+const MARGEN = 8;
+const MAS = 26; // px del borde de la forma al centro de su «+»
+
+/** Rellenos: primero los claros (como Miro), luego los fuertes y los grises. */
+const RELLENOS = [
+  "#fff6b6",
+  "#f8d3af",
+  "#ffc6c6",
+  "#adf0c7",
+  "#c6dcff",
+  "#dcd6ff",
+  "#ffffff",
+  "#ffdc4a",
+  "#fe9f4d",
+  "#ff6464",
+  "#2fb86c",
+  "#5b8def",
+  "#8f75ff",
+  "#e7e7e7",
+  "#1b1b1f",
+];
+const BORDES = ["#1b1b1f", "#8a8a93", "#e03131", "#f76707", "#2f9e44", "#1971c2", "#7048e8"];
+const TEXTOS = ["#1b1b1f", "#8a8a93", "#e03131", "#f76707", "#2f9e44", "#1971c2", "#7048e8", "#ffffff"];
+/** Los del resaltado del panel (actionPizarraText): sin resaltar y cuatro claros. */
+const RESALTADOS = ["#ffec99", "#b2f2bb", "#a5d8ff", "#ffc9c9"];
+const GROSORES = [1, 2, 4, 8];
+/** Hasta dónde llega el grosor exacto del borde (Alejandro: «de 1 a 20»). */
+const GROSOR_MAXIMO = 20;
+/** Como la casilla del panel de Excalidraw. */
+const TAMANO_MAXIMO = 999;
+const ESTILOS = [
+  ["solid", "Continuo"],
+  ["dashed", "Discontinuo"],
+  ["dotted", "Punteado"],
+] as const;
+
+type Ventanita = "forma" | "relleno" | "borde" | "formato" | "alinear" | "colorTexto" | "enlace" | "mas";
+
+type Info = {
+  contenedor: HTMLElement;
+  formas: ExcalidrawElement[];
+  texto: ExcalidrawTextElement | null;
+  editando: boolean;
+  nativas: boolean;
+  bloqueadas: boolean;
+};
+
+const esNativa = (e: ExcalidrawElement) => !!FORMA_POR_ID.get(formaDe(e) as IdForma)?.nativa;
+
+function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
+  const contenedor = document.querySelector<HTMLElement>(".excalidraw");
+  if (!contenedor || contenedor.classList.contains("excalidraw--mobile")) return null;
+  const s = api.getAppState();
+  if (
+    s.zenModeEnabled ||
+    s.viewModeEnabled ||
+    s.newElement ||
+    s.isResizing ||
+    s.isRotating ||
+    s.selectedElementsAreBeingDragged ||
+    s.contextMenu ||
+    s.editingLinearElement ||
+    s.activeTool.type !== "selection"
+  ) {
+    return null;
+  }
+  const elementos: readonly ExcalidrawElement[] = api.getSceneElements();
+  const porId = new Map<string, ExcalidrawElement>(elementos.map((e) => [e.id, e]));
+  const ids = new Set(Object.keys(s.selectedElementIds).filter((id) => s.selectedElementIds[id]));
+  const editando = s.editingTextElement as ExcalidrawTextElement | null;
+  if (editando?.containerId) ids.add(editando.containerId);
+  const contenedorDe = (e: ExcalidrawElement) => (e.type === "text" ? (e as ExcalidrawTextElement).containerId : null);
+  const elegidos = [...ids].map((id) => porId.get(id)).filter((e): e is ExcalidrawElement => !!e);
+  // el texto de dentro de una forma elegida no cuenta aparte
+  const formas = elegidos.filter((e) => {
+    const suyo = contenedorDe(e);
+    return !(suyo && ids.has(suyo));
+  });
+  if (!formas.length) return null;
+  // Algo BLOQUEADO, sea lo que sea (forma, texto, dibujo, flecha, imagen): la
+  // barra enseña solo el candado. Se elige con un clic (useClicBloqueado).
+  if (!editando && formas.every((e) => e.locked)) {
+    return { contenedor, formas, texto: null, editando: false, nativas: false, bloqueadas: true };
+  }
+  if (!formas.every((e) => formaDe(e))) return null;
+  if (editando && !editando.containerId) return null;
+  const primera = formas[0];
+  const texto =
+    editando && editando.containerId === primera.id
+      ? editando
+      : ((elementos.find((e) => contenedorDe(e) === primera.id) as ExcalidrawTextElement | undefined) ?? null);
+  return {
+    contenedor,
+    formas,
+    texto,
+    editando: !!editando,
+    nativas: formas.every(esNativa),
+    bloqueadas: formas.every((e) => e.locked),
+  };
+}
+
+/** Lo que tiene que cambiar para volver a pintar la barra. */
+function clave(api: ExcalidrawImperativeAPI, info: Info | null) {
+  if (!info) return "";
+  const s = api.getAppState();
+  return [
+    info.formas.map((e) => `${e.id}:${e.version}`).join(","),
+    info.texto ? `${info.texto.id}:${info.texto.version}` : "",
+    s.scrollX,
+    s.scrollY,
+    s.zoom.value,
+    s.width,
+    s.height,
+    info.editando,
+    s.theme,
+  ].join("|");
+}
+
+/** Lo común de todas las formas elegidas (o `null` si varía). */
+const comun = <T,>(formas: readonly ExcalidrawElement[], leer: (e: ExcalidrawElement) => T): T | null => {
+  const primero = leer(formas[0]);
+  return formas.every((e) => leer(e) === primero) ? primero : null;
+};
+
+/** La opacidad (0-100) que lleva un color `#rrggbbaa` (100 si no lleva). */
+const opacidadDe = (color: string | null) =>
+  color && /^#[0-9a-f]{8}$/i.test(color) ? Math.round((parseInt(color.slice(7, 9), 16) / 255) * 100) : 100;
+
+/** Un color con su opacidad: sin sufijo si es 100. */
+const conOpacidad = (color: string, opacidad: number) =>
+  color === "transparent"
+    ? color
+    : opacidad >= 100
+    ? color.slice(0, 7)
+    : `${color.slice(0, 7)}${Math.round((opacidad / 100) * 255)
+        .toString(16)
+        .padStart(2, "0")}`;
+
+const sinFoco = (e: { preventDefault: () => void }) => e.preventDefault();
+
+export function BarraForma({ api }: { api: ExcalidrawImperativeAPI | null }) {
+  const [, setVersion] = useState("");
+  useEffect(() => {
+    if (!api) return;
+    let ultima = "";
+    const mirar = () => {
+      const nueva = clave(api, leerInfo(api));
+      if (nueva !== ultima) {
+        ultima = nueva;
+        setVersion(nueva);
+      }
+    };
+    mirar();
+    return api.onChange(mirar);
+  }, [api]);
+
+  if (!api) return null;
+  const info = leerInfo(api);
+  if (!info) return null;
+  return createPortal(<Barra api={api} info={info} />, info.contenedor);
+}
+
+function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
+  // La ventanita abierta, de ESTA forma: al elegir otra, se cierra sola
+  const [ventana, setVentana] = useState<{ de: string; cual: Ventanita } | null>(null);
+  const [nombre, setNombre] = useState<{ texto: string; left: number } | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; encima: boolean } | null>(null);
+  const barra = useRef<HTMLDivElement>(null);
+  const usados = useColoresUsados(api);
+  const nombres = useNombreAlPasar();
+  const { formas, texto, contenedor } = info;
+  const primeraId = formas[0].id;
+  const abierta = ventana?.de === primeraId ? ventana.cual : null;
+  const setAbierta = (cual: Ventanita | null | ((antes: Ventanita | null) => Ventanita | null)) =>
+    setVentana((antes) => {
+      const previa = antes?.de === primeraId ? antes.cual : null;
+      const nueva = typeof cual === "function" ? cual(previa) : cual;
+      return nueva ? { de: primeraId, cual: nueva } : null;
+    });
+
+  // Escape o un clic fuera cierran la ventanita; Ctrl+K abre la del enlace
+  useEffect(() => {
+    const alTecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && abierta) {
+        e.preventDefault();
+        e.stopPropagation();
+        setVentana(null);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k" && info.nativas) {
+        setVentana({ de: primeraId, cual: "enlace" });
+      }
+    };
+    const alPulsar = (e: PointerEvent) => {
+      if (abierta && barra.current && !barra.current.contains(e.target as Node)) setVentana(null);
+    };
+    document.addEventListener("keydown", alTecla, true);
+    document.addEventListener("pointerdown", alPulsar, true);
+    return () => {
+      document.removeEventListener("keydown", alTecla, true);
+      document.removeEventListener("pointerdown", alPulsar, true);
+    };
+  }, [abierta, info.nativas, primeraId]);
+
+  // Dónde va: centrada encima de la selección; si no cabe, debajo; y sin
+  // salirse por los lados. Se mide la barra (su alto y su ancho) y se coloca.
+  const s = api.getAppState();
+  const z = s.zoom.value;
+  const [x1, y1, x2, y2] = getCommonBounds(formas);
+  const centro = ((x1 + x2) / 2 + s.scrollX) * z;
+  const arriba = (y1 + s.scrollY) * z;
+  const abajo = (y2 + s.scrollY) * z;
+  useLayoutEffect(() => {
+    const colocar = () => {
+      const b = barra.current;
+      if (!b) return;
+      const alto = b.offsetHeight;
+      const ancho = b.offsetWidth;
+      const encima = arriba - HUECO_ARRIBA - alto >= MARGEN;
+      const top = Math.round(encima ? arriba - HUECO_ARRIBA - alto : abajo + HUECO_ABAJO);
+      const maximo = contenedor.clientWidth - MARGEN - ancho;
+      const izquierda = Math.min(Math.max(centro - ancho / 2, MARGEN), Math.max(MARGEN, maximo));
+      const left = Math.round(izquierda + ancho / 2);
+      setPos((p) => (p && p.left === left && p.top === top && p.encima === encima ? p : { left, top, encima }));
+    };
+    colocar();
+  }, [centro, arriba, abajo, contenedor, info.nativas, info.bloqueadas]);
+  const sitio = pos ? { left: pos.left, top: pos.top } : { left: centro, top: arriba, visibility: "hidden" as const };
+
+  type NombreAccion = Parameters<typeof api.pizarraEjecutarAccion>[0];
+  /** Una acción del texto: a la selección o a lo que se está escribiendo. */
+  const accion = (nombreAccion: string, valor?: unknown) => {
+    api.pizarraEjecutarAccion(nombreAccion as NombreAccion, valor);
+  };
+  /**
+   * Una acción de la FORMA: a estas formas, también mientras se escribe
+   * dentro (Excalidraw deja entonces la selección vacía).
+   */
+  const accionForma = (nombreAccion: string, valor?: unknown) => {
+    api.pizarraEjecutarAccion(
+      nombreAccion as NombreAccion,
+      valor,
+      formas.map((e) => e.id),
+    );
+  };
+  /** Lo mismo, mientras se arrastra una barra: se ve, sin paso de deshacer. */
+  const previsualizarForma = (nombreAccion: string, valor?: unknown) => {
+    api.pizarraEjecutarAccion(
+      nombreAccion as NombreAccion,
+      valor,
+      formas.map((e) => e.id),
+      { provisional: true },
+    );
+  };
+  /** Tras elegir algo sin escribir, el foco vuelve al lienzo (atajos). */
+  const alLienzo = () => {
+    if (!api.getAppState().editingTextElement) contenedor.focus({ preventScroll: true });
+  };
+
+  // ── valores de ahora ──
+  const actual = comun(formas, (e) => formaDe(e)) ?? formaDe(formas[0]);
+  const relleno = comun(formas, (e) => e.backgroundColor);
+  const borde = comun(formas, (e) => e.strokeColor);
+  const grosor = comun(formas, (e) => e.strokeWidth);
+  const estilo = comun(formas, (e) => e.strokeStyle);
+  const redondeadas = comun(formas, (e) => !!e.roundness);
+  const conEsquinas = formas.every((e) => e.type === "rectangle" || e.type === "diamond");
+  const letra = texto?.fontFamily ?? s.currentItemFontFamily;
+  const tamano = texto ? Math.round(texto.fontSize) : s.currentItemFontSize;
+  // sin texto todavía: el de dentro de una forma sale centrado (Excalidraw)
+  const alinear = texto?.textAlign ?? "center";
+  const colorTexto = texto?.strokeColor ?? s.currentItemStrokeColor;
+
+  const cambiarForma = (id: IdForma) => {
+    const destino = FORMA_POR_ID.get(id);
+    if (!destino) return;
+    const cambian = formas.filter((e) => formaDe(e) !== id);
+    if (!cambian.length) return;
+    if (destino.nativa && cambian.every(esNativa)) {
+      api.pizarraCambiarTipo(
+        cambian.map((e) => e.id),
+        destino.nativa.tipo,
+        destino.nativa.redondeada,
+      );
+      return;
+    }
+    // sustituir pieza a pieza: misma caja, mismo estilo, mismo sitio en las capas
+    const nuevas = new Map<string, ExcalidrawElement>();
+    for (const e of cambian) {
+      nuevas.set(e.id, construirForma(destino, cajaDe(e), { ...estiloDe(e), roughness: 0 }));
+    }
+    const lista = api
+      .getSceneElementsIncludingDeleted()
+      .flatMap((e) => (nuevas.has(e.id) ? [newElementWith(e, { isDeleted: true }), nuevas.get(e.id)!] : [e]));
+    api.pizarraReemplazarConHistorial(lista);
+    const seleccion = Object.fromEntries(
+      formas.map((e) => [nuevas.get(e.id)?.id ?? e.id, true as const]),
+    );
+    api.updateScene({ appState: { selectedElementIds: seleccion }, captureUpdate: CaptureUpdateAction.NEVER });
+  };
+
+  /** Por qué no se puede cambiar a esa forma (las de dibujo no llevan texto ni flechas). */
+  const motivo = (id: IdForma) => {
+    if (FORMA_POR_ID.get(id)?.nativa) return null;
+    if (formas.some((e) => e.boundElements?.some((b) => b.type === "text"))) return "no admite texto dentro";
+    if (formas.some((e) => e.boundElements?.some((b) => b.type === "arrow"))) return "no admite flechas enganchadas";
+    return null;
+  };
+
+  const mostrarNombre = (e: ReactPointerEvent<HTMLElement>, etiqueta: string) => {
+    const b = barra.current?.getBoundingClientRect();
+    const r = e.currentTarget.getBoundingClientRect();
+    if (!b) return;
+    setNombre({ texto: etiqueta, left: r.left - b.left + r.width / 2 });
+  };
+
+  const boton = (
+    etiqueta: string,
+    icono: ReactNode,
+    alPulsar: () => void,
+    opciones: { pulsado?: boolean; ancho?: boolean; ventanita?: Ventanita } = {},
+  ) => (
+    <button
+      key={etiqueta}
+      type="button"
+      className={`pizarra-barra-forma__boton${opciones.ancho ? " pizarra-barra-forma__boton--ancho" : ""}`}
+      aria-label={etiqueta}
+      aria-pressed={opciones.pulsado ?? (opciones.ventanita ? abierta === opciones.ventanita : undefined)}
+      aria-expanded={opciones.ventanita ? abierta === opciones.ventanita : undefined}
+      onMouseDown={sinFoco}
+      onPointerEnter={(e) => mostrarNombre(e, etiqueta)}
+      onPointerLeave={() => setNombre(null)}
+      onClick={() => {
+        setNombre(null);
+        alPulsar();
+      }}
+    >
+      {icono}
+    </button>
+  );
+  const abrir = (v: Ventanita) => () => setAbierta((a) => (a === v ? null : v));
+
+  // Bloqueadas: solo el candado, para soltarlas
+  if (info.bloqueadas) {
+    return (
+      <div
+        ref={barra}
+        className="pizarra-barra-forma pizarra-mantener-edicion"
+        role="toolbar"
+        aria-label="Forma"
+        style={sitio}
+      >
+        {boton("Desbloquear", <IconoCandadoCerrado />, () => accionForma("toggleElementLock"), { pulsado: true })}
+      </div>
+    );
+  }
+
+  const ventanita = (() => {
+    switch (abierta) {
+      case "forma":
+        return (
+          <CuadriculaFormas
+            elegida={comun(formas, (e) => formaDe(e))}
+            desactivada={motivo}
+            alElegir={(id) => {
+              cambiarForma(id);
+              setAbierta(null);
+              alLienzo();
+            }}
+          />
+        );
+      case "relleno":
+        return (
+          <PanelRelleno
+            relleno={relleno}
+            usados={usados}
+            alCambiar={(color) => {
+              accionForma("pizarraRelleno", { color });
+              alLienzo();
+            }}
+            alPrevisualizar={(color) => previsualizarForma("pizarraRelleno", { color })}
+          />
+        );
+      case "borde":
+        return (
+          <>
+            <div className="pizarra-estuche__titulo">Estilo del borde</div>
+            <div className="pizarra-barra-forma__opciones">
+              {ESTILOS.map(([valor, texto]) => (
+                <button
+                  key={valor}
+                  type="button"
+                  className="pizarra-estuche__grosor"
+                  aria-label={texto}
+                  data-nombre={texto}
+                  aria-pressed={estilo === valor}
+                  onMouseDown={sinFoco}
+                  onClick={() => accionForma("changeStrokeStyle", valor)}
+                >
+                  <IconoEstilo estilo={valor} />
+                </button>
+              ))}
+            </div>
+            <div className="pizarra-estuche__titulo">Grosor</div>
+            <div className="pizarra-barra-forma__opciones">
+              {GROSORES.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  className="pizarra-estuche__grosor"
+                  aria-label={`Grosor ${g}`}
+                  data-nombre={`Grosor ${g}`}
+                  aria-pressed={grosor === g}
+                  onMouseDown={sinFoco}
+                  onClick={() => accionForma("changeStrokeWidth", g)}
+                >
+                  <IconoGrosor grosor={g} />
+                </button>
+              ))}
+            </div>
+            <BarraYCasilla
+              valor={Math.round(grosor ?? 2)}
+              min={1}
+              max={GROSOR_MAXIMO}
+              etiqueta="Grosor"
+              alCambiar={(g) => accionForma("changeStrokeWidth", g)}
+              alPrevisualizar={(g) => previsualizarForma("changeStrokeWidth", g)}
+            />
+            {conEsquinas && (
+              <>
+                <div className="pizarra-estuche__titulo">Esquinas</div>
+                <div className="pizarra-barra-forma__opciones">
+                  {(
+                    [
+                      [false, "Esquinas rectas"],
+                      [true, "Esquinas redondeadas"],
+                    ] as const
+                  ).map(([valor, texto]) => (
+                    <button
+                      key={texto}
+                      type="button"
+                      className="pizarra-estuche__grosor"
+                      aria-label={texto}
+                      data-nombre={texto}
+                      aria-pressed={redondeadas === valor}
+                      onMouseDown={sinFoco}
+                      onClick={() => accionForma("changeRoundness", valor ? "round" : "sharp")}
+                    >
+                      <IconoEsquina redonda={valor} />
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <div className="pizarra-estuche__titulo">Color del borde</div>
+            <Colores
+              colores={BORDES}
+              elegido={borde}
+              sinColor="Sin borde"
+              usados={usados}
+              alElegir={(color) => {
+                accionForma("pizarraColorBorde", { color });
+                alLienzo();
+              }}
+            />
+          </>
+        );
+      case "formato":
+        return (
+          <div className="pizarra-barra-forma__opciones">
+            {(
+              [
+                ["toggleTextBold", "Negrita (Ctrl+B)", <IconBold key="b" />],
+                ["toggleTextItalic", "Cursiva (Ctrl+I)", <IconItalic key="i" />],
+                ["toggleTextUnderline", "Subrayado (Ctrl+U)", <IconUnderline key="u" />],
+                ["toggleTextStrike", "Tachado (Ctrl+Mayús+S)", <IconStrikethrough key="s" />],
+              ] as const
+            ).map(([nombreAccion, texto, icono]) => (
+              <button
+                key={nombreAccion}
+                type="button"
+                className="pizarra-estuche__grosor"
+                aria-label={texto}
+                data-nombre={texto}
+                onMouseDown={sinFoco}
+                onClick={() => accion(nombreAccion)}
+              >
+                {icono}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="pizarra-estuche__grosor"
+              aria-label="Lista con viñetas"
+              data-nombre="Lista con viñetas"
+              onMouseDown={sinFoco}
+              onClick={() => accion("changeRichText", { type: "list", list: "bullet" })}
+            >
+              <IconList />
+            </button>
+            <button
+              type="button"
+              className="pizarra-estuche__grosor"
+              aria-label="Lista numerada"
+              data-nombre="Lista numerada"
+              onMouseDown={sinFoco}
+              onClick={() => accion("changeRichText", { type: "list", list: "ordered" })}
+            >
+              <IconListNumbers />
+            </button>
+            <button
+              type="button"
+              className="pizarra-estuche__grosor"
+              aria-label="Enlace (Ctrl+K)"
+              data-nombre="Enlace (Ctrl+K)"
+              onMouseDown={sinFoco}
+              onClick={() => setAbierta("enlace")}
+            >
+              <IconLink />
+            </button>
+          </div>
+        );
+      case "alinear":
+        return (
+          <>
+            <div className="pizarra-estuche__titulo">Horizontal</div>
+            <div className="pizarra-barra-forma__opciones">
+              {(
+                [
+                  ["left", "Izquierda", <IconAlignLeft key="l" />],
+                  ["center", "Centro", <IconAlignCenter key="c" />],
+                  ["right", "Derecha", <IconAlignRight key="r" />],
+                ] as const
+              ).map(([valor, texto, icono]) => (
+                <button
+                  key={valor}
+                  type="button"
+                  className="pizarra-estuche__grosor"
+                  aria-label={texto}
+                  data-nombre={texto}
+                  aria-pressed={alinear === valor}
+                  onMouseDown={sinFoco}
+                  onClick={() => accion("changeTextAlign", valor)}
+                >
+                  {icono}
+                </button>
+              ))}
+            </div>
+            <div className="pizarra-estuche__titulo">Vertical</div>
+            <div className="pizarra-barra-forma__opciones">
+              {(
+                [
+                  ["top", "Arriba", <IconLayoutAlignTop key="t" />],
+                  ["middle", "En medio", <IconLayoutAlignMiddle key="m" />],
+                  ["bottom", "Abajo", <IconLayoutAlignBottom key="b" />],
+                ] as const
+              ).map(([valor, etiqueta, icono]) => (
+                <button
+                  key={valor}
+                  type="button"
+                  className="pizarra-estuche__grosor"
+                  aria-label={etiqueta}
+                  data-nombre={etiqueta}
+                  aria-pressed={(texto?.verticalAlign ?? "middle") === valor}
+                  onMouseDown={sinFoco}
+                  onClick={() => accion("changeVerticalAlign", valor)}
+                >
+                  {icono}
+                </button>
+              ))}
+            </div>
+          </>
+        );
+      case "colorTexto":
+        return (
+          <>
+            <div className="pizarra-estuche__titulo">Color del texto</div>
+            <Colores
+              colores={TEXTOS}
+              elegido={colorTexto}
+              usados={usados}
+              alElegir={(color) => {
+                accion("pizarraColorTexto", { color });
+                alLienzo();
+              }}
+            />
+            <div className="pizarra-estuche__titulo">Resaltado</div>
+            <FilaMuestras
+              colores={RESALTADOS}
+              elegido={null}
+              sinColor="Sin resaltar"
+              alElegir={(c) => accion("changeRichText", { type: "highlight", color: c === "transparent" ? null : c })}
+            />
+          </>
+        );
+      case "enlace":
+        return (
+          <PanelEnlace
+            alGuardar={(link) => {
+              accion("changeRichText", { type: "link", link });
+              setAbierta(null);
+              alLienzo();
+            }}
+          />
+        );
+      case "mas":
+        return (
+          <div className="pizarra-barra-forma__menu" role="menu">
+            {(
+              [
+                ["duplicateSelection", "Duplicar", <IconCopy key="d" />],
+                ["copyStyles", "Copiar estilo", <IconBrush key="c" />],
+                ["pasteStyles", "Pegar estilo", <IconClipboard key="p" />],
+                ["bringToFront", "Traer al frente", <IconArrowBarToUp key="f" />],
+                ["sendToBack", "Enviar al fondo", <IconArrowBarToDown key="b" />],
+                ["deleteSelectedElements", "Eliminar", <IconTrash key="e" />],
+              ] as const
+            ).map(([nombreAccion, texto, icono]) => (
+              <button
+                key={nombreAccion}
+                type="button"
+                role="menuitem"
+                onMouseDown={sinFoco}
+                onClick={() => {
+                  accionForma(nombreAccion);
+                  setAbierta(null);
+                  alLienzo();
+                }}
+              >
+                {icono}
+                <span>{texto}</span>
+              </button>
+            ))}
+          </div>
+        );
+      default:
+        return null;
+    }
+  })();
+
+  return (
+    <>
+      <div
+        ref={barra}
+        className="pizarra-barra-forma pizarra-mantener-edicion"
+        role="toolbar"
+        aria-label="Forma"
+        data-debajo={pos && !pos.encima ? true : undefined}
+        style={sitio}
+      >
+        {boton(
+          "Cambiar forma",
+          <>
+            {actual && <IconoForma id={actual} />}
+            <IconChevronDown className="pizarra-barra-forma__flecha" />
+          </>,
+          abrir("forma"),
+          { ventanita: "forma", ancho: true },
+        )}
+        {boton(
+          "Relleno (color de dentro)",
+          <span
+            className={`pizarra-barra-forma__muestra${!relleno || relleno === "transparent" ? " pizarra-barra-forma__muestra--sin" : ""}`}
+            style={{ "--pizarra-color": relleno ?? "transparent" } as CSSProperties}
+          />,
+          abrir("relleno"),
+          { ventanita: "relleno" },
+        )}
+        {boton(
+          "Borde (color de la raya)",
+          <span
+            className={`pizarra-barra-forma__aro${!borde || borde === "transparent" ? " pizarra-barra-forma__aro--sin" : ""}`}
+            style={{ "--pizarra-color": borde ?? "#1b1b1f" } as CSSProperties}
+          />,
+          abrir("borde"),
+          { ventanita: "borde" },
+        )}
+        {info.nativas && (
+          <>
+            <div className="pizarra-barra-forma__separador" />
+            <select
+              className="pizarra-barra-forma__lista pizarra-barra-forma__lista--letra"
+              aria-label="Letra"
+              title="Letra"
+              value={letra}
+              onChange={(e) => {
+                accion("changeFontFamily", { currentItemFontFamily: Number(e.target.value) });
+                e.currentTarget.blur();
+                alLienzo();
+              }}
+            >
+              <OpcionesLetra extra={letra} />
+            </select>
+            <SelectorTamano
+              valor={tamano}
+              alCambiar={(t) => accion("changeFontSize", t)}
+              alTerminar={alLienzo}
+              alPasar={mostrarNombre}
+              alSalir={() => setNombre(null)}
+            />
+            {boton("Formato", <IconBold />, abrir("formato"), { ventanita: "formato" })}
+            {boton(
+              "Alinear",
+              alinear === "left" ? <IconAlignLeft /> : alinear === "right" ? <IconAlignRight /> : <IconAlignCenter />,
+              abrir("alinear"),
+              { ventanita: "alinear" },
+            )}
+            {boton(
+              "Color del texto",
+              <span className="pizarra-barra-forma__letra" style={{ "--pizarra-color": colorTexto } as CSSProperties}>
+                A
+              </span>,
+              abrir("colorTexto"),
+              { ventanita: "colorTexto" },
+            )}
+          </>
+        )}
+        <div className="pizarra-barra-forma__separador" />
+        {boton("Bloquear", <IconoCandadoAbierto />, () => accionForma("toggleElementLock"))}
+        {boton("Más", <IconDots />, abrir("mas"), { ventanita: "mas" })}
+
+        {ventanita && (
+          <div
+            className="pizarra-barra-forma__ventanita"
+            role="dialog"
+            aria-label={abierta ?? undefined}
+            data-ancha={abierta === "relleno" || abierta === "borde" || abierta === "colorTexto" || undefined}
+            {...nombres.props}
+          >
+            {ventanita}
+            {nombres.etiqueta}
+          </div>
+        )}
+        {nombre && !abierta && (
+          <span className="pizarra-barra-forma__nombre" style={{ left: nombre.left }} aria-hidden="true">
+            {nombre.texto}
+          </span>
+        )}
+      </div>
+      {/* con una ventanita abierta, no: quedarían encima de ella */}
+      {!info.editando && !abierta && formas.length === 1 && info.nativas && (
+        <BotonesMas api={api} forma={formas[0]} />
+      )}
+    </>
+  );
+}
+
+/** Relleno: el color de dentro y su opacidad (solo la del relleno). */
+function PanelRelleno({
+  relleno,
+  usados,
+  alCambiar,
+  alPrevisualizar,
+}: {
+  relleno: string | null;
+  usados: readonly string[];
+  alCambiar: (color: string) => void;
+  alPrevisualizar: (color: string) => void;
+}) {
+  const opacidad = opacidadDe(relleno);
+  const sinColor = !relleno || relleno === "transparent";
+  return (
+    <>
+      <div className="pizarra-estuche__titulo">Color de dentro</div>
+      <Colores
+        colores={RELLENOS}
+        elegido={relleno}
+        sinColor="Sin relleno"
+        usados={usados}
+        alElegir={(color) => alCambiar(conOpacidad(color, color === "transparent" ? 100 : opacidad))}
+      />
+      <div className="pizarra-estuche__titulo">Opacidad del relleno</div>
+      <BarraYCasilla
+        valor={opacidad}
+        min={10}
+        max={100}
+        etiqueta="Opacidad del relleno"
+        apagada={sinColor}
+        alCambiar={(v) => {
+          if (relleno && !sinColor) alCambiar(conOpacidad(relleno, v));
+        }}
+        alPrevisualizar={(v) => {
+          if (relleno && !sinColor) alPrevisualizar(conOpacidad(relleno, v));
+        }}
+      />
+    </>
+  );
+}
+
+/**
+ * Una barra y una casilla para un número (el grosor, la opacidad). Mientras se
+ * arrastra la barra, el cambio se VE (`alPrevisualizar`, sin paso de deshacer:
+ * Alejandro lo pidió en directo el 2026-09-27); al SOLTARLA se guarda
+ * (`alCambiar`) como UN paso de deshacer desde el valor de antes de empezar.
+ * La casilla se aplica al pulsar Enter o salir de ella; Escape la deja como
+ * estaba.
+ */
+function BarraYCasilla({
+  valor,
+  min,
+  max,
+  etiqueta,
+  apagada = false,
+  alCambiar,
+  alPrevisualizar,
+}: {
+  valor: number;
+  min: number;
+  max: number;
+  etiqueta: string;
+  apagada?: boolean;
+  alCambiar: (valor: number) => void;
+  alPrevisualizar?: (valor: number) => void;
+}) {
+  const [arrastrando, setArrastrando] = useState<number | null>(null);
+  const [texto, setTexto] = useState<string | null>(null);
+  const cancelar = useRef(false);
+  // En refs y no en el estado: al soltar, el foco vuelve al lienzo y el
+  // `blur` llama otra vez a `soltar` antes de que el estado cambie.
+  const antes = useRef<number | null>(null);
+  const ultimo = useRef<number | null>(null);
+  const mover = (v: number) => {
+    if (antes.current === null) antes.current = valor;
+    ultimo.current = v;
+    setArrastrando(v);
+    alPrevisualizar?.(v);
+  };
+  const soltar = () => {
+    const inicio = antes.current;
+    const v = ultimo.current;
+    antes.current = null;
+    ultimo.current = null;
+    setArrastrando(null);
+    if (inicio === null || v === null) return;
+    // Volver al valor de antes también cuenta: lo provisional ya lo dejó así
+    if (v !== inicio) alCambiar(v);
+  };
+  const confirmar = () => {
+    const escrito = texto;
+    setTexto(null);
+    if (cancelar.current) {
+      cancelar.current = false;
+      return;
+    }
+    const n = Math.round(Number(escrito));
+    if (escrito === null || escrito.trim() === "" || !Number.isFinite(n)) return;
+    const v = Math.min(max, Math.max(min, n));
+    if (v !== valor) alCambiar(v);
+  };
+  const mostrado = arrastrando ?? valor;
+  return (
+    <div className="pizarra-estuche__barra" data-apagada={apagada || undefined}>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={1}
+        value={mostrado}
+        disabled={apagada}
+        aria-label={etiqueta}
+        onChange={(e) => mover(Number(e.target.value))}
+        // soltar FUERA de la barra también cuenta
+        onPointerDown={() => window.addEventListener("pointerup", soltar, { once: true })}
+        onPointerUp={soltar}
+        onKeyUp={soltar}
+        onBlur={soltar}
+      />
+      <input
+        type="number"
+        className="pizarra-estuche__numero"
+        min={min}
+        max={max}
+        disabled={apagada}
+        aria-label={`${etiqueta} exacto`}
+        value={texto ?? String(mostrado)}
+        onChange={(e) => setTexto(e.target.value)}
+        onBlur={confirmar}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") {
+            cancelar.current = true;
+            e.currentTarget.blur();
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+/**
+ * El tamaño del texto: un clic abre la lista (los 12 de Miro, hacia abajo) y
+ * un doble clic deja escribir el número (1 a 999; Enter lo pone, Escape lo
+ * deja como estaba). Pedido por Alejandro el 2026-09-27. La lista es propia
+ * (no la del sistema) para que se vea como el resto de la Pizarra.
+ */
+function SelectorTamano({
+  valor,
+  alCambiar,
+  alTerminar,
+  alPasar,
+  alSalir,
+}: {
+  valor: number;
+  alCambiar: (tamano: number) => void;
+  alTerminar: () => void;
+  alPasar: (e: ReactPointerEvent<HTMLElement>, texto: string) => void;
+  alSalir: () => void;
+}) {
+  const [abierta, setAbierta] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const [texto, setTexto] = useState("");
+  const caja = useRef<HTMLDivElement>(null);
+  const campo = useRef<HTMLInputElement>(null);
+  const temporizador = useRef(0);
+  const cancelar = useRef(false);
+
+  // la lista se cierra con un clic fuera o con Escape
+  useEffect(() => {
+    if (!abierta) return;
+    const fuera = (e: PointerEvent) => {
+      if (!caja.current?.contains(e.target as Node)) setAbierta(false);
+    };
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAbierta(false);
+    };
+    document.addEventListener("pointerdown", fuera, true);
+    document.addEventListener("keydown", tecla, true);
+    return () => {
+      document.removeEventListener("pointerdown", fuera, true);
+      document.removeEventListener("keydown", tecla, true);
+    };
+  }, [abierta]);
+  useEffect(() => () => window.clearTimeout(temporizador.current), []);
+  useEffect(() => {
+    if (editando) campo.current?.select();
+  }, [editando]);
+
+  const confirmar = () => {
+    setEditando(false);
+    if (cancelar.current) {
+      cancelar.current = false;
+      alTerminar();
+      return;
+    }
+    const n = Math.round(Number(texto));
+    if (texto.trim() !== "" && Number.isFinite(n)) {
+      const v = Math.min(TAMANO_MAXIMO, Math.max(1, n));
+      if (v !== valor) alCambiar(v);
+    }
+    alTerminar();
+  };
+  const tamanos = TAMANOS.includes(valor) ? TAMANOS : [...TAMANOS, valor].sort((a, b) => a - b);
+
+  return (
+    <div ref={caja} className="pizarra-tamano">
+      {editando ? (
+        <input
+          ref={campo}
+          className="pizarra-tamano__campo"
+          type="text"
+          inputMode="numeric"
+          aria-label="Tamaño exacto"
+          value={texto}
+          onChange={(e) => setTexto(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
+          onBlur={confirmar}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              cancelar.current = true;
+              e.currentTarget.blur();
+            }
+          }}
+        />
+      ) : (
+        <button
+          type="button"
+          className="pizarra-tamano__boton"
+          aria-label="Tamaño"
+          aria-expanded={abierta}
+          onMouseDown={sinFoco}
+          onPointerEnter={(e) => alPasar(e, "Tamaño · doble clic para escribirlo")}
+          onPointerLeave={alSalir}
+          onClick={(e) => {
+            alSalir();
+            if (e.detail > 1) return; // el segundo clic de un doble clic
+            window.clearTimeout(temporizador.current);
+            // se espera un poco: si llega el doble clic, no se abre la lista
+            temporizador.current = window.setTimeout(() => setAbierta((a) => !a), 220);
+          }}
+          onDoubleClick={() => {
+            window.clearTimeout(temporizador.current);
+            setAbierta(false);
+            setTexto(String(valor));
+            setEditando(true);
+          }}
+        >
+          {valor}
+          <IconChevronDown className="pizarra-barra-forma__flecha" />
+        </button>
+      )}
+      {abierta && !editando && (
+        <div className="pizarra-tamano__lista" role="listbox" aria-label="Tamaños">
+          {tamanos.map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="option"
+              aria-selected={t === valor}
+              onMouseDown={sinFoco}
+              onClick={() => {
+                setAbierta(false);
+                if (t !== valor) alCambiar(t);
+                alTerminar();
+              }}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Los dibujos de las opciones del borde: se ve lo que hace cada una. */
+function IconoEstilo({ estilo }: { estilo: "solid" | "dashed" | "dotted" }) {
+  return (
+    <svg className="pizarra-barra-forma__dibujo" width="30" height="8" viewBox="0 0 30 8" aria-hidden="true">
+      <line
+        x1={estilo === "dotted" ? 4 : 3}
+        y1="4"
+        x2="27"
+        y2="4"
+        stroke="currentColor"
+        strokeWidth={estilo === "dotted" ? 3 : 2.2}
+        strokeDasharray={estilo === "dashed" ? "6 4" : estilo === "dotted" ? "0.1 5" : undefined}
+        strokeLinecap={estilo === "dotted" ? "round" : "butt"}
+      />
+    </svg>
+  );
+}
+
+function IconoGrosor({ grosor }: { grosor: number }) {
+  return (
+    <svg className="pizarra-barra-forma__dibujo" width="24" height="12" viewBox="0 0 24 12" aria-hidden="true">
+      <line x1="4" y1="6" x2="20" y2="6" stroke="currentColor" strokeWidth={Math.min(grosor, 7)} strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Una esquina grande, en punta o curva (como los de Excalidraw). */
+function IconoEsquina({ redonda }: { redonda: boolean }) {
+  return (
+    <svg className="pizarra-barra-forma__dibujo" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+      <path d={redonda ? "M4 19 V11 Q4 4 11 4 H19" : "M4 19 V4 H19"} fill="none" stroke="currentColor" strokeWidth="2.2" />
+    </svg>
+  );
+}
+
+/** El enlace del texto (o de las palabras elegidas si se está escribiendo). */
+function PanelEnlace({ alGuardar }: { alGuardar: (link: string | null) => void }) {
+  const [valor, setValor] = useState("");
+  const campo = useRef<HTMLInputElement>(null);
+  useEffect(() => campo.current?.focus(), []);
+  return (
+    <form
+      className="pizarra-barra-forma__enlace"
+      onSubmit={(e) => {
+        e.preventDefault();
+        alGuardar(valor.trim() || null);
+      }}
+    >
+      <div className="pizarra-estuche__titulo">Enlace</div>
+      <input
+        ref={campo}
+        type="url"
+        className="pizarra-estuche__lista"
+        placeholder="https://…"
+        value={valor}
+        onChange={(e) => setValor(e.target.value)}
+      />
+      <div className="pizarra-barra-forma__opciones">
+        <button type="submit" className="pizarra-estuche__grosor" onMouseDown={sinFoco}>
+          Poner
+        </button>
+        <button type="button" className="pizarra-estuche__grosor" onMouseDown={sinFoco} onClick={() => alGuardar(null)}>
+          Quitar
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Los «+» de los lados de UNA forma (derecha, abajo, izquierda): un clic crea
+ * otra igual unida con una flecha, y la deja seleccionada (como Miro).
+ */
+function BotonesMas({ api, forma }: { api: ExcalidrawImperativeAPI; forma: ExcalidrawElement }) {
+  const s = api.getAppState();
+  const z = s.zoom.value;
+  const [x1, y1, x2, y2] = getCommonBounds([forma]);
+  const cx = ((x1 + x2) / 2 + s.scrollX) * z;
+  const cy = ((y1 + y2) / 2 + s.scrollY) * z;
+  const lados = [
+    { direccion: "right" as const, nombre: "Otra a la derecha", left: (x2 + s.scrollX) * z + MAS, top: cy },
+    { direccion: "down" as const, nombre: "Otra debajo", left: cx, top: (y2 + s.scrollY) * z + MAS },
+    { direccion: "left" as const, nombre: "Otra a la izquierda", left: (x1 + s.scrollX) * z - MAS, top: cy },
+  ];
+  return (
+    <>
+      {lados.map((l) => (
+        <button
+          key={l.direccion}
+          type="button"
+          className="pizarra-formas__mas"
+          aria-label={l.nombre}
+          title={l.nombre}
+          style={{ left: l.left, top: l.top }}
+          onMouseDown={sinFoco}
+          onClick={() => api.pizarraCrearNodoEnlazado(l.direccion)}
+        >
+          <IconPlus />
+        </button>
+      ))}
+    </>
+  );
+}

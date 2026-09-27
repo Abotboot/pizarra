@@ -14,6 +14,7 @@ import "./HintViewer.scss";
 import { isNodeInFlowchart } from "../element/flowchart";
 import { isGridModeEnabled } from "../snapping";
 import { CANVAS_SEARCH_TAB, DEFAULT_SIDEBAR } from "../constants";
+import { isPizarraFormaCerrada } from "../element/pizarraFormaCerrada";
 
 interface HintViewerProps {
   appState: UIAppState;
@@ -127,6 +128,10 @@ const getHints = ({
     }
 
     if (selectedElements.length === 1) {
+      // PIZARRA (Plan 6): las formas cerradas no se editan punto a punto
+      if (isPizarraFormaCerrada(selectedElements[0])) {
+        return null;
+      }
       if (isLinearElement(selectedElements[0])) {
         if (appState.editingLinearElement) {
           return appState.editingLinearElement.selectedPointsIndices

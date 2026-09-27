@@ -30,6 +30,13 @@ export {
   actionTextLink,
 } from "./actionPizarraText";
 
+// PIZARRA (Plan 6): los colores de la barra de las formas
+export {
+  actionPizarraRelleno,
+  actionPizarraColorBorde,
+  actionPizarraColorTexto,
+} from "./actionPizarraFormas";
+
 export {
   actionChangeViewBackgroundColor,
   actionClearCanvas,

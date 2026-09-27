@@ -2,6 +2,13 @@ import type { ElementsMap, ExcalidrawElement } from "./types";
 import type { FrameNameBounds } from "../types";
 import type { GeometricShape } from "@excalidraw/utils/geometry/shape";
 import type { GlobalPoint, LineSegment, LocalPoint } from "@excalidraw/math";
+/**
+ * PIZARRA (Plan 6): ¿se agarra por dentro SOLO por nuestra regla? Una forma
+ * vacía (sin relleno ni texto): antes solo se agarraba por el borde. La usa App
+ * para que lo que haya debajo (un texto dentro de una caja dibujada después)
+ * siga ganando si no se toca el borde.
+ */
+export declare const pizarraAgarreSoloInterior: (element: ExcalidrawElement) => boolean;
 export declare const shouldTestInside: (element: ExcalidrawElement) => boolean;
 export type HitTestArgs<Point extends GlobalPoint | LocalPoint> = {
     x: number;

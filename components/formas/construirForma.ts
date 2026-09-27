@@ -1,0 +1,100 @@
+import { convertToExcalidrawElements, mutateElement, newElementWith } from "@excalidraw/excalidraw";
+import type { ExcalidrawElement, ExcalidrawLinearElement } from "@excalidraw/excalidraw/element/types";
+import { contornoForma, type Forma, type IdFormaDibujo } from "./catalogo";
+
+/**
+ * Una forma de la cuadrícula hecha pieza de Excalidraw (Plan 6), con la API
+ * oficial (`convertToExcalidrawElements`, Golden Rule #2). La usan la
+ * herramienta (al poner una de dibujo) y «Cambiar forma» (al sustituir una).
+ */
+
+export type Caja = { x: number; y: number; ancho: number; alto: number };
+
+export type Estilo = Pick<
+  ExcalidrawElement,
+  "strokeColor" | "backgroundColor" | "fillStyle" | "strokeWidth" | "strokeStyle" | "opacity" | "roughness"
+> &
+  Partial<Pick<ExcalidrawElement, "angle" | "groupIds" | "frameId" | "locked" | "link">>;
+
+type Esqueleto = NonNullable<Parameters<typeof convertToExcalidrawElements>[0]>[number];
+
+/** Las esquinas de una nativa: adaptativas (3) en el rectángulo, proporcionales (2) en el rombo. */
+export const redondez = (forma: Forma) =>
+  forma.nativa?.redondeada ? { type: forma.nativa.tipo === "rectangle" ? 3 : 2 } : null;
+
+/** La caja (sin girar) de una forma del lienzo: en las líneas, la de sus puntos. */
+export const cajaDe = (elemento: ExcalidrawElement): Caja => {
+  if (elemento.type === "line" || elemento.type === "arrow") {
+    const puntos = (elemento as ExcalidrawLinearElement).points;
+    const x0 = Math.min(...puntos.map(([x]) => x));
+    const y0 = Math.min(...puntos.map(([, y]) => y));
+    return { x: elemento.x + x0, y: elemento.y + y0, ancho: elemento.width, alto: elemento.height };
+  }
+  return { x: elemento.x, y: elemento.y, ancho: elemento.width, alto: elemento.height };
+};
+
+/** El estilo de una forma que ya está, para la que la sustituye. */
+export const estiloDe = (e: ExcalidrawElement): Estilo => ({
+  strokeColor: e.strokeColor,
+  backgroundColor: e.backgroundColor,
+  fillStyle: e.fillStyle,
+  strokeWidth: e.strokeWidth,
+  strokeStyle: e.strokeStyle,
+  opacity: e.opacity,
+  roughness: e.roughness,
+  angle: e.angle,
+  groupIds: e.groupIds,
+  frameId: e.frameId,
+  locked: e.locked,
+  link: e.link,
+});
+
+/** La pieza nueva (con id nuevo), en esa caja y con ese estilo. */
+export const construirForma = (forma: Forma, caja: Caja, estilo: Estilo): ExcalidrawElement => {
+  const { angle, groupIds, frameId, locked, link, ...basico } = estilo;
+  let pieza: ExcalidrawElement;
+  if (forma.nativa) {
+    [pieza] = convertToExcalidrawElements(
+      [
+        {
+          type: forma.nativa.tipo,
+          x: caja.x,
+          y: caja.y,
+          width: caja.ancho,
+          height: caja.alto,
+          ...basico,
+          roundness: redondez(forma),
+        } as Esqueleto,
+      ],
+      { regenerateIds: true },
+    );
+  } else {
+    const puntos = contornoForma(forma.id as IdFormaDibujo, caja.x, caja.y, caja.ancho, caja.alto);
+    const [x0, y0] = puntos[0];
+    [pieza] = convertToExcalidrawElements(
+      [
+        {
+          type: "line",
+          x: x0,
+          y: y0,
+          points: puntos.map(([px, py]) => [px - x0, py - y0]),
+          ...basico,
+          roundness: null,
+          customData: { pizarraForma: forma.id },
+        } as unknown as Esqueleto,
+      ],
+      { regenerateIds: true },
+    );
+    // el conversor no calcula bien el tamaño de las líneas: con los puntos
+    mutateElement(pieza, {
+      points: (pieza as ExcalidrawLinearElement).points,
+    } as Partial<ExcalidrawLinearElement>);
+  }
+  return newElementWith(pieza, {
+    ...(angle ? { angle } : {}),
+    ...(groupIds?.length ? { groupIds } : {}),
+    ...(frameId ? { frameId } : {}),
+    ...(locked ? { locked } : {}),
+    ...(link ? { link } : {}),
+  });
+};
