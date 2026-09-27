@@ -1,6 +1,6 @@
 # Project Status
 
-**Última actualización:** 2026-09-27 (Flecha como Formas HECHA sin commit; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-27 (Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
 
@@ -137,14 +137,14 @@ prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el
   se mueve). Pruebas CA-4, CA-7, CA-8, I-1…I-8, D-1…D-4, R-1 y R-3 con arrastres de
   verdad. Subido en `de947eb`. **Él lo probó: el grosor en directo, «perfecto»; con el
   candado «no puedo hacer nada» (que es lo que tiene que pasar).**
-- **Botón «Flecha» como Formas: HECHO en local, SIN commit (2026-09-27).** Eligió sobre
+- **Botón «Flecha» como Formas: HECHO y subido (`5b28760`, 2026-09-27); él lo probó: «bastante intuitivo».** Eligió sobre
   maqueta «1 B, 2 C, 3 A, 4 A»: panel con los tipos; un clic pone una flecha de tamaño
   normal (adiós al zigzag punto a punto, que se quedaba pegado al ratón hasta Esc); barra
   encima completa como Miro (tipo, puntas, dar la vuelta, color, estilo y grosor, texto,
   candado, «⋯»); 5 puntas. Y luego **«Línea» dentro del panel de Flecha y sin su botón**
   (opción A, recomendada: una flecha sin puntas se engancha y admite texto; la pega, que se
   engancha a una caja si acabas pegado a ella). Pruebas FL-1…FL-8 y las de Formas que
-  tocan, con clics y arrastres de verdad. Falta: que lo pruebe él, y el commit si lo pide.
+  tocan, con clics y arrastres de verdad.
 - **Hay un WORKTREE en paralelo** (2026-09-27): otra sesión de Claude en
   `.claude/worktrees/adjuntar-button-changes-54d33d/` (por el nombre, el botón Adjuntar),
   con su servidor en el 3200. Git ya lo ignora (`.git/info/exclude`); lint y `tsc`
