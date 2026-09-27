@@ -4,7 +4,7 @@
 
 ## Dónde estamos
 
-**EN CURSO (2026-09-27): la barra de herramientas NUEVA, SIN commitear.** Debajo de la de
+**EN CURSO (2026-09-27): la barra de herramientas NUEVA** (subida en `1b39a56`). Debajo de la de
 Excalidraw, para compararlas (`components/BarraHerramientas.tsx`). De arriba abajo: Bloquear
 · Selección · Dibujo · Formas · Flecha · Línea · Notas · Texto · Borrador · Adjuntar, sin
 números y con el nombre al pasar el ratón. Pruebas N-1…N-7 pasadas. Alejandro la va
@@ -13,14 +13,14 @@ estuche (hecho, pruebas E-1…E-11)**. Quedan Formas (hoy pone el rectángulo), 
 Notas (hoy no hace nada), Texto, Borrador y Adjuntar. Cuando esté a su gusto, dirá que se
 quite la de Excalidraw.
 
-**Plan 5 HECHO en el código (2026-09-27), SIN commitear; Alejandro lo probó con su ratón:
+**Plan 5 HECHO y subido a GitHub (`1b39a56`, 2026-09-27); Alejandro lo probó con su ratón:
 «funciona bien»** (plan en `~/.claude/plans/tender-swinging-wigderson.md`): bolígrafo como el Dibujar
 de antes, **formas perfectas** (interruptor en el estuche, encendido de fábrica), **subrayado
 inteligente** y el estuche que se esconde mientras pintas. Pruebas F-1…F-9, S-1…S-4 y E-11
 pasadas, y las de siempre.
 
-**Fase 2, «Pasar a texto», HECHA en el código (2026-09-27), SIN commitear y pendiente de que
-Alejandro la pruebe con su letra.** IA: **Gemini 3.1 Flash-Lite** (la eligió él), con la
+**Fase 2, «Pasar a texto», HECHA y subida (`1b39a56`, 2026-09-27); probada por él y antes, para
+medir, con letra simulada.** IA: **Gemini 3.1 Flash-Lite** (la eligió él), con la
 **clave de ViralFeed de forma temporal** ([[decision-pasar-a-texto]]). Pruebas X-1…X-13
 pasadas. Medido: 20 de 20 palabras bien leídas (con las fuentes a mano de la Pizarra),
 **0,00034 $ por lectura** (0,34 $ cada mil: más que los 0,13 $ que estimé antes de medir,
@@ -39,7 +39,7 @@ pruebe con su ratón y su ojo** (se le dio una lista de 10 pasos).
 **Plan 1 HECHO (2026-09-26): las pizarras se guardan solas en Supabase**, dentro del
 proyecto de AI Studio y separables (Golden Rule #7, `docs/separar-de-ai-studio.md`).
 
-**Plan 2 HECHO en el código (2026-09-26), SIN commitear y pendiente de que Alejandro lo
+**Plan 2 HECHO y commiteado (`8f8a805`, 2026-09-26), pendiente de que Alejandro lo
 vea:** `localhost:3000` abre «Mis pizarras» (Inicio, Favoritos, Carpetas, Papelera,
 buscador, tarjetas con miniatura o lista) y cada pizarra tiene «← Mis pizarras». Pruebas
 P-1…P-12, M-1…M-3 (móvil y páginas de error) y G-1…G-6 pasadas. Dijo: «hazlo como lo tenías
