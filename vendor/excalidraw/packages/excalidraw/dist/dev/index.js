@@ -126,6 +126,8 @@ import {
   MQ_RIGHT_SIDEBAR_MIN_WIDTH,
   MagicIcon,
   MoonIcon,
+  PIZARRA_ANCHO_POR_STROKE_WIDTH,
+  PIZARRA_FONT_CATEGORY,
   POINTER_BUTTON,
   POINTER_EVENTS,
   PenModeIcon,
@@ -344,6 +346,7 @@ import {
   getInitializedImageElements,
   getLineHeight,
   getLineHeightInPx,
+  getLineWidth,
   getLinkHandleFromCoords,
   getLinkIdAndTypeFromSelection,
   getLockedLinearCursorAlignSize,
@@ -357,6 +360,9 @@ import {
   getNormalizedZoom,
   getOmitSidesForDevice,
   getOriginalContainerHeightFromCache,
+  getParagraphText,
+  getPizarraLapiz,
+  getPizarraTrazoMuestra,
   getReferenceSnapPoints,
   getRenderOpacity,
   getResizeArrowDirection,
@@ -458,6 +464,7 @@ import {
   isPointHittingLinkIcon,
   isPointInShape,
   isPromiseLike,
+  isRTL,
   isRichTextMarkEverywhere,
   isSafari,
   isSelectedViaGroup,
@@ -475,6 +482,7 @@ import {
   isWindows,
   isWritableElement,
   laserPointerToolIcon,
+  layoutRichText,
   lineEditorIcon,
   loadFromBlob,
   loadFromJSON,
@@ -484,6 +492,7 @@ import {
   magnetIcon,
   makeNextSelectedElementIds,
   matchKey,
+  matchLines,
   maxBindingGap,
   maybeBindLinearElement,
   maybeParseEmbedSrc,
@@ -578,6 +587,7 @@ import {
   setCursorForShape,
   setCustomTextMetricsProvider,
   setEraserCursor,
+  setPizarraLapiz,
   setRichTextFontLoadedListener,
   setRichTextListEverywhere,
   setRichTextMarkEverywhere,
@@ -627,7 +637,7 @@ import {
   wrapText,
   youtubeIcon,
   zoomAreaIcon
-} from "./chunk-O57AAASR.js";
+} from "./chunk-XWZP6ALD.js";
 import {
   define_import_meta_env_default
 } from "./chunk-XVLJCLW2.js";
@@ -3544,16 +3554,16 @@ function Picker2({
       const nextIndex = event.shiftKey ? (options.length + index - 1) % options.length : (index + 1) % options.length;
       onChange(options[nextIndex].value);
     } else if (isArrowKey(event.key)) {
-      const isRTL = getLanguage().rtl;
+      const isRTL2 = getLanguage().rtl;
       const index = options.findIndex((option) => option.value === value);
       if (index !== -1) {
         const length = options.length;
         let nextIndex = index;
         switch (event.key) {
-          case (isRTL ? KEYS.ARROW_LEFT : KEYS.ARROW_RIGHT):
+          case (isRTL2 ? KEYS.ARROW_LEFT : KEYS.ARROW_RIGHT):
             nextIndex = (index + 1) % length;
             break;
-          case (isRTL ? KEYS.ARROW_RIGHT : KEYS.ARROW_LEFT):
+          case (isRTL2 ? KEYS.ARROW_RIGHT : KEYS.ARROW_LEFT):
             nextIndex = (length + index - 1) % length;
             break;
           case KEYS.ARROW_DOWN: {
@@ -5982,7 +5992,7 @@ var actionChangeArrowhead = register({
     };
   },
   PanelComponent: ({ elements, appState, updateData }) => {
-    const isRTL = getLanguage().rtl;
+    const isRTL2 = getLanguage().rtl;
     return /* @__PURE__ */ jsxs21("fieldset", { children: [
       /* @__PURE__ */ jsx36("legend", { children: t("labels.arrowheads") }),
       /* @__PURE__ */ jsxs21("div", { className: "iconSelectList buttonList", children: [
@@ -5990,7 +6000,7 @@ var actionChangeArrowhead = register({
           IconPicker,
           {
             label: "arrowhead_start",
-            options: getArrowheadOptions(!isRTL),
+            options: getArrowheadOptions(!isRTL2),
             value: getFormValue(
               elements,
               appState,
@@ -6007,7 +6017,7 @@ var actionChangeArrowhead = register({
           {
             label: "arrowhead_end",
             group: "arrowheads",
-            options: getArrowheadOptions(!!isRTL),
+            options: getArrowheadOptions(!!isRTL2),
             value: getFormValue(
               elements,
               appState,
@@ -7488,7 +7498,7 @@ var exportCanvas = async (type, elements, appState, files, {
     let blob = canvasToBlob(tempCanvas);
     if (appState.exportEmbedScene) {
       blob = blob.then(
-        (blob2) => import("./data/image-3H5SJWCP.js").then(
+        (blob2) => import("./data/image-L4QHOKIL.js").then(
           ({ encodePngMetadata }) => encodePngMetadata({
             blob: blob2,
             metadata: serializeAsJSON(elements, appState, files, "local")
@@ -13330,7 +13340,7 @@ var SelectedShapeActions = ({
     appState.editingTextElement || appState.newElement
   );
   const device = useDevice();
-  const isRTL = document.documentElement.getAttribute("dir") === "rtl";
+  const isRTL2 = document.documentElement.getAttribute("dir") === "rtl";
   const showFillIcons = hasBackground(appState.activeTool.type) && !isTransparent(appState.currentItemBackgroundColor) || targetElements.some(
     (element) => hasBackground(element.type) && !isTransparent(element.backgroundColor)
   );
@@ -13371,7 +13381,7 @@ var SelectedShapeActions = ({
     showAlignActions && !isSingleElementBoundContainer && /* @__PURE__ */ jsxs41("fieldset", { children: [
       /* @__PURE__ */ jsx73("legend", { children: t("labels.align") }),
       /* @__PURE__ */ jsxs41("div", { className: "buttonList", children: [
-        isRTL ? /* @__PURE__ */ jsxs41(Fragment10, { children: [
+        isRTL2 ? /* @__PURE__ */ jsxs41(Fragment10, { children: [
           renderAction("alignRight"),
           renderAction("alignHorizontallyCentered"),
           renderAction("alignLeft")
@@ -16369,7 +16379,7 @@ var getScrollBars = (elements, viewportWidth, viewportHeight, appState) => {
     left: parseInt(getGlobalCSSVariable("sal")) || 0,
     right: parseInt(getGlobalCSSVariable("sar")) || 0
   };
-  const isRTL = getLanguage().rtl;
+  const isRTL2 = getLanguage().rtl;
   const viewportMinX = -appState.scrollX + viewportWidthDiff / 2 + safeArea.left;
   const viewportMinY = -appState.scrollY + viewportHeightDiff / 2 + safeArea.top;
   const viewportMaxX = viewportMinX + viewportWidthWithZoom - safeArea.right;
@@ -16386,7 +16396,7 @@ var getScrollBars = (elements, viewportWidth, viewportHeight, appState) => {
       height: SCROLLBAR_WIDTH
     },
     vertical: viewportMinY === sceneMinY && viewportMaxY === sceneMaxY ? null : {
-      x: isRTL ? Math.max(safeArea.left, SCROLLBAR_MARGIN) : viewportWidth - SCROLLBAR_WIDTH - Math.max(safeArea.right, SCROLLBAR_MARGIN),
+      x: isRTL2 ? Math.max(safeArea.left, SCROLLBAR_MARGIN) : viewportWidth - SCROLLBAR_WIDTH - Math.max(safeArea.right, SCROLLBAR_MARGIN),
       y: (viewportMinY - sceneMinY) / (sceneMaxY - sceneMinY) * viewportHeight + Math.max(safeArea.top, SCROLLBAR_MARGIN),
       width: SCROLLBAR_WIDTH,
       height: (viewportMaxY - viewportMinY) / (sceneMaxY - sceneMinY) * viewportHeight - Math.max(SCROLLBAR_MARGIN * 2, safeArea.top + safeArea.bottom)
@@ -26915,6 +26925,19 @@ var App = class _App extends React43.Component {
         }
       }
     ));
+    /**
+     * PIZARRA (Plan 5): cambia la escena y lo guarda como UN paso de deshacer,
+     * igual que los botones de Excalidraw (la captura se hace al pintar, con la
+     * escena tal cual). `updateScene` con `IMMEDIATELY` no sirve para esto: si un
+     * elemento se había retocado solo sin pasar por el historial (p. ej. un texto
+     * al cargar sus letras), descarta el cambio que se le hace y lo sustituye por
+     * la copia vieja. Lo usan las «formas perfectas» y el subrayado inteligente.
+     */
+    __publicField(this, "pizarraReemplazarConHistorial", (elements) => {
+      this.store.shouldCaptureIncrement();
+      this.scene.replaceAllElements(syncInvalidIndices(elements));
+      this.setState({});
+    });
     __publicField(this, "triggerRender", (force) => {
       if (force === true) {
         this.scene.triggerUpdate();
@@ -29004,23 +29027,25 @@ var App = class _App extends React43.Component {
         y: gridY
       });
       const simulatePressure = event.pressure === 0.5;
+      const lapiz = elementType === "freedraw" ? getPizarraLapiz() : null;
       const element = newFreeDrawElement({
         type: elementType,
         x: gridX,
         y: gridY,
-        strokeColor: this.state.currentItemStrokeColor,
+        strokeColor: lapiz ? lapiz.color : this.state.currentItemStrokeColor,
         backgroundColor: this.state.currentItemBackgroundColor,
         fillStyle: this.state.currentItemFillStyle,
-        strokeWidth: this.state.currentItemStrokeWidth,
+        strokeWidth: lapiz ? lapiz.grosor / PIZARRA_ANCHO_POR_STROKE_WIDTH : this.state.currentItemStrokeWidth,
         strokeStyle: this.state.currentItemStrokeStyle,
         roughness: this.state.currentItemRoughness,
-        opacity: this.state.currentItemOpacity,
+        opacity: lapiz ? lapiz.opacidad : this.state.currentItemOpacity,
         roundness: null,
         simulatePressure,
         locked: false,
         frameId: topLayerFrame ? topLayerFrame.id : null,
         points: [pointFrom(0, 0)],
-        pressures: simulatePressure ? [] : [event.pressure]
+        pressures: simulatePressure ? [] : [event.pressure],
+        ...lapiz ? { customData: { pizarraLapiz: lapiz.tipo } } : {}
       });
       this.scene.insertElement(element);
       this.setState((prevState) => {
@@ -30430,7 +30455,9 @@ var App = class _App extends React43.Component {
         onPointerDown: (cb) => this.onPointerDownEmitter.on(cb),
         onPointerUp: (cb) => this.onPointerUpEmitter.on(cb),
         onScrollChange: (cb) => this.onScrollChangeEmitter.on(cb),
-        onUserFollow: (cb) => this.onUserFollowEmitter.on(cb)
+        onUserFollow: (cb) => this.onUserFollowEmitter.on(cb),
+        // PIZARRA: ver `pizarraReemplazarConHistorial`
+        pizarraReemplazarConHistorial: this.pizarraReemplazarConHistorial
       };
       if (typeof excalidrawAPI === "function") {
         excalidrawAPI(api);
@@ -33877,6 +33904,191 @@ var reconcileElements = (localElements, remoteElements, localAppState) => {
   return orderedElements;
 };
 
+// element/pizarraFormas.ts
+var pizarraEngancharFlecha = (flecha, elementos, zoom) => {
+  const vivos = elementos.filter(
+    (element) => !element.isDeleted && element.id !== flecha.id
+  );
+  const mapa = arrayToMap(vivos);
+  const puntoGlobal = (indice) => ({
+    x: flecha.x + flecha.points[indice][0],
+    y: flecha.y + flecha.points[indice][1]
+  });
+  const inicio = getHoveredElementForBinding(puntoGlobal(0), vivos, mapa, zoom);
+  let fin = getHoveredElementForBinding(
+    puntoGlobal(flecha.points.length - 1),
+    vivos,
+    mapa,
+    zoom
+  );
+  if (inicio && fin && inicio.id === fin.id && flecha.points.length < 3) {
+    fin = null;
+  }
+  if (!inicio && !fin) {
+    return { flecha, cajas: [] };
+  }
+  const enganchada = { ...flecha };
+  const clones = /* @__PURE__ */ new Map();
+  const clon = (element) => {
+    const existente = clones.get(element.id);
+    if (existente) {
+      return existente;
+    }
+    const copia = { ...element };
+    clones.set(element.id, copia);
+    return copia;
+  };
+  const mapaConCopias = new Map(mapa);
+  const poner = (element) => mapaConCopias.set(element.id, element);
+  poner(enganchada);
+  if (inicio) {
+    const caja = clon(inicio);
+    poner(caja);
+    bindLinearElement(enganchada, caja, "start", mapaConCopias);
+  }
+  if (fin) {
+    const caja = clon(fin);
+    poner(caja);
+    bindLinearElement(enganchada, caja, "end", mapaConCopias);
+  }
+  return { flecha: enganchada, cajas: [...clones.values()] };
+};
+
+// element/pizarraSubrayado.ts
+var MIN_SOBRE_TEXTO = 0.7;
+var RE_LETRA = /[\p{L}\p{N}\p{M}]/u;
+var esLetra = (texto, i) => i >= 0 && i < texto.length && RE_LETRA.test(texto[i]);
+var caracterEn = (texto, font, x) => {
+  let inicio = 0;
+  for (const letra of Array.from(texto)) {
+    const fin = inicio + letra.length;
+    if (x < getLineWidth(texto.slice(0, fin), font)) {
+      return inicio;
+    }
+    inicio = fin;
+  }
+  return Math.max(0, texto.length - 1);
+};
+var getPizarraSubrayadoTexto = (texto, puntos, elementos, color) => {
+  if (!puntos.length || isRTL(texto.text)) {
+    return null;
+  }
+  const formato = hasRichText(texto) ? texto.richText : getRichTextFromPlainText(texto.originalText);
+  if (getRichTextPlainText(formato) !== texto.originalText) {
+    return null;
+  }
+  const lineas = layoutRichText({ ...texto, richText: formato });
+  const rangos = matchLines(formato, texto.text);
+  if (!lineas || !rangos || lineas.length !== rangos.length) {
+    return null;
+  }
+  const mapa = arrayToMap(elementos);
+  const [, , , , cx, cy] = getElementAbsoluteCoords(texto, mapa);
+  const coseno = Math.cos(-texto.angle);
+  const seno = Math.sin(-texto.angle);
+  const alto = getLineHeightInPx(texto.fontSize, texto.lineHeight);
+  const aLocal = ([x, y]) => [
+    coseno * (x - cx) - seno * (y - cy) + texto.width / 2,
+    seno * (x - cx) + coseno * (y - cy) + texto.height / 2
+  ];
+  const paso = Math.max(2, alto / 4);
+  const densos = [puntos[0]];
+  for (let i = 1; i < puntos.length; i++) {
+    const [ax, ay] = puntos[i - 1];
+    const [bx, by] = puntos[i];
+    const tramos = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / paso));
+    for (let k = 1; k <= tramos; k++) {
+      densos.push([ax + (bx - ax) * k / tramos, ay + (by - ay) * k / tramos]);
+    }
+  }
+  const inicioParrafo = [];
+  let acumulado = 0;
+  for (const parrafo of formato.paragraphs) {
+    inicioParrafo.push(acumulado);
+    acumulado += getParagraphText(parrafo).length + 1;
+  }
+  let sobreTexto = 0;
+  let desde = Infinity;
+  let hasta = -Infinity;
+  for (const punto of densos) {
+    const [x, y] = aLocal(punto);
+    const indice = Math.floor(y / alto);
+    const linea = lineas[indice];
+    const rango = rangos[indice];
+    if (!linea || !rango || linea.width <= 0) {
+      continue;
+    }
+    if (x < linea.x || x > linea.x + linea.width) {
+      continue;
+    }
+    sobreTexto++;
+    let desplazamiento = rango.start;
+    let caracter = rango.end - 1;
+    for (const segmento of linea.segments) {
+      if (x <= segmento.x + segmento.width) {
+        caracter = desplazamiento + caracterEn(segmento.text, segmento.font, x - segmento.x);
+        break;
+      }
+      desplazamiento += segmento.text.length;
+    }
+    const plano2 = inicioParrafo[rango.paragraph] + caracter;
+    desde = Math.min(desde, plano2);
+    hasta = Math.max(hasta, plano2 + 1);
+  }
+  if (sobreTexto / densos.length < MIN_SOBRE_TEXTO || desde >= hasta) {
+    return null;
+  }
+  const plano = texto.originalText;
+  while (desde < hasta && !esLetra(plano, desde)) {
+    desde++;
+  }
+  while (hasta > desde && !esLetra(plano, hasta - 1)) {
+    hasta--;
+  }
+  if (desde >= hasta) {
+    return null;
+  }
+  while (esLetra(plano, desde - 1)) {
+    desde--;
+  }
+  while (esLetra(plano, hasta)) {
+    hasta++;
+  }
+  const resaltado = {
+    paragraphs: formato.paragraphs.map((parrafo, p) => {
+      const inicio = inicioParrafo[p];
+      const a = Math.max(desde, inicio) - inicio;
+      const b = Math.min(hasta, inicio + getParagraphText(parrafo).length) - inicio;
+      if (a >= b) {
+        return parrafo;
+      }
+      const runs = [];
+      let offset = 0;
+      for (const run of parrafo.runs) {
+        const runInicio = offset;
+        const runFin = offset + run.text.length;
+        offset = runFin;
+        const cortes = [
+          runInicio,
+          Math.min(runFin, Math.max(runInicio, a)),
+          Math.min(runFin, Math.max(runInicio, b)),
+          runFin
+        ];
+        for (let k = 0; k < 3; k++) {
+          if (cortes[k] >= cortes[k + 1]) {
+            continue;
+          }
+          const trozo = run.text.slice(cortes[k] - runInicio, cortes[k + 1] - runInicio);
+          runs.push(k === 1 ? { ...run, text: trozo, highlight: color } : { ...run, text: trozo });
+        }
+      }
+      return { ...parrafo, runs };
+    })
+  };
+  const limpio = normalizeRichText(resaltado);
+  return limpio && getRichTextPlainText(limpio) === texto.originalText ? limpio : null;
+};
+
 // components/TTDDialog/TTDDialogTrigger.tsx
 import { jsx as jsx157, jsxs as jsxs86 } from "react/jsx-runtime";
 var TTDDialogTrigger = ({
@@ -34072,6 +34284,11 @@ export {
   LiveCollaborationTrigger_default as LiveCollaborationTrigger,
   MIME_TYPES,
   MainMenu_default as MainMenu,
+  PIZARRA_ANCHO_POR_STROKE_WIDTH,
+  PIZARRA_FONT_CATEGORY,
+  PIZARRA_FONT_SIZES,
+  PIZARRA_FONT_SIZE_MAX,
+  PIZARRA_FONT_SIZE_MIN,
   ROUNDNESS,
   Sidebar,
   Stats,
@@ -34094,6 +34311,9 @@ export {
   getFreeDrawSvgPath,
   getLibraryItemsHash,
   getNonDeletedElements,
+  getPizarraLapiz,
+  getPizarraSubrayadoTexto,
+  getPizarraTrazoMuestra,
   getSceneVersion,
   getTextFromElements,
   getVisibleSceneBounds,
@@ -34112,6 +34332,7 @@ export {
   newElementWith,
   normalizeLink,
   parseLibraryTokensFromUrl,
+  pizarraEngancharFlecha,
   reconcileElements,
   restore,
   restoreAppState,
@@ -34121,6 +34342,7 @@ export {
   serializeAsJSON,
   serializeLibraryAsJSON,
   setCustomTextMetricsProvider,
+  setPizarraLapiz,
   useDevice,
   useHandleLibrary,
   useI18n,

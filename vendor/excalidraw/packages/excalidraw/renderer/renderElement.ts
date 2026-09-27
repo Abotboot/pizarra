@@ -61,6 +61,12 @@ import { getContainingFrame } from "../frame";
 import { ShapeCache } from "../scene/ShapeCache";
 import { getVerticalOffset } from "../fonts";
 import { drawRichText, hasRichText } from "../element/richText";
+// PIZARRA: los lápices del estuche de Dibujo
+import {
+  getPizarraOpcionesLapiz,
+  getPizarraTipoLapiz,
+} from "../element/pizarraLapiz";
+import type { PizarraTipoLapiz } from "../element/pizarraLapiz";
 import { isRightAngleRads } from "@excalidraw/math";
 import { getCornerRadius } from "../shapes";
 import { getUncroppedImageElement } from "../element/cropElement";
@@ -782,6 +788,13 @@ export const renderElement = (
       // rely on existing shapes
       ShapeCache.generateElementShape(element, null);
 
+      // PIZARRA: el subrayador «multiplica» con lo que tiene debajo: la letra
+      // negra sigue negra y el blanco toma su color, como uno de verdad.
+      const previousCompositeOperation = context.globalCompositeOperation;
+      if (getPizarraTipoLapiz(element) === "subrayador") {
+        context.globalCompositeOperation = "multiply";
+      }
+
       if (renderConfig.isExporting) {
         const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
         const cx = (x1 + x2) / 2 + appState.scrollX;
@@ -802,6 +815,7 @@ export const renderElement = (
           appState,
         );
         if (!elementWithCanvas) {
+          context.globalCompositeOperation = previousCompositeOperation;
           return;
         }
 
@@ -814,6 +828,7 @@ export const renderElement = (
         );
       }
 
+      context.globalCompositeOperation = previousCompositeOperation;
       break;
     }
     case "rectangle":
@@ -1054,7 +1069,35 @@ export function getFreeDrawSvgPath(element: ExcalidrawFreeDrawElement) {
     last: !!element.lastCommittedPoint, // LastCommittedPoint is added on pointerup
   };
 
+  // PIZARRA: cada lápiz del estuche dibuja a su manera (element/pizarraLapiz.ts)
+  const tipoLapiz = getPizarraTipoLapiz(element);
+  if (tipoLapiz) {
+    Object.assign(options, getPizarraOpcionesLapiz(tipoLapiz, options.size!));
+  }
+
   return getSvgPathFromStroke(getStroke(inputPoints as number[][], options));
+}
+
+// PIZARRA: la «Muestra» del estuche de Dibujo, con el mismo dibujo que el trazo
+// de verdad: un trazo terminado de `ancho` px por esos puntos.
+export function getPizarraTrazoMuestra(
+  tipo: PizarraTipoLapiz,
+  ancho: number,
+  puntos: readonly (readonly [number, number])[],
+) {
+  const options: StrokeOptions = {
+    simulatePressure: true,
+    size: ancho,
+    thinning: 0.6,
+    smoothing: 0.5,
+    streamline: 0.5,
+    easing: (t) => Math.sin((t * Math.PI) / 2),
+    last: true,
+    ...getPizarraOpcionesLapiz(tipo, ancho),
+  };
+  return getSvgPathFromStroke(
+    getStroke(puntos.map(([x, y]) => [x, y]), options),
+  );
 }
 
 function med(A: number[], B: number[]) {

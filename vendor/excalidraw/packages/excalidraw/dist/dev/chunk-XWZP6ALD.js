@@ -8445,6 +8445,32 @@ var getLineHeight = (fontFamily) => {
   return lineHeight;
 };
 
+// element/pizarraLapiz.ts
+var PIZARRA_ANCHO_POR_STROKE_WIDTH = 4.25;
+var lapizActual = null;
+var setPizarraLapiz = (lapiz) => {
+  lapizActual = lapiz;
+};
+var getPizarraLapiz = () => lapizActual;
+var getPizarraTipoLapiz = (element) => {
+  const tipo = element.customData?.pizarraLapiz;
+  return tipo === "boligrafo" || tipo === "rotulador" || tipo === "subrayador" ? tipo : null;
+};
+var getPizarraOpcionesLapiz = (tipo, _ancho) => {
+  switch (tipo) {
+    case "boligrafo":
+      return {};
+    case "rotulador":
+      return { thinning: 0 };
+    case "subrayador":
+      return {
+        thinning: 0,
+        start: { taper: 0, cap: false },
+        end: { taper: 0, cap: false }
+      };
+  }
+};
+
 // ../utils/geometry/shape.ts
 import { pointsOnBezierCurves } from "points-on-curve";
 var getPolygonShape = (element) => {
@@ -10545,6 +10571,10 @@ var renderElement = (element, elementsMap, allElementsMap, rc, context, renderCo
     }
     case "freedraw": {
       ShapeCache.generateElementShape(element, null);
+      const previousCompositeOperation = context.globalCompositeOperation;
+      if (getPizarraTipoLapiz(element) === "subrayador") {
+        context.globalCompositeOperation = "multiply";
+      }
       if (renderConfig.isExporting) {
         const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
         const cx = (x1 + x2) / 2 + appState.scrollX;
@@ -10565,6 +10595,7 @@ var renderElement = (element, elementsMap, allElementsMap, rc, context, renderCo
           appState
         );
         if (!elementWithCanvas) {
+          context.globalCompositeOperation = previousCompositeOperation;
           return;
         }
         drawElementFromCanvas(
@@ -10575,6 +10606,7 @@ var renderElement = (element, elementsMap, allElementsMap, rc, context, renderCo
           allElementsMap
         );
       }
+      context.globalCompositeOperation = previousCompositeOperation;
       break;
     }
     case "rectangle":
@@ -10750,7 +10782,26 @@ function getFreeDrawSvgPath(element) {
     last: !!element.lastCommittedPoint
     // LastCommittedPoint is added on pointerup
   };
+  const tipoLapiz = getPizarraTipoLapiz(element);
+  if (tipoLapiz) {
+    Object.assign(options, getPizarraOpcionesLapiz(tipoLapiz, options.size));
+  }
   return getSvgPathFromStroke2(getStroke(inputPoints, options));
+}
+function getPizarraTrazoMuestra(tipo, ancho, puntos) {
+  const options = {
+    simulatePressure: true,
+    size: ancho,
+    thinning: 0.6,
+    smoothing: 0.5,
+    streamline: 0.5,
+    easing: (t) => Math.sin(t * Math.PI / 2),
+    last: true,
+    ...getPizarraOpcionesLapiz(tipo, ancho)
+  };
+  return getSvgPathFromStroke2(
+    getStroke(puntos.map(([x, y]) => [x, y]), options)
+  );
 }
 function med(A, B) {
   return [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
@@ -17845,7 +17896,10 @@ var _ElementsChange = class _ElementsChange {
     if (!flags.containsZindexDifference) {
       flags.containsZindexDifference = delta.deleted.index !== delta.inserted.index;
     }
-    return newElementWith(element, directlyApplicablePartial);
+    const vuelveANoExistir = Object.entries(directlyApplicablePartial).some(
+      ([key, value]) => value === void 0 && element[key] !== void 0
+    );
+    return newElementWith(element, directlyApplicablePartial, vuelveANoExistir);
   }
   /**
    * Check for visible changes regardless of whether they were removed, added or updated.
@@ -19009,6 +19063,9 @@ var renderElementToSvg = (element, elementsMap, rsvg, svgRoot, files, offsetX, o
         `translate(${offsetX || 0} ${offsetY || 0}) rotate(${degree} ${cx} ${cy})`
       );
       node.setAttribute("stroke", "none");
+      if (getPizarraTipoLapiz(element) === "subrayador") {
+        node.setAttribute("style", "mix-blend-mode: multiply");
+      }
       const path = svgRoot.ownerDocument.createElementNS(SVG_NS, "path");
       path.setAttribute("fill", element.strokeColor);
       path.setAttribute("d", getFreeDrawSvgPath(element));
@@ -26043,7 +26100,7 @@ var parseFileContents = async (blob) => {
   let contents;
   if (blob.type === MIME_TYPES.png) {
     try {
-      return await (await import("./data/image-3H5SJWCP.js")).decodePngMetadata(blob);
+      return await (await import("./data/image-L4QHOKIL.js")).decodePngMetadata(blob);
     } catch (error) {
       if (error.message === "INVALID") {
         throw new ImageSceneDataError(
@@ -26505,6 +26562,7 @@ export {
   DEFAULT_ELEMENT_STROKE_COLOR_PALETTE,
   DEFAULT_ELEMENT_BACKGROUND_COLOR_PALETTE,
   rgbToHex,
+  PIZARRA_FONT_CATEGORY,
   isDarwin,
   isWindows,
   isFirefox,
@@ -26616,6 +26674,7 @@ export {
   viewportCoordsToSceneCoords,
   sceneCoordsToViewportCoords,
   getGlobalCSSVariable,
+  isRTL,
   tupleToCoors,
   muteFSAbortError,
   findIndex,
@@ -26712,10 +26771,12 @@ export {
   getLineHeightInPx,
   getApproxMinLineHeight,
   setCustomTextMetricsProvider,
+  getLineWidth,
   wrapText,
   cleanRichTextLink,
   cleanRichTextPlainText,
   normalizeRichText,
+  getParagraphText,
   getRichTextPlainText,
   getRichTextFromPlainText,
   hasRichText,
@@ -26723,6 +26784,8 @@ export {
   getRichTextListEverywhere,
   setRichTextMarkEverywhere,
   setRichTextListEverywhere,
+  matchLines,
+  layoutRichText,
   measureTextElementText,
   setRichTextFontLoadedListener,
   getRichTextLinkAt,
@@ -26935,6 +26998,9 @@ export {
   getEmbedLink,
   maybeParseEmbedSrc,
   embeddableURLValidator,
+  PIZARRA_ANCHO_POR_STROKE_WIDTH,
+  setPizarraLapiz,
+  getPizarraLapiz,
   MINIMAL_CROP_SIZE,
   cropElement,
   getUncroppedWidthAndHeight,
@@ -27036,6 +27102,7 @@ export {
   renderSelectionElement,
   renderElement,
   getFreeDrawSvgPath,
+  getPizarraTrazoMuestra,
   hasBackground,
   hasStrokeColor,
   hasStrokeWidth,
@@ -27126,4 +27193,4 @@ export {
   getNormalizedZoom,
   getNormalizedGridStep
 };
-//# sourceMappingURL=chunk-O57AAASR.js.map
+//# sourceMappingURL=chunk-XWZP6ALD.js.map

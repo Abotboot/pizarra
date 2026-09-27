@@ -106,6 +106,491 @@ body.pizarra-moviendo .excalidraw canvas {
   }
 }
 
+/* ── La barra NUEVA, en construcción (components/BarraHerramientas.tsx) ───────
+   Pedida por Alejandro el 2026-09-27: debajo de la de Excalidraw, para
+   compararlas; cuando esté a su gusto, se quita la de Excalidraw.
+   CALCADA a la de Excalidraw con SUS variables (fondo, sombra, radio, colores
+   de icono, pasar el ratón y elegido), así que cambia sola con el tema.
+   Medidas de su barra (2026-09-27, pantalla de Alejandro): relleno 4, botones
+   de 40 (`--lg-button-size`) separados 4, iconos de 20 (`--lg-icon-size`), y
+   la raya de 1,5rem con 4 px arriba y abajo (57 px de botón a botón).
+   `--pizarra-fondo` es el fondo del botón: los «huecos» de algunos iconos
+   (components/iconosBarra.tsx) se pintan con él. */
+.pizarra-barra {
+  position: absolute;
+  z-index: 3; /* como «← Mis pizarras»: los menús de Excalidraw (4) por encima */
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  border-radius: var(--border-radius-lg);
+}
+body .excalidraw .pizarra-barra__boton {
+  --pizarra-fondo: var(--island-bg-color);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--lg-button-size);
+  height: var(--lg-button-size);
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--border-radius-lg);
+  background-color: var(--pizarra-fondo);
+  color: var(--icon-fill-color);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+body .excalidraw .pizarra-barra__boton:hover {
+  --pizarra-fondo: var(--button-hover-bg);
+}
+body .excalidraw .pizarra-barra__boton:active {
+  --pizarra-fondo: var(--button-hover-bg);
+  border: 1px solid var(--button-active-border);
+}
+body .excalidraw .pizarra-barra__boton[aria-pressed="true"] {
+  --pizarra-fondo: var(--color-surface-primary-container);
+  color: var(--color-on-primary-container);
+}
+body .excalidraw .pizarra-barra__boton:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-highlight-color);
+}
+body .excalidraw .pizarra-barra__boton svg {
+  width: var(--lg-icon-size);
+  height: var(--lg-icon-size);
+}
+/* Con la pantalla baja la de Excalidraw pasa a botones de 32 (bloque de
+   arriba): esta, igual, para que no desentonen. */
+@media (min-height: 620px) and (max-height: 719px) {
+  body .excalidraw .pizarra-barra__boton {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+.pizarra-barra__separador {
+  width: 1.5rem;
+  height: 1px;
+  margin: 4px auto;
+  background-color: var(--default-border-color);
+}
+/* ── El ESTUCHE de Dibujo (components/EstucheDibujo.tsx) ──────────────────────
+   Aprobado por Alejandro el 2026-09-27 sobre una maqueta interactiva: Muestra,
+   Lápiz, Color, Grosor y Opacidad, todo a la vista. Calcado a la maqueta (ancho
+   226, relleno 10, lápices de 34 de alto, colores de 20 separados 5, grosores
+   de 30 de alto) y con las variables de Excalidraw para el tema oscuro. Lo que
+   enseña un COLOR del lienzo (colores, puntos de grosor, muestra) lleva el
+   mismo filtro que el lienzo (`--theme-filter`): en tema oscuro se ve como
+   saldrá dibujado. */
+.pizarra-estuche {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  width: 226px;
+  padding: 10px;
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  border-radius: var(--border-radius-lg);
+  color: var(--icon-fill-color);
+  font-size: 14px;
+}
+/* Mientras está abierto, el panel de colores de Excalidraw sobra (serían dos
+   paneles para lo mismo). */
+body .excalidraw:has(.pizarra-estuche) .App-menu__left {
+  display: none;
+}
+/* Mientras se dibuja con el subrayador, el trazo a medias (su propio lienzo,
+   encima) se mezcla igual que el terminado (vendor: renderElement). */
+body .excalidraw:has(.pizarra-estuche[data-lapiz="subrayador"])
+  canvas.excalidraw__canvas:not(.static):not(.interactive) {
+  mix-blend-mode: multiply;
+}
+.pizarra-estuche__titulo {
+  margin: 12px 0 6px;
+  font-size: 12px;
+  color: var(--color-gray-60, #7a7a7a);
+}
+.pizarra-estuche__titulo:first-child {
+  margin-top: 0;
+}
+.pizarra-estuche__subtitulo {
+  margin: 8px 0 4px;
+  font-size: 11px;
+  color: var(--color-gray-50, #8a8a93);
+}
+.pizarra-estuche__muestra {
+  display: block;
+  width: 204px;
+  height: 44px;
+  border-radius: 6px;
+  filter: var(--theme-filter);
+}
+.pizarra-estuche__muestra text {
+  font: 500 15px var(--ui-font);
+  fill: #1b1b1f;
+}
+body .excalidraw .pizarra-estuche__lapiz {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  margin: 0;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--border-radius-lg);
+  background-color: transparent;
+  color: var(--icon-fill-color);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+body .excalidraw .pizarra-estuche__lapiz:hover {
+  background-color: var(--button-hover-bg);
+}
+body .excalidraw .pizarra-estuche__lapiz[aria-pressed="true"] {
+  background-color: var(--color-surface-primary-container);
+}
+.pizarra-estuche__lapiz svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  transition: transform 0.15s;
+}
+/* El elegido «asoma» un poco, como sacado del estuche. */
+.pizarra-estuche__lapiz[aria-pressed="true"] svg {
+  transform: translateX(5px);
+}
+.pizarra-estuche__colores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-height: 20px;
+}
+body .excalidraw .pizarra-estuche__color {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.pizarra-estuche__color::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background-color: var(--pizarra-color);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+  filter: var(--theme-filter);
+}
+/* Elegido: el aro negro de siempre (decisión de Alejandro, opción B). */
+body .excalidraw .pizarra-estuche__color[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--island-bg-color), 0 0 0 3.5px var(--color-primary);
+}
+body .excalidraw .pizarra-estuche__color--mas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--island-bg-color);
+  box-shadow: inset 0 0 0 1px var(--default-border-color);
+  color: var(--color-gray-60, #7a7a7a);
+  font-size: 15px;
+  line-height: 1;
+}
+.pizarra-estuche__color--mas::before {
+  display: none;
+}
+.pizarra-estuche__selector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.pizarra-estuche__vacio {
+  font-size: 11px;
+  color: var(--color-gray-40, #b0b0b8);
+}
+.pizarra-estuche__grosores {
+  display: flex;
+  gap: 6px;
+}
+body .excalidraw .pizarra-estuche__grosor {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--border-radius-lg);
+  background-color: var(--color-surface-low);
+  cursor: pointer;
+}
+body .excalidraw .pizarra-estuche__grosor:hover {
+  background-color: var(--button-hover-bg);
+}
+body .excalidraw .pizarra-estuche__grosor[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background-color: var(--island-bg-color);
+}
+.pizarra-estuche__grosor i {
+  display: block;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  filter: var(--theme-filter);
+}
+.pizarra-estuche__barra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.pizarra-estuche__barra input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--color-primary);
+}
+body .excalidraw .pizarra-estuche__numero {
+  box-sizing: border-box;
+  width: 46px;
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid var(--default-border-color);
+  border-radius: 6px;
+  background-color: var(--island-bg-color);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+}
+/* Mientras se pinta, el estuche se aparta y vuelve al soltar (a prueba, Plan 5:
+   «si no me gusta, lo quitamos»). Se va del todo: más claro que dejarlo medio
+   transparente. */
+.pizarra-estuche {
+  transition: opacity 0.1s;
+}
+.pizarra-estuche[data-pintando] {
+  opacity: 0;
+  pointer-events: none;
+}
+/* El interruptor «Formas perfectas» (Plan 5), calcado a la maqueta aprobada
+   (opción B): fila con el nombre y la palanca, y una línea de ayuda. */
+.pizarra-estuche__interruptor {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: var(--border-radius-lg);
+  background-color: var(--color-surface-low);
+  user-select: none;
+}
+/* Lo que se pulsa es la cabeza (nombre, palanca y ayuda); lo de dentro (las
+   opciones de «Pasar a texto») no apaga el interruptor. */
+.pizarra-estuche__interruptor-cabeza {
+  cursor: pointer;
+  border-radius: 4px;
+}
+.pizarra-estuche__interruptor-cabeza:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-highlight-color);
+}
+.pizarra-estuche__interruptor-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.pizarra-estuche__palanca {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 17px;
+  border-radius: 9px;
+  background-color: var(--color-gray-30, #c9c9d1);
+  transition: background-color 0.15s;
+}
+.pizarra-estuche__palanca::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background-color: var(--island-bg-color);
+  transition: left 0.15s;
+}
+.pizarra-estuche__interruptor-cabeza[aria-checked="true"] .pizarra-estuche__palanca {
+  background-color: var(--color-primary);
+}
+.pizarra-estuche__interruptor-cabeza[aria-checked="true"] .pizarra-estuche__palanca::after {
+  left: 15px;
+}
+.pizarra-estuche__ayuda {
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--color-gray-50, #6b6b74);
+}
+/* «Pasar a texto»: cómo sale el texto (maqueta aprobada: opción A + «primero
+   eliges cómo sale»). Dos botones, y con «A mi gusto», letra y tamaño. */
+body .excalidraw .pizarra-estuche__segmento {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid var(--default-border-color);
+  border-radius: 6px;
+  background-color: var(--island-bg-color);
+}
+body .excalidraw .pizarra-estuche__segmento button {
+  margin: 0;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+body .excalidraw .pizarra-estuche__segmento button:hover {
+  background-color: var(--button-hover-bg);
+}
+body .excalidraw .pizarra-estuche__segmento button[aria-pressed="true"] {
+  background-color: var(--color-primary);
+  color: var(--island-bg-color);
+}
+.pizarra-estuche__etiqueta {
+  display: block;
+  margin: 8px 0 4px;
+  font-size: 11px;
+  color: var(--color-gray-50, #6b6b74);
+}
+body .excalidraw .pizarra-estuche__lista {
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--default-border-color);
+  border-radius: 6px;
+  background-color: var(--island-bg-color);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+/* «Saldría: hola», con la letra, el tamaño y el color con que saldrá. */
+.pizarra-estuche__salida {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin-top: 10px;
+  padding: 6px 8px;
+  box-sizing: border-box;
+  border: 1px dashed var(--default-border-color);
+  border-radius: var(--border-radius-lg);
+  overflow: hidden;
+}
+.pizarra-estuche__salida-nombre,
+.pizarra-estuche__salida-tamano {
+  flex: none;
+  font-size: 11px;
+  color: var(--color-gray-50, #6b6b74);
+}
+.pizarra-estuche__salida-tamano {
+  margin-left: auto;
+}
+.pizarra-estuche__salida-texto {
+  display: flex;
+  min-width: 0;
+}
+/* como el lienzo: en tema oscuro, el color se ve como saldrá dibujado */
+.pizarra-estuche__salida-texto canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  filter: var(--theme-filter);
+}
+/* La vista previa de la forma limpia, encima del garabato. Con el filtro del
+   tema, como el lienzo (en oscuro se invierte igual que lo dibujado). */
+.pizarra-forma-previa {
+  position: absolute;
+  z-index: 3;
+  opacity: 0.55;
+  filter: var(--theme-filter);
+  pointer-events: none;
+}
+/* «Leyendo…» debajo de lo escrito a mano mientras Gemini lo lee (Pasar a
+   texto). Con los colores de las islas de Excalidraw, también en oscuro. */
+.pizarra-leyendo {
+  position: absolute;
+  z-index: 3;
+  padding: 3px 8px;
+  border-radius: var(--border-radius-lg);
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  color: var(--icon-fill-color);
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: pizarra-leyendo 0.9s ease-in-out infinite alternate;
+}
+@keyframes pizarra-leyendo {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* El círculo del tamaño del trazo que sigue al ratón por el lienzo. */
+.pizarra-estuche__anillo {
+  position: absolute;
+  z-index: 3;
+  display: none;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(27, 27, 31, 0.55);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.excalidraw.theme--dark .pizarra-estuche__anillo {
+  border-color: rgba(241, 241, 244, 0.6);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+/* El nombre al pasar el ratón, 8 px a la derecha de la barra. Por encima de
+   todo (también del panel de colores, que queda a esa altura). */
+.pizarra-barra__nombre {
+  position: absolute;
+  z-index: var(--zIndex-popup);
+  transform: translateY(-50%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background-color: var(--color-primary);
+  color: var(--island-bg-color);
+  font-family: var(--ui-font);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* Selector «Rueda del ratón» del menú (components/MenuPrincipal.tsx). Reusa el
    RadioGroup del selector de tema de Excalidraw, pero con TEXTO: sus opciones
    miden 32 px fijos porque están pensadas para un icono, y «Desplazar» no cabe.

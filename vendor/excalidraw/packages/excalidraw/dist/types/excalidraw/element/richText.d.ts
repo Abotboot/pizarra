@@ -45,6 +45,19 @@ export declare const getRichTextListIndent: (fontSize: number) => number;
  * campo `text`). Sin ancho máximo válido, el texto tal cual.
  */
 export declare const wrapRichText: (richText: RichText, element: TextProps, maxWidth: number) => string;
+type LineRange = {
+    paragraph: number;
+    start: number;
+    end: number;
+    first: boolean;
+};
+/**
+ * Casa cada línea de `text` (ya repartido) con su párrafo y su tramo. El
+ * reparto quita los espacios en los que se corta una línea: se saltan. Si algo
+ * no casa (texto y formato desincronizados), `null`: se dibuja sin formato.
+ */
+declare const matchLines: (richText: RichText, wrappedText: string) => LineRange[] | null;
+export { matchLines as getRichTextLineRanges };
 export type RichTextLayoutSegment = {
     text: string;
     marks: RichTextMarks;

@@ -1,0 +1,274 @@
+"use client";
+
+import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { useEffect, useState, type ComponentType, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { EstucheDibujo } from "./EstucheDibujo";
+import {
+  IconoAdjuntar,
+  IconoBorrador,
+  IconoCandadoAbierto,
+  IconoCandadoCerrado,
+  IconoDibujo,
+  IconoFlecha,
+  IconoFormas,
+  IconoLinea,
+  IconoNotas,
+  IconoSeleccion,
+  IconoTexto,
+} from "./iconosBarra";
+
+/**
+ * La barra de herramientas NUEVA, EN CONSTRUCCIÓN (pedida por Alejandro el
+ * 2026-09-27): va justo DEBAJO de la barra de Excalidraw para compararlas.
+ * Él irá diciendo, botón a botón, cómo quiere cada uno (lo mejor de Miro y de
+ * Canva). Cuando esté como quiere, se quita la de Excalidraw.
+ *
+ * Por fuera de Excalidraw (Golden Rule #1): se mete DENTRO de su contenedor
+ * (portal, como `BotonMisPizarras`) para heredar sus colores y su tema, y cambia
+ * de herramienta con su API pública, `setActiveTool`, la misma función que usa
+ * su barra. Qué botón está elegido se lee de `activeTool` en cada cambio: las
+ * dos barras marcan siempre lo mismo.
+ *
+ * - Sin números de atajo, y al pasar el ratón sale el NOMBRE EXACTO a la
+ *   derecha (como en la maqueta aprobada, opción B «todo en negro»).
+ * - Solo en el ORDENADOR y con la barra de Excalidraw en vertical: se coloca
+ *   midiendo esa barra (no se supone), 8 px por debajo. En el móvil, en
+ *   pantallas bajas (barra en horizontal), en modo zen y en solo lectura, no
+ *   sale. En pantallas de poco alto puede pisar el zoom: aceptado mientras sea
+ *   temporal (se arregla al quitar la de Excalidraw).
+ * - «Formas» elige de momento el rectángulo, y «Notas» todavía no hace nada:
+ *   las notas no existen en Excalidraw. Los dos esperan a que Alejandro diga
+ *   cómo los quiere.
+ * - «Dibujo» abre su estuche (components/EstucheDibujo.tsx) y, pulsado otra
+ *   vez, vuelve a Selección.
+ *
+ * ⚠️ Se mide con `setTimeout`, NO con `requestAnimationFrame` (Chrome congela
+ * rAF en las pestañas ocultas): ver `BotonMisPizarras`.
+ */
+
+type Tipo = AppState["activeTool"]["type"];
+type Herramienta = Exclude<Tipo, "custom">;
+
+type Boton = {
+  nombre: string;
+  Icono: ComponentType;
+  /** Con cuál de estas herramientas puestas sale el botón como elegido. */
+  tipos: readonly Tipo[];
+  /** La que pone al pulsarlo (`null`: todavía no hace nada). */
+  herramienta: Herramienta | null;
+};
+
+const BOTONES: readonly Boton[] = [
+  { nombre: "Selección", Icono: IconoSeleccion, tipos: ["selection"], herramienta: "selection" },
+  { nombre: "Dibujo", Icono: IconoDibujo, tipos: ["freedraw"], herramienta: "freedraw" },
+  { nombre: "Formas", Icono: IconoFormas, tipos: ["rectangle", "diamond", "ellipse"], herramienta: "rectangle" },
+  { nombre: "Flecha", Icono: IconoFlecha, tipos: ["arrow"], herramienta: "arrow" },
+  { nombre: "Línea", Icono: IconoLinea, tipos: ["line"], herramienta: "line" },
+  { nombre: "Notas", Icono: IconoNotas, tipos: [], herramienta: null },
+  { nombre: "Texto", Icono: IconoTexto, tipos: ["text"], herramienta: "text" },
+  { nombre: "Borrador", Icono: IconoBorrador, tipos: ["eraser"], herramienta: "eraser" },
+  { nombre: "Adjuntar", Icono: IconoAdjuntar, tipos: ["image"], herramienta: "image" },
+];
+
+const CADA_MS = 50;
+const MAX_INTENTOS = 60; // ~3 s buscando la barra de Excalidraw
+const HUECO = 8; // px entre las dos barras, y entre la barra y el nombre
+
+type Sitio = { contenedor: HTMLElement; left: number; top: number };
+type Estado = { tipo: Tipo; bloqueada: boolean; oculta: boolean };
+type Nombre = { texto: string; left: number; top: number };
+
+export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null }) {
+  const [sitio, setSitio] = useState<Sitio | null>(null);
+  const [estado, setEstado] = useState<Estado>({ tipo: "selection", bloqueada: false, oculta: false });
+  const [nombre, setNombre] = useState<Nombre | null>(null);
+  // La barra en sí: el estuche de Dibujo se coloca midiéndola.
+  const [barra, setBarra] = useState<HTMLDivElement | null>(null);
+
+  // Dónde va: debajo de la barra de Excalidraw, midiéndola.
+  useEffect(() => {
+    let temporizador = 0;
+    let intentos = 0;
+    let contenedorObservado: HTMLElement | null = null;
+    let observada: HTMLElement | null = null;
+    // Ventana, barra lateral de Excalidraw… y la propia barra, que cambia de
+    // tamaño con el alto de la pantalla (botones de 40, 36 o 32 px).
+    const observador = new ResizeObserver(() => {
+      window.clearTimeout(temporizador);
+      intentos = 0;
+      temporizador = window.setTimeout(medir, 0);
+    });
+    function medir() {
+      const contenedor = document.querySelector<HTMLElement>(".excalidraw");
+      if (contenedor && contenedorObservado !== contenedor) {
+        if (contenedorObservado) observador.unobserve(contenedorObservado);
+        observador.observe(contenedor);
+        contenedorObservado = contenedor;
+      }
+      if (contenedor?.classList.contains("excalidraw--mobile")) {
+        setSitio(null);
+        return; // el observador del contenedor avisa si vuelve a ser de escritorio
+      }
+      const barra = contenedor?.querySelector<HTMLElement>(".App-toolbar");
+      if (!contenedor || !barra) {
+        if (++intentos < MAX_INTENTOS) temporizador = window.setTimeout(medir, CADA_MS);
+        else setSitio(null);
+        return;
+      }
+      if (observada !== barra) {
+        if (observada) observador.unobserve(observada);
+        observador.observe(barra);
+        observada = barra;
+      }
+      const c = contenedor.getBoundingClientRect();
+      const b = barra.getBoundingClientRect();
+      if (b.height <= b.width) {
+        setSitio(null); // en horizontal (pantalla baja): aquí no cabe
+        return;
+      }
+      const nuevo: Sitio = {
+        contenedor,
+        left: Math.round(b.left - c.left),
+        top: Math.round(b.bottom - c.top + HUECO),
+      };
+      setSitio((antes) =>
+        antes && antes.contenedor === nuevo.contenedor && antes.left === nuevo.left && antes.top === nuevo.top
+          ? antes
+          : nuevo,
+      );
+    }
+    temporizador = window.setTimeout(medir, 0);
+    return () => {
+      window.clearTimeout(temporizador);
+      observador.disconnect();
+    };
+  }, []);
+
+  // Qué herramienta hay puesta, en cada cambio (también si se elige en la
+  // barra de Excalidraw o con un atajo del teclado).
+  useEffect(() => {
+    if (!api) return;
+    const leer = (s: AppState) => {
+      const nuevo: Estado = {
+        tipo: s.activeTool.type,
+        bloqueada: s.activeTool.locked,
+        oculta: s.zenModeEnabled || s.viewModeEnabled,
+      };
+      setEstado((antes) =>
+        antes.tipo === nuevo.tipo && antes.bloqueada === nuevo.bloqueada && antes.oculta === nuevo.oculta
+          ? antes
+          : nuevo,
+      );
+    };
+    leer(api.getAppState());
+    return api.onChange((_, s) => leer(s));
+  }, [api]);
+
+  if (!sitio || !api || estado.oculta) return null;
+
+  // `puntero`: con qué se pulsó (ratón, dedo, lápiz). Adjuntar lo necesita,
+  // como en su barra: con el ratón, la imagen se coloca con un clic después.
+  const elegir = (herramienta: Herramienta, puntero: string) => {
+    if (herramienta === "freedraw" && estado.tipo === "freedraw") {
+      api.setActiveTool({ type: "selection" });
+    } else if (herramienta === "image") {
+      api.setActiveTool({ type: "image", insertOnCanvasDirectly: puntero !== "mouse" });
+    } else {
+      api.setActiveTool({ type: herramienta });
+    }
+  };
+
+  // Lo mismo que su candado (`App.toggleLock`): al soltarlo vuelve a Selección.
+  // Adjuntar se cambia por Selección al bloquear: volver a ponerla abriría otra
+  // vez la ventana de elegir archivo.
+  const alternarBloqueo = () => {
+    const { activeTool } = api.getAppState();
+    if (activeTool.locked) {
+      api.setActiveTool({ type: "selection", locked: false });
+      return;
+    }
+    const tipo = activeTool.type === "image" || activeTool.type === "custom" ? "selection" : activeTool.type;
+    api.setActiveTool({ type: tipo, locked: true });
+  };
+
+  const mostrarNombre = (e: PointerEvent<HTMLButtonElement>, texto: string) => {
+    const c = sitio.contenedor.getBoundingClientRect();
+    const b = e.currentTarget.getBoundingClientRect();
+    const barra = e.currentTarget.parentElement?.getBoundingClientRect() ?? b;
+    setNombre({ texto, left: Math.round(barra.right - c.left + HUECO), top: Math.round(b.top + b.height / 2 - c.top) });
+  };
+
+  const boton = (
+    texto: string,
+    elegido: boolean,
+    alPulsar: ((puntero: string) => void) | null,
+    icono: ReactNode,
+  ) => (
+    <button
+      key={texto}
+      type="button"
+      className="pizarra-barra__boton"
+      aria-label={texto}
+      aria-pressed={elegido}
+      // Sin quitarle el foco al lienzo: con el foco en el botón, la barra
+      // espaciadora (mover el tablero en Excalidraw) lo volvería a pulsar.
+      onMouseDown={(e) => e.preventDefault()}
+      onPointerEnter={(e) => mostrarNombre(e, texto)}
+      onPointerLeave={() => setNombre(null)}
+      onClick={(e) => {
+        alPulsar?.(tipoDePuntero(e));
+        // Como su barra (`App.focusContainer`): el foco, al lienzo, para que
+        // los atajos (P, Escape…) funcionen justo después. Sin esto, con la
+        // página recién abierta, no llegaban a Excalidraw (medido).
+        sitio.contenedor.focus({ preventScroll: true });
+      }}
+    >
+      {icono}
+    </button>
+  );
+
+  return createPortal(
+    <>
+      <div
+        ref={setBarra}
+        className="pizarra-barra"
+        role="toolbar"
+        aria-label="Herramientas"
+        aria-orientation="vertical"
+        style={{ left: sitio.left, top: sitio.top }}
+      >
+        {boton(
+          "Bloquear",
+          estado.bloqueada,
+          alternarBloqueo,
+          estado.bloqueada ? <IconoCandadoCerrado /> : <IconoCandadoAbierto />,
+        )}
+        <div className="pizarra-barra__separador" />
+        {BOTONES.map(({ nombre: texto, Icono, tipos, herramienta }) =>
+          boton(
+            texto,
+            tipos.includes(estado.tipo),
+            herramienta ? (puntero) => elegir(herramienta, puntero) : null,
+            <Icono />,
+          ),
+        )}
+      </div>
+      {estado.tipo === "freedraw" && barra && (
+        <EstucheDibujo api={api} contenedor={sitio.contenedor} barra={barra} />
+      )}
+      {nombre && (
+        <span className="pizarra-barra__nombre" style={{ left: nombre.left, top: nombre.top }} aria-hidden="true">
+          {nombre.texto}
+        </span>
+      )}
+    </>,
+    sitio.contenedor,
+  );
+}
+
+/** En Chrome el clic llega como PointerEvent y dice con qué se pulsó. */
+function tipoDePuntero(e: MouseEvent): string {
+  const nativo = e.nativeEvent;
+  return "pointerType" in nativo && typeof nativo.pointerType === "string" ? nativo.pointerType : "mouse";
+}

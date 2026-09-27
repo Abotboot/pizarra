@@ -16,6 +16,14 @@ export { exportToCanvas, exportToBlob, exportToSvg, exportToClipboard, } from "@
 export { serializeAsJSON, serializeLibraryAsJSON } from "./data/json";
 export { loadFromBlob, loadSceneOrLibraryFromBlob, loadLibraryFromBlob, } from "./data/blob";
 export { getFreeDrawSvgPath } from "./renderer/renderElement";
+export { getPizarraTrazoMuestra } from "./renderer/renderElement";
+export { setPizarraLapiz, getPizarraLapiz, PIZARRA_ANCHO_POR_STROKE_WIDTH, } from "./element/pizarraLapiz";
+export { pizarraEngancharFlecha } from "./element/pizarraFormas";
+export { getPizarraSubrayadoTexto } from "./element/pizarraSubrayado";
+export { PIZARRA_FONT_CATEGORY } from "./fonts/Pizarra/familias";
+export type { PizarraFontCategory } from "./fonts/Pizarra/familias";
+export { PIZARRA_FONT_SIZES, PIZARRA_FONT_SIZE_MIN, PIZARRA_FONT_SIZE_MAX, } from "./components/PizarraFontSize";
+export type { PizarraLapiz, PizarraTipoLapiz, } from "./element/pizarraLapiz";
 export { mergeLibraryItems, getLibraryItemsHash } from "./data/library";
 export { isLinearElement } from "./element/typeChecks";
 export { FONT_FAMILY, THEME, MIME_TYPES, ROUNDNESS, DEFAULT_LASER_COLOR, UserIdleState, } from "./constants";

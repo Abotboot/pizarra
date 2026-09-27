@@ -15,9 +15,12 @@ import type {
 } from "@excalidraw/excalidraw/types";
 import { useEffect, useState } from "react";
 import type { PizarraInicial } from "@/lib/tipos-pizarra";
+import { BarraHerramientas } from "./BarraHerramientas";
 import { BotonMisPizarras } from "./BotonMisPizarras";
 import { IndicadorGuardado } from "./IndicadorGuardado";
 import { MenuPrincipal } from "./MenuPrincipal";
+import { AvisoLeyendo } from "./pasarATexto/AvisoLeyendo";
+import { usePasarATexto } from "./pasarATexto/usePasarATexto";
 import { leerCopiaLocal, useGuardado } from "./useGuardado";
 import { useMoverTablero } from "./useMoverTablero";
 import { useRuedaRaton } from "./useRuedaRaton";
@@ -78,6 +81,11 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
     recuperada: inicio.recuperada,
   });
 
+  // «Pasar a texto»: lo escrito a mano con el bolígrafo o el rotulador se lee
+  // (Gemini, vía el servidor) y se vuelve texto. Aquí y no en el estuche: si
+  // escribes y pulsas Escape, se lee igual.
+  const leyendo = usePasarATexto(api, pizarra.id);
+
   // Solo en `npm run dev`: deja la pizarra accesible desde la consola como
   // `window.__pizarra`, para MEDIR comportamientos (posición del tablero,
   // selección, elementos) en vez de juzgarlos a ojo. En producción no existe.
@@ -127,6 +135,9 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
         <MenuPrincipal rueda={rueda} alCambiarRueda={setRueda} />
       </Excalidraw>
       <BotonMisPizarras nombre={pizarra.nombre} estado={estado} alSalir={salir} />
+      {/* La barra nueva, en construcción, debajo de la de Excalidraw. */}
+      <BarraHerramientas api={api} />
+      <AvisoLeyendo api={api} leyendo={leyendo} />
     </div>
   );
 }

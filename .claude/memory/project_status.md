@@ -1,17 +1,40 @@
 # Project Status
 
-**Última actualización:** 2026-09-27
+**Última actualización:** 2026-09-27 (Plan 5: formas perfectas)
 
 ## Dónde estamos
 
-**Plan 4 HECHO en el código (2026-09-27), SIN commitear salvo el original:** texto como en
-Miro. Copia propia de Excalidraw 0.18.1 en `vendor/excalidraw/` (el original tal cual, en el
-commit LOCAL `18fcdb0`, sin push; lo demás, sin commitear, esperando que Alejandro lo pida).
-26 fuentes nuevas, tamaños de Miro + número libre, negrita/cursiva/subrayado/tachado, color,
-resaltado, listas y enlace, también por palabra; Ctrl+clic abre un enlace. Pruebas T-1…T-15
-pasadas, más I, D, R-1 y R-3. **Pendiente de que Alejandro lo pruebe con su ratón y su ojo.**
-La pizarra de pruebas se eliminó para siempre (autorizado en el plan): la BD tiene solo la
-suya, en la versión 296, sin tocar.
+**EN CURSO (2026-09-27): la barra de herramientas NUEVA, SIN commitear.** Debajo de la de
+Excalidraw, para compararlas (`components/BarraHerramientas.tsx`). De arriba abajo: Bloquear
+· Selección · Dibujo · Formas · Flecha · Línea · Notas · Texto · Borrador · Adjuntar, sin
+números y con el nombre al pasar el ratón. Pruebas N-1…N-7 pasadas. Alejandro la va
+definiendo **botón a botón**: Bloquear y Selección, «como están» (hecho); **Dibujo, con su
+estuche (hecho, pruebas E-1…E-11)**. Quedan Formas (hoy pone el rectángulo), Flecha, Línea,
+Notas (hoy no hace nada), Texto, Borrador y Adjuntar. Cuando esté a su gusto, dirá que se
+quite la de Excalidraw.
+
+**Plan 5 HECHO en el código (2026-09-27), SIN commitear; Alejandro lo probó con su ratón:
+«funciona bien»** (plan en `~/.claude/plans/tender-swinging-wigderson.md`): bolígrafo como el Dibujar
+de antes, **formas perfectas** (interruptor en el estuche, encendido de fábrica), **subrayado
+inteligente** y el estuche que se esconde mientras pintas. Pruebas F-1…F-9, S-1…S-4 y E-11
+pasadas, y las de siempre.
+
+**Fase 2, «Pasar a texto», HECHA en el código (2026-09-27), SIN commitear y pendiente de que
+Alejandro la pruebe con su letra.** IA: **Gemini 3.1 Flash-Lite** (la eligió él), con la
+**clave de ViralFeed de forma temporal** ([[decision-pasar-a-texto]]). Pruebas X-1…X-13
+pasadas. Medido: 20 de 20 palabras bien leídas (con las fuentes a mano de la Pizarra),
+**0,00034 $ por lectura** (0,34 $ cada mil: más que los 0,13 $ que estimé antes de medir,
+porque la imagen son ~1.200 tokens), Gemini tarda ~1,4 s. Se gastaron las **50 lecturas**
+que autorizaba el plan (0,017 $), una más de las previstas porque la herramienta cortó un
+lote a los 45 s. Las claves de Claude/Anthropic no hicieron falta. Y AI Studio NO usa Gemini 3.1
+Flash-Lite para nada (comprobado en su código el 2026-09-27): transcribe audio con Whisper
+(`whisper-large-v3-turbo` en Groq, `whisper-1` de OpenAI de respaldo), que solo escucha y no
+lee letra escrita; de Gemini usa 2.5 Flash para analizar vídeos y los de imagen (Nano Banana).
+
+**Plan 4 HECHO, commiteado y subido (2026-09-27):** texto como en Miro (`6bc7b86`), y todo
+Excalidraw en español sin sus enlaces en el menú (`0155236`). Copia propia de Excalidraw
+0.18.1 en `vendor/excalidraw/` (el original, en `18fcdb0`). **Pendiente de que Alejandro lo
+pruebe con su ratón y su ojo** (se le dio una lista de 10 pasos).
 
 **Plan 1 HECHO (2026-09-26): las pizarras se guardan solas en Supabase**, dentro del
 proyecto de AI Studio y separables (Golden Rule #7, `docs/separar-de-ai-studio.md`).
@@ -25,8 +48,9 @@ antes de tocar nada más.** Después pidió «arregla cualquier fallo que veas»
 arreglaron el falso «Cambiada en otra pestaña» al recargar rápido, el panel y la pizarra en
 el móvil, y las páginas de error en inglés (ver `docs/auto-blindaje.md`).
 
-**La base de datos quedó VACÍA a propósito** (0 pizarras, 0 carpetas, 0 archivos): las de
-prueba se borraron al terminar, con la autorización del plan 2.
+**En la base de datos solo hay UNA pizarra, la de Alejandro** (`35c9efc5…`, «Sin título»,
+3 archivos; medido el 2026-09-27). Las de prueba se borran al acabar cada plan. ⚠️ Las de
+prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el id.
 
 ## Decidido
 
@@ -53,7 +77,17 @@ prueba se borraron al terminar, con la autorización del plan 2.
 | **Opción elegida del panel de colores con aro negro** (maqueta, opción B) | Pedido por él: en Rellenar, Grosor, Estilos y Bordes no se veía cuál estaba puesta (el gris de «elegida» del blanco y negro era casi igual al de las demás). Descartadas: A, apagar las no elegidas (su idea; parecen desactivadas), y C, rellenar de negro (pesado). También a negro: la barrita de Opacidad y el recuadro de la figura seleccionada (dijo «sí») | 2026-09-26 |
 | **Sin la MANO en la barra** (como Miro: solo la flecha) | Pedido por él. Solo en la barra del ORDENADOR, con CSS en `globals.css`: con ratón sobra. En el MÓVIL se queda (allí no hay ratón y un dedo sin mano hace recuadro; dos dedos sí mueven, lo hace Excalidraw). La tecla H sigue funcionando | 2026-09-26 |
 | **Texto como en Miro (Plan 4)** | Pedido por él, «de una, en one shot». Eligió en maqueta: **todas las fuentes, A–Z** (las 24 gratis de Miro + Inter y Montserrat, agrupadas) y los **botones en el panel de la izquierda (opción A)**, no en una barra flotante. Tamaños: los 12 de Miro (sacados de su código) + casilla de 1 a 999; por defecto sigue 20. Por palabra: negrita, cursiva, subrayado, tachado, color, resaltado, enlace; por caja: fuente, tamaño, alineación (como Miro); por párrafo: listas de un nivel | 2026-09-27 |
-| **Sin los enlaces de Excalidraw en el menú y todo en español** | Aceptó mi recomendación: fuera el apartado «Excalidraw links» (GitHub, redes y Discord de Excalidraw: llevaban fuera de la Pizarra; el aviso de la licencia MIT sigue en `vendor/excalidraw/LICENSE`). Y traducidos los 106 textos de Excalidraw que salían en inglés (91 que faltaban + 15 vacíos), en `es-ES.json`. Sin commitear | 2026-09-27 |
+| **Sin los enlaces de Excalidraw en el menú y todo en español** | Aceptó mi recomendación: fuera el apartado «Excalidraw links» (GitHub, redes y Discord de Excalidraw: llevaban fuera de la Pizarra; el aviso de la licencia MIT sigue en `vendor/excalidraw/LICENSE`). Y traducidos los 106 textos de Excalidraw que salían en inglés (91 que faltaban + 15 vacíos), en `es-ES.json`. Commiteado y subido (`0155236`) | 2026-09-27 |
+| **Barra de herramientas nueva, DEBAJO de la de Excalidraw** | Pedida por él: «otra barra paralela para ir comparando»; le va diciendo qué botón y cómo, «mezclar lo mejor de Miro y lo mejor de Canva», y al final se quita la de arriba. Iconos elegidos por él: los de Excalidraw para Bloquear, Dibujo, Flecha, Línea y Borrador; la idea de Canva para Selección, Formas, Notas y Texto; la de AI Studio para Adjuntar. Sin números, nombre exacto al pasar el ratón. Si no cabe, me dio permiso para subir la de Excalidraw y llevar el zoom al centro (en su pantalla cabe: no se usó) | 2026-09-27 |
+| **Iconos REDIBUJADOS, no copiados** | Se lo advertí (los de Canva son de Canva; el de Adjuntar, AI Studio lo sacó de svgrepo.com) y pidió redibujarlos «similares, no iguales» para no tener problemas legales. Hechos a mano en `components/iconosBarra.tsx` | 2026-09-27 |
+| **Barra nueva en NEGRO, sin colores** | Vio dos maquetas: los iconos redibujados (A a color, B todo en negro) y un color propio por botón (arcoíris de coral a fucsia: A icono de color, B fondo de color, C color al usarlo). Se quedó con la **B todo en negro** de la primera. Sigue valiendo el blanco y negro | 2026-09-27 |
+| **Estuche de Dibujo** | Pidió que funcionara «igual que Canva» sin copiarlo. Se midió Canva (ver [[referencia-canva]]) y le propuse 5 mejoras; eligió verlo en maqueta interactiva en el chat antes que directamente en la Pizarra (más barata de cambiar). «Me encanta», aprobado tal cual: Muestra, 3 lápices con nombre, 6 colores por lápiz + «+» + usados, 4 grosores + barra y casilla, Opacidad (no «Transparencia»: la de Canva confunde). Subrayador que no ensucia la letra, Escape a Selección, un clic deja punto. Preguntó si añadir más lápices: le recomendé que no | 2026-09-27 |
+| **Bolígrafo como el Dibujar de antes** | Dijo: «no me gustan las puntas afiladas… me gusta más como antes». Sin `taper`: las mismas opciones que el lápiz original | 2026-09-27 |
+| **Formas perfectas (Plan 5)** | Idea que le propuse y aprobó en plan. Eligió en maqueta la **opción B**: interruptores debajo de los lápices, y el gesto «**acabas sin soltar y quieto medio segundo** → vista previa → al soltar se queda» (moverse cancela; soltar enseguida no cambia nada). Formas: recta, flecha (de uno o dos trazos, enganchada a las cajas), rectángulo, círculo/elipse, rombo, triángulo, tic, cruz, estrella y corazón — **sin el zigzag de borrar** (lo quitó él). Ctrl+Z devuelve el garabato. Mías: formas limpias con el estilo del trazo; flechas de grosor ≤ 8 | 2026-09-27 |
+| **Subrayado inteligente** | Preguntó si el subrayador podía «subrayar de forma perfecta»; eligió la **D**: sobre un texto escrito, al soltar (sin quedarse quieto), se resaltan las palabras tocadas con el resaltado propio del texto; sin texto debajo y quieto, la raya se endereza | 2026-09-27 |
+| **El estuche se esconde mientras pintas** | A PRUEBA. No lo terminó de ver claro: «impleméntalo y luego, si no me gusta, lo quitamos». Si lo pide, se quita (`data-pintando` en `EstucheDibujo.tsx` y su regla en `globals.css`) | 2026-09-27 |
+| **«Pasar a texto»** | Para bolígrafo y rotulador (no subrayador), apagado de fábrica. IA: Gemini 3.1 Flash-Lite (la eligió él). Ver «Dónde estamos» | 2026-09-27 |
+| **Cómo sale el texto de «Pasar a texto»** | Pidió poder elegir letra y tamaño, y también que «se escriba tal cual». Vio 3 maquetas (A listas, B botones, C con muestra) y eligió la **A**; luego, de dos formas de meter «tal cual», eligió **«primero eliges cómo sale»**: dos botones, «Como lo escribo» (de fábrica: la altura de lo escrito y Excalifont, la letra a mano de la Pizarra; su trazo exacto no se puede copiar, se le explicó) y «A mi gusto» (aparecen Letra y Tamaño, las listas del panel). Todo solo con el interruptor encendido. Y «Saldría: hola» debajo, que le gustó de la C. Hecho y probado sin gastar lecturas | 2026-09-27 |
 | **Copia propia de Excalidraw** (`vendor/excalidraw/`) | Necesaria para el formato por palabra: cambia cómo se guarda, mide, dibuja y escribe el texto. Descartado un «embebido» HTML encima del lienzo: no iría dentro de formas ni flechas ni en las miniaturas. Editor: TipTap (miré tres: TipTap, Lexical, a mano). El `dist/` va al repo. **Actualizar Excalidraw desde npm lo borraría todo** | 2026-09-27 |
 | **Barra de herramientas a la IZQUIERDA, en vertical, como Miro** | Pedido por él. HECHO (plan 3). Eligió en maqueta la **opción A**: barra arriba a la izquierda bajo el menú y el panel de colores pegado a su derecha (descartadas: barra centrada con el panel a la derecha, porque la Biblioteca sin fijar lo tapa; y centrada con el panel al lado, porque no quedan alineados). Solo CSS en `globals.css`. En pantallas de menos de 620 px de alto sigue en horizontal; entre 620 y 719, botones de 32 px. El zoom y deshacer siguen abajo a la izquierda (en Miro no: posible siguiente paso) | 2026-09-26 |
 
@@ -71,6 +105,18 @@ prueba se borraron al terminar, con la autorización del plan 2.
 
 ## Pendiente / abierto
 
+- **«Pasar a texto» ya lo probó él** («el tema del texto funciona bien»). «Como lo escribo»
+  / «A mi gusto» se hizo el 2026-09-27 mientras estaba fuera; como dijo «hazlo tú», lo probé
+  yo de principio a fin con 2 lecturas reales (0,0007 $): Caveat 48 y Excalifont a la
+  altura de lo escrito. Falta que lo vea él. Y cuando cree la **clave propia de la Pizarra**: abrirle `.env.local`,
+  que la pegue él, reiniciar por el puerto y comprobar una lectura. El resto del Plan 5 ya
+  lo probó él («funciona bien»). Si con el uso algo no se convierte bien, se retocan
+  umbrales en `reconocer.ts`, con su caso añadido antes a `probar-formas.mjs`.
+- **Antes de publicar la Pizarra**, la ruta de «Pasar a texto» necesita saber QUIÉN llama
+  (login y límites por persona): hoy solo mira que venga de la propia Pizarra y limita a
+  20 lecturas por minuto por pizarra y 60 en total.
+- **Sin medir del Plan 5:** el subrayado sobre el texto de una FLECHA (sí en caja, suelto,
+  girado y en dos líneas) y la miniatura con el resaltado (el SVG sí lo lleva).
 - **Que Alejandro pruebe el texto con formato** y diga si cambia algo (colores del
   resaltado, tamaños, grupos de fuentes). Luego, el commit y el push si los pide.
 - **Fuera de la Pizarra se pierde el formato** (en excalidraw.com el texto se ve sin él) y

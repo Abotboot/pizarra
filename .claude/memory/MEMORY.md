@@ -10,7 +10,8 @@ el código, ni lo que ya está en `CLAUDE.md`.
 explícitamente («hazlo», «decidido», «anótalo»). Ante la duda, preguntar antes de guardar.
 
 ## Project (estado, decisiones, en curso)
-- [Project Status](project_status.md) — 2026-09-27: texto como en Miro (plan 4) HECHO sin commitear, con copia propia de Excalidraw en vendor/ (actualizar desde npm lo borraría); 2026-09-26: guardado en Supabase HECHO; plan 2 (panel Inicio/Favoritos/Carpetas/Papelera, blanco y negro, también en móvil) HECHO sin commitear, esperando que Alejandro revise el diseño; falso conflicto al recargar, arreglado; sin mano y barra de herramientas vertical a la izquierda como Miro (opción A), hechas; Excalidraw CONGELADO en 0.18.1
+- [Project Status](project_status.md) — 2026-09-27: Plan 5 HECHO sin commitear (formas perfectas, subrayado inteligente, bolígrafo como antes, estuche que se esconde A PRUEBA) y probado por él; «Pasar a texto» HECHO con Gemini 3.1 Flash-Lite y la clave de ViralFeed (temporal), pendiente de que lo pruebe con su letra; EN CURSO barra de herramientas nueva bajo la de Excalidraw (iconos redibujados, en negro), Alejandro la define botón a botón; texto como en Miro (plan 4) HECHO y subido, con copia propia de Excalidraw en vendor/ (actualizar desde npm lo borraría); 2026-09-26: guardado en Supabase HECHO; plan 2 (panel Inicio/Favoritos/Carpetas/Papelera, blanco y negro, también en móvil) HECHO sin commitear, esperando que Alejandro revise el diseño; falso conflicto al recargar, arreglado; sin mano y barra de herramientas vertical a la izquierda como Miro (opción A), hechas; Excalidraw CONGELADO en 0.18.1
+- [«Pasar a texto»: IA y clave](decision-pasar-a-texto.md) — Gemini 3.1 Flash-Lite; clave de ViralFeed TEMPORAL (de pago, Nivel 1); 0,00034 $/lectura medidos; cómo cambiarla por la propia sin pegarla en el chat (y reiniciando)
 - [Por qué Excalidraw y no las otras](base-excalidraw.md) — sfmap es nativo de macOS (26k líneas Swift, no se convierte); tldraw cuesta 6.000 $/año; la colocación de diagramas ya la resuelven dos paquetes oficiales
 
 ## Feedback (preferencias del usuario y correcciones)
@@ -18,4 +19,5 @@ explícitamente («hazlo», «decidido», «anótalo»). Ante la duda, preguntar
 hereda solo. Aquí solo irá el feedback que sea ESPECÍFICO de Pizarra.)*
 
 ## Reference (dónde encontrar qué)
+- [Canva: el botón Dibujo, medido](referencia-canva.md) — 3 lápices con su color, grosor y transparencia propios (bolígrafo 4, rotulador 24, subrayador 36 al 50 %), qué se puede cambiar después y cómo probar en su editor
 - [Miro, el competidor](referencia-miro.md) — su patrón medido (izquierdo selecciona, derecho mueve, rueda = zoom, detecta ratón/trackpad) y cómo probar en su cuenta sin romper nada (plan gratis en el límite: no crear tableros)

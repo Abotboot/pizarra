@@ -389,6 +389,15 @@ declare class App extends React.Component<AppProps, AppState> {
          */
         captureUpdate?: SceneData["captureUpdate"];
     }) => void;
+    /**
+     * PIZARRA (Plan 5): cambia la escena y lo guarda como UN paso de deshacer,
+     * igual que los botones de Excalidraw (la captura se hace al pintar, con la
+     * escena tal cual). `updateScene` con `IMMEDIATELY` no sirve para esto: si un
+     * elemento se había retocado solo sin pasar por el historial (p. ej. un texto
+     * al cargar sus letras), descarta el cambio que se le hace y lo sustituye por
+     * la copia vieja. Lo usan las «formas perfectas» y el subrayado inteligente.
+     */
+    pizarraReemplazarConHistorial: (elements: readonly ExcalidrawElement[]) => void;
     private triggerRender;
     /**
      * @returns whether the menu was toggled on or off

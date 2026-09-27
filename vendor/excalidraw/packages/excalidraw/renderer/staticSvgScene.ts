@@ -34,6 +34,8 @@ import type { RenderableElementsMap, SVGRenderConfig } from "../scene/types";
 import type { AppState, BinaryFiles } from "../types";
 import { getFontFamilyString, isRTL, isTestEnv } from "../utils";
 import { getFreeDrawSvgPath, IMAGE_INVERT_FILTER } from "./renderElement";
+// PIZARRA: los lápices del estuche de Dibujo
+import { getPizarraTipoLapiz } from "../element/pizarraLapiz";
 import { getVerticalOffset } from "../fonts";
 import { getCornerRadius, isPathALoop } from "../shapes";
 import { getUncroppedWidthAndHeight } from "../element/cropElement";
@@ -390,6 +392,10 @@ const renderElementToSvg = (
         }) rotate(${degree} ${cx} ${cy})`,
       );
       node.setAttribute("stroke", "none");
+      // PIZARRA: el subrayador «multiplica», como en el lienzo (renderElement)
+      if (getPizarraTipoLapiz(element) === "subrayador") {
+        node.setAttribute("style", "mix-blend-mode: multiply");
+      }
       const path = svgRoot.ownerDocument!.createElementNS(SVG_NS, "path");
       path.setAttribute("fill", element.strokeColor);
       path.setAttribute("d", getFreeDrawSvgPath(element));

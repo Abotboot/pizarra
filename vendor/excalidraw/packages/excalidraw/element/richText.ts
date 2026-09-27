@@ -555,6 +555,10 @@ const matchLines = (
   return lineIndex === lines.length ? result : null;
 };
 
+// PIZARRA (Plan 5): el subrayado inteligente (element/pizarraSubrayado.ts)
+// necesita saber qué tramo de qué párrafo va en cada línea.
+export { matchLines as getRichTextLineRanges };
+
 export type RichTextLayoutSegment = {
   text: string;
   marks: RichTextMarks;

@@ -763,6 +763,10 @@ export type UnsubscribeCallback = () => void;
 
 export interface ExcalidrawImperativeAPI {
   updateScene: InstanceType<typeof App>["updateScene"];
+  /** PIZARRA (Plan 5): cambiar la escena como UN paso de deshacer (ver App). */
+  pizarraReemplazarConHistorial: InstanceType<
+    typeof App
+  >["pizarraReemplazarConHistorial"];
   updateLibrary: InstanceType<typeof Library>["updateLibrary"];
   resetScene: InstanceType<typeof App>["resetScene"];
   getSceneElementsIncludingDeleted: InstanceType<

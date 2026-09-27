@@ -198,6 +198,11 @@ import {
   hasRichText,
   setRichTextFontLoadedListener,
 } from "../element/richText";
+// PIZARRA: los lápices del estuche de Dibujo
+import {
+  getPizarraLapiz,
+  PIZARRA_ANCHO_POR_STROKE_WIDTH,
+} from "../element/pizarraLapiz";
 import { getCenter, getDistance } from "../gesture";
 import {
   editGroupForSelectedElement,
@@ -752,6 +757,8 @@ class App extends React.Component<AppProps, AppState> {
         onPointerUp: (cb) => this.onPointerUpEmitter.on(cb),
         onScrollChange: (cb) => this.onScrollChangeEmitter.on(cb),
         onUserFollow: (cb) => this.onUserFollowEmitter.on(cb),
+        // PIZARRA: ver `pizarraReemplazarConHistorial`
+        pizarraReemplazarConHistorial: this.pizarraReemplazarConHistorial,
       } as const;
       if (typeof excalidrawAPI === "function") {
         excalidrawAPI(api);
@@ -3993,6 +4000,22 @@ class App extends React.Component<AppProps, AppState> {
       }
     },
   );
+
+  /**
+   * PIZARRA (Plan 5): cambia la escena y lo guarda como UN paso de deshacer,
+   * igual que los botones de Excalidraw (la captura se hace al pintar, con la
+   * escena tal cual). `updateScene` con `IMMEDIATELY` no sirve para esto: si un
+   * elemento se había retocado solo sin pasar por el historial (p. ej. un texto
+   * al cargar sus letras), descarta el cambio que se le hace y lo sustituye por
+   * la copia vieja. Lo usan las «formas perfectas» y el subrayado inteligente.
+   */
+  public pizarraReemplazarConHistorial = (
+    elements: readonly ExcalidrawElement[],
+  ) => {
+    this.store.shouldCaptureIncrement();
+    this.scene.replaceAllElements(syncInvalidIndices(elements));
+    this.setState({});
+  };
 
   private triggerRender = (
     /** force always re-renders canvas even if no change */
@@ -7532,23 +7555,30 @@ class App extends React.Component<AppProps, AppState> {
 
     const simulatePressure = event.pressure === 0.5;
 
+    // PIZARRA: con un lápiz del estuche puesto, el trazo toma de él su color,
+    // grosor y opacidad (no los del panel), y guarda qué lápiz es.
+    const lapiz = elementType === "freedraw" ? getPizarraLapiz() : null;
+
     const element = newFreeDrawElement({
       type: elementType,
       x: gridX,
       y: gridY,
-      strokeColor: this.state.currentItemStrokeColor,
+      strokeColor: lapiz ? lapiz.color : this.state.currentItemStrokeColor,
       backgroundColor: this.state.currentItemBackgroundColor,
       fillStyle: this.state.currentItemFillStyle,
-      strokeWidth: this.state.currentItemStrokeWidth,
+      strokeWidth: lapiz
+        ? lapiz.grosor / PIZARRA_ANCHO_POR_STROKE_WIDTH
+        : this.state.currentItemStrokeWidth,
       strokeStyle: this.state.currentItemStrokeStyle,
       roughness: this.state.currentItemRoughness,
-      opacity: this.state.currentItemOpacity,
+      opacity: lapiz ? lapiz.opacidad : this.state.currentItemOpacity,
       roundness: null,
       simulatePressure,
       locked: false,
       frameId: topLayerFrame ? topLayerFrame.id : null,
       points: [pointFrom<LocalPoint>(0, 0)],
       pressures: simulatePressure ? [] : [event.pressure],
+      ...(lapiz ? { customData: { pizarraLapiz: lapiz.tipo } } : {}),
     });
 
     this.scene.insertElement(element);

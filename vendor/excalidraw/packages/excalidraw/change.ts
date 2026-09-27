@@ -1261,7 +1261,17 @@ export class ElementsChange implements Change<SceneElementsMap> {
         delta.deleted.index !== delta.inserted.index;
     }
 
-    return newElementWith(element, directlyApplicablePartial);
+    // PIZARRA: una propiedad que ANTES no existía (el `richText` de un texto
+    // sin formato, un `customData` nuevo) vuelve aquí como `undefined`, y
+    // `newElementWith` se salta los `undefined`: deshacer el primer resaltado
+    // de un texto no hacía nada. Si alguna vuelve a no existir, se fuerza.
+    const vuelveANoExistir = Object.entries(directlyApplicablePartial).some(
+      ([key, value]) =>
+        value === undefined &&
+        (element as Record<string, unknown>)[key] !== undefined,
+    );
+
+    return newElementWith(element, directlyApplicablePartial, vuelveANoExistir);
   }
 
   /**

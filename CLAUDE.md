@@ -16,7 +16,13 @@
 **Estado:** corre en local. Panel «Mis pizarras» (Inicio, Favoritos, Carpetas, Papelera),
 cada pizarra se guarda sola en Supabase, y el texto se escribe como en Miro (26 fuentes,
 tamaños de Miro, negrita, color, resaltado, listas y enlaces también por palabra) gracias a
-una copia propia de Excalidraw en `vendor/excalidraw/`. El detalle y lo verificado, en
+una copia propia de Excalidraw en `vendor/excalidraw/`. **En construcción:** una barra de
+herramientas nueva debajo de la de Excalidraw, que Alejandro va definiendo botón a botón
+(`components/BarraHerramientas.tsx`); cuando esté a su gusto, se quita la de Excalidraw.
+Su botón «Dibujo» ya está: estuche con 3 lápices, **formas perfectas** (un garabato
+aguantado medio segundo se vuelve una forma limpia) y **subrayado inteligente** (el
+subrayador resalta las palabras de un texto) y **«Pasar a texto»** (lo escrito a mano se lee
+con Gemini y se vuelve texto). El detalle y lo verificado, en
 `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
 
@@ -151,6 +157,11 @@ Lo que vale para cualquier tarea de este repo (el caso completo, en el historial
   comprobación de versión tiene que reconocer «esto ya lo tengo».
 - **Lo que se enchufa en la interfaz de Excalidraw se mide también a 375 px**: en el móvil
   sus piezas cambian de sitio y de tamaño.
+- **Toda propiedad NUEVA de un elemento se prueba también DESHACIENDO**, empezando por un
+  elemento que no la tenía: Excalidraw no quitaba al deshacer una propiedad que antes no
+  existía (arreglado de raíz en `change.ts`). Para cambiar elementos desde fuera con su
+  propio paso de deshacer: `api.pizarraReemplazarConHistorial` (guarda como las acciones de
+  Excalidraw, sin el filtro que `updateScene` aplica a lo que va «por delante» de su foto).
 
 *(Lo genérico —compilar ≠ funcionar, el lint con ruido, las pestañas ocultas— está en el
 CLAUDE.md universal.)*
@@ -172,6 +183,7 @@ propósito: dos proyectos con el mismo stack significa que lo aprendido en uno s
 | Texto con formato | TipTap (MIT, sobre ProseMirror), dentro de la copia de Excalidraw | **3.31.3** exacta |
 | BD y archivos | Supabase — **el proyecto de AI Studio**, tablas `wb_` y espacio `wb-archivos` (Golden Rule #7) | `@supabase/supabase-js` 2.x |
 | Validación | Zod | 4.x |
+| IA de «Pasar a texto» | Gemini **3.1 Flash-Lite** por su API REST, **solo desde el servidor** (`lib/escritura.ts`), clave `GEMINI_API_KEY` en `.env.local` | `gemini-3.1-flash-lite` (cambiable con `GEMINI_MODEL`) |
 | Guardado | Automático, 1 s después del último cambio, vía el servidor de la Pizarra | — |
 | Login | **Ninguno todavía.** Llega DESPUÉS de separar de AI Studio (Golden Rule #5) | — |
 | Despliegue | Sin decidir (`localhost` mientras tanto) | — |
@@ -195,6 +207,11 @@ propósito: dos proyectos con el mismo stack significa que lo aprendido en uno s
 - **La clave vive en `.env.local`** (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`), copiada
   del `.env.local` de AI Studio sin mostrarla. Si AI Studio la cambia, hay que copiarla otra
   vez o la Pizarra deja de guardar (el aviso diría «Sin conexión»).
+- **`GEMINI_API_KEY` (y `GEMINI_MODEL`) también viven en `.env.local`.** HOY es la clave de
+  ViralFeed, de forma temporal (decisión de Alejandro; ver
+  `.claude/memory/decision-pasar-a-texto.md`). Cambiarla = cambiar ESA línea y **reiniciar
+  el servidor por el puerto**: `next dev` escribe «Reload env» pero la ruta sigue usando la
+  clave vieja (medido, ver `docs/auto-blindaje.md`). Nunca pedirle la clave por el chat.
 
 ### Gotchas de esta versión de Next (respetar siempre)
 
@@ -217,6 +234,9 @@ de que la pizarra sea privada. Por eso:
 **Cómo se comprueba:** abrir la pizarra y contar las peticiones de red a dominios que no sean
 `localhost`. **Tiene que salir cero** — también con el guardado: el navegador nunca habla con
 Supabase, lo hace el servidor de la Pizarra (medido el 2026-09-26: 31 peticiones, 0 externas).
+Y con «Pasar a texto»: el navegador manda la imagen a la Pizarra y es el SERVIDOR el que habla
+con Google (medido el 2026-09-27: 150 peticiones, 0 externas). ⚠️ Eso sí: la imagen de lo
+escrito SALE a Google. Por eso el interruptor viene apagado y la clave tiene que ser de pago.
 
 **Descartado y por qué** (el detalle, en `.claude/memory/base-excalidraw.md`):
 
@@ -247,11 +267,17 @@ app/
   api/pizarras/[id]/imagenes/route.ts           POST subir una imagen
   api/pizarras/[id]/imagenes/[imagenId]/route.ts  GET leer una imagen
   api/pizarras/[id]/miniatura/route.ts          GET/POST/DELETE la miniatura de la tarjeta
+  api/pizarras/[id]/escritura/route.ts          POST «Pasar a texto»: PNG → { esTexto, texto }.
+                    Solo desde la propia Pizarra (Origin), PNG ≤ 1 MB, 20/min por
+                    pizarra y 60 en total. ⚠️ Sin login: antes de publicar, saber quién llama
   globals.css       Tailwind + estilos propios DENTRO de la pizarra (menú, aviso,
                     botón «← Mis pizarras») + Excalidraw en blanco y negro
 lib/
   pizarras.ts       ⭐ EL ÚNICO que habla con Supabase, con el guardia wb_ (regla #7)
   env.ts            variables del servidor (server-only)
+  escritura.ts      «Pasar a texto»: la ÚNICA pieza que habla con Gemini (server-only).
+                    Clave por cabecera, nunca en la dirección; AI Studio o Vertex
+                    según la clave; respuesta con esquema y comprobada con Zod
   tipos-pizarra.ts  tipos compartidos servidor/lienzo, sin código de Supabase
   fechas.ts         «Editada hoy / ayer / hace 3 días» y buscar sin tildes
 components/
@@ -289,7 +315,55 @@ components/
                     Excalidraw (copiadas, un <MainMenu> propio las sustituye),
                     SIN sus enlaces a Excalidraw (GitHub, redes, Discord) +
                     el selector «Rueda del ratón», calcado a sus filas
+  BarraHerramientas.tsx  ⭐ LA BARRA NUEVA, EN CONSTRUCCIÓN: debajo de la de Excalidraw
+                    (medida, 8 px por debajo), para compararlas. Cambia de herramienta
+                    con su `setActiveTool` y marca la elegida leyendo `activeTool`: las
+                    dos barras marcan siempre lo mismo. Sin números; el nombre sale
+                    al pasar el ratón. Solo en el ordenador y con la barra de
+                    Excalidraw en vertical. «Notas» aún no hace nada y «Formas» pone
+                    el rectángulo, hasta que Alejandro diga cómo los quiere
+  EstucheDibujo.tsx el estuche de «Dibujo» (aprobado sobre maqueta): Muestra, 3 lápices
+                    (bolígrafo, rotulador, subrayador) cada uno con su color, grosor y
+                    opacidad, todo a la vista, y los interruptores «Formas perfectas»
+                    y «Pasar a texto» (este, solo con bolígrafo y rotulador; apagado
+                    de fábrica). Encendido, enseña «Como lo escribo» / «A mi gusto»
+                    (con «A mi gusto», las listas Letra y Tamaño, las mismas del
+                    panel) y «Saldría: hola» dibujado por Excalidraw en un lienzo
+                    (`exportToCanvas`; en SVG salía un error rojo en `npm run dev`). Lo de DENTRO
+                    de un interruptor no lo apaga: solo se pulsa su cabeza. Todo
+                    recordado en localStorage (`pizarra-lapices`). Dice a Excalidraw
+                    qué lápiz hay (`setPizarraLapiz`, de vendor/) y esconde su panel
+                    mientras está abierto. Se esconde mientras pintas (a prueba: si a
+                    Alejandro no le gusta, se quita). Escape vuelve a Selección
+  formasPerfectas/  ⭐ los garabatos que se vuelven formas (Plan 5). Solo con el estuche:
+    reconocer.ts      PURO (sin imports ni `enum`, se prueba con node): puntos → recta,
+                      flecha, tic, punta, rectángulo, elipse, rombo, triángulo, estrella
+                      o corazón, o `null` si duda. Umbrales contra letras escritas
+    useFormasPerfectas.ts  el gesto: quieto 0,5 s sin soltar → vista previa → al soltar
+                      se cambia, en SU paso de deshacer (`pizarraReemplazarConHistorial`),
+                      después de que Excalidraw cierre el trazo. Recuerda el trazo
+                      anterior 3 s para la flecha de dos trazos y la cruz
+    construir.ts      forma → piezas de Excalidraw (`convertToExcalidrawElements`), con
+                      el estilo del TRAZO, limpias; flechas de grosor ≤ 8 y enganchadas
+    subrayado.ts      qué textos toca el subrayador y de qué color (el cálculo de las
+                      palabras está en vendor: `getPizarraSubrayadoTexto`)
+  pasarATexto/      ⭐ lo escrito a mano → texto (Plan 5, fase 2). En Pizarra.tsx, NO en
+                    el estuche: escribir y pulsar Escape no pierde la lectura
+    usePasarATexto.ts  el recolector: trazos del bolígrafo/rotulador → 1 s después de
+                      soltar, agrupados por cercanía → imagen en negro sobre blanco →
+                      servidor → un texto en su sitio, en UN paso de deshacer. Si se
+                      sigue escribiendo al lado mientras se lee, se vuelve a leer todo.
+                      «Como lo escribo»: Excalifont y la altura de lo escrito; «A mi
+                      gusto»: la letra y el tamaño elegidos (se miran AL CONVERTIR)
+    interruptor.ts    lo elegido en el estuche (encendido, modo, letra, tamaño), al
+                      alcance del recolector
+    AvisoLeyendo.tsx  «Leyendo…» debajo de lo escrito, dentro de Excalidraw
+  iconosBarra.tsx   sus iconos: 5 de Excalidraw (MIT) y 5 REDIBUJADOS (Selección,
+                    Formas, Notas, Texto, Adjuntar) — parecidos a los de Canva y AI
+                    Studio pero NO copias, a propósito (licencias)
 scripts/
+  probar-formas.mjs   las pruebas del reconocedor (`npm run probar:formas`): formas con
+                    temblor, tamaños y giros, y letras que NO se pueden convertir
   copiar-fuentes.mjs  copia las fuentes a public/ (privacidad). predev + prebuild
   usar-excalidraw-propio.mjs  pone el dist/ de vendor/excalidraw encima del paquete
                     de npm (marca dist/PIZARRA.txt). postinstall + predev + prebuild
@@ -298,6 +372,9 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
   packages/excalidraw/element/richText.ts        modelo, medir, partir, dibujar
   packages/excalidraw/element/richTextEditor.ts  el editor (TipTap) al escribir
   packages/excalidraw/actions/actionPizarraText.tsx  botones del panel y atajos
+  packages/excalidraw/element/pizarraLapiz.ts    cómo dibuja cada lápiz del estuche
+  packages/excalidraw/element/pizarraFormas.ts   enganchar una flecha a una caja
+  packages/excalidraw/element/pizarraSubrayado.ts  qué palabras toca el subrayador
   packages/excalidraw/dist/  COMPILADO y en el repo. No se edita a mano
 types/global.d.ts   declara window.EXCALIDRAW_ASSET_PATH, __pizarra y __pizarraHerramientas
 public/fonts/       GENERADO por el script. No se edita a mano
@@ -368,6 +445,39 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    «Barra de herramientas a la IZQUIERDA». Solo CSS sobre
                                    nombres internos de Excalidraw (congelado). Repetir las
                                    pruebas B-… de abajo
+"La barra NUEVA (la de abajo):
+ un botón, un icono, el nombre" → components/BarraHerramientas.tsx (qué hace cada botón),
+                                   components/iconosBarra.tsx (iconos: nada copiado de
+                                   Canva ni de Miro) y el bloque «La barra NUEVA» de
+                                   globals.css. Repetir las pruebas N-… de abajo
+"El estuche de Dibujo, los
+ lápices, el subrayador"        → components/EstucheDibujo.tsx (lo que se ve y se elige) y
+                                   vendor/…/element/pizarraLapiz.ts (cómo dibuja cada
+                                   lápiz). Repetir las pruebas E-… de abajo
+"Un garabato no se convierte
+ (o se convierte sin querer)"   → components/formasPerfectas/reconocer.ts. Añadir el caso a
+                                   scripts/probar-formas.mjs ANTES de tocar un umbral, y
+                                   `npm run probar:formas` (todos, también los negativos)
+"La forma sale con otro estilo,
+ la flecha no se engancha"      → components/formasPerfectas/construir.ts (+ pizarraFormas.ts
+                                   en vendor/). Pruebas F-… de abajo
+"El gesto: quieto, vista previa,
+ Ctrl+Z"                        → components/formasPerfectas/useFormasPerfectas.ts. F-2,
+                                   F-3 y S-3 SIEMPRE (el deshacer es lo que más se rompe)
+"El subrayador no resalta las
+ palabras que toca"             → vendor/…/element/pizarraSubrayado.ts (qué palabras) y
+                                   components/formasPerfectas/subrayado.ts (qué textos y el
+                                   color). Pruebas S-… de abajo
+"«Pasar a texto» lee mal, no lee
+ o tarda"                       → qué se le pide a Gemini y cómo: lib/escritura.ts (el
+                                   encargo, el modelo, la clave). Cuándo se manda, qué se
+                                   junta y cómo queda el texto (tamaño, sitio, color):
+                                   components/pasarATexto/usePasarATexto.ts. Cada lectura
+                                   CUESTA: probar con pocas y contarlas. Pruebas X-… de abajo
+"Cambiar la clave o el modelo
+ de Gemini"                     → la línea GEMINI_API_KEY / GEMINI_MODEL de .env.local y
+                                   reiniciar el servidor por el puerto (ver «Supabase: lo
+                                   que hay que saber»). La clave NUNCA por el chat
 "Se ve mal en el móvil"         → panel: el bloque «Móvil» al final de panel.css (≤720 px).
                                    Pizarra: lo que va en renderTopRightUI (Pizarra.tsx) y
                                    BotonMisPizarras.tsx. Medir con las pruebas M-… de abajo
@@ -515,6 +625,126 @@ su bloque de `globals.css`, se repiten:
 NO simula eso: mide con los 40 de la pantalla de verdad. Los cortes de 720 y 620 px de alto
 valen para los dos tamaños (con 36 sobra más sitio).
 
+**Las pruebas de la barra NUEVA** (todas pasadas el 2026-09-27). Si se toca
+`BarraHerramientas.tsx`, `iconosBarra.tsx` o su bloque de `globals.css`, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| N-1 | Colocación (1710 × 1229) | 48 × 457 en x 16, y 646→1103: 8 px bajo la de Excalidraw (80→638) y 70 por encima del zoom (1173). Botones de 40, de 44 en 44 y 57 del candado a Selección, como en la de Excalidraw |
+| N-2 | Cada botón | Selección, Dibujo, Formas (rectángulo), Flecha, Línea, Texto y Borrador ponen su herramienta, y la barra de Excalidraw marca la misma; Notas no hace nada |
+| N-3 | Al revés | Elegir rombo o elipse en la de Excalidraw, o pulsar R, marca «Formas» en la nueva |
+| N-4 | Bloquear | Candado cerrado y marcado en las dos; al soltarlo, vuelve a Selección |
+| N-5 | Adjuntar | Llama a `setActiveTool({ type: "image", insertOnCanvasDirectly: false })` con el ratón, como la suya (se prueba con un espía: con un clic de verdad se abriría la ventana de elegir archivo en la pantalla de Alejandro) |
+| N-6 | El nombre | Al pasar el ratón: el nombre exacto, 8 px a la derecha de la barra y centrado en el botón; el foco NO se queda en el botón (la barra espaciadora lo volvería a pulsar) |
+| N-7 | Dónde no sale | Móvil (375), pantalla baja (1280 × 600, la de Excalidraw en horizontal), modo zen y solo lectura. En tema oscuro, mismos colores que la de Excalidraw |
+
+**Las pruebas del estuche de Dibujo** (todas pasadas el 2026-09-27). Si se toca
+`EstucheDibujo.tsx`, `element/pizarraLapiz.ts` o lo del lápiz en `renderElement.ts`:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| E-1 | Abrir | Dibujo (barra nueva o de Excalidraw) o la tecla P abren el estuche a la derecha de la barra; si no cabe a la altura de Dibujo, sube hasta quedar 8 px por encima del zoom; el panel de Excalidraw se esconde |
+| E-2 | Los 3 lápices | Cada trazo guarda `customData.pizarraLapiz` y el color, el ancho (`strokeWidth × 4,25` = grosor) y la opacidad de su lápiz. Rotulador parejo, bolígrafo como el Dibujar de antes (sin puntas afiladas, desde el Plan 5), subrayador con las puntas planas. Un clic deja un punto |
+| E-3 | Memoria | Cambiar el bolígrafo no toca el rotulador; al recargar sigue el lápiz elegido y sus ajustes; el panel de Excalidraw (rectángulos…) conserva sus valores |
+| E-4 | Subrayador | Letra negra bajo el amarillo: su píxel más oscuro sigue en ~(30,28,19), no en ~(142,135,70). Igual en el PNG exportado; en el SVG lleva `mix-blend-mode: multiply`; y mientras se dibuja, el lienzo del trazo a medias también multiplica |
+| E-5 | Color | Los 6, el «+» (color propio: se añade como 7.º) y «Usados en la pizarra» |
+| E-6 | Grosor y opacidad | 4 botones, barra y casilla (escribir 70 → 70) |
+| E-7 | Teclas | Escape vuelve a Selección; tras pulsar cualquier botón de la barra nueva, P funciona (el foco vuelve al lienzo) |
+| E-8 | Círculo | Sigue al ratón por el lienzo, del tamaño grosor × zoom |
+| E-9 | Tema oscuro | Colores, Muestra y puntos con el mismo filtro que el lienzo |
+| E-10 | Móvil | Ni barra nueva ni estuche; el lápiz dibuja como en Excalidraw (sin `customData`) |
+| E-11 | Mientras pintas | El estuche se esconde (`data-pintando`) al empezar el trazo y vuelve al soltar |
+
+**Las pruebas de las formas perfectas y del subrayado inteligente** (Plan 5, todas pasadas
+el 2026-09-27). Si se toca `components/formasPerfectas/*`, `pizarraFormas.ts`,
+`pizarraSubrayado.ts` o `change.ts`, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| F-1 | Reconocedor | `npm run probar:formas`: todo en verde, y 0 conversiones en los negativos (espiral, nube, zigzag, «hola», letras y números pequeños…) |
+| F-2 | Gesto y deshacer | Soltar enseguida → garabato. Quieto 0,7 s → vista previa; al soltar → la forma, con el color, el grosor y la opacidad del trazo y `roughness 0`. Ctrl+Z → el garabato; otro Ctrl+Z → nada |
+| F-3 | Cancelar | Con la vista previa, moverse más de 10 px → desaparece; al soltar, garabato |
+| F-4 | Flecha enganchada | Acaba junto a una caja → `endBinding` a esa caja, grosor ≤ 8; al mover la caja, la flecha la sigue |
+| F-5 | Detalles | Recta vertical de ancho 0 (no 100); forma dibujada dentro de un marco → `frameId` del marco (ojo: Excalidraw pone los hijos de un marco JUSTO ANTES del marco, no al final de la lista) |
+| F-6 | Interruptor | Apagado → nada se convierte; recordado al recargar |
+| F-7 | Subrayador sin texto | Quieto → banda recta (12 puntos a la misma altura), sigue siendo subrayador |
+| F-8 | Las de dos trazos y las raras | Flecha de dos trazos, cruz, estrella, corazón, tic, triángulo, rombo, círculo (ancho = alto) |
+| F-9 | Tema oscuro | La vista previa pasa por el mismo filtro que el lienzo (`invert(0.93) hue-rotate(180deg)`) y se ve; al soltar, desaparece |
+| S-1 | Subrayado inteligente | Sobre un texto → SOLO las palabras tocadas con `highlight` del color mezclado (amarillo al 50 % → `#fff0a6`); el trazo desaparece |
+| S-2 | Casos | Texto suelto, dentro de una caja, girado y en dos líneas |
+| S-3 | Deshacer y guardar | Ctrl+Z → vuelve el trazo y el texto SIN resaltar; otro Ctrl+Z → sin trazo; rehacer → resaltado otra vez. Al recargar, el resaltado sigue; el SVG lo lleva |
+| S-4 | Lo que no | Bolígrafo sobre texto → nada; texto bloqueado → nada y el trazo se queda; un roce de menos del 70 % → se queda como trazo |
+
+**Las pruebas de «Pasar a texto»** (Plan 5, fase 2, todas pasadas el 2026-09-27). Si se toca
+`components/pasarATexto/*`, `lib/escritura.ts` o su ruta, se repiten. ⚠️ **Cada lectura
+cuesta** (0,00034 $ medidos): contarlas, y pedir permiso para las pruebas de pago.
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| X-1 | Apagado | Escribir con el bolígrafo → 0 llamadas; los trazos se quedan |
+| X-2 | «hola» | Encendido: a los ~3 s, el texto «hola» en su sitio, del color del lápiz; los trazos, fuera. Con «Como lo escribo»: Excalifont (5) y de la altura de lo escrito (escrito a 70 → `fontSize` 70); con «A mi gusto»: la letra y el tamaño de las listas (Inter 17 y 36 → 17 y 36) |
+| X-3 | Escape | Escribir y pulsar Escape en seguida (se cierra el estuche) → se lee igual |
+| X-4 | Un dibujo | Un círculo rápido → 1 llamada, «no es texto», el círculo se queda |
+| X-5 | Subrayador | Sin interruptor y 0 llamadas |
+| X-6 | Sin clave / errores | Servidor sin `GEMINI_API_KEY` → 503 `sin-clave`, sin llamar a Google; en la pizarra, el aviso de Excalidraw («Pasar a texto: falta la clave…», también `limite` y `caido`) y los trazos se quedan |
+| X-7 | Deshacer | Ctrl+Z → vuelven los trazos y se va el texto, y NO se vuelven a leer (0 llamadas); rehacer → el texto |
+| X-8 | Seguir escribiendo | «casa» + una «s» mientras se lee → UN texto «casas» (la primera lectura se descarta) |
+| X-9 | Dos sitios | Dos palabras lejos, una tras otra → dos lecturas, dos textos |
+| X-10 | Con formas perfectas | Un rectángulo aguantado → rectángulo, 0 llamadas |
+| X-11 | «Leyendo…» | Sale 6 px debajo de lo escrito, sigue al tablero al moverlo, colores de isla (también en oscuro) y se va al acabar |
+| X-12 | La ruta | Sin `Origin` u otro sitio → 403; no PNG → 415; más de 1 MB → 413; id malo → 404. Ninguna llega a Google |
+| X-13 | Privacidad | 0 peticiones del navegador fuera de `localhost` |
+| X-14 | El estuche | Apagado → ni botones, ni listas, ni «Saldría». Encendido → «Como lo escribo» elegido y sin listas; «A mi gusto» → Letra (30 letras en los 6 grupos del panel) y Tamaño (los 12 de Miro); pulsar dentro NO apaga el interruptor; tras elegir en una lista, el foco vuelve a la página; con el subrayador no sale nada; recordado en `pizarra-lapices`; en oscuro, la muestra con el filtro del lienzo |
+| X-15 | Cabe | Con «A mi gusto» el estuche mide ~830 px: en 1710 × 1229 sube solo hasta quedar 8 px encima del zoom (331 → 1165). En una pestaña oculta tarda en subir (su `ResizeObserver` espera a que se pinte): despertarla con una captura antes de medir |
+
+Para X-14 y X-15 **no hace falta gastar lecturas**: se simula la respuesta de Gemini cambiando
+`window.fetch` en la pestaña de pruebas (solo para `/escritura`), porque lo que se prueba es lo
+que pasa DESPUÉS de leer.
+
+**Cómo lee** (20 palabras con las letras «a mano» de la Pizarra —Caveat, Permanent Marker y
+Excalifont—, con tildes, ñ, ¿?, números y dos líneas): **20 de 20 bien leídas**, 14 idénticas
+y 6 que solo cambian mayúsculas (5 en Permanent Marker, que escribe todo en mayúsculas).
+**0,00034 $ por lectura** (≈ 1.250 tokens de entrada, casi todo la imagen; 0,34 $ cada mil) y
+Gemini tarda 1,4 s de mediana. ⚠️ No es letra de una mano de verdad: la prueba buena es la de
+Alejandro.
+
+- **Letra «a mano» para probar desde aquí**: no hay datos de letra de verdad; se escriben
+  palabras con letras «de palo» (arcos y rayas, con un poco de temblor) trazo a trazo con
+  `PointerEvent`, como el resto de pruebas. Para medir CÓMO LEE, mejor imágenes hechas con
+  las fuentes a mano de `public/fonts/Pizarra/` mandadas a la misma ruta.
+- ⚠️ **La herramienta corta a los 45 s** y el resultado se pierde, pero lo que estaba
+  haciendo la página SIGUE: pasó el 2026-09-27 con 20 lecturas seguidas (se hicieron, se
+  pagaron y no se vieron). Los bucles largos, **en tandas** y guardando el resultado en
+  `window`.
+- ⚠️ **El puerto 3100 es el servidor local de ViralFeed.** Para un segundo servidor de la
+  Pizarra (p. ej. `next start` con otra clave), usar otro (el 3200) y comprobar antes que
+  está libre.
+
+- **Cómo se simula un trazo en la pestaña OCULTA** (así se midió todo lo de arriba): con
+  `PointerEvent` fabricados (`pointerId: 1`, `pointerType: 'mouse'`) sobre
+  `canvas.interactive`, y **solo mientras dura el trazo** se cambian `requestAnimationFrame`,
+  `setTimeout` y `clearTimeout` por versiones con `MessageChannel` (si no, el «quieto medio
+  segundo» tarda un minuto). ⚠️ **Nunca dejarlos cambiados**: con el `requestAnimationFrame`
+  cambiado para siempre, Excalidraw lo pide sin parar (24.000 veces por segundo, medido) y la
+  CPU se dispara. ⚠️ **Y guardar los originales con `.bind(window)`**: un `clearTimeout`
+  llamado sin su `this` da «Illegal invocation», rompe el `onChange` del guardado y **la
+  página entera se desmonta** (pasó el 2026-09-27).
+- ⚠️ **Las teclas de la herramienta a veces no llegan a una pestaña oculta** (Ctrl+Z «no hace
+  nada»). Un `KeyboardEvent` fabricado sobre `.excalidraw` sí llega.
+- ⚠️ **Al medir un arrastre, copiar los números ANTES**: Excalidraw mueve los elementos
+  cambiándolos en el sitio (`mutateElement`), así que el objeto guardado antes del arrastre
+  ya tiene la posición nueva y parece que no se movió.
+
+⚠️ **`pizarra-lapices` es de Alejandro: dejarlo como estaba.** La pizarra de pruebas
+comparte origen con la suya, así que los ajustes de prueba de los lápices se le quedan a él
+(pasó el 2026-09-27). Al EMPEZAR, guardar su valor (`localStorage.getItem`); al ACABAR, con
+el estuche cerrado, volver a ponerlo tal cual y comprobar que es idéntico. Borrarlo también
+le quita sus ajustes (p. ej. «Pasar a texto» encendido).
+
+⚠️ **En un portátil (1366 × 657, 1280 × 720) NO cabe**: se sale por abajo (medido). Ni
+subiendo la de Excalidraw ni llevando el zoom al centro cabría. Aceptado mientras sea
+temporal: al quitar la de Excalidraw, la nueva sube a su sitio.
+
 **Cómo se prueba el móvil sin tocar la ventana de Alejandro:** un `<iframe>` de 375×812
 dentro de la pestaña de pruebas (`document.body.innerHTML = ''` y se añade), y se mide dentro
 con `iframe.contentDocument`. Dos trampas: **las animaciones CSS no avanzan en pestaña
@@ -563,6 +793,15 @@ texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:
 - ⚠️ **Reiniciar el servidor, por el PUERTO.** En Windows, parar la tarea deja vivo el `node`
   de Next en el 3000 y el nuevo arranca en el 3001: otro origen, otro `localStorage`, y la
   pestaña sigue hablando con el viejo. Parar el proceso que escucha en el 3000.
+- ⚠️ **Una pestaña de pruebas OCULTA puede no recibir los cambios del código** (Fast Refresh):
+  medido el 2026-09-27, compilado y la pestaña seguía con el código viejo. Antes de probar
+  un cambio, comprobar que llegó (p. ej. `el[claveReactProps].onClick.toString()`) o
+  recargar la pestaña de pruebas.
+- ⚠️ **Un servidor que escucha en el 3000 no es un servidor sano.** Si lo arrancó una sesión
+  de Claude que ya terminó, cada página da 500 («Jest worker encountered 2 child process
+  exceptions»): pasó el 2026-09-27. Al empezar a probar, abrir una página y mirar el
+  registro; si está así, parar su árbol entero (`taskkill /PID <cmd de «next dev»> /T /F`)
+  y arrancar `npm run dev` desde la sesión actual. Detalle en `docs/auto-blindaje.md`.
 
 Ojo al renombrar: **cambiar el nombre NO cuenta como «Editada»** (no mueve `actualizada_en`).
 Es a propósito: «Editada» es el dibujo.
@@ -587,6 +826,7 @@ npm run build     # build de producción (copia las fuentes antes, por `prebuild
 npm run start     # sirve el build
 npm run lint      # eslint
 npm run fuentes   # recopia las fuentes a mano, si hiciera falta
+npm run probar:formas  # pruebas del reconocedor de formas perfectas (node --test)
 npm run excalidraw:construir  # compila vendor/excalidraw y lo pone en node_modules.
                               # Después, reiniciar `npm run dev` (por el puerto: ver arriba)
 ```
