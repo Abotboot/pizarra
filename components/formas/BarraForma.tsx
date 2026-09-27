@@ -1,7 +1,12 @@
 "use client";
 
 import { CaptureUpdateAction, getCommonBounds, newElementWith } from "@excalidraw/excalidraw";
-import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
+import type {
+  ExcalidrawArrowElement,
+  ExcalidrawElement,
+  ExcalidrawLinearElement,
+  ExcalidrawTextElement,
+} from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import {
   IconAlignCenter,
@@ -9,6 +14,7 @@ import {
   IconAlignRight,
   IconArrowBarToDown,
   IconArrowBarToUp,
+  IconArrowsLeftRight,
   IconBold,
   IconBrush,
   IconChevronDown,
@@ -19,6 +25,8 @@ import {
   IconLayoutAlignBottom,
   IconLayoutAlignMiddle,
   IconLayoutAlignTop,
+  IconLetterT,
+  IconLineDashed,
   IconLink,
   IconList,
   IconListNumbers,
@@ -37,6 +45,9 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { PUNTAS, TIPOS, type IdFlecha } from "../flechas/catalogo";
+import { IconoPunta, IconoTipoFlecha } from "../flechas/IconosFlecha";
+import { ListaFlechas } from "../flechas/PanelFlechas";
 import { IconoCandadoAbierto, IconoCandadoCerrado } from "../iconosBarra";
 import { FORMA_POR_ID, formaDe, type IdForma } from "./catalogo";
 import { Colores, FilaMuestras, useColoresUsados } from "./Colores";
@@ -110,7 +121,21 @@ const ESTILOS = [
   ["dotted", "Punteado"],
 ] as const;
 
-type Ventanita = "forma" | "relleno" | "borde" | "formato" | "alinear" | "colorTexto" | "enlace" | "mas";
+type Ventanita =
+  | "forma"
+  | "relleno"
+  | "borde"
+  | "formato"
+  | "alinear"
+  | "colorTexto"
+  | "enlace"
+  | "mas"
+  // las de la barra de la flecha
+  | "tipoFlecha"
+  | "puntaInicio"
+  | "puntaFin"
+  | "color"
+  | "estilo";
 
 type Info = {
   contenedor: HTMLElement;
@@ -119,9 +144,15 @@ type Info = {
   editando: boolean;
   nativas: boolean;
   bloqueadas: boolean;
+  /** Flechas o líneas (no las formas de dibujo): su barra, con tipo y puntas. */
+  flechas: boolean;
 };
 
 const esNativa = (e: ExcalidrawElement) => !!FORMA_POR_ID.get(formaDe(e) as IdForma)?.nativa;
+
+/** Una flecha o una línea de verdad (las formas de dibujo también son líneas). */
+const esFlecha = (e: ExcalidrawElement): e is ExcalidrawLinearElement =>
+  (e.type === "arrow" || e.type === "line") && !formaDe(e);
 
 function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
   const contenedor = document.querySelector<HTMLElement>(".excalidraw");
@@ -136,6 +167,8 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
     s.selectedElementsAreBeingDragged ||
     s.contextMenu ||
     s.editingLinearElement ||
+    // arrastrando un punto de una flecha
+    s.selectedLinearElement?.isDragging ||
     s.activeTool.type !== "selection"
   ) {
     return null;
@@ -156,7 +189,13 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
   // Algo BLOQUEADO, sea lo que sea (forma, texto, dibujo, flecha, imagen): la
   // barra enseña solo el candado. Se elige con un clic (useClicBloqueado).
   if (!editando && formas.every((e) => e.locked)) {
-    return { contenedor, formas, texto: null, editando: false, nativas: false, bloqueadas: true };
+    return { contenedor, formas, texto: null, editando: false, nativas: false, bloqueadas: true, flechas: false };
+  }
+  // Flechas y líneas: su barra. Escribiendo en una flecha, no: sale el panel de
+  // Excalidraw, con lo del texto.
+  if (formas.every(esFlecha)) {
+    if (editando) return null;
+    return { contenedor, formas, texto: null, editando: false, nativas: false, bloqueadas: false, flechas: true };
   }
   if (!formas.every((e) => formaDe(e))) return null;
   if (editando && !editando.containerId) return null;
@@ -172,6 +211,7 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
     editando: !!editando,
     nativas: formas.every(esNativa),
     bloqueadas: formas.every((e) => e.locked),
+    flechas: false,
   };
 }
 
@@ -319,6 +359,10 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
       formas.map((e) => e.id),
     );
   };
+  /** Una acción sobre algunas de las elegidas (p. ej. solo las flechas). */
+  const accionEn = (nombreAccion: string, valor: unknown, ids: readonly string[]) => {
+    api.pizarraEjecutarAccion(nombreAccion as NombreAccion, valor, ids);
+  };
   /** Lo mismo, mientras se arrastra una barra: se ve, sin paso de deshacer. */
   const previsualizarForma = (nombreAccion: string, valor?: unknown) => {
     api.pizarraEjecutarAccion(
@@ -346,6 +390,26 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
   // sin texto todavía: el de dentro de una forma sale centrado (Excalidraw)
   const alinear = texto?.textAlign ?? "center";
   const colorTexto = texto?.strokeColor ?? s.currentItemStrokeColor;
+  // de las flechas (en las formas no se usan)
+  const tipoFlecha = comun(formas, (e): IdFlecha =>
+    (e as ExcalidrawArrowElement).elbowed ? "codo" : e.roundness ? "curva" : "recta",
+  );
+  const puntaInicio = comun(formas, (e) => (e as ExcalidrawLinearElement).startArrowhead ?? null);
+  const puntaFin = comun(formas, (e) => (e as ExcalidrawLinearElement).endArrowhead ?? null);
+  const soloFlechas = formas.every((e) => e.type === "arrow");
+
+  /**
+   * Recta, curva o en codo. Las flechas, con el tipo de Excalidraw; las líneas
+   * de antes (herramienta L), con sus esquinas (no pueden ir en codo).
+   */
+  const cambiarTipoFlecha = (id: IdFlecha) => {
+    const tipo = TIPOS.find((t) => t.id === id)?.tipo;
+    if (!tipo) return;
+    const flechas = formas.filter((e) => e.type === "arrow").map((e) => e.id);
+    const lineas = formas.filter((e) => e.type === "line").map((e) => e.id);
+    if (flechas.length) accionEn("changeArrowType", tipo, flechas);
+    if (lineas.length && tipo !== "elbow") accionEn("changeRoundness", tipo === "round" ? "round" : "sharp", lineas);
+  };
 
   const cambiarForma = (id: IdForma) => {
     const destino = FORMA_POR_ID.get(id);
@@ -431,6 +495,54 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
     );
   }
 
+  /** El estilo de la raya y su grosor: el del borde de una forma o el de una flecha. */
+  const estiloYGrosor = (titulo: string) => (
+    <>
+      <div className="pizarra-estuche__titulo">{titulo}</div>
+      <div className="pizarra-barra-forma__opciones">
+        {ESTILOS.map(([valor, texto]) => (
+          <button
+            key={valor}
+            type="button"
+            className="pizarra-estuche__grosor"
+            aria-label={texto}
+            data-nombre={texto}
+            aria-pressed={estilo === valor}
+            onMouseDown={sinFoco}
+            onClick={() => accionForma("changeStrokeStyle", valor)}
+          >
+            <IconoEstilo estilo={valor} />
+          </button>
+        ))}
+      </div>
+      <div className="pizarra-estuche__titulo">Grosor</div>
+      <div className="pizarra-barra-forma__opciones">
+        {GROSORES.map((g) => (
+          <button
+            key={g}
+            type="button"
+            className="pizarra-estuche__grosor"
+            aria-label={`Grosor ${g}`}
+            data-nombre={`Grosor ${g}`}
+            aria-pressed={grosor === g}
+            onMouseDown={sinFoco}
+            onClick={() => accionForma("changeStrokeWidth", g)}
+          >
+            <IconoGrosor grosor={g} />
+          </button>
+        ))}
+      </div>
+      <BarraYCasilla
+        valor={Math.round(grosor ?? 2)}
+        min={1}
+        max={GROSOR_MAXIMO}
+        etiqueta="Grosor"
+        alCambiar={(g) => accionForma("changeStrokeWidth", g)}
+        alPrevisualizar={(g) => previsualizarForma("changeStrokeWidth", g)}
+      />
+    </>
+  );
+
   const ventanita = (() => {
     switch (abierta) {
       case "forma":
@@ -460,48 +572,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
       case "borde":
         return (
           <>
-            <div className="pizarra-estuche__titulo">Estilo del borde</div>
-            <div className="pizarra-barra-forma__opciones">
-              {ESTILOS.map(([valor, texto]) => (
-                <button
-                  key={valor}
-                  type="button"
-                  className="pizarra-estuche__grosor"
-                  aria-label={texto}
-                  data-nombre={texto}
-                  aria-pressed={estilo === valor}
-                  onMouseDown={sinFoco}
-                  onClick={() => accionForma("changeStrokeStyle", valor)}
-                >
-                  <IconoEstilo estilo={valor} />
-                </button>
-              ))}
-            </div>
-            <div className="pizarra-estuche__titulo">Grosor</div>
-            <div className="pizarra-barra-forma__opciones">
-              {GROSORES.map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  className="pizarra-estuche__grosor"
-                  aria-label={`Grosor ${g}`}
-                  data-nombre={`Grosor ${g}`}
-                  aria-pressed={grosor === g}
-                  onMouseDown={sinFoco}
-                  onClick={() => accionForma("changeStrokeWidth", g)}
-                >
-                  <IconoGrosor grosor={g} />
-                </button>
-              ))}
-            </div>
-            <BarraYCasilla
-              valor={Math.round(grosor ?? 2)}
-              min={1}
-              max={GROSOR_MAXIMO}
-              etiqueta="Grosor"
-              alCambiar={(g) => accionForma("changeStrokeWidth", g)}
-              alPrevisualizar={(g) => previsualizarForma("changeStrokeWidth", g)}
-            />
+            {estiloYGrosor("Estilo del borde")}
             {conEsquinas && (
               <>
                 <div className="pizarra-estuche__titulo">Esquinas</div>
@@ -541,6 +612,70 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
             />
           </>
         );
+      case "tipoFlecha":
+        return (
+          <ListaFlechas
+            opciones={TIPOS}
+            elegida={tipoFlecha}
+            desactivada={(id) =>
+              id === "codo" && !soloFlechas ? "solo las flechas pueden ir en codo" : null
+            }
+            alElegir={(id) => {
+              cambiarTipoFlecha(id);
+              setAbierta(null);
+              alLienzo();
+            }}
+          />
+        );
+      case "puntaInicio":
+      case "puntaFin": {
+        const lado = abierta === "puntaInicio" ? "inicio" : "fin";
+        const actualPunta = lado === "inicio" ? puntaInicio : puntaFin;
+        return (
+          <>
+            <div className="pizarra-estuche__titulo">
+              {lado === "inicio" ? "Punta del principio" : "Punta del final"}
+            </div>
+            <div className="pizarra-barra-forma__opciones">
+              {PUNTAS.map(({ valor, nombre }) => (
+                <button
+                  key={nombre}
+                  type="button"
+                  className="pizarra-estuche__grosor"
+                  aria-label={nombre}
+                  data-nombre={nombre}
+                  aria-pressed={actualPunta === valor}
+                  onMouseDown={sinFoco}
+                  onClick={() => {
+                    accionForma("changeArrowhead", { position: lado === "inicio" ? "start" : "end", type: valor });
+                    setAbierta(null);
+                    alLienzo();
+                  }}
+                >
+                  <IconoPunta valor={valor} lado={lado} />
+                </button>
+              ))}
+            </div>
+          </>
+        );
+      }
+      case "color":
+        return (
+          <>
+            <div className="pizarra-estuche__titulo">Color</div>
+            <Colores
+              colores={BORDES}
+              elegido={borde}
+              usados={usados}
+              alElegir={(color) => {
+                accionForma("pizarraColorBorde", { color });
+                alLienzo();
+              }}
+            />
+          </>
+        );
+      case "estilo":
+        return estiloYGrosor(soloFlechas ? "Estilo de la flecha" : "Estilo de la línea");
       case "formato":
         return (
           <div className="pizarra-barra-forma__opciones">
@@ -714,6 +849,82 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
     }
   })();
 
+  const ancha: readonly (Ventanita | null)[] = ["relleno", "borde", "colorTexto", "color", "estilo", "puntaInicio", "puntaFin"];
+  const cajaVentanita = ventanita && (
+    <div
+      className="pizarra-barra-forma__ventanita"
+      role="dialog"
+      aria-label={abierta ?? undefined}
+      data-ancha={ancha.includes(abierta) || undefined}
+      {...nombres.props}
+    >
+      {ventanita}
+      {nombres.etiqueta}
+    </div>
+  );
+  const nombreEncima = nombre && !abierta && (
+    <span className="pizarra-barra-forma__nombre" style={{ left: nombre.left }} aria-hidden="true">
+      {nombre.texto}
+    </span>
+  );
+
+  // Flechas y líneas (2026-09-27, opción 3 A: como la barra de Miro)
+  if (info.flechas) {
+    return (
+      <div
+        ref={barra}
+        className="pizarra-barra-forma pizarra-mantener-edicion"
+        role="toolbar"
+        aria-label="Flecha"
+        data-debajo={pos && !pos.encima ? true : undefined}
+        style={sitio}
+      >
+        {boton(
+          "Tipo",
+          <>
+            <IconoTipoFlecha id={tipoFlecha ?? "recta"} />
+            <IconChevronDown className="pizarra-barra-forma__flecha" />
+          </>,
+          abrir("tipoFlecha"),
+          { ventanita: "tipoFlecha", ancho: true },
+        )}
+        {soloFlechas && (
+          <>
+            <div className="pizarra-barra-forma__separador" />
+            {boton("Punta del principio", <IconoPunta valor={puntaInicio} lado="inicio" />, abrir("puntaInicio"), {
+              ventanita: "puntaInicio",
+              ancho: true,
+            })}
+            {boton("Dar la vuelta", <IconArrowsLeftRight />, () => accionForma("pizarraInvertirPuntas"))}
+            {boton("Punta del final", <IconoPunta valor={puntaFin} lado="fin" />, abrir("puntaFin"), {
+              ventanita: "puntaFin",
+              ancho: true,
+            })}
+          </>
+        )}
+        <div className="pizarra-barra-forma__separador" />
+        {boton(
+          "Color",
+          <span className="pizarra-barra-forma__muestra" style={{ "--pizarra-color": borde ?? "#1b1b1f" } as CSSProperties} />,
+          abrir("color"),
+          { ventanita: "color" },
+        )}
+        {boton("Estilo y grosor", <IconLineDashed />, abrir("estilo"), { ventanita: "estilo" })}
+        {soloFlechas &&
+          formas.length === 1 &&
+          boton("Texto en la flecha", <IconLetterT />, () => {
+            setAbierta(null);
+            api.pizarraEditarTexto(formas[0].id);
+          })}
+        <div className="pizarra-barra-forma__separador" />
+        {boton("Bloquear", <IconoCandadoAbierto />, () => accionForma("toggleElementLock"))}
+        {boton("Más", <IconDots />, abrir("mas"), { ventanita: "mas" })}
+        {cajaVentanita}
+        {nombreEncima}
+      </div>
+    );
+  }
+
   return (
     <>
       <div
@@ -795,23 +1006,8 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
         {boton("Bloquear", <IconoCandadoAbierto />, () => accionForma("toggleElementLock"))}
         {boton("Más", <IconDots />, abrir("mas"), { ventanita: "mas" })}
 
-        {ventanita && (
-          <div
-            className="pizarra-barra-forma__ventanita"
-            role="dialog"
-            aria-label={abierta ?? undefined}
-            data-ancha={abierta === "relleno" || abierta === "borde" || abierta === "colorTexto" || undefined}
-            {...nombres.props}
-          >
-            {ventanita}
-            {nombres.etiqueta}
-          </div>
-        )}
-        {nombre && !abierta && (
-          <span className="pizarra-barra-forma__nombre" style={{ left: nombre.left }} aria-hidden="true">
-            {nombre.texto}
-          </span>
-        )}
+        {cajaVentanita}
+        {nombreEncima}
       </div>
       {/* con una ventanita abierta, no: quedarían encima de ella */}
       {!info.editando && !abierta && formas.length === 1 && info.nativas && (

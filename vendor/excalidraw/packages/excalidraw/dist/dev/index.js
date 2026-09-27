@@ -682,7 +682,7 @@ var globImport_locales_json = __glob({
   "./locales/de-DE.json": () => import("./locales/de-DE-DMRXZ2SZ.js"),
   "./locales/el-GR.json": () => import("./locales/el-GR-HIKPLEXI.js"),
   "./locales/en.json": () => import("./locales/en-OZCJJ2HN.js"),
-  "./locales/es-ES.json": () => import("./locales/es-ES-AHSIZ2CC.js"),
+  "./locales/es-ES.json": () => import("./locales/es-ES-JMVRRCDC.js"),
   "./locales/eu-ES.json": () => import("./locales/eu-ES-3TOEU5DE.js"),
   "./locales/fa-IR.json": () => import("./locales/fa-IR-527GAKUP.js"),
   "./locales/fi-FI.json": () => import("./locales/fi-FI-M3WLVDFP.js"),
@@ -6750,6 +6750,22 @@ var actionPizarraColorTexto = register({
       captureUpdate: CaptureUpdateAction.IMMEDIATELY
     };
   }
+});
+var actionPizarraInvertirPuntas = register({
+  name: "pizarraInvertirPuntas",
+  label: "labels.arrowheads",
+  trackEvent: false,
+  perform: (elements, appState) => ({
+    elements: changeProperty(
+      elements,
+      appState,
+      (el) => isLinearElement(el) ? newElementWith(el, {
+        startArrowhead: el.endArrowhead,
+        endArrowhead: el.startArrowhead
+      }) : el
+    ),
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY
+  })
 });
 
 // scene/zoom.ts
@@ -25717,8 +25733,13 @@ var PIZARRA_ACCIONES = /* @__PURE__ */ new Set([
   "pasteStyles",
   "bringToFront",
   "sendToBack",
-  "deleteSelectedElements"
+  "deleteSelectedElements",
+  // PIZARRA (flecha como Formas): la barra de encima de la flecha
+  "changeArrowType",
+  "changeArrowhead",
+  "pizarraInvertirPuntas"
 ]);
+var PIZARRA_LARGO_CLIC = 160;
 var AppContext = React43.createContext(null);
 var AppPropsContext = React43.createContext(null);
 var deviceContextInitialValue = {
@@ -33376,26 +33397,25 @@ var App = class _App extends React43.Component {
           childEvent,
           this.state
         );
-        if (!pointerDownState.drag.hasOccurred && newElement2 && !multiElement) {
+        const pizarraClic = !pointerDownState.drag.hasOccurred && !!newElement2 && !multiElement;
+        let pizarraFinal = pointerCoords;
+        if (pizarraClic) {
+          const largo = PIZARRA_LARGO_CLIC / this.state.zoom.value;
           mutateElement(newElement2, {
-            points: [
-              ...newElement2.points,
-              pointFrom(
-                pointerCoords.x - newElement2.x,
-                pointerCoords.y - newElement2.y
-              )
-            ]
+            points: [newElement2.points[0], pointFrom(largo, 0)]
           });
-          this.setState({
-            multiElement: newElement2,
-            newElement: newElement2
-          });
-        } else if (pointerDownState.drag.hasOccurred && !multiElement) {
+          if (isElbowArrow(newElement2)) {
+            mutateElement(newElement2, { points: newElement2.points });
+          }
+          pizarraFinal = { x: newElement2.x + largo, y: newElement2.y };
+          this.store.shouldCaptureIncrement();
+        }
+        if ((pointerDownState.drag.hasOccurred || pizarraClic) && !multiElement) {
           if (isBindingEnabled(this.state) && isBindingElement(newElement2, false)) {
             maybeBindLinearElement(
               newElement2,
               this.state,
-              pointerCoords,
+              pizarraFinal,
               this.scene.getNonDeletedElementsMap(),
               this.scene.getNonDeletedElements()
             );

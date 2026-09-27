@@ -4,7 +4,7 @@ export { actionSelectAll } from "./actionSelectAll";
 export { actionDuplicateSelection } from "./actionDuplicateSelection";
 export { actionChangeStrokeColor, actionChangeBackgroundColor, actionChangeStrokeWidth, actionChangeFillStyle, actionChangeSloppiness, actionChangeOpacity, actionChangeFontSize, actionChangeFontFamily, actionChangeTextAlign, actionChangeVerticalAlign, } from "./actionProperties";
 export { actionChangeRichText, actionToggleTextBold, actionToggleTextItalic, actionToggleTextUnderline, actionToggleTextStrike, actionTextLink, } from "./actionPizarraText";
-export { actionPizarraRelleno, actionPizarraColorBorde, actionPizarraColorTexto, } from "./actionPizarraFormas";
+export { actionPizarraRelleno, actionPizarraColorBorde, actionPizarraColorTexto, actionPizarraInvertirPuntas, } from "./actionPizarraFormas";
 export { actionChangeViewBackgroundColor, actionClearCanvas, actionZoomIn, actionZoomOut, actionResetZoom, actionZoomToFit, actionToggleTheme, } from "./actionCanvas";
 export { actionFinalize } from "./actionFinalize";
 export { actionChangeProjectName, actionChangeExportBackground, actionSaveToActiveFile, actionSaveFileToDisk, actionLoadScene, } from "./actionExport";

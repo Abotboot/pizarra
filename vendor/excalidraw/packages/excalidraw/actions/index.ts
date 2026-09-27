@@ -35,6 +35,7 @@ export {
   actionPizarraRelleno,
   actionPizarraColorBorde,
   actionPizarraColorTexto,
+  actionPizarraInvertirPuntas,
 } from "./actionPizarraFormas";
 
 export {

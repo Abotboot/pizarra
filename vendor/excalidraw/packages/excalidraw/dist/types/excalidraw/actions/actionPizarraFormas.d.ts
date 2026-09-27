@@ -41,3 +41,15 @@ export declare const actionPizarraColorTexto: {
 } & {
     keyTest?: undefined;
 };
+/** Cambia entre sí las puntas del principio y del final. */
+export declare const actionPizarraInvertirPuntas: {
+    name: "pizarraInvertirPuntas";
+    label: string;
+    trackEvent: false;
+    perform: (elements: readonly import("../element/types").OrderedExcalidrawElement[], appState: Readonly<import("../types").AppState>) => {
+        elements: import("../element/types").ExcalidrawElement[];
+        captureUpdate: "IMMEDIATELY";
+    };
+} & {
+    keyTest?: undefined;
+};

@@ -467,7 +467,18 @@ const PIZARRA_ACCIONES: ReadonlySet<ActionName> = new Set<ActionName>([
   "bringToFront",
   "sendToBack",
   "deleteSelectedElements",
+  // PIZARRA (flecha como Formas): la barra de encima de la flecha
+  "changeArrowType",
+  "changeArrowhead",
+  "pizarraInvertirPuntas",
 ]);
+
+/**
+ * PIZARRA (flecha como Formas): el largo, en píxeles de pantalla, de la flecha
+ * (o la línea) que pone un clic sin arrastrar. El mismo que el ancho de un
+ * rectángulo puesto con un clic (components/formas/catalogo.ts).
+ */
+const PIZARRA_LARGO_CLIC = 160;
 import { textWysiwyg } from "../element/textWysiwyg";
 import { isOverScrollBars } from "../scene/scrollbars";
 import { syncInvalidIndices, syncMovedIndices } from "../fractionalIndex";
@@ -9526,21 +9537,30 @@ class App extends React.Component<AppProps, AppState> {
           this.state,
         );
 
-        if (!pointerDownState.drag.hasOccurred && newElement && !multiElement) {
+        // PIZARRA (flecha como Formas, 2026-09-27): un CLIC sin arrastrar ya no
+        // empieza la línea punto a punto (se quedaba pegada al ratón hasta
+        // pulsar Esc; Alejandro eligió la opción C). Pone una de largo normal
+        // hacia la derecha, como un clic en Formas pone una forma de tamaño
+        // normal, y sigue igual que tras un arrastre. Vale para la flecha y la
+        // línea. Los codos se hacen luego, con el punto del medio.
+        const pizarraClic =
+          !pointerDownState.drag.hasOccurred && !!newElement && !multiElement;
+        let pizarraFinal = pointerCoords;
+        if (pizarraClic) {
+          const largo = PIZARRA_LARGO_CLIC / this.state.zoom.value;
           mutateElement(newElement, {
-            points: [
-              ...newElement.points,
-              pointFrom<LocalPoint>(
-                pointerCoords.x - newElement.x,
-                pointerCoords.y - newElement.y,
-              ),
-            ],
+            points: [newElement.points[0], pointFrom<LocalPoint>(largo, 0)],
           });
-          this.setState({
-            multiElement: newElement,
-            newElement,
-          });
-        } else if (pointerDownState.drag.hasOccurred && !multiElement) {
+          // Una flecha en codo de UN punto no calcula su tamaño al pasar a dos
+          // (`updateElbowArrowPoints` solo lo hace desde dos): se queda con
+          // ancho 0 y no se puede elegir. Otra vez, ya con los dos.
+          if (isElbowArrow(newElement)) {
+            mutateElement(newElement, { points: newElement.points });
+          }
+          pizarraFinal = { x: newElement.x + largo, y: newElement.y };
+          this.store.shouldCaptureIncrement();
+        }
+        if ((pointerDownState.drag.hasOccurred || pizarraClic) && !multiElement) {
           if (
             isBindingEnabled(this.state) &&
             isBindingElement(newElement, false)
@@ -9548,7 +9568,7 @@ class App extends React.Component<AppProps, AppState> {
             maybeBindLinearElement(
               newElement,
               this.state,
-              pointerCoords,
+              pizarraFinal,
               this.scene.getNonDeletedElementsMap(),
               this.scene.getNonDeletedElements(),
             );

@@ -326,8 +326,8 @@
   "hints": {
     "dismissSearch": "Pulsa Escape para cerrar la búsqueda",
     "canvasPanning": "Para mover el lienzo, mantenga la rueda del ratón o la barra espaciadora mientras arrastra o utilice la herramienta de mano",
-    "linearElement": "Haz clic para dibujar múltiples puntos, arrastrar para solo una línea",
-    "arrowTool": "Haz clic para marcar varios puntos o arrastra para una sola línea. Pulsa {{arrowShortcut}} otra vez para cambiar el tipo de flecha.",
+    "linearElement": "Haz clic para poner una línea o arrastra para hacerla a tu medida",
+    "arrowTool": "Haz clic para poner una flecha o arrastra para hacerla a tu medida. Pulsa {{arrowShortcut}} otra vez para cambiar el tipo de flecha.",
     "freeDraw": "Haz clic y arrastra, suelta al terminar",
     "text": "Consejo: también puedes añadir texto haciendo doble clic en cualquier lugar con la herramienta de selección",
     "embeddable": "Haga clic y arrastre para crear un sitio web incrustado",

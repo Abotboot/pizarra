@@ -328,8 +328,8 @@ var headings = {
 var hints = {
   dismissSearch: "Pulsa Escape para cerrar la b\xFAsqueda",
   canvasPanning: "Para mover el lienzo, mantenga la rueda del rat\xF3n o la barra espaciadora mientras arrastra o utilice la herramienta de mano",
-  linearElement: "Haz clic para dibujar m\xFAltiples puntos, arrastrar para solo una l\xEDnea",
-  arrowTool: "Haz clic para marcar varios puntos o arrastra para una sola l\xEDnea. Pulsa {{arrowShortcut}} otra vez para cambiar el tipo de flecha.",
+  linearElement: "Haz clic para poner una l\xEDnea o arrastra para hacerla a tu medida",
+  arrowTool: "Haz clic para poner una flecha o arrastra para hacerla a tu medida. Pulsa {{arrowShortcut}} otra vez para cambiar el tipo de flecha.",
   freeDraw: "Haz clic y arrastra, suelta al terminar",
   text: "Consejo: tambi\xE9n puedes a\xF1adir texto haciendo doble clic en cualquier lugar con la herramienta de selecci\xF3n",
   embeddable: "Haga clic y arrastre para crear un sitio web incrustado",
@@ -714,4 +714,4 @@ export {
   userList,
   welcomeScreen
 };
-//# sourceMappingURL=es-ES-AHSIZ2CC.js.map
+//# sourceMappingURL=es-ES-JMVRRCDC.js.map

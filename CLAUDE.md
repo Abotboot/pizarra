@@ -25,7 +25,10 @@ subrayador resalta las palabras de un texto) y **«Pasar a texto»** (lo escrito
 con Gemini y se vuelve texto). Y su botón «Formas» (Plan 6, como Miro): una **cuadrícula de 12
 formas**, un clic pone una de tamaño normal y se escribe dentro al momento, y una forma
 seleccionada lleva **encima una barra** (relleno, borde, texto…) y **«+» a los lados** para
-crear otra unida con flecha. El detalle y lo verificado, en
+crear otra unida con flecha. Y su botón «Flecha», igual: un **panel con Línea, Recta, Curva y
+En codo**, un clic pone una flecha de tamaño normal (ya no el zigzag punto a punto) y una
+flecha elegida lleva **su barra encima** (tipo, puntas, dar la vuelta, color, estilo, texto);
+sin botón «Línea»: la línea es una flecha sin puntas. El detalle y lo verificado, en
 `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
 
@@ -332,8 +335,9 @@ components/
                     dos barras marcan siempre lo mismo. Sin números; el nombre sale
                     al pasar el ratón. Solo en el ordenador y con la barra de
                     Excalidraw en vertical. «Notas» aún no hace nada, hasta que
-                    Alejandro diga cómo la quiere. «Dibujo» abre el estuche y
-                    «Formas», la cuadrícula (components/formas/)
+                    Alejandro diga cómo la quiere. «Dibujo» abre el estuche,
+                    «Formas», la cuadrícula (components/formas/) y «Flecha», su panel
+                    (components/flechas/). Sin botón «Línea» (opción A de Alejandro)
   EstucheDibujo.tsx el estuche de «Dibujo» (aprobado sobre maqueta): Muestra, 3 lápices
                     (bolígrafo, rotulador, subrayador) cada uno con su color, grosor y
                     opacidad, todo a la vista, y los interruptores «Formas perfectas»
@@ -373,6 +377,23 @@ components/
   iconosBarra.tsx   sus iconos: 5 de Excalidraw (MIT) y 5 REDIBUJADOS (Selección,
                     Formas, Notas, Texto, Adjuntar) — parecidos a los de Canva y AI
                     Studio pero NO copias, a propósito (licencias)
+  flechas/          ⭐ el botón «Flecha», como Formas (2026-09-27, sobre maqueta: 1 B panel,
+                    2 C un clic = flecha normal, 3 A barra encima completa, 4 A cinco
+                    puntas; y la Línea DENTRO, opción A). Solo en el ordenador:
+    catalogo.ts       Línea, Recta, Curva y En codo (tipo de Excalidraw y con o sin punta),
+                      los 3 tipos de la barra y las 5 puntas (sin, flecha, triángulo,
+                      punto, raya)
+    eleccion.ts       la elegida (`pizarra-flechas` en localStorage), como la de Formas
+    herramienta.ts    SIEMPRE la flecha de Excalidraw: `currentItemArrowType` y las puntas
+                      de «lo siguiente». La línea = flecha sin puntas (se engancha y
+                      admite texto). Qué opción marcar sale del estado (también A y L)
+    PanelFlechas.tsx  el panel (dibujo + nombre) junto a la barra, y la lista que usa
+                      también «Tipo» en la barra de encima
+    IconosFlecha.tsx  los dibujos de los tipos y las puntas, como salen
+                    La barra de encima de la flecha vive en formas/BarraForma.tsx (la
+                    misma pieza que la de las formas, rama `flechas`). Un clic con la
+                    flecha pone una de 160 px ÷ zoom hacia la derecha: eso es vendor
+                    (App.tsx, `PIZARRA_LARGO_CLIC`)
   formas/           ⭐ el botón «Formas», como Miro (Plan 6, aprobado sobre maqueta: 1 B
                     cuadrícula, 2 A barra encima). Solo en el ordenador:
     catalogo.ts       las 12 (orden de la cuadrícula, tamaño de un clic). 4 NATIVAS de
@@ -520,6 +541,11 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
 "El gesto: quieto, vista previa,
  Ctrl+Z"                        → components/formasPerfectas/useFormasPerfectas.ts. F-2,
                                    F-3 y S-3 SIEMPRE (el deshacer es lo que más se rompe)
+"La flecha: su panel, un clic,
+ su barra, las puntas"          → components/flechas/* (panel, tipos, puntas) y la rama
+                                   `flechas` de components/formas/BarraForma.tsx (la barra).
+                                   El clic de 160 px: vendor App.tsx (`PIZARRA_LARGO_CLIC`);
+                                   «Dar la vuelta»: vendor actionPizarraFormas.ts. Pruebas FL-…
 "Las formas (botón «Formas»):
  qué formas hay, cómo salen"    → components/formas/catalogo.ts (cuáles y el tamaño de un
                                    clic), poligonos.ts (el contorno de las de dibujo:
@@ -713,8 +739,8 @@ valen para los dos tamaños (con 36 sobra más sitio).
 
 | # | Qué | Tiene que pasar |
 |---|---|---|
-| N-1 | Colocación (1710 × 1229) | 48 × 457 en x 16, y 646→1103: 8 px bajo la de Excalidraw (80→638) y 70 por encima del zoom (1173). Botones de 40, de 44 en 44 y 57 del candado a Selección, como en la de Excalidraw |
-| N-2 | Cada botón | Selección, Dibujo, Formas (rectángulo), Flecha, Línea, Texto y Borrador ponen su herramienta, y la barra de Excalidraw marca la misma; Notas no hace nada |
+| N-1 | Colocación (1710 × 1229) | 48 × 413 en x 16, y 646→1059 (sin «Línea», medido el 2026-09-27; antes 457): 8 px bajo la de Excalidraw (80→638) y 114 por encima del zoom (1173). Botones de 40, de 44 en 44 y 57 del candado a Selección, como en la de Excalidraw |
+| N-2 | Cada botón | Selección, Dibujo, Formas (rectángulo), Flecha, Texto y Borrador ponen su herramienta, y la barra de Excalidraw marca la misma; Notas no hace nada. Sin «Línea» desde el 2026-09-27 (está dentro de «Flecha»): 8 botones y el candado |
 | N-3 | Al revés | Elegir rombo o elipse en la de Excalidraw, o pulsar R, marca «Formas» en la nueva |
 | N-4 | Bloquear | Candado cerrado y marcado en las dos; al soltarlo, vuelve a Selección |
 | N-5 | Adjuntar | Llama a `setActiveTool({ type: "image", insertOnCanvasDirectly: false })` con el ratón, como la suya (se prueba con un espía: con un clic de verdad se abriría la ventana de elegir archivo en la pantalla de Alejandro) |
@@ -869,6 +895,24 @@ los `pizarra*` de la API en `App.tsx`, se repiten:
 | CA-8 | Grupo bloqueado | Un clic elige el grupo entero con el candado; esquina y lados no estiran; dentro no sale el cursor de mover |
 | CA-5 | Desbloquear | Clic en el candado → `locked` falso, sigue elegido y sale la barra entera |
 | CA-6 | Lo de antes | Clic derecho encima → menú con «Desbloquear» (D-4); en vacío, «Desbloquear todo»; clic en una forma sin bloquear → la elige ella |
+
+**Las pruebas de la flecha** (todas pasadas el 2026-09-27). Si se toca
+`components/flechas/*`, la rama `flechas` de `BarraForma.tsx` o el clic de las flechas en
+`App.tsx` (vendor), se repiten, con CLICS Y ARRASTRES DE VERDAD:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| FL-1 | Abrir | «Flecha» → el panel (Línea, Recta, Curva, En codo) 8 px a la derecha de la barra, a la altura del botón; la última elegida marcada; el panel de Excalidraw, escondido |
+| FL-2 | Elegir | Línea → sin puntas; Recta/Curva/En codo → `arrowType` sharp/round/elbow con punta final; recordado en `pizarra-flechas` |
+| FL-3 | Un clic | Una flecha de 160 (a zoom 100 %) desde el clic hacia la derecha, elegida, en Selección, sin zigzag (`multiElement` vacío). En codo: también 160 de ancho (antes salía 0). Con el candado de la herramienta: dos clics, dos flechas, y sigue la flecha |
+| FL-4 | Arrastrar | Del largo arrastrado, como siempre; UN Ctrl+Z la quita |
+| FL-5 | La barra | Tipo, puntas (5), Dar la vuelta, Color, Estilo y grosor (en directo, UN Ctrl+Z), Texto en la flecha (el editor dentro de la flecha), Bloquear (solo «Desbloquear»), «⋯». 40 px encima y centrada. No cambia el `currentItem*` |
+| FL-6 | Líneas de antes (tecla L) | Su barra sin puntas ni texto; «En codo» apagado con su motivo; Curva → `roundness` |
+| FL-7 | Teclas | A cambia el tipo y el panel lo marca; L marca «Línea»; Escape vuelve a Selección y cierra el panel |
+| FL-8 | Con las formas | El «+» de una forma crea la flecha enganchada, que lleva la barra de la flecha; forma + flecha elegidas → el panel de Excalidraw |
+
+Y las de siempre que tocan: FO-1, BF-4 (el «Borde» comparte el estilo y el grosor con la
+flecha), MA-1, BF-2, N-2, tipos, lint y build.
 
 Y las de siempre que tocan: E-1, E-2, E-5, X-14 (el estuche usa los colores y las listas
 compartidos), I-1…I-4, G-1, P-12/T-14, tipos, lint, build y las dos de node.

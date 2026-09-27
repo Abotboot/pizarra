@@ -9,7 +9,7 @@ import { changeProperty } from "./actionProperties";
 import { getEditingRichTextHandle } from "./pizarraTextTargets";
 import { CaptureUpdateAction } from "../store";
 import { newElementWith } from "../element/mutateElement";
-import { isTextElement } from "../element/typeChecks";
+import { isLinearElement, isTextElement } from "../element/typeChecks";
 import { hasRichText, setRichTextMarkEverywhere } from "../element/richText";
 import type { ExcalidrawTextElement } from "../element/types";
 
@@ -113,4 +113,25 @@ export const actionPizarraColorTexto = register({
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     };
   },
+});
+
+// PIZARRA (flecha como Formas, 2026-09-27): «Dar la vuelta» de la barra de la
+// flecha, como el «invertir» de Miro: la punta del principio pasa al final y al
+// revés, en UN paso de deshacer. Las flechas enganchadas siguen enganchadas.
+/** Cambia entre sí las puntas del principio y del final. */
+export const actionPizarraInvertirPuntas = register({
+  name: "pizarraInvertirPuntas",
+  label: "labels.arrowheads",
+  trackEvent: false,
+  perform: (elements, appState) => ({
+    elements: changeProperty(elements, appState, (el) =>
+      isLinearElement(el)
+        ? newElementWith(el, {
+            startArrowhead: el.endArrowhead,
+            endArrowhead: el.startArrowhead,
+          })
+        : el,
+    ),
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  }),
 });

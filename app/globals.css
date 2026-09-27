@@ -931,6 +931,56 @@ body .excalidraw .pizarra-barra-forma__menu button:hover {
   width: 18px;
   height: 18px;
 }
+/* ── La FLECHA (2026-09-27, components/flechas/): como las formas. Elegido por
+   Alejandro sobre maqueta: el botón abre un panel con Línea, Recta, Curva y En
+   codo, con su dibujo y su nombre (1 B); la barra de encima de una flecha, como
+   la de Miro (3 A). El panel usa la isla de `.pizarra-formas`. */
+.pizarra-flechas__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+body .excalidraw .pizarra-flechas__tipo {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0 12px 0 8px;
+  border: none;
+  border-radius: var(--border-radius-lg);
+  background-color: transparent;
+  color: var(--icon-fill-color);
+  font-family: var(--ui-font);
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+body .excalidraw .pizarra-flechas__tipo:hover {
+  background-color: var(--button-hover-bg);
+}
+body .excalidraw .pizarra-flechas__tipo[aria-pressed="true"] {
+  background-color: var(--color-surface-primary-container);
+  color: var(--color-on-primary-container);
+}
+body .excalidraw .pizarra-flechas__tipo[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+body .excalidraw .pizarra-flechas__tipo[aria-disabled="true"]:hover {
+  background-color: transparent;
+}
+/* Los dibujos de los tipos y las puntas, a su tamaño (no a 18 × 18 como los
+   iconos de la barra). */
+.pizarra-flechas__dibujo,
+.pizarra-barra-forma__boton svg.pizarra-flechas__dibujo {
+  flex: none;
+  width: auto;
+  height: 16px;
+}
 /* El nombre del botón, encima de la barra. */
 .pizarra-barra-forma__nombre {
   position: absolute;

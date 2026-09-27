@@ -143,6 +143,17 @@ Lo que NO cambia, a propósito: arrastrar un recuadro sigue sin coger lo bloquea
 del clic derecho sigue igual (también «Borrar» y «Desbloquear todo»). Arrastrar lo
 bloqueado ya no lo movía Excalidraw; estirarlo SÍ (ver `element/resizeTest.ts`).
 
+## Qué hemos cambiado (2026-09-27: la flecha como Formas)
+
+El panel y la barra de la flecha viven en la Pizarra (`components/flechas/` y la rama
+`flechas` de `components/formas/BarraForma.tsx`). Aquí, lo que no se puede desde fuera:
+
+| Archivo | Por qué |
+|---|---|
+| `components/App.tsx` | Un CLIC sin arrastrar con la flecha o la línea ya no empieza la línea punto a punto (se quedaba pegada al ratón hasta Esc): pone una de `PIZARRA_LARGO_CLIC` (160 px ÷ zoom) hacia la derecha y sigue como tras un arrastre (se engancha, se elige, vuelve a Selección salvo con candado). En codo, se recalcula otra vez con los dos puntos (con uno, `updateElbowArrowPoints` no da el tamaño y salía de ancho 0). Y `changeArrowType`, `changeArrowhead` y `pizarraInvertirPuntas` en `PIZARRA_ACCIONES` |
+| `actions/actionPizarraFormas.ts`, `actions/index.ts`, `actions/types.ts` | `pizarraInvertirPuntas`: «Dar la vuelta», la punta del principio pasa al final y al revés, en UN paso |
+| `locales/es-ES.json` | Los avisos de arriba con la flecha y la línea: «Haz clic para poner una flecha o arrastra para hacerla a tu medida» (antes hablaban de «varios puntos») |
+
 ## Lo que no se puede romper
 
 - **Un texto SIN formato va por el código original, entero.** Medido el 2026-09-27: la misma

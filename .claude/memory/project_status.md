@@ -1,6 +1,6 @@
 # Project Status
 
-**Última actualización:** 2026-09-27 (Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-27 (Flecha como Formas HECHA sin commit; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
 
@@ -126,16 +126,31 @@ prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el
   arrastrar y al soltar son UN paso de deshacer; (2 A) un clic elige lo bloqueado (forma,
   texto, dibujo, flecha, imagen) y encima sale solo el candado; ni el teclado, ni el doble
   clic, ni arrastrar lo cambian (arrastrar encima mueve el tablero). Antes solo se podía con
-  el clic derecho, y un doble clic encima creaba un texto vacío; (3 A) **Flecha y Línea se
-  quedan cada una con su botón** (decidido por él; yo recomendaba meter solo Línea en
-  Formas); (4 A) las pestañas de pruebas de Claude se cierran al acabar, avisándole.
+  el clic derecho, y un doble clic encima creaba un texto vacío; (3 A) Flecha y Línea cada
+  una con su botón — **CAMBIADO después (ver «Flecha como Formas»): la Línea va DENTRO de
+  «Flecha»**; (4 A) las pestañas de pruebas de Claude se cierran al acabar, avisándole.
   Pruebas BF-11 y CA-1…CA-6 pasadas, más I-1…I-4, D-4, tipos, lint, build y las de node.
   **Al probarlo él, se estiraba y «se movía» bloqueada** (ver `docs/auto-blindaje.md`):
   los LADOS estiraban (Excalidraw solo escondía las esquinas) y arrastrar encima movía el
   tablero entero, que parecía mover la figura. Arreglado el mismo día: **1 sí, 2 B** (eligió
   que arrastrar encima de algo bloqueado no haga nada; con el botón derecho el tablero sí
   se mueve). Pruebas CA-4, CA-7, CA-8, I-1…I-8, D-1…D-4, R-1 y R-3 con arrastres de
-  verdad. Subido en `de947eb`. Falta: que lo vuelva a probar él.
+  verdad. Subido en `de947eb`. **Él lo probó: el grosor en directo, «perfecto»; con el
+  candado «no puedo hacer nada» (que es lo que tiene que pasar).**
+- **Botón «Flecha» como Formas: HECHO en local, SIN commit (2026-09-27).** Eligió sobre
+  maqueta «1 B, 2 C, 3 A, 4 A»: panel con los tipos; un clic pone una flecha de tamaño
+  normal (adiós al zigzag punto a punto, que se quedaba pegado al ratón hasta Esc); barra
+  encima completa como Miro (tipo, puntas, dar la vuelta, color, estilo y grosor, texto,
+  candado, «⋯»); 5 puntas. Y luego **«Línea» dentro del panel de Flecha y sin su botón**
+  (opción A, recomendada: una flecha sin puntas se engancha y admite texto; la pega, que se
+  engancha a una caja si acabas pegado a ella). Pruebas FL-1…FL-8 y las de Formas que
+  tocan, con clics y arrastres de verdad. Falta: que lo pruebe él, y el commit si lo pide.
+- **Hay un WORKTREE en paralelo** (2026-09-27): otra sesión de Claude en
+  `.claude/worktrees/adjuntar-button-changes-54d33d/` (por el nombre, el botón Adjuntar),
+  con su servidor en el 3200. Git ya lo ignora (`.git/info/exclude`); lint y `tsc`
+  también (`.claude` en `eslint.config.mjs` y `tsconfig.json`: sin eso salían 8.713 avisos
+  suyos). Al juntar su rama puede chocar en `components/BarraHerramientas.tsx`. Lo junta
+  esta sesión cuando él diga «junta la rama del worktree».
 - **Recompilar Excalidraw con la página abierta sube un dibujo viejo** (ver
   `docs/auto-blindaje.md`, 2026-09-27). **Decidido (2026-09-27): ni seguro en el guardado
   ni cerrojo en el comando.** Sus palabras: «estamos en modo pruebas» y le da igual que se

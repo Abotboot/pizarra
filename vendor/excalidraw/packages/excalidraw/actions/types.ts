@@ -80,6 +80,8 @@ export type ActionName =
   | "pizarraRelleno"
   | "pizarraColorBorde"
   | "pizarraColorTexto"
+  // PIZARRA (flecha como Formas): «Dar la vuelta» a las puntas
+  | "pizarraInvertirPuntas"
   | "toggleCanvasMenu"
   | "toggleEditMenu"
   | "undo"

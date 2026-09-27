@@ -4,6 +4,10 @@ import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/t
 import { useEffect, useState, type ComponentType, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { EstucheDibujo } from "./EstucheDibujo";
+import type { IdFlecha } from "./flechas/catalogo";
+import { getFlechaElegida } from "./flechas/eleccion";
+import { flechaDeEstado, ponerFlecha } from "./flechas/herramienta";
+import { PanelFlechas } from "./flechas/PanelFlechas";
 import { PanelFormas } from "./formas/CuadriculaFormas";
 import { getFormaElegida } from "./formas/eleccion";
 import { esHerramientaForma, HERRAMIENTA_FORMA, ponerForma } from "./formas/herramienta";
@@ -15,7 +19,6 @@ import {
   IconoDibujo,
   IconoFlecha,
   IconoFormas,
-  IconoLinea,
   IconoNotas,
   IconoSeleccion,
   IconoTexto,
@@ -42,9 +45,12 @@ import {
  *   temporal (se arregla al quitar la de Excalidraw).
  * - «Notas» todavía no hace nada: las notas no existen en Excalidraw. Espera a
  *   que Alejandro diga cómo la quiere.
- * - «Dibujo» abre su estuche (components/EstucheDibujo.tsx) y «Formas», la
- *   cuadrícula de las 12 formas (components/formas/, Plan 6) con la última
+ * - «Dibujo» abre su estuche (components/EstucheDibujo.tsx), «Formas», la
+ *   cuadrícula de las 12 formas (components/formas/, Plan 6), y «Flecha», el
+ *   panel con Línea, Recta, Curva y En codo (components/flechas/), con la última
  *   elegida puesta. Pulsados otra vez, vuelven a Selección.
+ * - Sin botón «Línea» (2026-09-27, opción A de Alejandro): la línea es una
+ *   flecha sin puntas, la primera opción del panel de «Flecha».
  *
  * ⚠️ Se mide con `setTimeout`, NO con `requestAnimationFrame` (Chrome congela
  * rAF en las pestañas ocultas): ver `BotonMisPizarras`.
@@ -61,9 +67,10 @@ type Boton = {
   /**
    * La que pone al pulsarlo (`null`: todavía no hace nada). «formas»: la
    * última forma elegida en la cuadrícula (una de las 4 herramientas de
-   * Excalidraw o la propia de las formas de dibujo).
+   * Excalidraw o la propia de las formas de dibujo). «flechas»: la flecha,
+   * como la última elegida en su panel.
    */
-  herramienta: Herramienta | "formas" | null;
+  herramienta: Herramienta | "formas" | "flechas" | null;
 };
 
 const BOTONES: readonly Boton[] = [
@@ -71,8 +78,8 @@ const BOTONES: readonly Boton[] = [
   { nombre: "Dibujo", Icono: IconoDibujo, tipos: ["freedraw"], herramienta: "freedraw" },
   // elegido: lo decide `esHerramientaForma` (también la herramienta propia)
   { nombre: "Formas", Icono: IconoFormas, tipos: [], herramienta: "formas" },
-  { nombre: "Flecha", Icono: IconoFlecha, tipos: ["arrow"], herramienta: "arrow" },
-  { nombre: "Línea", Icono: IconoLinea, tipos: ["line"], herramienta: "line" },
+  // elegido: lo decide `flechaDeEstado` (también la línea de Excalidraw, tecla L)
+  { nombre: "Flecha", Icono: IconoFlecha, tipos: [], herramienta: "flechas" },
   { nombre: "Notas", Icono: IconoNotas, tipos: [], herramienta: null },
   { nombre: "Texto", Icono: IconoTexto, tipos: ["text"], herramienta: "text" },
   { nombre: "Borrador", Icono: IconoBorrador, tipos: ["eraser"], herramienta: "eraser" },
@@ -84,12 +91,18 @@ const MAX_INTENTOS = 60; // ~3 s buscando la barra de Excalidraw
 const HUECO = 8; // px entre las dos barras, y entre la barra y el nombre
 
 type Sitio = { contenedor: HTMLElement; left: number; top: number };
-type Estado = { tipo: Tipo; forma: boolean; bloqueada: boolean; oculta: boolean };
+type Estado = { tipo: Tipo; forma: boolean; flecha: IdFlecha | null; bloqueada: boolean; oculta: boolean };
 type Nombre = { texto: string; left: number; top: number };
 
 export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null }) {
   const [sitio, setSitio] = useState<Sitio | null>(null);
-  const [estado, setEstado] = useState<Estado>({ tipo: "selection", forma: false, bloqueada: false, oculta: false });
+  const [estado, setEstado] = useState<Estado>({
+    tipo: "selection",
+    forma: false,
+    flecha: null,
+    bloqueada: false,
+    oculta: false,
+  });
   const [nombre, setNombre] = useState<Nombre | null>(null);
   // La barra en sí: el estuche de Dibujo se coloca midiéndola.
   const [barra, setBarra] = useState<HTMLDivElement | null>(null);
@@ -161,12 +174,14 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       const nuevo: Estado = {
         tipo: s.activeTool.type,
         forma: esHerramientaForma(s.activeTool),
+        flecha: flechaDeEstado(s),
         bloqueada: s.activeTool.locked,
         oculta: s.zenModeEnabled || s.viewModeEnabled,
       };
       setEstado((antes) =>
         antes.tipo === nuevo.tipo &&
         antes.forma === nuevo.forma &&
+        antes.flecha === nuevo.flecha &&
         antes.bloqueada === nuevo.bloqueada &&
         antes.oculta === nuevo.oculta
           ? antes
@@ -181,10 +196,13 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
 
   // `puntero`: con qué se pulsó (ratón, dedo, lápiz). Adjuntar lo necesita,
   // como en su barra: con el ratón, la imagen se coloca con un clic después.
-  const elegir = (herramienta: Herramienta | "formas", puntero: string) => {
+  const elegir = (herramienta: Herramienta | "formas" | "flechas", puntero: string) => {
     if (herramienta === "formas") {
       if (estado.forma) api.setActiveTool({ type: "selection" });
       else ponerForma(api, getFormaElegida());
+    } else if (herramienta === "flechas") {
+      if (estado.flecha) api.setActiveTool({ type: "selection" });
+      else ponerFlecha(api, getFlechaElegida());
     } else if (herramienta === "freedraw" && estado.tipo === "freedraw") {
       api.setActiveTool({ type: "selection" });
     } else if (herramienta === "image") {
@@ -268,7 +286,11 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
         {BOTONES.map(({ nombre: texto, Icono, tipos, herramienta }) =>
           boton(
             texto,
-            herramienta === "formas" ? estado.forma : tipos.includes(estado.tipo),
+            herramienta === "formas"
+              ? estado.forma
+              : herramienta === "flechas"
+                ? estado.flecha !== null
+                : tipos.includes(estado.tipo),
             herramienta ? (puntero) => elegir(herramienta, puntero) : null,
             <Icono />,
           ),
@@ -278,6 +300,9 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
         <EstucheDibujo api={api} contenedor={sitio.contenedor} barra={barra} />
       )}
       {estado.forma && barra && <PanelFormas api={api} contenedor={sitio.contenedor} barra={barra} />}
+      {estado.flecha && barra && (
+        <PanelFlechas api={api} contenedor={sitio.contenedor} barra={barra} elegida={estado.flecha} />
+      )}
       {nombre && (
         <span className="pizarra-barra__nombre" style={{ left: nombre.left, top: nombre.top }} aria-hidden="true">
           {nombre.texto}
