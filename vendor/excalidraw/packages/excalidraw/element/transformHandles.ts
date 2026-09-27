@@ -47,6 +47,10 @@ const transformHandleSizes: { [k in PointerType]: number } = {
 };
 
 const ROTATION_RESIZE_HANDLE_GAP = 16;
+// PIZARRA (Plan 7): el asa de girar va DEBAJO, como en Canva: arriba queda la
+// barra de la forma y a los lados y abajo los «+». Su centro queda a unos
+// 48 px del borde, por debajo del «+» de abajo.
+const PIZARRA_HUECO_ASA_GIRAR = 44;
 
 export const DEFAULT_OMIT_SIDES = {
   e: true,
@@ -193,11 +197,12 @@ export const getTransformHandlesFromCoords = (
       ? undefined
       : generateTransformHandle(
           x1 + width / 2 - handleWidth / 2,
-          y1 -
+          // PIZARRA (Plan 7): abajo (Excalidraw: y1 - dashedLineMargin -
+          // handleMarginY + centeringOffset - ROTATION_RESIZE_HANDLE_GAP / zoom)
+          y2 +
             dashedLineMargin -
-            handleMarginY +
-            centeringOffset -
-            ROTATION_RESIZE_HANDLE_GAP / zoom.value,
+            centeringOffset +
+            PIZARRA_HUECO_ASA_GIRAR / zoom.value,
           handleWidth,
           handleHeight,
           cx,

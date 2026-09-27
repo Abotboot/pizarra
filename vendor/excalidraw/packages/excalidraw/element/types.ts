@@ -184,7 +184,10 @@ export type ExcalidrawGenericElement =
 export type ExcalidrawFlowchartNodeElement =
   | ExcalidrawRectangleElement
   | ExcalidrawDiamondElement
-  | ExcalidrawEllipseElement;
+  | ExcalidrawEllipseElement
+  // PIZARRA (Plan 7): las formas de dibujo (líneas cerradas con
+  // `customData.pizarraForma`), que también crean otra unida con el «+»
+  | ExcalidrawLinearElement;
 
 export type ExcalidrawRectanguloidElement =
   | ExcalidrawRectangleElement

@@ -787,6 +787,14 @@ export interface ExcalidrawImperativeAPI {
   pizarraCambiarTipo: InstanceType<typeof App>["pizarraCambiarTipo"];
   /** PIZARRA (notas): terminar de escribir como un Escape (el Tab de las notas). */
   pizarraTerminarTexto: InstanceType<typeof App>["pizarraTerminarTexto"];
+  // PIZARRA (Plan 7): unir formas
+  pizarraDondeNodoEnlazado: InstanceType<
+    typeof App
+  >["pizarraDondeNodoEnlazado"];
+  pizarraFormaParaUnir: InstanceType<typeof App>["pizarraFormaParaUnir"];
+  pizarraConectar: InstanceType<typeof App>["pizarraConectar"];
+  pizarraSustituirForma: InstanceType<typeof App>["pizarraSustituirForma"];
+  pizarraPuntoDeLado: InstanceType<typeof App>["pizarraPuntoDeLado"];
   updateLibrary: InstanceType<typeof Library>["updateLibrary"];
   resetScene: InstanceType<typeof App>["resetScene"];
   getSceneElementsIncludingDeleted: InstanceType<

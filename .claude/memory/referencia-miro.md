@@ -78,3 +78,22 @@ la rueda en «Zoom», un trackpad en la Pizarra hace zoom al deslizar dos dedos.
 - **Consultas largas en su pestaña se cuelgan** (más de 45 s): un gesto de 30 eventos colgó
   la herramienta, aunque el gesto sí se aplicó. Mejor pocos eventos y una captura después.
 - Sus atajos oficiales, completos: botón «?» de abajo a la derecha → «Atajos de teclado».
+- **Si él está usando su pestaña de Miro, abrir una PROPIA del mismo tablero** y probar en
+  un hueco lejano (mano: tecla H y arrastrar). Su «deshacer» es de cada pestaña: así no se
+  mezcla con el suyo (el 2026-09-27, en SU pestaña, tres Ctrl+Z quitaron algo invisible).
+- ⚠️ **Con la ventana de Comet detrás de otras, el lienzo de Miro casi no se repinta**: las
+  capturas salen congeladas, a trozos repetidos o fallan a los 30 s, y el tamaño del
+  cuadro cambia entre capturas (los clics caen donde no es). Para gestos finos (arrastrar,
+  escribir en una flecha) hace falta la ventana delante, o los eventos fabricados de arriba.
+
+## Cómo une Miro las formas (visto el 2026-09-27)
+
+- Los **4 puntitos azules** de los lados salen solo con la forma ELEGIDA (al pasar el ratón,
+  no). Al pasar por uno se vuelve un botón azul y enseña en gris la forma que crearía un clic.
+- **Arrastrar el puntito hasta otra forma** → quedan unidas por una flecha, que queda elegida
+  con su barra: punta inicial («Ninguna»), dar la vuelta, punta final, Tipo, color, estilo,
+  «T+» (texto), candado, IA, «⋯».
+- **Soltar en un hueco** (captura suya): un menú con «Agregar el mismo objeto ↵» arriba y
+  debajo texto, notas y 6 formas + «Más formas».
+- Sin comprobar: qué pasa si en ese menú no se elige nada, si el texto se desliza por la
+  flecha, qué hace un clic en el puntito y si la forma de destino se ilumina al arrastrar.

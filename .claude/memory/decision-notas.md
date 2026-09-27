@@ -8,7 +8,8 @@ metadata:
 **Pedido (2026-09-27):** que «Notas» de la barra nueva ponga notas adhesivas, mirando cómo lo
 tienen Miro y Canva y mejorándolo si se puede. Plan aprobado:
 `~/.claude/plans/jiggly-tinkering-stroustrup.md`. Hecho en el worktree
-`adjuntar-button-changes-54d33d`, **sin commit** (no lo ha pedido).
+`adjuntar-button-changes-54d33d`; **commiteado, juntado con el Plan 7 de la otra sesión y subido
+el 2026-09-28** (lo pidió él).
 
 **Lo que hacen los otros (medido en sus tableros y su ayuda, 2026-09-27):** Miro, 16 colores
 fijos, letra que se encoge (opcional), «Pila» y un «modo masivo» en otra ventana; Canva, 6
@@ -58,8 +59,13 @@ las FUENTES (conflictos pequeños esperables en esos archivos) y compilar Excali
 encima de las dos; el `dist/` no se mezcla nunca a mano. Después, reiniciar el servidor del
 3000 (por el puerto).
 
-**Estado:** probado entero (NT-1…NT-9) en una pizarra de pruebas con la pestaña oculta; la
-pizarra, eliminada para siempre (0 filas, 0 archivos). **Pendiente:** que Alejandro lo pruebe
-con su ratón y su teclado.
+**Estado:** probado entero (NT-1…NT-10) en pizarras de pruebas con la pestaña oculta, también
+después de juntarlo con el Plan 7; las pizarras, eliminadas para siempre (0 filas, 0 archivos).
+Alejandro las probó con su ratón («Lo de la nota me parece guay») y pidió el tamaño.
+
+**Al juntar con el Plan 7 (2026-09-28):** el «+» de la otra sesión ya deja escribiendo en
+CUALQUIER forma nueva (`escribirDentro`), así que el de las notas sobraba; la copia del
+`customData` de la nota se pasó a su `pizarraNuevoNodo` (flowchart.ts), y su «unir arrastrando»
+(`pizarraFlechaEntre`, pizarraUnir.ts) también saca la flecha negra desde algo sin borde.
 
 Relacionado: [[decision-adjuntar]], [[referencia-miro]], [[referencia-canva]], [[project_status]].

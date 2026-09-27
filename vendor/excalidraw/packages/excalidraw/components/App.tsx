@@ -192,6 +192,8 @@ import type {
   ExcalidrawNonSelectionElement,
   ExcalidrawArrowElement,
   SceneElementsMap,
+  NonDeletedSceneElementsMap,
+  ExcalidrawTextElementWithContainer,
 } from "../element/types";
 // PIZARRA: texto con formato
 import {
@@ -488,6 +490,19 @@ const PIZARRA_ACCIONES: ReadonlySet<ActionName> = new Set<ActionName>([
  * rectángulo puesto con un clic (components/formas/catalogo.ts).
  */
 const PIZARRA_LARGO_CLIC = 160;
+
+// PIZARRA (Plan 7): el texto de una flecha que se está deslizando, por gesto
+// (sin tocar el tipo de `PointerDownState`)
+type PizarraEtiqueta = {
+  flechaId: string;
+  textoId: string;
+  /** Entre el sitio del texto y el del ratón (fracción), para que no salte. */
+  desfase: number;
+  movida: boolean;
+};
+const PIZARRA_ETIQUETAS = new WeakMap<object, PizarraEtiqueta>();
+/** Menos que esto (px de pantalla) es un clic (elige la flecha). */
+const PIZARRA_UMBRAL_ETIQUETA = 4;
 import { textWysiwyg } from "../element/textWysiwyg";
 import { isOverScrollBars } from "../scene/scrollbars";
 import { syncInvalidIndices, syncMovedIndices } from "../fractionalIndex";
@@ -504,7 +519,21 @@ import {
   FlowChartCreator,
   FlowChartNavigator,
   getLinkDirectionFromKey,
+  pizarraPosicionNodoEnlazado,
 } from "../element/flowchart";
+import {
+  pizarraFraccionGuardada,
+  pizarraFraccionMasCercana,
+  pizarraLimitarFraccion,
+  pizarraPuntoEnFraccion,
+} from "../element/pizarraRecorrido";
+import {
+  PIZARRA_SEPARACION_FLECHA,
+  pizarraFlechaEntre,
+  pizarraPuntoDeLado,
+  pizarraRecolocarFlechasEnCodo,
+  type PizarraLado,
+} from "../element/pizarraUnir";
 import { searchItemInFocusAtom } from "./SearchMenu";
 import type { LocalPoint, Radians } from "@excalidraw/math";
 import {
@@ -821,6 +850,12 @@ class App extends React.Component<AppProps, AppState> {
         pizarraCambiarTipo: this.pizarraCambiarTipo,
         // PIZARRA (notas): el Tab que pasa a la nota siguiente
         pizarraTerminarTexto: this.pizarraTerminarTexto,
+        // PIZARRA (Plan 7): unir formas (el «+» arrastrado y su menú)
+        pizarraDondeNodoEnlazado: this.pizarraDondeNodoEnlazado,
+        pizarraFormaParaUnir: this.pizarraFormaParaUnir,
+        pizarraConectar: this.pizarraConectar,
+        pizarraSustituirForma: this.pizarraSustituirForma,
+        pizarraPuntoDeLado: this.pizarraPuntoDeLado,
       } as const;
       if (typeof excalidrawAPI === "function") {
         excalidrawAPI(api);
@@ -4326,7 +4361,13 @@ class App extends React.Component<AppProps, AppState> {
     const wanted = new Set(ids);
     const copies = new Map<string, ExcalidrawElement>();
     for (const element of this.scene.getNonDeletedElements()) {
-      if (!wanted.has(element.id) || !isFlowchartNodeElement(element)) {
+      if (
+        !wanted.has(element.id) ||
+        !isFlowchartNodeElement(element) ||
+        // PIZARRA (Plan 7): las de dibujo también son nodos, pero son líneas:
+        // cambiarles el `type` las rompería (van por `pizarraSustituirForma`)
+        isPizarraFormaCerrada(element)
+      ) {
         continue;
       }
       const roundness = !rounded
@@ -4351,20 +4392,430 @@ class App extends React.Component<AppProps, AppState> {
     const nextElements = this.scene
       .getElementsIncludingDeleted()
       .map((element) => copies.get(element.id) ?? element);
-    const nextMap = arrayToMap(nextElements) as SceneElementsMap;
+    // PIZARRA (Plan 7): primero la escena nueva y DESPUÉS las flechas: las de
+    // codo se recalculan mirando la escena (`mutateElement`), y con la forma
+    // vieja se quedaban en su borde viejo. Y se recolocan en el nuevo.
+    this.store.shouldCaptureIncrement();
+    this.scene.replaceAllElements(syncInvalidIndices(nextElements));
+    const sceneMap = this.scene.getNonDeletedElementsMap();
     for (const id of ids) {
-      const container = copies.get(id);
-      if (!container) {
+      const container = sceneMap.get(id);
+      if (!container || !copies.has(id)) {
         continue;
       }
-      const boundText = getBoundTextElement(container, nextMap);
+      const boundText = getBoundTextElement(container, sceneMap);
       if (boundText) {
-        redrawTextBoundingBox(boundText, container, nextMap, false);
+        redrawTextBoundingBox(boundText, container, sceneMap, false);
       }
-      updateBoundElements(container as NonDeletedExcalidrawElement, nextMap);
+      if (isBindableElement(container)) {
+        pizarraRecolocarFlechasEnCodo(container, sceneMap);
+      }
+      updateBoundElements(container, sceneMap);
     }
-    this.pizarraReemplazarConHistorial(nextElements);
+    this.setState({});
     return true;
+  };
+
+  /**
+   * PIZARRA (Plan 7): ¿el punto cae en el texto de esa flecha?
+   */
+  private pizarraEnSuTexto = (
+    flecha: ExcalidrawElement,
+    sceneX: number,
+    sceneY: number,
+  ) => {
+    const texto = getBoundTextElement(
+      flecha,
+      this.scene.getNonDeletedElementsMap(),
+    );
+    if (!texto) {
+      return false;
+    }
+    const sitio = this.pizarraSitioTexto(texto);
+    return (
+      sceneX >= sitio.x &&
+      sceneX <= sitio.x + texto.width &&
+      sceneY >= sitio.y &&
+      sceneY <= sitio.y + texto.height
+    );
+  };
+
+  /**
+   * PIZARRA (Plan 7): dónde está de verdad un texto. El de una flecha lo
+   * coloca Excalidraw al PINTARLO (`getBoundTextElementPosition`); su x/y
+   * guardado se queda viejo al mover la flecha, así que no sirve para saber
+   * si el ratón está encima.
+   */
+  private pizarraSitioTexto = (texto: ExcalidrawTextElement) => {
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    const contenedor = texto.containerId
+      ? elementsMap.get(texto.containerId)
+      : null;
+    return contenedor && isArrowElement(contenedor)
+      ? LinearElementEditor.getBoundTextElementPosition(
+          contenedor,
+          texto as ExcalidrawTextElementWithContainer,
+          elementsMap,
+        )
+      : { x: texto.x, y: texto.y };
+  };
+
+  /**
+   * PIZARRA (Plan 7): el texto de flecha que se coge al pulsar ahí (el de más
+   * arriba), o `null`: con teclas pulsadas, algo bloqueado, en un grupo que no
+   * se está editando (se mueve el grupo entero) o junto a una punta de la
+   * flecha (las puntas ganan).
+   */
+  private pizarraEtiquetaEn = (
+    sceneX: number,
+    sceneY: number,
+    event: React.PointerEvent<HTMLElement>,
+  ) => {
+    if (
+      event.shiftKey ||
+      event.altKey ||
+      event[KEYS.CTRL_OR_CMD] ||
+      this.state.viewModeEnabled ||
+      this.state.editingTextElement ||
+      this.state.editingLinearElement ||
+      this.state.activeTool.type !== "selection" ||
+      (this.state.selectedLinearElement &&
+        this.state.selectedLinearElement.hoverPointIndex !== -1)
+    ) {
+      return null;
+    }
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    const elements = this.scene.getNonDeletedElements();
+    for (let i = elements.length - 1; i >= 0; i--) {
+      const texto = elements[i];
+      if (!isTextElement(texto) || !texto.containerId || texto.locked) {
+        continue;
+      }
+      const flecha = elementsMap.get(texto.containerId);
+      if (!flecha || !isArrowElement(flecha) || flecha.locked) {
+        continue;
+      }
+      const sitio = this.pizarraSitioTexto(texto);
+      if (
+        sceneX < sitio.x ||
+        sceneX > sitio.x + texto.width ||
+        sceneY < sitio.y ||
+        sceneY > sitio.y + texto.height
+      ) {
+        continue;
+      }
+      if (
+        flecha.groupIds.length &&
+        !flecha.groupIds.includes(this.state.editingGroupId ?? "")
+      ) {
+        return null;
+      }
+      const margen = 12 / this.state.zoom.value;
+      const enPunta = [0, flecha.points.length - 1].some((indice) => {
+        const [px, py] = LinearElementEditor.getPointAtIndexGlobalCoordinates(
+          flecha,
+          indice,
+          elementsMap,
+        );
+        return Math.hypot(px - sceneX, py - sceneY) < margen;
+      });
+      return enPunta ? null : { flecha, texto };
+    }
+    return null;
+  };
+
+  /**
+   * PIZARRA (Plan 7): llevar el texto de la flecha a la fracción del largo
+   * que toca con el ratón (a partir de 4 px, y entre el 5 % y el 95 %). Se
+   * guarda en `customData.pizarraPosicionTexto` del texto (un objeto NUEVO,
+   * para que el deshacer lo vea) y se mueve su x/y.
+   */
+  private pizarraMoverEtiqueta = (
+    etiqueta: PizarraEtiqueta,
+    pointerDownState: PointerDownState,
+    raton: { x: number; y: number },
+  ) => {
+    if (!etiqueta.movida) {
+      const distancia =
+        Math.hypot(
+          raton.x - pointerDownState.origin.x,
+          raton.y - pointerDownState.origin.y,
+        ) * this.state.zoom.value;
+      if (distancia < PIZARRA_UMBRAL_ETIQUETA) {
+        return;
+      }
+      etiqueta.movida = true;
+    }
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    const flecha = elementsMap.get(etiqueta.flechaId);
+    const texto = elementsMap.get(etiqueta.textoId);
+    if (!flecha || !isLinearElement(flecha) || !texto || !isTextElement(texto)) {
+      return;
+    }
+    const recorrido = LinearElementEditor.pizarraRecorrido(flecha, elementsMap);
+    const fraccion = pizarraLimitarFraccion(
+      pizarraFraccionMasCercana(recorrido, [raton.x, raton.y]) +
+        etiqueta.desfase,
+    );
+    const [px, py] = pizarraPuntoEnFraccion(recorrido, fraccion);
+    mutateElement(texto, {
+      customData: { ...texto.customData, pizarraPosicionTexto: fraccion },
+      x: px - texto.width / 2,
+      y: py - texto.height / 2,
+    });
+    setCursor(this.interactiveCanvas, CURSOR_TYPE.MOVE);
+  };
+
+  /**
+   * PIZARRA (Plan 7): la caja donde saldría la forma nueva del «+» de ese lado
+   * (sin crear nada), para la vista previa en gris. `null` si no tiene «+».
+   */
+  public pizarraDondeNodoEnlazado = (id: string, direction: PizarraLado) => {
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    const element = elementsMap.get(id);
+    if (!element || !isFlowchartNodeElement(element)) {
+      return null;
+    }
+    return pizarraPosicionNodoEnlazado(element, elementsMap, direction);
+  };
+
+  /**
+   * PIZARRA (Plan 7): a qué se uniría una flecha soltada en ese punto del
+   * lienzo, con las mismas reglas con las que la herramienta Flecha se engancha
+   * (cerca del borde o dentro; entre varias, la más pequeña). Sin `excluirId`
+   * (la de origen), ni marcos, ni nada bloqueado.
+   */
+  public pizarraFormaParaUnir = (
+    sceneX: number,
+    sceneY: number,
+    excluirId?: string,
+  ) => {
+    const candidates = this.scene
+      .getNonDeletedElements()
+      .filter(
+        (element) =>
+          element.id !== excluirId &&
+          !isFrameLikeElement(element) &&
+          !element.locked,
+      );
+    return getHoveredElementForBinding(
+      { x: sceneX, y: sceneY },
+      candidates,
+      this.scene.getNonDeletedElementsMap(),
+      this.state.zoom,
+      true,
+      true,
+    );
+  };
+
+  /**
+   * PIZARRA (Plan 7): une la forma `origenId` (por el lado de su «+») con otra
+   * que ya está (`{ id, lado }`) o con una NUEVA (`{ elemento, lado }`, que se
+   * mete en la escena), con una flecha en codo enganchada a las dos. Todo en UN
+   * paso de deshacer, con la selección: la flecha si la otra ya estaba (como
+   * Miro), la forma nueva si se ha creado. La nueva entra en el marco donde cae
+   * su centro. Devuelve los ids, o `null` si no se puede.
+   */
+  public pizarraConectar = (
+    origenId: string,
+    ladoOrigen: PizarraLado,
+    destino:
+      | { id: string; lado: PizarraLado }
+      | { elemento: ExcalidrawElement; lado: PizarraLado },
+  ) => {
+    if (this.state.viewModeEnabled || this.state.editingTextElement) {
+      return null;
+    }
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    const origen = elementsMap.get(origenId);
+    if (
+      !origen ||
+      !isBindableElement(origen, false) ||
+      isFrameLikeElement(origen)
+    ) {
+      return null;
+    }
+    const nuevo = "elemento" in destino;
+    let destinoCopia: ExcalidrawBindableElement;
+    if ("elemento" in destino) {
+      if (
+        !isBindableElement(destino.elemento, false) ||
+        elementsMap.has(destino.elemento.id)
+      ) {
+        return null;
+      }
+      const [x1, y1, x2, y2] = getElementAbsoluteCoords(
+        destino.elemento,
+        elementsMap,
+      );
+      const frame = this.getTopLayerFrameAtSceneCoords({
+        x: (x1 + x2) / 2,
+        y: (y1 + y2) / 2,
+      });
+      destinoCopia = newElementWith(
+        destino.elemento,
+        { frameId: frame?.id ?? null },
+        true,
+      ) as ExcalidrawBindableElement;
+    } else {
+      const actual = elementsMap.get(destino.id);
+      if (
+        !actual ||
+        actual.id === origen.id ||
+        !isBindableElement(actual, false) ||
+        isFrameLikeElement(actual)
+      ) {
+        return null;
+      }
+      destinoCopia = newElementWith(actual, {}, true);
+    }
+    const origenCopia = newElementWith(origen, {}, true);
+    const mapa = new Map(elementsMap) as Map<string, ExcalidrawElement>;
+    mapa.set(origenCopia.id, origenCopia);
+    mapa.set(destinoCopia.id, destinoCopia);
+    const flecha = pizarraFlechaEntre(
+      origenCopia,
+      ladoOrigen,
+      destinoCopia,
+      destino.lado,
+      mapa as unknown as NonDeletedSceneElementsMap,
+      this.state,
+    );
+    const marco =
+      origen.frameId && origen.frameId === destinoCopia.frameId
+        ? origen.frameId
+        : null;
+    const flechaFinal = marco ? { ...flecha, frameId: marco } : flecha;
+
+    const nextElements: ExcalidrawElement[] = this.scene
+      .getElementsIncludingDeleted()
+      .map((element) =>
+        element.id === origenCopia.id
+          ? origenCopia
+          : !nuevo && element.id === destinoCopia.id
+          ? destinoCopia
+          : element,
+      );
+    // lo de un marco va justo ANTES del marco (como `Scene.insertElements`)
+    const meter = (element: ExcalidrawElement) => {
+      const frameIndex = element.frameId
+        ? nextElements.findIndex((el) => el.id === element.frameId)
+        : -1;
+      nextElements.splice(
+        frameIndex === -1 ? nextElements.length : frameIndex,
+        0,
+        element,
+      );
+    };
+    if (nuevo) {
+      meter(destinoCopia);
+    }
+    meter(flechaFinal);
+    this.pizarraReemplazarConHistorial(nextElements);
+
+    const elegido = nuevo ? destinoCopia : flechaFinal;
+    this.setState((prevState) => ({
+      ...selectGroupsForSelectedElements(
+        { editingGroupId: null, selectedElementIds: { [elegido.id]: true } },
+        this.scene.getNonDeletedElements(),
+        prevState,
+        this,
+      ),
+      selectedLinearElement: nuevo
+        ? null
+        : new LinearElementEditor(flechaFinal),
+      showHyperlinkPopup: false,
+    }));
+    return {
+      flechaId: flechaFinal.id,
+      nuevoId: nuevo ? destinoCopia.id : null,
+    };
+  };
+
+  /**
+   * PIZARRA (Plan 7): «Cambiar forma» cuando no se puede con
+   * `pizarraCambiarTipo` (las de dibujo son líneas: de triángulo a estrella o
+   * de estrella a rectángulo cambia el tipo de pieza). Cada pieza `nuevo` ocupa
+   * el sitio de su `viejoId` CONSERVANDO su id, sus flechas, su grupo, su marco
+   * y su capa; las flechas se recolocan en el borde nuevo. Todas en UN paso de
+   * deshacer. No sirve si una vieja tiene texto y su nueva no lo admite.
+   */
+  public pizarraSustituirForma = (
+    cambios: readonly { viejoId: string; nuevo: ExcalidrawElement }[],
+  ) => {
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    if (this.state.viewModeEnabled || !cambios.length) {
+      return false;
+    }
+    const sustitutos = new Map<string, ExcalidrawElement>();
+    for (const { viejoId, nuevo } of cambios) {
+      const viejo = elementsMap.get(viejoId);
+      if (
+        !viejo ||
+        (getBoundTextElement(viejo, elementsMap) &&
+          !isTextBindableContainer(nuevo))
+      ) {
+        return false;
+      }
+      // otra versión y otro `versionNonce`, y por encima de la vieja
+      sustitutos.set(viejo.id, {
+        ...newElementWith(
+          { ...nuevo, version: viejo.version } as ExcalidrawElement,
+          {},
+          true,
+        ),
+        id: viejo.id,
+        boundElements: viejo.boundElements,
+        groupIds: viejo.groupIds,
+        frameId: viejo.frameId,
+        index: viejo.index,
+        isDeleted: false,
+      } as ExcalidrawElement);
+    }
+    const nextElements = this.scene
+      .getElementsIncludingDeleted()
+      .map((element) => sustitutos.get(element.id) ?? element);
+    // primero la escena nueva y DESPUÉS las flechas: las de codo se recalculan
+    // mirando la escena (`mutateElement`), y tienen que ver la forma nueva
+    this.store.shouldCaptureIncrement();
+    this.scene.replaceAllElements(syncInvalidIndices(nextElements));
+    const sceneMap = this.scene.getNonDeletedElementsMap();
+    for (const sustituto of sustitutos.values()) {
+      const boundText = getBoundTextElement(sustituto, sceneMap);
+      if (boundText) {
+        redrawTextBoundingBox(boundText, sustituto, sceneMap, false);
+      }
+      if (isBindableElement(sustituto)) {
+        pizarraRecolocarFlechasEnCodo(sustituto, sceneMap);
+      }
+      updateBoundElements(sustituto, sceneMap);
+    }
+    this.setState({});
+    return true;
+  };
+
+  /**
+   * PIZARRA (Plan 7): donde sale (o llega) una flecha por ese lado de un
+   * elemento, con la separación de las flechas del «+»: el medio del lado,
+   * girado con él, y en las formas de dibujo, en su contorno. Para la guía que
+   * sigue al ratón al arrastrar un «+» (la MISMA cuenta que la flecha de
+   * verdad). `sinSeparacion`: justo en el borde (el punto azul).
+   */
+  public pizarraPuntoDeLado = (
+    id: string,
+    lado: PizarraLado,
+    sinSeparacion = false,
+  ) => {
+    const element = this.scene.getNonDeletedElementsMap().get(id);
+    if (!element) {
+      return null;
+    }
+    const [x, y] = pizarraPuntoDeLado(
+      element,
+      lado,
+      sinSeparacion ? 0 : PIZARRA_SEPARACION_FLECHA,
+    );
+    return { x, y };
   };
 
   private triggerRender = (
@@ -5868,7 +6319,10 @@ class App extends React.Component<AppProps, AppState> {
         return;
       } else if (
         this.state.selectedLinearElement &&
-        isElbowArrow(selectedElements[0])
+        isElbowArrow(selectedElements[0]) &&
+        // PIZARRA (Plan 7): doble clic en su texto → escribir (no quitar el
+        // tramo del medio, que queda debajo del texto)
+        !this.pizarraEnSuTexto(selectedElements[0], sceneX, sceneY)
       ) {
         const hitCoords = LinearElementEditor.getSegmentMidpointHitCoords(
           this.state.selectedLinearElement,
@@ -6591,6 +7045,14 @@ class App extends React.Component<AppProps, AppState> {
       } else {
         setCursor(this.interactiveCanvas, CURSOR_TYPE.AUTO);
       }
+      // PIZARRA (Plan 7): encima del texto de una flecha, el cursor de mover:
+      // se coge y se desliza (gana al punto del medio, no a las puntas)
+      if (
+        !isOverScrollBar &&
+        this.pizarraEtiquetaEn(scenePointerX, scenePointerY, event)
+      ) {
+        setCursor(this.interactiveCanvas, CURSOR_TYPE.MOVE);
+      }
     }
 
     if (this.state.openDialog?.name === "elementLinkSelector" && hitElement) {
@@ -6827,9 +7289,12 @@ class App extends React.Component<AppProps, AppState> {
       if (!isTextElement(element) || !hasRichText(element)) {
         continue;
       }
+      // PIZARRA (Plan 7): el texto de una flecha, donde se pinta (su x/y
+      // guardado se queda viejo al mover la flecha o deslizar el texto)
+      const sitio = this.pizarraSitioTexto(element);
       // el punto, en las coordenadas de la caja sin girar
-      const cx = element.x + element.width / 2;
-      const cy = element.y + element.height / 2;
+      const cx = sitio.x + element.width / 2;
+      const cy = sitio.y + element.height / 2;
       const cos = Math.cos(-element.angle);
       const sin = Math.sin(-element.angle);
       const localX = cos * (x - cx) - sin * (y - cy) + element.width / 2;
@@ -7634,6 +8099,58 @@ class App extends React.Component<AppProps, AppState> {
           );
         }
       } else {
+        // PIZARRA (Plan 7): el texto de una flecha se coge y se desliza a lo
+        // largo de ella. Gana al punto del medio de la flecha (para doblarla
+        // por ahí, primero se aparta el texto), no a sus puntas.
+        const etiqueta = this.pizarraEtiquetaEn(
+          pointerDownState.origin.x,
+          pointerDownState.origin.y,
+          event,
+        );
+        if (etiqueta) {
+          const { flecha, texto } = etiqueta;
+          const recorrido = LinearElementEditor.pizarraRecorrido(
+            flecha,
+            elementsMap,
+          );
+          const fraccionRaton = pizarraFraccionMasCercana(recorrido, [
+            pointerDownState.origin.x,
+            pointerDownState.origin.y,
+          ]);
+          const sitio = this.pizarraSitioTexto(texto);
+          const fraccionTexto =
+            pizarraFraccionGuardada(texto.customData) ??
+            pizarraFraccionMasCercana(recorrido, [
+              sitio.x + texto.width / 2,
+              sitio.y + texto.height / 2,
+            ]);
+          PIZARRA_ETIQUETAS.set(pointerDownState, {
+            flechaId: flecha.id,
+            textoId: texto.id,
+            desfase: fraccionTexto - fraccionRaton,
+            movida: false,
+          });
+          // para la Pizarra (mover el tablero) y para el soltar: la flecha
+          pointerDownState.hit.element = flecha;
+          pointerDownState.hit.allHitElements = [flecha];
+          this.setState((prevState) => ({
+            ...selectGroupsForSelectedElements(
+              {
+                editingGroupId: prevState.editingGroupId,
+                selectedElementIds: { [flecha.id]: true },
+              },
+              this.scene.getNonDeletedElements(),
+              prevState,
+              this,
+            ),
+            selectedLinearElement:
+              prevState.selectedLinearElement?.elementId === flecha.id
+                ? prevState.selectedLinearElement
+                : new LinearElementEditor(flecha),
+            showHyperlinkPopup: false,
+          }));
+          return false;
+        }
         if (this.state.selectedLinearElement) {
           const linearElementEditor =
             this.state.editingLinearElement || this.state.selectedLinearElement;
@@ -8520,6 +9037,13 @@ class App extends React.Component<AppProps, AppState> {
       }
       const pointerCoords = viewportCoordsToSceneCoords(event, this.state);
 
+      // PIZARRA (Plan 7): deslizando el texto de una flecha
+      const etiqueta = PIZARRA_ETIQUETAS.get(pointerDownState);
+      if (etiqueta) {
+        this.pizarraMoverEtiqueta(etiqueta, pointerDownState, pointerCoords);
+        return;
+      }
+
       if (
         this.state.selectedLinearElement &&
         this.state.selectedLinearElement.elbowed &&
@@ -9385,6 +9909,43 @@ class App extends React.Component<AppProps, AppState> {
       this.setState({
         selectedElementsAreBeingDragged: false,
       });
+
+      // PIZARRA (Plan 7): soltar el texto de una flecha. Si se movió, UN paso
+      // de deshacer; la flecha queda elegida. No pasa por lo de las flechas
+      // (arrastrar puntos, volver a enganchar las puntas).
+      const etiqueta = PIZARRA_ETIQUETAS.get(pointerDownState);
+      if (etiqueta) {
+        PIZARRA_ETIQUETAS.delete(pointerDownState);
+        this.missingPointerEventCleanupEmitter.clear();
+        window.removeEventListener(
+          EVENT.POINTER_MOVE,
+          pointerDownState.eventListeners.onMove!,
+        );
+        window.removeEventListener(
+          EVENT.POINTER_UP,
+          pointerDownState.eventListeners.onUp!,
+        );
+        window.removeEventListener(
+          EVENT.KEYDOWN,
+          pointerDownState.eventListeners.onKeyDown!,
+        );
+        window.removeEventListener(
+          EVENT.KEYUP,
+          pointerDownState.eventListeners.onKeyUp!,
+        );
+        if (etiqueta.movida) {
+          this.store.shouldCaptureIncrement();
+        }
+        this.setState({});
+        this.props?.onPointerUp?.(activeTool, pointerDownState);
+        this.onPointerUpEmitter.trigger(
+          this.state.activeTool,
+          pointerDownState,
+          childEvent,
+        );
+        return;
+      }
+
       const elementsMap = this.scene.getNonDeletedElementsMap();
 
       if (

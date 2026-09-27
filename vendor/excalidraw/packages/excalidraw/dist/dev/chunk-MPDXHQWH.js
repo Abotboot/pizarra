@@ -1760,6 +1760,19 @@ var escapeDoubleQuotes = (str) => {
 };
 var castArray = (value) => Array.isArray(value) ? value : [value];
 
+// element/pizarraFormaCerrada.ts
+var PIZARRA_FORMAS_CERRADAS = /* @__PURE__ */ new Set([
+  "triangulo",
+  "pentagono",
+  "hexagono",
+  "estrella",
+  "corazon",
+  "flechaGruesa",
+  "bocadillo",
+  "nube"
+]);
+var isPizarraFormaCerrada = (element) => !!element && element.type === "line" && typeof element.customData?.pizarraForma === "string" && PIZARRA_FORMAS_CERRADAS.has(element.customData.pizarraForma);
+
 // element/typeChecks.ts
 var isInitializedImageElement = (element) => {
   return !!element && element.type === "image" && !!element.fileId;
@@ -1813,7 +1826,10 @@ var isBindingElementType = (elementType) => {
   return elementType === "arrow";
 };
 var isBindableElement = (element, includeLocked = true) => {
-  return element != null && (!element.locked || includeLocked === true) && (element.type === "rectangle" || element.type === "diamond" || element.type === "ellipse" || element.type === "image" || element.type === "iframe" || element.type === "embeddable" || element.type === "frame" || element.type === "magicframe" || element.type === "text" && !element.containerId);
+  return element != null && (!element.locked || includeLocked === true) && (element.type === "rectangle" || element.type === "diamond" || element.type === "ellipse" || element.type === "image" || element.type === "iframe" || element.type === "embeddable" || element.type === "frame" || element.type === "magicframe" || element.type === "text" && !element.containerId || // PIZARRA (Plan 7): las 8 formas de dibujo (líneas cerradas) también
+  // admiten flechas. Su geometría de enganche es la de su contorno:
+  // element/pizarraFormaCerradaGeometria.ts
+  isPizarraFormaCerrada(element));
 };
 var isRectanguloidElement = (element) => {
   return element != null && (element.type === "rectangle" || element.type === "diamond" || element.type === "image" || element.type === "iframe" || element.type === "embeddable" || element.type === "frame" || element.type === "magicframe" || element.type === "text" && !element.containerId);
@@ -1849,7 +1865,8 @@ var isExcalidrawElement = (element) => {
   }
 };
 var isFlowchartNodeElement = (element) => {
-  return element.type === "rectangle" || element.type === "ellipse" || element.type === "diamond";
+  return element.type === "rectangle" || element.type === "ellipse" || element.type === "diamond" || // PIZARRA (Plan 7): las formas de dibujo también tienen «+» (flowchart)
+  isPizarraFormaCerrada(element);
 };
 var hasBoundTextElement = (element) => {
   return isTextBindableContainer(element) && !!element.boundElements?.some(({ type }) => type === "text");
@@ -8772,18 +8789,238 @@ var pointOnPolyline = (point, polyline, threshold = 1e-4) => {
   return polyline.some((line2) => pointOnLineSegment(point, line2, threshold));
 };
 
-// element/pizarraFormaCerrada.ts
-var PIZARRA_FORMAS_CERRADAS = /* @__PURE__ */ new Set([
-  "triangulo",
-  "pentagono",
-  "hexagono",
-  "estrella",
-  "corazon",
-  "flechaGruesa",
-  "bocadillo",
-  "nube"
-]);
-var isPizarraFormaCerrada = (element) => !!element && element.type === "line" && typeof element.customData?.pizarraForma === "string" && PIZARRA_FORMAS_CERRADAS.has(element.customData.pizarraForma);
+// element/pizarraPoligono.ts
+var CASI_CERO = 1e-9;
+var pizarraSinRepetidos = (puntos) => {
+  const limpio = [];
+  for (const p of puntos) {
+    const ultimo = limpio[limpio.length - 1];
+    if (!ultimo || Math.abs(ultimo[0] - p[0]) > CASI_CERO || Math.abs(ultimo[1] - p[1]) > CASI_CERO) {
+      limpio.push(p);
+    }
+  }
+  while (limpio.length > 1) {
+    const [a, b] = [limpio[0], limpio[limpio.length - 1]];
+    if (Math.abs(a[0] - b[0]) > CASI_CERO || Math.abs(a[1] - b[1]) > CASI_CERO) {
+      break;
+    }
+    limpio.pop();
+  }
+  return limpio;
+};
+var pizarraAreaConSigno = (puntos) => {
+  let doble = 0;
+  for (let i = 0; i < puntos.length; i++) {
+    const [x1, y1] = puntos[i];
+    const [x2, y2] = puntos[(i + 1) % puntos.length];
+    doble += x1 * y2 - x2 * y1;
+  }
+  return doble / 2;
+};
+var pizarraEnsancharPoligono = (puntos, d, limite = 2) => {
+  const pts = pizarraSinRepetidos(puntos);
+  if (!d || pts.length < 3) {
+    return pts;
+  }
+  const signo = pizarraAreaConSigno(pts) >= 0 ? 1 : -1;
+  const n = pts.length;
+  const normales = pts.map((p, i) => {
+    const q = pts[(i + 1) % n];
+    const dx = q[0] - p[0];
+    const dy = q[1] - p[1];
+    const largo = Math.hypot(dx, dy) || 1;
+    return [signo * dy / largo, -signo * dx / largo];
+  });
+  return pts.map((p, i) => {
+    const antes = normales[(i - 1 + n) % n];
+    const despues = normales[i];
+    let mx = antes[0] + despues[0];
+    let my = antes[1] + despues[1];
+    const largo = Math.hypot(mx, my);
+    if (largo < CASI_CERO) {
+      return [p[0] + despues[0] * d, p[1] + despues[1] * d];
+    }
+    mx /= largo;
+    my /= largo;
+    const coseno = mx * despues[0] + my * despues[1];
+    const cuanto = d / Math.max(coseno, 1 / limite);
+    return [p[0] + mx * cuanto, p[1] + my * cuanto];
+  });
+};
+var pizarraDistanciaASegmento = (p, a, b) => {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const largo2 = dx * dx + dy * dy;
+  const t = largo2 < CASI_CERO ? 0 : Math.max(
+    0,
+    Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / largo2)
+  );
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+};
+var pizarraDistanciaAPoligono = (puntos, p) => {
+  const pts = pizarraSinRepetidos(puntos);
+  let minima = Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    minima = Math.min(
+      minima,
+      pizarraDistanciaASegmento(p, pts[i], pts[(i + 1) % pts.length])
+    );
+  }
+  return minima;
+};
+var pizarraDentroDePoligono = (puntos, p) => {
+  const pts = pizarraSinRepetidos(puntos);
+  let dentro = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i];
+    const [xj, yj] = pts[j];
+    if (yi > p[1] !== yj > p[1] && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) {
+      dentro = !dentro;
+    }
+  }
+  return dentro;
+};
+var pizarraCorteDeSegmentos = (a, b, c, d) => {
+  const rx = b[0] - a[0];
+  const ry = b[1] - a[1];
+  const sx = d[0] - c[0];
+  const sy = d[1] - c[1];
+  const cruz = rx * sy - ry * sx;
+  if (Math.abs(cruz) < CASI_CERO) {
+    return null;
+  }
+  const qx = c[0] - a[0];
+  const qy = c[1] - a[1];
+  const t = (qx * sy - qy * sx) / cruz;
+  const u = (qx * ry - qy * rx) / cruz;
+  const margen = 1e-9;
+  if (t < -margen || t > 1 + margen || u < -margen || u > 1 + margen) {
+    return null;
+  }
+  return [a[0] + t * rx, a[1] + t * ry];
+};
+var pizarraCortesConPoligono = (puntos, a, b) => {
+  const pts = pizarraSinRepetidos(puntos);
+  const cortes = [];
+  for (let i = 0; i < pts.length; i++) {
+    const corte = pizarraCorteDeSegmentos(
+      a,
+      b,
+      pts[i],
+      pts[(i + 1) % pts.length]
+    );
+    if (corte && !cortes.some(
+      (c) => Math.abs(c[0] - corte[0]) < 1e-6 && Math.abs(c[1] - corte[1]) < 1e-6
+    )) {
+      cortes.push(corte);
+    }
+  }
+  return cortes.sort(
+    (p, q) => Math.hypot(p[0] - a[0], p[1] - a[1]) - Math.hypot(q[0] - a[0], q[1] - a[1])
+  );
+};
+var pizarraBordeEnRayo = (puntos, centro, dx, dy) => {
+  const pts = pizarraSinRepetidos(puntos);
+  const largo = Math.hypot(dx, dy);
+  if (largo < CASI_CERO || pts.length < 2) {
+    return null;
+  }
+  let lejos = 0;
+  for (const p of pts) {
+    lejos = Math.max(lejos, Math.hypot(p[0] - centro[0], p[1] - centro[1]));
+  }
+  lejos = lejos * 2 + 1;
+  const fin = [
+    centro[0] + dx / largo * lejos,
+    centro[1] + dy / largo * lejos
+  ];
+  const cortes = pizarraCortesConPoligono(pts, centro, fin);
+  return cortes.length ? cortes[cortes.length - 1] : null;
+};
+var pizarraMasCercano = (puntos, p) => {
+  let mejor = null;
+  let distancia = Infinity;
+  for (const q of puntos) {
+    const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (d < distancia) {
+      distancia = d;
+      mejor = q;
+    }
+  }
+  return mejor;
+};
+
+// element/pizarraFormaCerradaGeometria.ts
+var COPIAS = /* @__PURE__ */ new WeakSet();
+var GUARDADAS = /* @__PURE__ */ new WeakMap();
+var SIN_MAPA = /* @__PURE__ */ new Map();
+var pizarraComoCaja = (elemento) => {
+  if (!isPizarraFormaCerrada(elemento) || COPIAS.has(elemento)) {
+    return elemento;
+  }
+  const guardada = GUARDADAS.get(elemento);
+  if (guardada && guardada.version === elemento.version && guardada.nonce === elemento.versionNonce) {
+    return guardada.caja;
+  }
+  const [x1, y1, x2, y2] = getElementAbsoluteCoords(elemento, SIN_MAPA);
+  const dx = x1 - elemento.x;
+  const dy = y1 - elemento.y;
+  const caja = {
+    ...elemento,
+    x: x1,
+    y: y1,
+    width: x2 - x1,
+    height: y2 - y1,
+    points: elemento.points.map(
+      ([px, py]) => pointFrom(px - dx, py - dy)
+    )
+  };
+  COPIAS.add(caja);
+  GUARDADAS.set(elemento, {
+    version: elemento.version,
+    nonce: elemento.versionNonce,
+    caja
+  });
+  return caja;
+};
+var pizarraCentroForma = (elemento) => {
+  const c = pizarraComoCaja(elemento);
+  return pointFrom(c.x + c.width / 2, c.y + c.height / 2);
+};
+var contornoSinGirar = (elemento) => {
+  const c = pizarraComoCaja(elemento);
+  return pizarraSinRepetidos(
+    c.points.map(([px, py]) => [c.x + px, c.y + py])
+  );
+};
+var pizarraPoligonoForma = (elemento, holgura = 0) => {
+  const centro = pizarraCentroForma(elemento);
+  const contorno = contornoSinGirar(elemento);
+  const ancho = holgura ? pizarraEnsancharPoligono(contorno, holgura) : contorno;
+  return ancho.map(
+    (p) => pointRotateRads(pointFrom(p[0], p[1]), centro, elemento.angle)
+  );
+};
+var pizarraDistanciaForma = (elemento, p) => pizarraDistanciaAPoligono(pizarraPoligonoForma(elemento), p);
+var pizarraDentroForma = (elemento, p) => pizarraDentroDePoligono(pizarraPoligonoForma(elemento), p);
+var pizarraCortesForma = (elemento, segmento, holgura = 0) => pizarraCortesConPoligono(
+  pizarraPoligonoForma(elemento, holgura),
+  segmento[0],
+  segmento[1]
+).map((p) => pointFrom(p[0], p[1]));
+var pizarraBordeEnEje = (elemento, dx, dy, separacion = 0) => {
+  const centro = pizarraCentroForma(elemento);
+  const borde = pizarraBordeEnRayo(contornoSinGirar(elemento), centro, dx, dy) ?? centro;
+  const largo = Math.hypot(dx, dy) || 1;
+  return pointRotateRads(
+    pointFrom(
+      borde[0] + dx / largo * separacion,
+      borde[1] + dy / largo * separacion
+    ),
+    centro,
+    elemento.angle
+  );
+};
 
 // ../math/ellipse.ts
 function ellipse(center, halfWidth, halfHeight) {
@@ -9219,6 +9456,9 @@ var hitElementBoundText = (x, y, textShape) => {
   return !!textShape && isPointInShape(pointFrom(x, y), textShape);
 };
 var intersectElementWithLineSegment = (element, line2, offset = 0) => {
+  if (isPizarraFormaCerrada(element)) {
+    return pizarraCortesForma(element, line2, offset);
+  }
   switch (element.type) {
     case "rectangle":
     case "image":
@@ -9653,6 +9893,7 @@ var mapIntervalToBezierT = (element, endPoint, interval) => {
   return 1 - (index + (targetLength - arcLengths[index]) / (arcLengths[index + 1] - arcLengths[index])) / pointsCount;
 };
 var aabbForElement = (element, offset) => {
+  element = pizarraComoCaja(element);
   const bbox = {
     minX: element.x,
     minY: element.y,
@@ -12107,6 +12348,9 @@ var doBoundsIntersect = (bounds1, bounds2) => {
 
 // element/distance.ts
 var distanceToBindableElement = (element, p) => {
+  if (isPizarraFormaCerrada(element)) {
+    return pizarraDistanciaForma(element, p);
+  }
   switch (element.type) {
     case "rectangle":
     case "image":
@@ -12647,6 +12891,7 @@ var getSimultaneouslyUpdatedElementIds = (simultaneouslyUpdated) => {
   return new Set((simultaneouslyUpdated || []).map((element) => element.id));
 };
 var getHeadingForElbowArrowSnap = (p, otherPoint, bindableElement, aabb, elementsMap, origPoint, zoom) => {
+  bindableElement = bindableElement && pizarraComoCaja(bindableElement);
   const otherPointHeading = vectorToHeading(vectorFromPoint(otherPoint, p));
   if (!bindableElement || !aabb) {
     return otherPointHeading;
@@ -12681,6 +12926,7 @@ var getDistanceForBinding = (point, bindableElement, elementsMap, zoom) => {
   return distance2 > bindDistance ? null : distance2;
 };
 var bindPointToSnapToElementOutline = (arrow, bindableElement, startOrEnd) => {
+  bindableElement = bindableElement && pizarraComoCaja(bindableElement);
   const aabb = bindableElement && aabbForElement(bindableElement);
   const localP = arrow.points[startOrEnd === "start" ? 0 : arrow.points.length - 1];
   const globalP = pointFrom(
@@ -12690,7 +12936,7 @@ var bindPointToSnapToElementOutline = (arrow, bindableElement, startOrEnd) => {
   const p = isRectanguloidElement(bindableElement) ? avoidRectangularCorner(bindableElement, globalP) : globalP;
   if (bindableElement && aabb) {
     const center = getCenterForBounds(aabb);
-    const intersection = intersectElementWithLineSegment(
+    const cortes = intersectElementWithLineSegment(
       bindableElement,
       lineSegment(
         center,
@@ -12702,7 +12948,8 @@ var bindPointToSnapToElementOutline = (arrow, bindableElement, startOrEnd) => {
           center
         )
       )
-    )[0];
+    );
+    const intersection = isPizarraFormaCerrada(bindableElement) ? pizarraMasCercano(cortes, p) ?? cortes[0] : cortes[0];
     const currentDistance = pointDistance(p, center);
     const fullDistance = Math.max(
       pointDistance(intersection ?? p, center),
@@ -12731,6 +12978,9 @@ var bindPointToSnapToElementOutline = (arrow, bindableElement, startOrEnd) => {
 var headingToMidBindPoint = (p, bindableElement, aabb) => {
   const center = getCenterForBounds(aabb);
   const heading = vectorToHeading(vectorFromPoint(p, center));
+  if (isPizarraFormaCerrada(bindableElement)) {
+    return pizarraBordeEnEje(bindableElement, heading[0], heading[1]);
+  }
   switch (true) {
     case compareHeading(heading, HEADING_UP):
       return pointRotateRads(
@@ -12832,6 +13082,9 @@ var avoidRectangularCorner = (element, p) => {
   return p;
 };
 var snapToMid = (element, p, tolerance = 0.05) => {
+  const forma = isPizarraFormaCerrada(element);
+  element = pizarraComoCaja(element);
+  const enBorde = (dx, dy) => pizarraBordeEnEje(element, dx, dy, FIXED_BINDING_DISTANCE);
   const { x, y, width, height, angle } = element;
   const center = pointFrom(
     x + width / 2 - 0.1,
@@ -12841,24 +13094,36 @@ var snapToMid = (element, p, tolerance = 0.05) => {
   const verticalThrehsold = clamp(tolerance * height, 5, 80);
   const horizontalThrehsold = clamp(tolerance * width, 5, 80);
   if (nonRotated[0] <= x + width / 2 && nonRotated[1] > center[1] - verticalThrehsold && nonRotated[1] < center[1] + verticalThrehsold) {
+    if (forma) {
+      return enBorde(-1, 0);
+    }
     return pointRotateRads(
       pointFrom(x - FIXED_BINDING_DISTANCE, center[1]),
       center,
       angle
     );
   } else if (nonRotated[1] <= y + height / 2 && nonRotated[0] > center[0] - horizontalThrehsold && nonRotated[0] < center[0] + horizontalThrehsold) {
+    if (forma) {
+      return enBorde(0, -1);
+    }
     return pointRotateRads(
       pointFrom(center[0], y - FIXED_BINDING_DISTANCE),
       center,
       angle
     );
   } else if (nonRotated[0] >= x + width / 2 && nonRotated[1] > center[1] - verticalThrehsold && nonRotated[1] < center[1] + verticalThrehsold) {
+    if (forma) {
+      return enBorde(1, 0);
+    }
     return pointRotateRads(
       pointFrom(x + width + FIXED_BINDING_DISTANCE, center[1]),
       center,
       angle
     );
   } else if (nonRotated[1] >= y + height / 2 && nonRotated[0] > center[0] - horizontalThrehsold && nonRotated[0] < center[0] + horizontalThrehsold) {
+    if (forma) {
+      return enBorde(0, 1);
+    }
     return pointRotateRads(
       pointFrom(center[0], y + height + FIXED_BINDING_DISTANCE),
       center,
@@ -12868,6 +13133,7 @@ var snapToMid = (element, p, tolerance = 0.05) => {
   return p;
 };
 var updateBoundPoint = (linearElement, startOrEnd, binding, bindableElement, elementsMap) => {
+  bindableElement = pizarraComoCaja(bindableElement);
   if (binding == null || // We only need to update the other end if this is a 2 point line element
   binding.elementId !== bindableElement.id && linearElement.points.length > 2) {
     return null;
@@ -12925,13 +13191,13 @@ var updateBoundPoint = (linearElement, startOrEnd, binding, bindableElement, ele
       bindableElement.y + bindableElement.height / 2
     );
     const interceptorLength = pointDistance(adjacentPoint, edgePointAbsolute) + pointDistance(adjacentPoint, center) + Math.max(bindableElement.width, bindableElement.height) * 2;
-    const intersections = intersectElementWithLineSegment(
+    const cortarHacia = (objetivo) => intersectElementWithLineSegment(
       bindableElement,
       lineSegment(
         adjacentPoint,
         pointFromVector(
           vectorScale(
-            vectorNormalize(vectorFromPoint(focusPointAbsolute, adjacentPoint)),
+            vectorNormalize(vectorFromPoint(objetivo, adjacentPoint)),
             interceptorLength
           ),
           adjacentPoint
@@ -12941,10 +13207,16 @@ var updateBoundPoint = (linearElement, startOrEnd, binding, bindableElement, ele
     ).sort(
       (g, h) => pointDistanceSq(g, adjacentPoint) - pointDistanceSq(h, adjacentPoint)
     );
+    let intersections = cortarHacia(focusPointAbsolute);
+    let apuntado = focusPointAbsolute;
+    if (!intersections.length && isPizarraFormaCerrada(bindableElement)) {
+      apuntado = pizarraCentroForma(bindableElement);
+      intersections = cortarHacia(apuntado);
+    }
     if (intersections.length > 1) {
       newEdgePoint = intersections[0];
     } else if (intersections.length === 1) {
-      newEdgePoint = focusPointAbsolute;
+      newEdgePoint = apuntado;
     } else {
       newEdgePoint = edgePointAbsolute;
     }
@@ -12956,6 +13228,7 @@ var updateBoundPoint = (linearElement, startOrEnd, binding, bindableElement, ele
   );
 };
 var calculateFixedPointForElbowArrowBinding = (linearElement, hoveredElement, startOrEnd, elementsMap) => {
+  hoveredElement = pizarraComoCaja(hoveredElement);
   const bounds = [
     hoveredElement.x,
     hoveredElement.y,
@@ -13114,6 +13387,10 @@ var newBoundElements = (boundElements, idsToRemove, elementsToAdd = []) => {
 };
 var bindingBorderTest = (element, { x, y }, elementsMap, zoom, fullShape) => {
   const threshold = maxBindingGap(element, element.width, element.height, zoom);
+  if (isPizarraFormaCerrada(element)) {
+    const punto = pointFrom(x, y);
+    return pizarraDistanciaForma(element, punto) <= threshold || fullShape === true && pizarraDentroForma(element, punto);
+  }
   const shape = getElementShape(element, elementsMap);
   return isPointOnShape(pointFrom(x, y), shape, threshold) || fullShape === true && pointInsideBounds(pointFrom(x, y), aabbForElement(element));
 };
@@ -13130,6 +13407,7 @@ var maxBindingGap = (element, elementWidth, elementHeight, zoom) => {
   );
 };
 var determineFocusDistance = (element, a, b) => {
+  element = pizarraComoCaja(element);
   const center = pointFrom(
     element.x + element.width / 2,
     element.y + element.height / 2
@@ -13236,6 +13514,7 @@ var determineFocusDistance = (element, a, b) => {
   return signedDistanceRatio;
 };
 var determineFocusPoint = (element, focus, adjacentPoint) => {
+  element = pizarraComoCaja(element);
   const center = pointFrom(
     element.x + element.width / 2,
     element.y + element.height / 2
@@ -13511,6 +13790,7 @@ __publicField(BindableElement, "rebindAffected", (elements, bindableElement, upd
   );
 });
 var getGlobalFixedPointForBindableElement = (fixedPointRatio, element) => {
+  element = pizarraComoCaja(element);
   const [fixedX, fixedY] = normalizeFixedPoint(fixedPointRatio);
   return pointRotateRads(
     pointFrom(
@@ -14818,7 +15098,89 @@ var getGridPoint = (x, y, gridSize) => {
   return [x, y];
 };
 
+// element/pizarraRecorrido.ts
+var PIZARRA_TEXTO_MINIMO = 0.05;
+var PIZARRA_TEXTO_MAXIMO = 0.95;
+var pizarraLimitarFraccion = (f) => Math.min(PIZARRA_TEXTO_MAXIMO, Math.max(PIZARRA_TEXTO_MINIMO, f));
+var pizarraFraccionGuardada = (customData) => {
+  const valor = customData?.pizarraPosicionTexto;
+  return typeof valor === "number" && Number.isFinite(valor) ? pizarraLimitarFraccion(valor) : null;
+};
+var pizarraLargosAcumulados = (puntos) => {
+  const largos = [0];
+  for (let i = 1; i < puntos.length; i++) {
+    largos.push(
+      largos[i - 1] + Math.hypot(
+        puntos[i][0] - puntos[i - 1][0],
+        puntos[i][1] - puntos[i - 1][1]
+      )
+    );
+  }
+  return largos;
+};
+var pizarraPuntoEnFraccion = (puntos, fraccion) => {
+  if (puntos.length === 0) {
+    return [0, 0];
+  }
+  if (puntos.length === 1) {
+    return puntos[0];
+  }
+  const largos = pizarraLargosAcumulados(puntos);
+  const total = largos[largos.length - 1];
+  if (total === 0) {
+    return puntos[0];
+  }
+  const objetivo = Math.min(1, Math.max(0, fraccion)) * total;
+  for (let i = 1; i < puntos.length; i++) {
+    if (largos[i] >= objetivo) {
+      const tramo = largos[i] - largos[i - 1];
+      const t = tramo === 0 ? 0 : (objetivo - largos[i - 1]) / tramo;
+      return [
+        puntos[i - 1][0] + (puntos[i][0] - puntos[i - 1][0]) * t,
+        puntos[i - 1][1] + (puntos[i][1] - puntos[i - 1][1]) * t
+      ];
+    }
+  }
+  return puntos[puntos.length - 1];
+};
+var pizarraFraccionMasCercana = (puntos, p) => {
+  if (puntos.length < 2) {
+    return 0.5;
+  }
+  const largos = pizarraLargosAcumulados(puntos);
+  const total = largos[largos.length - 1];
+  if (total === 0) {
+    return 0.5;
+  }
+  let mejor = { distancia: Infinity, largo: 0 };
+  for (let i = 1; i < puntos.length; i++) {
+    const [ax, ay] = puntos[i - 1];
+    const [bx, by] = puntos[i];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const tramo2 = dx * dx + dy * dy;
+    const t = tramo2 === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / tramo2));
+    const distancia = Math.hypot(p[0] - (ax + dx * t), p[1] - (ay + dy * t));
+    if (distancia < mejor.distancia) {
+      mejor = { distancia, largo: largos[i - 1] + Math.sqrt(tramo2) * t };
+    }
+  }
+  return mejor.largo / total;
+};
+var pizarraMuestrearBezier = (p0, p1, p2, p3, pasos = 16) => {
+  const punto = (t) => {
+    const eje = (i) => Math.pow(1 - t, 3) * p3[i] + 3 * t * Math.pow(1 - t, 2) * p2[i] + 3 * Math.pow(t, 2) * (1 - t) * p1[i] + p0[i] * Math.pow(t, 3);
+    return [eje(0), eje(1)];
+  };
+  const salida = [];
+  for (let i = 0; i <= pasos; i++) {
+    salida.push(punto(1 - i / pasos));
+  }
+  return salida;
+};
+
 // element/linearElementEditor.ts
+var PIZARRA_RECORRIDOS = /* @__PURE__ */ new WeakMap();
 var editorMidPointsCache = { version: null, points: [], zoom: null };
 var _LinearElementEditor = class _LinearElementEditor {
   constructor(element) {
@@ -15852,6 +16214,66 @@ __publicField(_LinearElementEditor, "getSegmentMidpointHitCoords", (linearElemen
   }
   return null;
 });
+/**
+ * PIZARRA (Plan 7): el recorrido de una flecha en coordenadas del lienzo,
+ * por donde se desliza su texto. Las rectas y las de codo, sus puntos; las
+ * curvas, su curva de verdad (la que se pinta), en trocitos.
+ */
+__publicField(_LinearElementEditor, "pizarraRecorrido", (element, elementsMap) => {
+  let guardado = PIZARRA_RECORRIDOS.get(element);
+  if (!guardado || guardado.version !== element.version || guardado.nonce !== element.versionNonce) {
+    let puntos = element.points.map(
+      ([x, y]) => [x, y]
+    );
+    if (element.roundness && element.points.length > 2 && !isElbowArrow(element)) {
+      const shape = ShapeCache.generateElementShape(element, null);
+      const curva = [];
+      let actual = [0, 0];
+      let trazos = 0;
+      for (const { op, data } of shape ? getCurvePathOps(shape[0]) : []) {
+        if (op === "move") {
+          if (++trazos > 1) {
+            break;
+          }
+          actual = [data[0], data[1]];
+        } else if (op === "bcurveTo") {
+          const fin = [data[4], data[5]];
+          const trozo = pizarraMuestrearBezier(
+            actual,
+            [data[0], data[1]],
+            [data[2], data[3]],
+            fin
+          );
+          curva.push(...curva.length ? trozo.slice(1) : trozo);
+          actual = fin;
+        } else if (op === "lineTo") {
+          if (!curva.length) {
+            curva.push(actual);
+          }
+          actual = [data[0], data[1]];
+          curva.push(actual);
+        }
+      }
+      if (curva.length >= 2) {
+        puntos = curva;
+      }
+    }
+    guardado = {
+      version: element.version,
+      nonce: element.versionNonce,
+      puntos
+    };
+    PIZARRA_RECORRIDOS.set(element, guardado);
+  }
+  return guardado.puntos.map(([x, y]) => {
+    const [gx, gy] = _LinearElementEditor.getPointGlobalCoordinates(
+      element,
+      pointFrom(x, y),
+      elementsMap
+    );
+    return [gx, gy];
+  });
+});
 __publicField(_LinearElementEditor, "getBoundTextElementPosition", (element, boundTextElement, elementsMap) => {
   const points = _LinearElementEditor.getPointsGlobalCoordinates(
     element,
@@ -15859,6 +16281,17 @@ __publicField(_LinearElementEditor, "getBoundTextElementPosition", (element, bou
   );
   if (points.length < 2) {
     mutateElement(boundTextElement, { isDeleted: true });
+  }
+  const fraccion = pizarraFraccionGuardada(boundTextElement.customData);
+  if (fraccion !== null && points.length >= 2) {
+    const [px, py] = pizarraPuntoEnFraccion(
+      _LinearElementEditor.pizarraRecorrido(element, elementsMap),
+      fraccion
+    );
+    return {
+      x: px - boundTextElement.width / 2,
+      y: py - boundTextElement.height / 2
+    };
   }
   let x = 0;
   let y = 0;
@@ -16324,6 +16757,16 @@ var getContainerCenter = (container, appState, elementsMap) => {
       x: container.x + container.width / 2,
       y: container.y + container.height / 2
     };
+  }
+  const fraccion = pizarraFraccionGuardada(
+    getBoundTextElement(container, elementsMap)?.customData
+  );
+  if (fraccion !== null) {
+    const [x, y] = pizarraPuntoEnFraccion(
+      LinearElementEditor.pizarraRecorrido(container, elementsMap),
+      fraccion
+    );
+    return { x, y };
   }
   const points = LinearElementEditor.getPointsGlobalCoordinates(
     container,
@@ -24573,7 +25016,7 @@ var transformHandleSizes = {
   pen: 16,
   touch: 28
 };
-var ROTATION_RESIZE_HANDLE_GAP = 16;
+var PIZARRA_HUECO_ASA_GIRAR = 44;
 var DEFAULT_OMIT_SIDES = {
   e: true,
   s: true,
@@ -24666,7 +25109,9 @@ var getTransformHandlesFromCoords = ([x1, y1, x2, y2, cx, cy], angle, zoom, poin
     ),
     rotation: omitSides.rotation ? void 0 : generateTransformHandle(
       x1 + width / 2 - handleWidth / 2,
-      y1 - dashedLineMargin - handleMarginY + centeringOffset - ROTATION_RESIZE_HANDLE_GAP / zoom.value,
+      // PIZARRA (Plan 7): abajo (Excalidraw: y1 - dashedLineMargin -
+      // handleMarginY + centeringOffset - ROTATION_RESIZE_HANDLE_GAP / zoom)
+      y2 + dashedLineMargin - centeringOffset + PIZARRA_HUECO_ASA_GIRAR / zoom.value,
       handleWidth,
       handleHeight,
       cx,
@@ -25067,7 +25512,7 @@ var rotateSingleElement = (element, elementsMap, scene, pointerX, pointerY, shou
   if (isFrameLikeElement(element)) {
     angle = 0;
   } else {
-    angle = 5 * Math.PI / 2 + Math.atan2(pointerY - cy, pointerX - cx);
+    angle = 3 * Math.PI / 2 + Math.atan2(pointerY - cy, pointerX - cx);
     if (shouldRotateWithDiscreteAngle2) {
       angle = angle + SHIFT_LOCKING_ANGLE / 2;
       angle = angle - angle % SHIFT_LOCKING_ANGLE;
@@ -25294,7 +25739,7 @@ var resizeSingleTextElement = (originalElements, element, elementsMap, transform
   }
 };
 var rotateMultipleElements = (originalElements, elements, elementsMap, scene, pointerX, pointerY, shouldRotateWithDiscreteAngle2, centerX, centerY) => {
-  let centerAngle = 5 * Math.PI / 2 + Math.atan2(pointerY - centerY, pointerX - centerX);
+  let centerAngle = 3 * Math.PI / 2 + Math.atan2(pointerY - centerY, pointerX - centerX);
   if (shouldRotateWithDiscreteAngle2) {
     centerAngle += SHIFT_LOCKING_ANGLE / 2;
     centerAngle -= centerAngle % SHIFT_LOCKING_ANGLE;
@@ -26207,7 +26652,7 @@ var parseFileContents = async (blob) => {
   let contents;
   if (blob.type === MIME_TYPES.png) {
     try {
-      return await (await import("./data/image-Q7GFUGTU.js")).decodePngMetadata(blob);
+      return await (await import("./data/image-YNLMPVDQ.js")).decodePngMetadata(blob);
     } catch (error) {
       if (error.message === "INVALID") {
         throw new ImageSceneDataError(
@@ -26760,8 +27205,10 @@ export {
   vectorScale,
   vectorNormalize,
   pointFrom,
+  pointFromVector,
   pointRotateRads,
   pointDistance,
+  lineSegment,
   getDateTime,
   capitalizeString,
   isToolIcon,
@@ -26815,6 +27262,7 @@ export {
   toBrandedType,
   promiseTry,
   castArray,
+  isPizarraFormaCerrada,
   isInitializedImageElement,
   isImageElement,
   isEmbeddableElement,
@@ -27069,12 +27517,15 @@ export {
   shouldResizeFromCenter,
   shouldMaintainAspectRatio,
   shouldRotateWithDiscreteAngle,
-  isPizarraFormaCerrada,
+  pizarraComoCaja,
+  pizarraPoligonoForma,
+  pizarraBordeEnEje,
   pizarraAgarreSoloInterior,
   hitElementItself,
   hitElementBoundingBox,
   hitElementBoundingBoxOnly,
   hitElementBoundText,
+  intersectElementWithLineSegment,
   SHAPES,
   findShapeByKey,
   getElementShape,
@@ -27090,6 +27541,7 @@ export {
   headingForPointFromElement,
   shouldEnableBindingForPointerEvent,
   isBindingEnabled,
+  FIXED_BINDING_DISTANCE,
   BINDING_HIGHLIGHT_THICKNESS,
   BINDING_HIGHLIGHT_OFFSET,
   bindOrUnbindLinearElement,
@@ -27105,6 +27557,7 @@ export {
   fixBindingsAfterDuplication,
   fixBindingsAfterDeletion,
   maxBindingGap,
+  normalizeFixedPoint,
   Emitter,
   CaptureUpdateAction,
   Store,
@@ -27239,6 +27692,10 @@ export {
   getSnapLinesAtPointer,
   isActiveToolNonLinearSnappable,
   getGridPoint,
+  pizarraLimitarFraccion,
+  pizarraFraccionGuardada,
+  pizarraPuntoEnFraccion,
+  pizarraFraccionMasCercana,
   LinearElementEditor,
   originalContainerCache,
   updateOriginalContainerCache,
@@ -27307,4 +27764,4 @@ export {
   getNormalizedZoom,
   getNormalizedGridStep
 };
-//# sourceMappingURL=chunk-WOJORNHR.js.map
+//# sourceMappingURL=chunk-MPDXHQWH.js.map

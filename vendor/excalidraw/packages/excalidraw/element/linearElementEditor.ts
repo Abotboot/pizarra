@@ -64,6 +64,19 @@ import {
 import { getGridPoint } from "../snapping";
 import { headingIsHorizontal, vectorToHeading } from "./heading";
 import { getCurvePathOps } from "@excalidraw/utils/geometry/shape";
+import {
+  pizarraFraccionGuardada,
+  pizarraMuestrearBezier,
+  pizarraPuntoEnFraccion,
+  type PizarraPuntoRecorrido,
+} from "./pizarraRecorrido";
+
+// PIZARRA (Plan 7): el recorrido de cada flecha (en sus coordenadas), por
+// versión: se calcula una vez aunque se pinte muchas veces
+const PIZARRA_RECORRIDOS = new WeakMap<
+  object,
+  { version: number; nonce: number; puntos: PizarraPuntoRecorrido[] }
+>();
 
 const editorMidPointsCache: {
   version: number | null;
@@ -1507,6 +1520,79 @@ export class LinearElementEditor {
     );
   }
 
+  /**
+   * PIZARRA (Plan 7): el recorrido de una flecha en coordenadas del lienzo,
+   * por donde se desliza su texto. Las rectas y las de codo, sus puntos; las
+   * curvas, su curva de verdad (la que se pinta), en trocitos.
+   */
+  static pizarraRecorrido = (
+    element: ExcalidrawLinearElement,
+    elementsMap: ElementsMap,
+  ): PizarraPuntoRecorrido[] => {
+    let guardado = PIZARRA_RECORRIDOS.get(element);
+    if (
+      !guardado ||
+      guardado.version !== element.version ||
+      guardado.nonce !== element.versionNonce
+    ) {
+      let puntos: PizarraPuntoRecorrido[] = element.points.map(
+        ([x, y]) => [x, y] as const,
+      );
+      if (
+        element.roundness &&
+        element.points.length > 2 &&
+        !isElbowArrow(element)
+      ) {
+        const shape = ShapeCache.generateElementShape(element, null);
+        const curva: PizarraPuntoRecorrido[] = [];
+        let actual: PizarraPuntoRecorrido = [0, 0];
+        let trazos = 0;
+        for (const { op, data } of shape ? getCurvePathOps(shape[0]) : []) {
+          if (op === "move") {
+            // con trazo «a mano», la curva se pinta dos veces: solo la primera
+            if (++trazos > 1) {
+              break;
+            }
+            actual = [data[0], data[1]];
+          } else if (op === "bcurveTo") {
+            const fin: PizarraPuntoRecorrido = [data[4], data[5]];
+            const trozo = pizarraMuestrearBezier(
+              actual,
+              [data[0], data[1]],
+              [data[2], data[3]],
+              fin,
+            );
+            curva.push(...(curva.length ? trozo.slice(1) : trozo));
+            actual = fin;
+          } else if (op === "lineTo") {
+            if (!curva.length) {
+              curva.push(actual);
+            }
+            actual = [data[0], data[1]];
+            curva.push(actual);
+          }
+        }
+        if (curva.length >= 2) {
+          puntos = curva;
+        }
+      }
+      guardado = {
+        version: element.version,
+        nonce: element.versionNonce,
+        puntos,
+      };
+      PIZARRA_RECORRIDOS.set(element, guardado);
+    }
+    return guardado.puntos.map(([x, y]) => {
+      const [gx, gy] = LinearElementEditor.getPointGlobalCoordinates(
+        element,
+        pointFrom<LocalPoint>(x, y),
+        elementsMap,
+      );
+      return [gx, gy] as const;
+    });
+  };
+
   static getBoundTextElementPosition = (
     element: ExcalidrawLinearElement,
     boundTextElement: ExcalidrawTextElementWithContainer,
@@ -1518,6 +1604,19 @@ export class LinearElementEditor {
     );
     if (points.length < 2) {
       mutateElement(boundTextElement, { isDeleted: true });
+    }
+    // PIZARRA (Plan 7): el texto que se ha deslizado va a su fracción del
+    // largo de la flecha. Sin ella, donde siempre (y los de antes, igual)
+    const fraccion = pizarraFraccionGuardada(boundTextElement.customData);
+    if (fraccion !== null && points.length >= 2) {
+      const [px, py] = pizarraPuntoEnFraccion(
+        LinearElementEditor.pizarraRecorrido(element, elementsMap),
+        fraccion,
+      );
+      return {
+        x: px - boundTextElement.width / 2,
+        y: py - boundTextElement.height / 2,
+      };
     }
     let x = 0;
     let y = 0;

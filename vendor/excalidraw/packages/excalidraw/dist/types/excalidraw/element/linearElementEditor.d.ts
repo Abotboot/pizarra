@@ -5,6 +5,7 @@ import type { AppState, PointerCoords, InteractiveCanvasAppState, AppClassProper
 import type { Store } from "../store";
 import type Scene from "../scene/Scene";
 import { type GlobalPoint, type LocalPoint } from "@excalidraw/math";
+import { type PizarraPuntoRecorrido } from "./pizarraRecorrido";
 declare const editorMidPointsCache: {
     version: number | null;
     points: (GlobalPoint | null)[];
@@ -118,6 +119,12 @@ export declare class LinearElementEditor {
     } | undefined;
     private static _updatePoints;
     private static _getShiftLockedDelta;
+    /**
+     * PIZARRA (Plan 7): el recorrido de una flecha en coordenadas del lienzo,
+     * por donde se desliza su texto. Las rectas y las de codo, sus puntos; las
+     * curvas, su curva de verdad (la que se pinta), en trocitos.
+     */
+    static pizarraRecorrido: (element: ExcalidrawLinearElement, elementsMap: ElementsMap) => PizarraPuntoRecorrido[];
     static getBoundTextElementPosition: (element: ExcalidrawLinearElement, boundTextElement: ExcalidrawTextElementWithContainer, elementsMap: ElementsMap) => {
         x: number;
         y: number;

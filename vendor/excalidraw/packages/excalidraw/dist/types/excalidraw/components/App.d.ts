@@ -5,7 +5,7 @@ import type { ActionName, ActionResult } from "../actions/types";
 import { type EXPORT_IMAGE_TYPES } from "../constants";
 import type { ExportedElements } from "../data";
 import { LinearElementEditor } from "../element/linearElementEditor";
-import type { ExcalidrawElement, RichText, NonDeleted, InitializedExcalidrawImageElement, ExcalidrawImageElement, FileId, NonDeletedExcalidrawElement, ExcalidrawFrameLikeElement, ExcalidrawIframeElement, ExcalidrawEmbeddableElement, Ordered, MagicGenerationData } from "../element/types";
+import type { ExcalidrawBindableElement, ExcalidrawElement, RichText, NonDeleted, InitializedExcalidrawImageElement, ExcalidrawImageElement, FileId, NonDeletedExcalidrawElement, ExcalidrawFrameLikeElement, ExcalidrawIframeElement, ExcalidrawEmbeddableElement, Ordered, MagicGenerationData } from "../element/types";
 import { History } from "../history";
 import Scene from "../scene/Scene";
 import type { AppClassProperties, AppProps, AppState, ExcalidrawImperativeAPI, BinaryFiles, LibraryItems, SceneData, Device, FrameNameBoundsCache, SidebarName, SidebarTabName, ToolType, OnUserFollowedPayload, GenerateDiagramToCode, NullableGridSize, Offsets } from "../types";
@@ -18,6 +18,7 @@ import { AnimationFrameHandler } from "../animation-frame-handler";
 import { AnimatedTrail } from "../animated-trail";
 import { LaserTrails } from "../laser-trails";
 import { FlowChartCreator, getLinkDirectionFromKey } from "../element/flowchart";
+import { type PizarraLado } from "../element/pizarraUnir";
 import type { LocalPoint, Radians } from "@excalidraw/math";
 export declare const ExcalidrawContainerContext: React.Context<{
     container: HTMLDivElement | null;
@@ -32,7 +33,10 @@ export declare const useDevice: () => Readonly<{
     };
     editor: {
         isMobile: boolean;
-        canFitSidebar: boolean;
+        canFitSidebar: boolean; /**
+         * Returns gridSize taking into account `gridModeEnabled`.
+         * If disabled, returns null.
+         */
     };
     isTouchScreen: boolean;
 }>;
@@ -933,6 +937,89 @@ declare class App extends React.Component<AppProps, AppState> {
      * borde nuevo. En UN paso de deshacer.
      */
     pizarraCambiarTipo: (ids: readonly string[], type: "rectangle" | "ellipse" | "diamond", rounded: boolean) => boolean;
+    /**
+     * PIZARRA (Plan 7): ¿el punto cae en el texto de esa flecha?
+     */
+    private pizarraEnSuTexto;
+    /**
+     * PIZARRA (Plan 7): dónde está de verdad un texto. El de una flecha lo
+     * coloca Excalidraw al PINTARLO (`getBoundTextElementPosition`); su x/y
+     * guardado se queda viejo al mover la flecha, así que no sirve para saber
+     * si el ratón está encima.
+     */
+    private pizarraSitioTexto;
+    /**
+     * PIZARRA (Plan 7): el texto de flecha que se coge al pulsar ahí (el de más
+     * arriba), o `null`: con teclas pulsadas, algo bloqueado, en un grupo que no
+     * se está editando (se mueve el grupo entero) o junto a una punta de la
+     * flecha (las puntas ganan).
+     */
+    private pizarraEtiquetaEn;
+    /**
+     * PIZARRA (Plan 7): llevar el texto de la flecha a la fracción del largo
+     * que toca con el ratón (a partir de 4 px, y entre el 5 % y el 95 %). Se
+     * guarda en `customData.pizarraPosicionTexto` del texto (un objeto NUEVO,
+     * para que el deshacer lo vea) y se mueve su x/y.
+     */
+    private pizarraMoverEtiqueta;
+    /**
+     * PIZARRA (Plan 7): la caja donde saldría la forma nueva del «+» de ese lado
+     * (sin crear nada), para la vista previa en gris. `null` si no tiene «+».
+     */
+    pizarraDondeNodoEnlazado: (id: string, direction: PizarraLado) => {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    } | null;
+    /**
+     * PIZARRA (Plan 7): a qué se uniría una flecha soltada en ese punto del
+     * lienzo, con las mismas reglas con las que la herramienta Flecha se engancha
+     * (cerca del borde o dentro; entre varias, la más pequeña). Sin `excluirId`
+     * (la de origen), ni marcos, ni nada bloqueado.
+     */
+    pizarraFormaParaUnir: (sceneX: number, sceneY: number, excluirId?: string) => NonDeleted<ExcalidrawBindableElement> | null;
+    /**
+     * PIZARRA (Plan 7): une la forma `origenId` (por el lado de su «+») con otra
+     * que ya está (`{ id, lado }`) o con una NUEVA (`{ elemento, lado }`, que se
+     * mete en la escena), con una flecha en codo enganchada a las dos. Todo en UN
+     * paso de deshacer, con la selección: la flecha si la otra ya estaba (como
+     * Miro), la forma nueva si se ha creado. La nueva entra en el marco donde cae
+     * su centro. Devuelve los ids, o `null` si no se puede.
+     */
+    pizarraConectar: (origenId: string, ladoOrigen: PizarraLado, destino: {
+        id: string;
+        lado: PizarraLado;
+    } | {
+        elemento: ExcalidrawElement;
+        lado: PizarraLado;
+    }) => {
+        flechaId: string;
+        nuevoId: string | null;
+    } | null;
+    /**
+     * PIZARRA (Plan 7): «Cambiar forma» cuando no se puede con
+     * `pizarraCambiarTipo` (las de dibujo son líneas: de triángulo a estrella o
+     * de estrella a rectángulo cambia el tipo de pieza). Cada pieza `nuevo` ocupa
+     * el sitio de su `viejoId` CONSERVANDO su id, sus flechas, su grupo, su marco
+     * y su capa; las flechas se recolocan en el borde nuevo. Todas en UN paso de
+     * deshacer. No sirve si una vieja tiene texto y su nueva no lo admite.
+     */
+    pizarraSustituirForma: (cambios: readonly {
+        viejoId: string;
+        nuevo: ExcalidrawElement;
+    }[]) => boolean;
+    /**
+     * PIZARRA (Plan 7): donde sale (o llega) una flecha por ese lado de un
+     * elemento, con la separación de las flechas del «+»: el medio del lado,
+     * girado con él, y en las formas de dibujo, en su contorno. Para la guía que
+     * sigue al ratón al arrastrar un «+» (la MISMA cuenta que la flecha de
+     * verdad). `sinSeparacion`: justo en el borde (el punto azul).
+     */
+    pizarraPuntoDeLado: (id: string, lado: PizarraLado, sinSeparacion?: boolean) => {
+        x: number;
+        y: number;
+    } | null;
     private triggerRender;
     /**
      * @returns whether the menu was toggled on or off

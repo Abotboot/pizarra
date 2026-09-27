@@ -1,6 +1,6 @@
 "use client";
 
-import { CaptureUpdateAction, getCommonBounds, newElementWith } from "@excalidraw/excalidraw";
+import { getCommonBounds } from "@excalidraw/excalidraw";
 import type {
   ExcalidrawArrowElement,
   ExcalidrawElement,
@@ -40,9 +40,11 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { PUNTAS, TIPOS, type IdFlecha } from "../flechas/catalogo";
@@ -54,9 +56,13 @@ import { FORMA_POR_ID, formaDe, type IdForma } from "./catalogo";
 import { Colores, FilaMuestras, useColoresUsados } from "./Colores";
 import { cajaDe, construirForma, estiloDe } from "./construirForma";
 import { CuadriculaFormas } from "./CuadriculaFormas";
+import { colocarLetrero, girar, type Caja, type Lado, type Punto } from "./geometriaUnir";
+import { claveGestoUnir, getGestoUnir, setGestoUnir, suscribirGestoUnir } from "./gestoUnir";
 import { IconoForma } from "./IconoForma";
 import { OpcionesLetra, TAMANOS } from "./ListasTexto";
 import { useNombreAlPasar } from "./NombreAlPasar";
+import { clicEnMas } from "./UnirFormas";
+import { CapaUnir, Silueta } from "./VistaUnir";
 
 /**
  * La barra ENCIMA de una forma seleccionada (Plan 6, como Miro; maqueta
@@ -72,9 +78,11 @@ import { useNombreAlPasar } from "./NombreAlPasar";
  *   (`pizarraEjecutarAccion`, de nuestra copia): deshacer, texto de dentro,
  *   flechas. El color del borde y el del texto van por separado, y la opacidad
  *   del relleno solo aclara el relleno (con `#rrggbbaa`).
- * - Los «+» de los lados (derecha, abajo, izquierda) crean otra forma igual
- *   unida con una flecha (`pizarraCrearNodoEnlazado`). Arriba no hay: ahí
- *   están el asa de girar de Excalidraw y esta barra.
+ * - Los 4 «+» de los lados (Plan 7, en las 12 formas): un clic crea otra forma
+ *   igual unida con una flecha (`pizarraCrearNodoEnlazado`) y arrastrarlos la
+ *   une con otra (`UnirFormas`). Al pasar por uno, la forma nueva en gris
+ *   donde saldrá y un letrero. El asa de girar está DEBAJO (vendor), por debajo
+ *   del «+» de abajo, como en Canva.
  * - `pizarra-mantener-edicion`: tocar la barra mientras se escribe no termina
  *   de escribir (vendor: textWysiwyg).
  * - Con algo BLOQUEADO elegido (cualquier cosa, no solo formas) sale solo el
@@ -87,10 +95,15 @@ import { useNombreAlPasar } from "./NombreAlPasar";
  *   su barra, y al soltar cuentan como un solo paso de deshacer.
  */
 
-const HUECO_ARRIBA = 40; // px: por encima del asa de girar de Excalidraw (~28 px)
-const HUECO_ABAJO = 48; // px: por debajo del «+» de abajo
+const HUECO_ARRIBA = 48; // px: por encima del «+» de arriba (a 26 px, de 22)
+const HUECO_ABAJO = 64; // px: por debajo del asa de girar (su centro, a ~48 px)
+/** Girada cerca de 180°, el asa de girar queda ARRIBA: la barra sube esto más. */
+const HUECO_ASA_ARRIBA = 12;
 const MARGEN = 8;
 const MAS = 26; // px del borde de la forma al centro de su «+»
+const RADIO_MAS = 11; // la mitad de los 22 px del «+»
+/** Dónde queda el centro del asa de girar, por debajo del borde (vendor: transformHandles). */
+const ASA_GIRAR = 48;
 
 /** Rellenos: primero los claros (como Miro), luego los fuertes y los grises. */
 const RELLENOS = [
@@ -347,6 +360,10 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
     };
   }, [abierta, info.nativas, primeraId]);
 
+  // Mientras se arrastra un «+» (o está su menú), la barra no estorba
+  const claveGesto = useSyncExternalStore(suscribirGestoUnir, claveGestoUnir, () => "");
+  const escondida = /^(arrastrando|menu):/.test(claveGesto);
+
   // Dónde va: centrada encima de la selección; si no cabe, debajo; y sin
   // salirse por los lados. Se mide la barra (su alto y su ancho) y se coloca.
   const s = api.getAppState();
@@ -355,22 +372,29 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
   const centro = ((x1 + x2) / 2 + s.scrollX) * z;
   const arriba = (y1 + s.scrollY) * z;
   const abajo = (y2 + s.scrollY) * z;
+  // una sola forma girada casi del revés: su asa de girar (debajo de ella)
+  // queda arriba, y la barra sube para no taparla
+  const hueco =
+    HUECO_ARRIBA + (formas.length === 1 && Math.cos(formas[0].angle) < -0.7 ? HUECO_ASA_ARRIBA : 0);
   useLayoutEffect(() => {
     const colocar = () => {
       const b = barra.current;
       if (!b) return;
       const alto = b.offsetHeight;
       const ancho = b.offsetWidth;
-      const encima = arriba - HUECO_ARRIBA - alto >= MARGEN;
-      const top = Math.round(encima ? arriba - HUECO_ARRIBA - alto : abajo + HUECO_ABAJO);
+      const encima = arriba - hueco - alto >= MARGEN;
+      const top = Math.round(encima ? arriba - hueco - alto : abajo + HUECO_ABAJO);
       const maximo = contenedor.clientWidth - MARGEN - ancho;
       const izquierda = Math.min(Math.max(centro - ancho / 2, MARGEN), Math.max(MARGEN, maximo));
       const left = Math.round(izquierda + ancho / 2);
       setPos((p) => (p && p.left === left && p.top === top && p.encima === encima ? p : { left, top, encima }));
     };
     colocar();
-  }, [centro, arriba, abajo, contenedor, info.nativas, info.bloqueadas, info.notas]);
-  const sitio = pos ? { left: pos.left, top: pos.top } : { left: centro, top: arriba, visibility: "hidden" as const };
+  }, [centro, arriba, abajo, hueco, contenedor, info.nativas, info.bloqueadas, info.notas]);
+  const sitio =
+    pos && !escondida
+      ? { left: pos.left, top: pos.top }
+      : { left: pos?.left ?? centro, top: pos?.top ?? arriba, visibility: "hidden" as const };
 
   type NombreAccion = Parameters<typeof api.pizarraEjecutarAccion>[0];
   /** Una acción del texto: a la selección o a lo que se está escribiendo. */
@@ -458,26 +482,20 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
       );
       return;
     }
-    // sustituir pieza a pieza: misma caja, mismo estilo, mismo sitio en las capas
-    const nuevas = new Map<string, ExcalidrawElement>();
-    for (const e of cambian) {
-      nuevas.set(e.id, construirForma(destino, cajaDe(e), { ...estiloDe(e), roughness: 0 }));
-    }
-    const lista = api
-      .getSceneElementsIncludingDeleted()
-      .flatMap((e) => (nuevas.has(e.id) ? [newElementWith(e, { isDeleted: true }), nuevas.get(e.id)!] : [e]));
-    api.pizarraReemplazarConHistorial(lista);
-    const seleccion = Object.fromEntries(
-      formas.map((e) => [nuevas.get(e.id)?.id ?? e.id, true as const]),
+    // sustituir pieza a pieza (Plan 7): misma caja, mismo estilo, y el MISMO
+    // id, las mismas flechas, grupo, marco y capa. En UN paso de deshacer.
+    api.pizarraSustituirForma(
+      cambian.map((e) => ({
+        viejoId: e.id,
+        nuevo: construirForma(destino, cajaDe(e), { ...estiloDe(e), roughness: 0 }),
+      })),
     );
-    api.updateScene({ appState: { selectedElementIds: seleccion }, captureUpdate: CaptureUpdateAction.NEVER });
   };
 
-  /** Por qué no se puede cambiar a esa forma (las de dibujo no llevan texto ni flechas). */
+  /** Por qué no se puede cambiar a esa forma (las de dibujo no llevan texto). */
   const motivo = (id: IdForma) => {
     if (FORMA_POR_ID.get(id)?.nativa) return null;
     if (formas.some((e) => e.boundElements?.some((b) => b.type === "text"))) return "no admite texto dentro";
-    if (formas.some((e) => e.boundElements?.some((b) => b.type === "arrow"))) return "no admite flechas enganchadas";
     return null;
   };
 
@@ -1076,8 +1094,8 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
         {nombreEncima}
       </div>
       {/* con una ventanita abierta, no: quedarían encima de ella */}
-      {!info.editando && !abierta && formas.length === 1 && info.nativas && (
-        <BotonesMas api={api} forma={formas[0]} />
+      {!info.editando && !abierta && formas.length === 1 && (
+        <BotonesMas api={api} forma={formas[0]} barra={barra} />
       )}
     </>
   );
@@ -1460,45 +1478,144 @@ function PanelEnlace({ alGuardar }: { alGuardar: (link: string | null) => void }
   );
 }
 
+const LADOS_MAS: readonly { lado: Lado; nombre: string }[] = [
+  { lado: "up", nombre: "Otra encima" },
+  { lado: "right", nombre: "Otra a la derecha" },
+  { lado: "down", nombre: "Otra debajo" },
+  { lado: "left", nombre: "Otra a la izquierda" },
+];
+
+/** Una caja de la pantalla, relativa al contenedor de Excalidraw. */
+const cajaEnContenedor = (el: HTMLElement, contenedor: HTMLElement): Caja => {
+  const c = contenedor.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  return { x: r.left - c.left, y: r.top - c.top, ancho: r.width, alto: r.height };
+};
+
 /**
- * Los «+» de los lados de UNA forma (derecha, abajo, izquierda): un clic crea
- * otra igual unida con una flecha, y la deja seleccionada (como Miro).
+ * Los 4 «+» de los lados de UNA forma (Plan 7, como Miro y Canva):
+ * - un clic (o Enter con el teclado) crea otra igual unida con una flecha, ya
+ *   escribiendo dentro;
+ * - arrastrarlo la une con otra forma, o abre el menú al soltar en un hueco
+ *   (`UnirFormas`: el clic se decide al SOLTAR, para que tras arrastrar no
+ *   salte también un clic);
+ * - al pasar el ratón, la forma nueva en gris justo donde saldrá y un letrero
+ *   que no tapa la barra ni el asa de girar.
+ * Mientras se arrastra, los otros tres se esconden (sin desmontarse).
  */
-function BotonesMas({ api, forma }: { api: ExcalidrawImperativeAPI; forma: ExcalidrawElement }) {
+function BotonesMas({
+  api,
+  forma,
+  barra,
+}: {
+  api: ExcalidrawImperativeAPI;
+  forma: ExcalidrawElement;
+  barra: RefObject<HTMLDivElement | null>;
+}) {
+  const claveGesto = useSyncExternalStore(suscribirGestoUnir, claveGestoUnir, () => "");
+  const gesto = claveGesto ? getGestoUnir() : null;
+  const enGesto = gesto && gesto.origenId === forma.id && gesto.fase !== "pulsado" ? gesto : null;
+  const [encima, setEncima] = useState<Lado | null>(null);
+  const letrero = useRef<HTMLSpanElement>(null);
+  const [sitioLetrero, setSitioLetrero] = useState<{ left: number; top: number } | null>(null);
+
   const s = api.getAppState();
   const z = s.zoom.value;
+  const vista = { scrollX: s.scrollX, scrollY: s.scrollY, zoom: z };
   const [x1, y1, x2, y2] = getCommonBounds([forma]);
   const cx = ((x1 + x2) / 2 + s.scrollX) * z;
   const cy = ((y1 + y2) / 2 + s.scrollY) * z;
-  const lados = [
-    { direccion: "right" as const, nombre: "Otra a la derecha", left: (x2 + s.scrollX) * z + MAS, top: cy },
-    { direccion: "down" as const, nombre: "Otra debajo", left: cx, top: (y2 + s.scrollY) * z + MAS },
-    { direccion: "left" as const, nombre: "Otra a la izquierda", left: (x1 + s.scrollX) * z - MAS, top: cy },
-  ];
+  const centros: Record<Lado, Punto> = {
+    up: [cx, (y1 + s.scrollY) * z - MAS],
+    right: [(x2 + s.scrollX) * z + MAS, cy],
+    down: [cx, (y2 + s.scrollY) * z + MAS],
+    left: [(x1 + s.scrollX) * z - MAS, cy],
+  };
+  const mostrarVista = encima && !enGesto;
+  const donde = mostrarVista ? api.pizarraDondeNodoEnlazado(forma.id, encima) : null;
+
+  // el letrero, donde no tape la barra, el asa de girar ni la forma
+  const [masX, masY] = encima ? centros[encima] : [0, 0];
+  useLayoutEffect(() => {
+    const l = letrero.current;
+    const contenedor = l?.parentElement;
+    if (!l || !contenedor || !encima) return;
+    const caja = cajaDe(forma);
+    const centro: Punto = [caja.x + caja.ancho / 2, caja.y + caja.alto / 2];
+    const [ax, ay] = girar([centro[0], caja.y + caja.alto + ASA_GIRAR / z], centro, forma.angle);
+    const asa: Caja = { x: (ax + s.scrollX) * z - 8, y: (ay + s.scrollY) * z - 8, ancho: 16, alto: 16 };
+    const laForma: Caja = { x: (x1 + s.scrollX) * z, y: (y1 + s.scrollY) * z, ancho: (x2 - x1) * z, alto: (y2 - y1) * z };
+    const prohibidos = [asa, laForma, ...(barra.current ? [cajaEnContenedor(barra.current, contenedor)] : [])];
+    const nuevo = colocarLetrero([masX, masY], RADIO_MAS, encima, l.offsetWidth, l.offsetHeight, prohibidos);
+    setSitioLetrero((antes) => (antes && antes.left === nuevo.left && antes.top === nuevo.top ? antes : nuevo));
+  }, [encima, masX, masY, forma, z, s.scrollX, s.scrollY, x1, y1, x2, y2, barra]);
+
   return (
     <>
-      {lados.map((l) => (
+      {donde && (
+        <CapaUnir>
+          <Silueta
+            forma={formaDe(forma)}
+            caja={{ x: donde.x, y: donde.y, ancho: donde.width, alto: donde.height }}
+            vista={vista}
+          />
+        </CapaUnir>
+      )}
+      {LADOS_MAS.map(({ lado, nombre }) => (
         <button
-          key={l.direccion}
+          key={lado}
           type="button"
           className="pizarra-formas__mas"
-          aria-label={l.nombre}
-          title={l.nombre}
-          style={{ left: l.left, top: l.top }}
+          aria-label={nombre}
+          data-lado={lado}
+          data-activo={enGesto?.lado === lado ? true : undefined}
+          style={{
+            left: centros[lado][0],
+            top: centros[lado][1],
+            // arrastrando uno, los otros se esconden; con el menú, todos
+            ...(enGesto && (enGesto.fase === "menu" || enGesto.lado !== lado) ? { visibility: "hidden" } : {}),
+          }}
           onMouseDown={sinFoco}
-          onClick={() => {
-            const id = api.pizarraCrearNodoEnlazado(l.direccion);
-            // Una nota nueva está para escribir en ella (las formas, no)
-            if (!id || !esNota(forma)) return;
-            window.setTimeout(() => {
-              const s = api.getAppState();
-              if (s.selectedElementIds[id] && !s.editingTextElement) api.pizarraEditarTexto(id);
-            }, 0);
+          onPointerEnter={() => setEncima(lado)}
+          onPointerLeave={() => setEncima((antes) => (antes === lado ? null : antes))}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setGestoUnir({
+              fase: "pulsado",
+              origenId: forma.id,
+              lado,
+              pointerId: e.pointerId,
+              inicio: [e.clientX, e.clientY],
+            });
+            // si el navegador no deja (un puntero que ya no está), el gesto
+            // sigue igual: `UnirFormas` escucha en `window`
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // sin captura
+            }
+          }}
+          onClick={(e) => {
+            // con el ratón, el clic ya lo resolvió `UnirFormas` al soltar
+            if (e.detail === 0) clicEnMas(api, lado);
           }}
         >
           <IconPlus />
         </button>
       ))}
+      {mostrarVista && (
+        <span
+          ref={letrero}
+          className="pizarra-unir__letrero"
+          aria-hidden="true"
+          style={sitioLetrero ?? { visibility: "hidden" }}
+        >
+          <span>Clic: nueva</span>
+          <span>Arrastra: unir</span>
+        </span>
+      )}
     </>
   );
 }

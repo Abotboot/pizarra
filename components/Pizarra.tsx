@@ -20,6 +20,7 @@ import { BarraHerramientas } from "./BarraHerramientas";
 import { BotonMisPizarras } from "./BotonMisPizarras";
 import { BarraForma } from "./formas/BarraForma";
 import { HerramientaForma } from "./formas/HerramientaForma";
+import { UnirFormas } from "./formas/UnirFormas";
 import { IndicadorGuardado } from "./IndicadorGuardado";
 import { MenuPrincipal } from "./MenuPrincipal";
 import { useNotas } from "./notas/useNotas";
@@ -155,6 +156,8 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
           dibujo) y la barra que sale encima de una forma seleccionada. */}
       <HerramientaForma api={api} />
       <BarraForma api={api} />
+      {/* siempre montado: la barra se esconde mientras se arrastra un «+» */}
+      <UnirFormas api={api} />
       <AvisoLeyendo api={api} leyendo={leyendo} />
     </div>
   );

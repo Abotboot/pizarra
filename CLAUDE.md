@@ -24,8 +24,11 @@ aguantado medio segundo se vuelve una forma limpia) y **subrayado inteligente** 
 subrayador resalta las palabras de un texto) y **«Pasar a texto»** (lo escrito a mano se lee
 con Gemini y se vuelve texto). Y su botón «Formas» (Plan 6, como Miro): una **cuadrícula de 12
 formas**, un clic pone una de tamaño normal y se escribe dentro al momento, y una forma
-seleccionada lleva **encima una barra** (relleno, borde, texto…) y **«+» a los lados** para
-crear otra unida con flecha. Y su botón «Flecha», igual: un **panel con Línea, Recta, Curva y
+seleccionada lleva **encima una barra** (relleno, borde, texto…) y **4 «+» a los lados**: un
+clic crea otra unida con flecha, y **arrastrar un «+»** la une con otra forma (o, soltando en un
+hueco, abre un menú con «La misma forma» y las 12), como Miro y Canva (Plan 7). Las 8 formas de
+dibujo **también admiten flechas** (por su contorno de verdad), el **asa de girar va debajo**
+y el **texto de una flecha se coge y se desliza** a lo largo de ella. Y su botón «Flecha», igual: un **panel con Línea, Recta, Curva y
 En codo**, un clic pone una flecha de tamaño normal (ya no el zigzag punto a punto) y una
 flecha elegida lleva **su barra encima** (tipo, puntas, dar la vuelta, color, estilo, texto);
 sin botón «Línea»: la línea es una flecha sin puntas. Y su botón «Adjuntar» (como Poppy): un
@@ -491,7 +494,8 @@ components/
     catalogo.ts       las 12 (orden de la cuadrícula, tamaño de un clic). 4 NATIVAS de
                       Excalidraw (rectángulo, redondeado, círculo, rombo: texto dentro,
                       flechas, «+») y 8 DE DIBUJO = líneas cerradas con
-                      `customData.pizarraForma` (sin texto ni flechas enganchadas)
+                      `customData.pizarraForma` (sin texto dentro; flechas y «+» SÍ,
+                      desde el Plan 7)
     poligonos.ts      PURO (se prueba con node): el contorno de las de dibujo, que llena
                       su caja. El corazón es el de formasPerfectas/reconocer.ts
     IconoForma.tsx    los dibujos de la cuadrícula: el MISMO contorno que sale
@@ -506,12 +510,17 @@ components/
                       (`pizarraEditarTexto`). Las de dibujo: el gesto entero (vista previa,
                       Mayúsculas = proporcionada, Escape), en UN paso de deshacer
     construirForma.ts forma + caja + estilo → pieza de Excalidraw (poner y cambiar)
-    BarraForma.tsx    la barra ENCIMA de la forma seleccionada (40 px por encima: el asa
-                      de girar queda libre) y sus ventanitas: Cambiar forma, Relleno (con
+    BarraForma.tsx    la barra ENCIMA de la forma seleccionada (48 px por encima, por encima
+                      del «+» de arriba; si no cabe, 64 debajo, por debajo del asa de girar;
+                      girada casi del revés, 12 más) y sus ventanitas: Cambiar forma, Relleno (con
                       opacidad SOLO del relleno, `#rrggbbaa`), Borde, Letra, Tamaño,
                       Formato (B I U S, listas, enlace/Ctrl+K), Alinear, Color del texto
-                      (+ resaltado), Bloquear, «⋯». Y los «+» de derecha, abajo e
-                      izquierda. Todo con las acciones de Excalidraw
+                      (+ resaltado), Bloquear, «⋯». Y los 4 «+» (`BotonesMas`, en las 12):
+                      al pasar, la forma nueva en gris donde saldrá y el letrero «Clic:
+                      nueva · Arrastra: unir»; al pulsar, el gesto (`gestoUnir.ts`: el
+                      clic se decide al SOLTAR, en `UnirFormas`); con el teclado, Enter.
+                      «Cambiar forma» a/entre las de dibujo, con `pizarraSustituirForma`
+                      (mismo id y mismas flechas). Todo con las acciones de Excalidraw
                       (`pizarraEjecutarAccion`); las de la FORMA, con sus ids (escribiendo
                       dentro, Excalidraw deja la selección vacía) y sin tocar el estilo
                       de lo siguiente que se dibuje. El grosor y la opacidad del
@@ -525,6 +534,21 @@ components/
     NombreAlPasar.tsx la etiqueta negra con el nombre de lo que hay bajo el ratón
                       (`data-nombre`), en la barra y en el estuche
     ListasTexto.tsx   las listas Letra y Tamaño del panel (las comparte el estuche)
+    escribirDentro.ts empezar a escribir dentro de una forma recién puesta (la herramienta
+                      y el «+»)
+    UnirFormas.tsx    ⭐ unir formas arrastrando un «+» (Plan 7, como Miro y Canva). SIEMPRE
+                      montado en Pizarra.tsx (la barra se esconde mientras dura). Escucha
+                      en `window`, en captura y solo durante el gesto: < 4 px = clic; la
+                      guía sigue al ratón y a la rueda (`onChange`); al soltar, en una forma
+                      → `pizarraConectar` y queda elegida la flecha; en un hueco → el menú
+                      (`MenuUnir`: «La misma forma ↵» + las 12); cerca del origen o sobre la
+                      interfaz → nada. Escape cancela; las demás teclas, a ninguna parte
+    gestoUnir.ts      el «+» pulsado/arrastrando/menú (valor del módulo, como eleccion.ts)
+    geometriaUnir.ts  PURO (`npm run probar:unir`): por qué lado llega la flecha, el lado
+                      de un «+» en una forma girada, dónde sale la forma nueva del menú
+                      (y apartada del origen), dónde van el menú y el letrero
+    VistaUnir.tsx     lo que se DIBUJA (SVG, con el filtro del tema): la silueta gris, la
+                      guía discontinua y el contorno azul del destino con su punto
 scripts/
   probar-formas.mjs   las pruebas del reconocedor (`npm run probar:formas`): formas con
                     temblor, tamaños y giros, y letras que NO se pueden convertir
@@ -532,6 +556,11 @@ scripts/
                     cerradas, sin puntos repetidos, llenan su caja a cualquier tamaño
   probar-adjuntos.mjs  las de lib/adjuntos.ts (`npm run probar:adjuntos`): formatos,
                     nombres en el almacén, límites y lo que se acepta de una ficha
+  probar-enganche.mjs  las del contorno de las formas de dibujo (vendor pizarraPoligono.ts,
+                    `npm run probar:enganche`): distancia, dentro, cortes, ensanchar
+  probar-unir.mjs   las de components/formas/geometriaUnir.ts (`npm run probar:unir`)
+  probar-recorrido.mjs  las del recorrido de una flecha (vendor pizarraRecorrido.ts,
+                    `npm run probar:recorrido`): por dónde se desliza su texto
   copiar-fuentes.mjs  copia las fuentes a public/ (privacidad). predev + prebuild
   copiar-pdfjs.mjs  copia pdf.js a public/pdfjs (privacidad). predev + prebuild
   usar-excalidraw-propio.mjs  pone el dist/ de vendor/excalidraw encima del paquete
@@ -547,6 +576,12 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
   packages/excalidraw/element/pizarraFormaCerrada.ts  qué es una forma de dibujo
   packages/excalidraw/element/pizarraNota.ts  qué es una nota, su margen y su letra más
                     grande; la letra que CABE, en `pizarraLetraDeNota` (textElement.ts)
+  packages/excalidraw/element/pizarraFormaCerradaGeometria.ts  su caja de verdad y su
+                    contorno, para engancharle flechas (Plan 7; lo puro, en pizarraPoligono.ts)
+  packages/excalidraw/element/pizarraUnir.ts     la flecha entre dos formas y recolocar
+                    las de codo al cambiar de forma (Plan 7)
+  packages/excalidraw/element/pizarraRecorrido.ts  por dónde se desliza el texto de una
+                    flecha (Plan 7, PURO)
   packages/excalidraw/actions/actionPizarraFormas.ts  relleno, color del borde y color
                     del texto POR SEPARADO (la barra de las formas)
   packages/excalidraw/dist/  COMPILADO y en el repo. No se edita a mano
@@ -655,9 +690,26 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    comparte el estuche: repetir E-5). Los colores por
                                    separado, en vendor/…/actions/actionPizarraFormas.ts.
                                    Pruebas BF-…
-"Los «+» de los lados"          → BotonesMas en BarraForma.tsx y `pizarraCrearNodoEnlazado`
-                                   (vendor: App.tsx, el `flowChartCreator` de Excalidraw).
-                                   Pruebas MA-…
+"Los «+» de los lados: el clic,
+ la silueta gris, el letrero"   → BotonesMas en BarraForma.tsx y `pizarraCrearNodoEnlazado` /
+                                   `pizarraDondeNodoEnlazado` (vendor: App.tsx y
+                                   flowchart.ts). Pruebas MA-…
+"Arrastrar un «+», el menú, a
+ qué se une, por qué lado llega" → components/formas/UnirFormas.tsx (el gesto y el menú),
+                                   geometriaUnir.ts (los lados: `npm run probar:unir`),
+                                   VistaUnir.tsx (lo que se dibuja) y vendor
+                                   `pizarraConectar` / `pizarraFormaParaUnir` (App.tsx) y
+                                   element/pizarraUnir.ts. Pruebas UN-…
+"Una flecha no se engancha bien
+ a una forma de dibujo"         → vendor element/pizarraFormaCerradaGeometria.ts (su caja y
+                                   su contorno) y sus ramas en binding.ts, collision.ts,
+                                   distance.ts y shapes.tsx. Pruebas EN-…
+"El asa de girar"               → vendor element/transformHandles.ts (dónde, DEBAJO) y
+                                   resizeElements.ts (la cuenta del ángulo, 3π/2). GI-…
+"El texto de una flecha: cogerlo,
+ deslizarlo, dónde se queda"    → vendor element/pizarraRecorrido.ts, linearElementEditor.ts
+                                   (`getBoundTextElementPosition`) y el gesto en App.tsx
+                                   (`pizarraEtiquetaEn`, `pizarraMoverEtiqueta`). ET-…
 "Bloquear / desbloquear, el
  candado, «no puedo soltarlo»,
  «lo bloqueado se mueve/estira»" → el clic: components/useClicBloqueado.ts; arrastrar
@@ -995,7 +1047,7 @@ los `pizarra*` de la API en `App.tsx`, se repiten:
 | FO-5 | Deshacer | Un Ctrl+Z quita la forma entera (también las de dibujo); «Cambiar forma» ×3 → 3 Ctrl+Z vuelven de triángulo a rectángulo, estrella, hexágono; rehacer las devuelve |
 | FO-6 | Las de dibujo | Cerradas (último punto = primero) y con `customData.pizarraForma`; seleccionadas SIN editar puntos (`selectedLinearElement` vacío), 4 asas que estiran la forma entera; sin el aviso «editar puntos»; al recargar siguen igual |
 | FO-7 | Escape | Con la herramienta propia, vuelve a Selección; a media forma, la cancela |
-| BF-1 | Sale y se coloca | Centrada 40 px encima (el asa de girar, libre); se mueve con el tablero y el zoom; se esconde al arrastrar, estirar y girar |
+| BF-1 | Sale y se coloca | Centrada 48 px encima (desde el Plan 7: por encima del «+» de arriba; antes 40); se mueve con el tablero y el zoom; se esconde al arrastrar, estirar y girar, y al arrastrar un «+» |
 | BF-2 | Dónde no sale | Selección mezclada (forma + flecha) → el panel de Excalidraw; móvil (375, en `<iframe>`): ni barra ni «+» |
 | BF-3 | Relleno | «Color de dentro» → `backgroundColor` y `fillStyle` liso; «Sin relleno» → `transparent` y la opacidad apagada; opacidad 50 (barra al soltar o casilla al salir) → `#rrggbb80` con `opacity` 100; en el PNG, rojo al 50 % sobre blanco = (255,127,127); el SVG lleva `#rrggbbaa`; no cambia el `currentItem*` |
 | BF-4 | Borde | Estilo (continuo, rayitas, puntos: se ven distintos), 4 grosores + barra (al soltar) y casilla (al salir, 45 → 20); esquinas (solo rectángulo y rombo); el color cambia el borde y NO el texto; no cambia el `currentItem*` |
@@ -1005,7 +1057,7 @@ los `pizarra*` de la API en `App.tsx`, se repiten:
 | BF-6 | Cambiar forma | Rectángulo con texto y flecha → círculo: el texto se vuelve a partir, la flecha se recoloca; las 8 de dibujo apagadas con su motivo; dibujo ↔ dibujo ↔ nativa: misma caja, misma capa |
 | BF-7 | Bloquear y «⋯» | Bloquear → solo «Desbloquear»; los 6 del «⋯» (duplicar +1, eliminar −1) |
 | BF-8 | Tema oscuro | Las muestras con el filtro del lienzo; la barra con los colores de las islas |
-| MA-1 | Los «+» | Derecha → otra igual a +100 px, flecha enganchada a las dos, la nueva seleccionada; UN Ctrl+Z la quita (y la flecha); no salen con una ventanita abierta |
+| MA-1 | Los «+» | 4 «+» (desde el Plan 7, también arriba y en las 12). Derecha → otra igual a +100 px, flecha enganchada a las dos, ya escribiendo dentro; Escape y UN Ctrl+Z la quitan (y la flecha); no salen con una ventanita abierta |
 | MA-2 | Agarrar por dentro | Caja vacía: clic dentro → seleccionada; arrastrar dentro → se mueve; un texto debajo de una caja vacía dibujada después se sigue eligiendo; con cajas una dentro de otra, gana la de dentro; en un hueco, el tablero se mueve |
 | BF-11 | Grosor y opacidad en directo | Arrastrando la barra del grosor, la forma cambia en cada paso (5, 9, 14); al soltar, UN Ctrl+Z vuelve al de antes (2) y rehacer, al último (14). Igual la opacidad del relleno (`#ffc6c6cc` → `80` → `4d`), también soltando FUERA de la barra. No cambia el `currentItem*` |
 | CA-1 | Clic en lo bloqueado | Forma, texto, dibujo y flecha bloqueados: un clic → elegido y encima SOLO «Desbloquear»; el panel de Excalidraw, escondido; sin editor de puntos |
@@ -1017,6 +1069,53 @@ los `pizarra*` de la API en `App.tsx`, se repiten:
 | CA-5 | Desbloquear | Clic en el candado → `locked` falso, sigue elegido y sale la barra entera |
 | CA-6 | Lo de antes | Clic derecho encima → menú con «Desbloquear» (D-4); en vacío, «Desbloquear todo»; clic en una forma sin bloquear → la elige ella |
 
+**Las pruebas de unir formas** (Plan 7, el 2026-09-27). Si se toca `UnirFormas.tsx`,
+`geometriaUnir.ts`, `VistaUnir.tsx`, los «+» de `BarraForma.tsx`, o en vendor el enganche
+(`binding.ts`, `pizarraFormaCerradaGeometria.ts`, `pizarraUnir.ts`, `flowchart.ts`), el asa
+(`transformHandles.ts`, `resizeElements.ts`) o el texto de las flechas
+(`pizarraRecorrido.ts`, `linearElementEditor.ts`, el gesto en `App.tsx`), se repiten. Lo
+marcado **(sin medir)** no se ha comprobado todavía:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| EN-1 | Flecha hacia las 8 | Se engancha por el CONTORNO, no por la caja. Medido: en codo, al lado inclinado del triángulo (730, no 700); recta, a su hueco exacto del hexágono (14 = 14); la esquina vacía de la caja del triángulo no engancha. Resaltado con el contorno **(sin medir a la vista)** |
+| EN-2 | Moverlas | Triángulo y estrella movidos con arrastre de verdad → sus flechas (de codo) los siguen hasta su contorno |
+| EN-3 | Borrar, duplicar, deshacer, recargar | Deshacer y recargar, medidos; borrar y duplicar **(sin medir)** |
+| EN-4 | «+» en una forma de dibujo | Otro triángulo (`customData.pizarraForma`) a +100 y unido de contorno a contorno (796 → 944 a y 463) |
+| EN-5 | Cambiar forma | Estrella con flecha → triángulo → círculo → rombo: mismo id, la flecha sigue enganchada y su punta se recoloca en el borde nuevo (rombo: a 4 px de su vértice) |
+| EN-6 | Formas perfectas | Una flecha garabateada hasta una estrella se engancha **(sin medir)** |
+| MA-1 | Clic en un «+» | 4 «+» (arriba también); la forma nueva sale unida, justo donde la silueta, con el editor abierto; Escape y UN Ctrl+Z la quitan (con su flecha) |
+| MA-3 | Pasar por un «+» | La silueta gris en `pizarraDondeNodoEnlazado` (con un nodo ya a la derecha, en la fila de abajo: y +200); el letrero debajo del «+» y hacia fuera (x 475 = «+» − 11) |
+| MA-4 | Clic o arrastre | < 4 px = clic; tras soltar, el `click` que manda el navegador NO crea otra (8 = 5 + forma + flecha + texto). Con el teclado, Enter **(sin medir)** |
+| UN-1 | Arrastrar a otra forma | Guía azul, contorno y punto en su borde; la barra y los otros 3 «+» escondidos; al soltar, flecha en codo enganchada a las dos y elegida (con su barra); UN Ctrl+Z |
+| UN-2 | Por dónde llega | En su centro, el lado que mira al origen (medido); por los bordes, las pruebas de node |
+| UN-3 | Destinos | Rectángulo y formas de dibujo, medidos; texto suelto e imagen **(sin medir)**; el origen o cerca (40 px): nada |
+| UN-4 | Soltar en un hueco | Menú a +12 del punto, 12 formas; Enter → copia exacta (160 × 100, mismos colores) centrada; rombo a zoom 50 % → 280 × 220 con los colores del origen; editor abierto; UN Ctrl+Z quita las dos piezas |
+| UN-5 | Cancelar | Escape o clic fuera con el menú: 0 piezas nuevas y el origen sigue elegido (el clic no llega al lienzo) |
+| UN-6 | Rueda | Con el tablero movido a media unión, el principio de la guía se va con él (+100) y el final sigue al ratón |
+| UN-7 | Marcos | La forma nueva entra en el marco donde cae su centro, y queda antes que él en las capas |
+| UN-8 | Giradas | Origen girado 30°: la flecha sale justo del medio de su lado derecho girado (454,5, 446) |
+| UN-9 a UN-12 | Detalles | Barra y «+» se esconden y vuelven; al recargar las uniones siguen. Tema oscuro y 375 px **(sin medir)** |
+| GI-1 | Asa de girar | Debajo: agarrada a ~50 px del borde y llevada a la derecha → 4,712 rad |
+| GI-2 a GI-4 | Asa y barra | Barra a 48 px encima (medido: 305 → 353); debajo (64) y a 180° **(sin medir)** |
+| ET-1 | Deslizar el texto | Recta y en codo: se desliza, la flecha no cambia ni se dobla (gana al punto del medio), y se para en el 95 % (679,6 de 679,55) |
+| ET-2 | Se queda | Al recargar, en su sitio; al cambiar la forma de destino, en el PNG/SVG sale a su fracción del recorrido nuevo (496,9 = lo esperado) |
+| ET-3 | Deshacer | Cada arrastre, UN paso; el primero vuelve al medio y SIN `customData`; rehacer lo devuelve |
+| ET-4 | Escribir | «Texto en la flecha» abre el editor donde está el texto (650, 464 frente a 650, 463); Escape lo deja en su sitio |
+| ET-5 | Clic | Un clic en el texto elige la flecha y no lo mueve; el cursor encima es el de mover |
+| ET-6 a ET-11 | El resto | Las puntas ganan, las flechas de antes idénticas, Ctrl+clic en un enlace, en un grupo se mueve el grupo, bloqueada nada **(sin medir: hechos en el código)** |
+
+- ⚠️ **En la pestaña oculta, el PRIMER arrastre de verdad tras cargar o recargar a veces no
+  llega**: medido con un espía el 2026-09-27, solo llegó un `pointermove`, sin `pointerdown`.
+  Otras veces llega y mueve el tablero de más. **Repetirlo**: el segundo o el tercero van. Los
+  gestos que son código nuestro (el «+», deslizar el texto) sí se prueban con `PointerEvent`
+  fabricados y los relojes cambiados (ver «Cómo se simula un trazo en la pestaña OCULTA»).
+- ⚠️ **Para mandar Escape al editor de texto, al que tiene el foco** (`document.activeElement`,
+  el de TipTap): con `querySelector('.excalidraw-wysiwyg')` puede salir uno viejo y la prueba
+  «falla» (el texto vacío no se borra).
+- ⚠️ **El texto de una flecha se lee con su sitio CALCULADO**, no con su `x`/`y` (viejo en
+  cuanto se mueve la flecha): el SVG exportado o `pizarraPuntoDeLado` para comparar.
+
 **Las pruebas de la flecha** (todas pasadas el 2026-09-27). Si se toca
 `components/flechas/*`, la rama `flechas` de `BarraForma.tsx` o el clic de las flechas en
 `App.tsx` (vendor), se repiten, con CLICS Y ARRASTRES DE VERDAD:
@@ -1027,7 +1126,7 @@ los `pizarra*` de la API en `App.tsx`, se repiten:
 | FL-2 | Elegir | Línea → sin puntas; Recta/Curva/En codo → `arrowType` sharp/round/elbow con punta final; recordado en `pizarra-flechas` |
 | FL-3 | Un clic | Una flecha de 160 (a zoom 100 %) desde el clic hacia la derecha, elegida, en Selección, sin zigzag (`multiElement` vacío). En codo: también 160 de ancho (antes salía 0). Con el candado de la herramienta: dos clics, dos flechas, y sigue la flecha |
 | FL-4 | Arrastrar | Del largo arrastrado, como siempre; UN Ctrl+Z la quita |
-| FL-5 | La barra | Tipo, puntas (5), Dar la vuelta, Color, Estilo y grosor (en directo, UN Ctrl+Z), Texto en la flecha (el editor dentro de la flecha), Bloquear (solo «Desbloquear»), «⋯». 40 px encima y centrada. No cambia el `currentItem*` |
+| FL-5 | La barra | Tipo, puntas (5), Dar la vuelta, Color, Estilo y grosor (en directo, UN Ctrl+Z), Texto en la flecha (el editor dentro de la flecha), Bloquear (solo «Desbloquear»), «⋯». 48 px encima y centrada. No cambia el `currentItem*` |
 | FL-6 | Líneas de antes (tecla L) | Su barra sin puntas ni texto; «En codo» apagado con su motivo; Curva → `roundness` |
 | FL-7 | Teclas | A cambia el tipo y el panel lo marca; L marca «Línea»; Escape vuelve a Selección y cierra el panel |
 | FL-8 | Con las formas | El «+» de una forma crea la flecha enganchada, que lleva la barra de la flecha; forma + flecha elegidas → el panel de Excalidraw |
@@ -1113,7 +1212,7 @@ onda y su duración salen de descodificarlo, que sí va oculto). Y pdf.js pinta 
 | NT-2 | Crear | Rectángulo con `customData.pizarraNota`, el color elegido, `strokeColor` transparente, `roughness 0`, en el centro de la vista, elegido y escribiendo con letra 12 % del lado, `#1b1b1f` y opaca. 200 × 200 a zoom 1 (letra 24, esquina 6), 400 × 400 a zoom 0,5 (48, 12), 100 × 100 a zoom 2 (12, 3). Un Ctrl+Z la quita |
 | NT-3 | La letra se encoge | Escribiendo mucho, la nota sigue 200 × 200 y el texto cabe EN CADA TECLA (24 → 19,5 → 10,5); borrarlo todo → 24; estirar la nota a 400 → la letra crece (10,5 → 21) y cabe; deshacer y rehacer, coherentes; al recargar, la misma letra y la misma versión |
 | NT-4 | Tab | 3 Tabs → 4 notas en fila (cada 216 a zoom 1), mismo color y tamaño, cada una con su texto y la última escribiendo; cada Tab son dos pasos de deshacer (texto y nota) y se rehacen; Tab en una nota vacía la deja vacía; **en un texto que no es nota, Tab mete 4 espacios** y no crea nada |
-| NT-5 | «+» y Ctrl + flecha | Nota nueva (mismo color, `customData`) unida con flecha `#1b1b1f` y escribiendo; un Ctrl+Z quita nota y flecha. Desde una forma normal, los «+» y Ctrl + flecha como antes (flecha del color del borde, sin escribir) |
+| NT-5 | «+», Ctrl + flecha y unir | Con los 4 «+» (Plan 7) o Ctrl + flecha: nota nueva (mismo color, `customData`) unida con flecha `#1b1b1f` y escribiendo; un Ctrl+Z quita nota y flecha. Unir dos notas arrastrando el «+» (`pizarraConectar`) → flecha `#1b1b1f`, no invisible. Desde una forma normal, como el Plan 7 (forma igual, flecha del color del borde, escribiendo) |
 | NT-6 | Barra encima | «Color de la nota» (12 colores con su nombre; cambia el relleno y se deshace), Letra, Tamaño, Formato, Alinear, Color del texto, Bloquear y «⋯»; sin Cambiar forma ni Borde. Cambiar la letra o poner negrita (en Inter: 12 → 13 líneas) reajusta y cabe. Ctrl+Mayús+&lt;/&gt; no cambia nada ni deja paso de deshacer |
 | NT-10 | Tamaño (A + E) | El botón dice «Auto»; su lista: «Auto» marcado, una raya y los 12 de Miro. 48 → `customData.pizarraNota.tamano` 48 y «Hook» a 48; escribiendo más, la letra baja (40,5 → 27,5 → 18) y la nota sigue 200 × 200. «Auto» quita `tamano`; Ctrl+Z / rehacer, paso a paso (10 ↔ Auto ↔ 48). Doble clic → casilla con el número (64 → 20). Cambiarlo escribiendo → el editor pasa a esa letra y se sigue escribiendo. Tab y «+» → la nueva hereda el tope y nace con esa letra. Estirar a 400 con tope 64 → 64 (no más). Borrar el texto y volver a escribir → la elegida. **Nunca corta una palabra** si bajando la letra cabe entera («Segunda idea» a 64 → 43 px en dos líneas; «Supercalifragilisticoexpialidoso» → 11,5 en una). Una caja normal: su Tamaño sin «Auto» y crece como siempre (36 → 505 de alto) |
 | NT-7 | Guardar y exportar | En la base de datos, las notas con su `customData` y su letra (21, 24…); el SVG lleva esas mismas letras; PNG y miniatura existen |
@@ -1199,6 +1298,9 @@ npm run lint      # eslint
 npm run fuentes   # recopia las fuentes a mano, si hiciera falta
 npm run probar:formas  # pruebas del reconocedor de formas perfectas (node --test)
 npm run probar:poligonos  # pruebas de las 8 formas de dibujo del botón «Formas»
+npm run probar:enganche   # el contorno de las formas de dibujo (enganchar flechas)
+npm run probar:unir       # los lados y los sitios del «+» que une formas
+npm run probar:recorrido  # por dónde se desliza el texto de una flecha
 npm run probar:adjuntos   # pruebas de lib/adjuntos.ts (formatos, nombres, límites)
 npm run excalidraw:construir  # compila vendor/excalidraw y lo pone en node_modules.
                               # ANTES, parar `npm run dev` (por el puerto: ver arriba);

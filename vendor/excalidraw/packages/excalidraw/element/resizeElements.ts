@@ -213,7 +213,10 @@ const rotateSingleElement = (
   if (isFrameLikeElement(element)) {
     angle = 0 as Radians;
   } else {
-    angle = ((5 * Math.PI) / 2 +
+    // PIZARRA (Plan 7): el asa está DEBAJO, así que «recto» es el puntero
+    // justo debajo del centro (Excalidraw: 5π/2, con el asa arriba). Positivo
+    // para que el paso de 15° con Mayúsculas siga saliendo bien.
+    angle = ((3 * Math.PI) / 2 +
       Math.atan2(pointerY - cy, pointerX - cx)) as Radians;
     if (shouldRotateWithDiscreteAngle) {
       angle = (angle + SHIFT_LOCKING_ANGLE / 2) as Radians;
@@ -510,8 +513,9 @@ const rotateMultipleElements = (
   centerX: number,
   centerY: number,
 ) => {
+  // PIZARRA (Plan 7): el asa, debajo (ver `rotateSingleElement`)
   let centerAngle =
-    (5 * Math.PI) / 2 + Math.atan2(pointerY - centerY, pointerX - centerX);
+    (3 * Math.PI) / 2 + Math.atan2(pointerY - centerY, pointerX - centerX);
   if (shouldRotateWithDiscreteAngle) {
     centerAngle += SHIFT_LOCKING_ANGLE / 2;
     centerAngle -= centerAngle % SHIFT_LOCKING_ANGLE;
