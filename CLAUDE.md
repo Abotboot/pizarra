@@ -23,7 +23,8 @@ Su botón «Dibujo» ya está: estuche con 3 lápices, **formas perfectas** (un 
 aguantado medio segundo se vuelve una forma limpia) y **subrayado inteligente** (el
 subrayador resalta las palabras de un texto) y **«Pasar a texto»** (lo escrito a mano se lee
 con Gemini y se vuelve texto). Y su botón «Formas» (Plan 6, como Miro): una **cuadrícula de 12
-formas**, un clic pone una de tamaño normal y se escribe dentro al momento, y una forma
+formas** (empieza por el cuadrado; sin «Redondeado»: las esquinas, con «Borde» → Esquinas),
+un clic pone una de tamaño normal y se escribe dentro al momento, y una forma
 seleccionada lleva **encima una barra** (relleno, borde, texto…) y **4 «+» a los lados**: un
 clic crea otra unida con flecha, y **arrastrar un «+»** la une con otra forma (o, soltando en un
 hueco, abre un menú con «La misma forma» y las 12), como Miro y Canva (Plan 7). Las 8 formas de

@@ -1,6 +1,6 @@
 # Project Status
 
-**Última actualización:** 2026-09-27 (Plan 7, unir formas como Miro y Canva, HECHO sin commit; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-28 (Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
 
@@ -13,7 +13,7 @@ ya», lo eligió él) y el texto de una flecha se coge y se desliza. Pruebas EN/
 CLAUDE.md, casi todas medidas; las «(sin medir)» están marcadas allí. Arreglados de paso
 dos fallos (ver `docs/auto-blindaje.md`): «Cambiar forma» dejaba flotando la punta de las
 flechas en codo, y Ctrl+clic en un enlace del texto de una flecha movida no abría nada.
-**Él lo probó el 2026-09-28: «está bien hecho». Falta el commit si lo pide.**
+**Él lo probó el 2026-09-28: «está bien hecho». Subido (`7daae45`) y juntado con las notas adhesivas de la otra sesión (`cb76f57`, con el cuadrado).**
 
 **EN CURSO (2026-09-27): la barra de herramientas NUEVA** (subida en `1b39a56`). Debajo de la de
 Excalidraw, para compararlas (`components/BarraHerramientas.tsx`). De arriba abajo: Bloquear
@@ -160,11 +160,16 @@ prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el
   engancha a una caja si acabas pegado a ella). Pruebas FL-1…FL-8 y las de Formas que
   tocan, con clics y arrastres de verdad.
 - **Hay un WORKTREE en paralelo** (2026-09-27): otra sesión de Claude en
-  `.claude/worktrees/adjuntar-button-changes-54d33d/` (por el nombre, el botón Adjuntar),
-  con su servidor en el 3200. Git ya lo ignora (`.git/info/exclude`); lint y `tsc`
-  también (`.claude` en `eslint.config.mjs` y `tsconfig.json`: sin eso salían 8.713 avisos
-  suyos). Al juntar su rama puede chocar en `components/BarraHerramientas.tsx`. Lo junta
-  esta sesión cuando él diga «junta la rama del worktree».
+  `.claude/worktrees/adjuntar-button-changes-54d33d/` (rama
+  `claude/adjuntar-button-changes-54d33d`, solo en local), con su servidor en el 3200. Ahí
+  se hicieron «Adjuntar» y las notas adhesivas. Git ya lo ignora (`.git/info/exclude`);
+  lint y `tsc` también (`.claude` en `eslint.config.mjs` y `tsconfig.json`: sin eso salían
+  8.713 avisos suyos). **Cómo se ha trabajado (2026-09-28):** esa sesión trae `main`, junta
+  lo suyo y sube a `main` ella misma; esta, luego, trae `origin/main` y junta. Si las dos
+  tocan `vendor/`, el `dist/` de Excalidraw NO se junta a mano: se recompila después de
+  juntar (con el servidor parado). El 2026-09-28 las dos carpetas quedaron en el mismo
+  commit de `main` (el de esta memoria, justo después de `cb76f57`) y GitHub solo tiene
+  `main`.
 - **Recompilar Excalidraw con la página abierta sube un dibujo viejo** (ver
   `docs/auto-blindaje.md`, 2026-09-27). **Decidido (2026-09-27): ni seguro en el guardado
   ni cerrojo en el comando.** Sus palabras: «estamos en modo pruebas» y le da igual que se
