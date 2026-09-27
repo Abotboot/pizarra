@@ -45,7 +45,18 @@ export function CapaUnir({ children }: { children: ReactNode }) {
 type Trazo = { stroke: string; fill: string; strokeWidth: number; strokeDasharray?: string };
 
 /** Una forma de la cuadrícula en una caja de la PANTALLA (sin girar). */
-function Figura({ forma, caja, trazo }: { forma: IdForma | null; caja: Caja; trazo: Trazo }) {
+function Figura({
+  forma,
+  caja,
+  trazo,
+  redondeada = false,
+}: {
+  forma: IdForma | null;
+  caja: Caja;
+  trazo: Trazo;
+  /** Esquinas redondeadas (las de «Borde» → Esquinas del elemento). */
+  redondeada?: boolean;
+}) {
   const { x, y, ancho, alto } = caja;
   const nativa = forma ? FORMA_POR_ID.get(forma)?.nativa : { tipo: "rectangle" as const, redondeada: false };
   if (!nativa && forma) {
@@ -63,7 +74,7 @@ function Figura({ forma, caja, trazo }: { forma: IdForma | null; caja: Caja; tra
         />
       );
     default: {
-      const r = nativa?.redondeada ? radioEsquina(Math.min(ancho, alto)) : 0;
+      const r = redondeada || nativa?.redondeada ? radioEsquina(Math.min(ancho, alto)) : 0;
       return <rect x={x} y={y} width={ancho} height={alto} rx={r} ry={r} {...trazo} />;
     }
   }
@@ -73,11 +84,22 @@ function Figura({ forma, caja, trazo }: { forma: IdForma | null; caja: Caja; tra
  * La forma que crearía un clic en el «+», en gris y justo donde saldrá
  * (`caja`: la de la escena, de `pizarraDondeNodoEnlazado`).
  */
-export function Silueta({ forma, caja, vista }: { forma: IdForma | null; caja: Caja; vista: Vista }) {
+export function Silueta({
+  forma,
+  caja,
+  vista,
+  redondeada,
+}: {
+  forma: IdForma | null;
+  caja: Caja;
+  vista: Vista;
+  redondeada?: boolean;
+}) {
   const [x, y] = aPantalla(vista, [caja.x, caja.y]);
   return (
     <Figura
       forma={forma}
+      redondeada={redondeada}
       caja={{ x, y, ancho: caja.ancho * vista.zoom, alto: caja.alto * vista.zoom }}
       trazo={{ stroke: GRIS, fill: "rgba(138, 138, 147, 0.12)", strokeWidth: 1.5, strokeDasharray: "6 4" }}
     />
@@ -140,8 +162,8 @@ export function ContornoDestino({
       })()
     ) : (
       <>
-        <Figura forma={forma} caja={{ x, y, ancho, alto }} trazo={halo} />
-        <Figura forma={forma} caja={{ x, y, ancho, alto }} trazo={trazo} />
+        <Figura forma={forma} redondeada={!!elemento.roundness} caja={{ x, y, ancho, alto }} trazo={halo} />
+        <Figura forma={forma} redondeada={!!elemento.roundness} caja={{ x, y, ancho, alto }} trazo={trazo} />
       </>
     );
   return (

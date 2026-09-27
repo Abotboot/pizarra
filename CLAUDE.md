@@ -463,8 +463,11 @@ components/
   formas/           ⭐ el botón «Formas», como Miro (Plan 6, aprobado sobre maqueta: 1 B
                     cuadrícula, 2 A barra encima). Solo en el ordenador:
     catalogo.ts       las 12 (orden de la cuadrícula, tamaño de un clic). 4 NATIVAS de
-                      Excalidraw (rectángulo, redondeado, círculo, rombo: texto dentro,
-                      flechas, «+») y 8 DE DIBUJO = líneas cerradas con
+                      Excalidraw (cuadrado, rectángulo, círculo, rombo: texto dentro,
+                      flechas, «+»; el cuadrado es un rectángulo de lados iguales, y
+                      `formaDe` lo reconoce por su caja; SIN «Redondeado» desde el
+                      2026-09-28: las esquinas, con «Borde» → Esquinas) y 8 DE DIBUJO =
+                      líneas cerradas con
                       `customData.pizarraForma` (sin texto dentro; flechas y «+» SÍ,
                       desde el Plan 7)
     poligonos.ts      PURO (se prueba con node): el contorno de las de dibujo, que llena
@@ -480,7 +483,10 @@ components/
                       `roughness 0`, esquinas; luego, sin candado, a escribir dentro
                       (`pizarraEditarTexto`). Las de dibujo: el gesto entero (vista previa,
                       Mayúsculas = proporcionada, Escape), en UN paso de deshacer
-    construirForma.ts forma + caja + estilo → pieza de Excalidraw (poner y cambiar)
+    construirForma.ts forma + caja + estilo → pieza de Excalidraw (poner y cambiar).
+                      `cajaAlCambiar`: a cuadrado, lados iguales (el más largo); de
+                      cuadrado a rectángulo, 160:100 con el mismo ancho (ir y volver deja
+                      el mismo tamaño). `conEsquinasDe`: cambiar no quita las esquinas
     BarraForma.tsx    la barra ENCIMA de la forma seleccionada (48 px por encima, por encima
                       del «+» de arriba; si no cabe, 64 debajo, por debajo del asa de girar;
                       girada casi del revés, 12 más) y sus ventanitas: Cambiar forma, Relleno (con
@@ -1007,6 +1013,7 @@ los `pizarra*` de la API en `App.tsx`, se repiten:
 | FO-5 | Deshacer | Un Ctrl+Z quita la forma entera (también las de dibujo); «Cambiar forma» ×3 → 3 Ctrl+Z vuelven de triángulo a rectángulo, estrella, hexágono; rehacer las devuelve |
 | FO-6 | Las de dibujo | Cerradas (último punto = primero) y con `customData.pizarraForma`; seleccionadas SIN editar puntos (`selectedLinearElement` vacío), 4 asas que estiran la forma entera; sin el aviso «editar puntos»; al recargar siguen igual |
 | FO-7 | Escape | Con la herramienta propia, vuelve a Selección; a media forma, la cancela |
+| FO-8 | El cuadrado (2026-09-28) | La cuadrícula empieza por Cuadrado, Rectángulo, Círculo, sin «Redondeado»; un clic → 120 × 120 centrado y escribiendo; «Cambiar forma» cuadrado → rectángulo → cuadrado: 120 → 120 × 75 → 120, mismo centro, con su texto; la cuadrícula marca la que es; con esquinas redondeadas, las conserva y UN Ctrl+Z lo devuelve; el «+» de un cuadrado crea otro igual |
 | BF-1 | Sale y se coloca | Centrada 48 px encima (desde el Plan 7: por encima del «+» de arriba; antes 40); se mueve con el tablero y el zoom; se esconde al arrastrar, estirar y girar, y al arrastrar un «+» |
 | BF-2 | Dónde no sale | Selección mezclada (forma + flecha) → el panel de Excalidraw; móvil (375, en `<iframe>`): ni barra ni «+» |
 | BF-3 | Relleno | «Color de dentro» → `backgroundColor` y `fillStyle` liso; «Sin relleno» → `transparent` y la opacidad apagada; opacidad 50 (barra al soltar o casilla al salir) → `#rrggbb80` con `opacity` 100; en el PNG, rojo al 50 % sobre blanco = (255,127,127); el SVG lleva `#rrggbbaa`; no cambia el `currentItem*` |

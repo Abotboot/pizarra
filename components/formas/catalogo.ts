@@ -5,10 +5,12 @@ import { ajustarACaja, contornoEnCaja, type FormaDibujo, type Punto } from "./po
  * Las 12 formas de la cuadrícula de «Formas» (Plan 6, aprobada por Alejandro
  * sobre maqueta: opción B). En el orden de la cuadrícula de 3 × 4.
  *
- * - Las 4 «nativas» son formas de Excalidraw (rectángulo, óvalo, rombo) y
- *   admiten texto dentro, flechas enganchadas y los «+» de los lados.
+ * - Las 4 «nativas» son formas de Excalidraw (cuadrado y rectángulo, óvalo,
+ *   rombo) y admiten texto dentro. El cuadrado va el primero y el redondeado ya
+ *   no está (Alejandro, 2026-09-28): las esquinas redondeadas se ponen con
+ *   «Borde» → Esquinas, en cualquier rectángulo o rombo.
  * - Las 8 «de dibujo» son líneas cerradas con `customData.pizarraForma` (lo
- *   que Excalidraw sabe rellenar): sin texto dentro ni flechas enganchadas.
+ *   que Excalidraw sabe rellenar): sin texto dentro; flechas y «+», sí (Plan 7).
  *
  * `clic`: el tamaño, en px de PANTALLA, de la forma que se pone con un clic sin
  * arrastrar (se divide por el zoom al ponerla).
@@ -16,15 +18,15 @@ import { ajustarACaja, contornoEnCaja, type FormaDibujo, type Punto } from "./po
 
 export type TipoNativo = "rectangle" | "ellipse" | "diamond";
 export type IdForma =
+  | "cuadrado"
   | "rectangulo"
-  | "redondeado"
   | "circulo"
   | "rombo"
   | FormaDibujo
   | "corazon";
 
 /** Las 8 de dibujo (líneas cerradas). */
-export type IdFormaDibujo = Exclude<IdForma, "rectangulo" | "redondeado" | "circulo" | "rombo">;
+export type IdFormaDibujo = Exclude<IdForma, "cuadrado" | "rectangulo" | "circulo" | "rombo">;
 
 export type Forma = {
   id: IdForma;
@@ -36,8 +38,8 @@ export type Forma = {
 );
 
 export const FORMAS: readonly Forma[] = [
+  { id: "cuadrado", nombre: "Cuadrado", clic: [120, 120], nativa: { tipo: "rectangle", redondeada: false } },
   { id: "rectangulo", nombre: "Rectángulo", clic: [160, 100], nativa: { tipo: "rectangle", redondeada: false } },
-  { id: "redondeado", nombre: "Redondeado", clic: [160, 100], nativa: { tipo: "rectangle", redondeada: true } },
   { id: "circulo", nombre: "Círculo", clic: [120, 120], nativa: { tipo: "ellipse", redondeada: false } },
   { id: "rombo", nombre: "Rombo", clic: [140, 110], nativa: { tipo: "diamond", redondeada: false } },
   { id: "triangulo", nombre: "Triángulo", clic: [120, 120] },
@@ -71,14 +73,21 @@ type ElementoForma = {
   type: string;
   roundness?: unknown;
   customData?: Record<string, unknown>;
+  width?: number;
+  height?: number;
 };
+
+/** ¿Una caja con los lados iguales? (con un 1 % de margen, mínimo 1 px) */
+export const esCuadrada = (ancho: number, alto: number) =>
+  Math.abs(ancho - alto) <= Math.max(1, 0.01 * Math.max(ancho, alto));
 
 /** Qué forma de la cuadrícula es un elemento del lienzo (o `null`). */
 export const formaDe = (elemento: ElementoForma | null | undefined): IdForma | null => {
   if (!elemento) return null;
   switch (elemento.type) {
     case "rectangle":
-      return elemento.roundness ? "redondeado" : "rectangulo";
+      // el cuadrado es un rectángulo de lados iguales: si se estira, es rectángulo
+      return esCuadrada(elemento.width ?? 0, elemento.height ?? 1) ? "cuadrado" : "rectangulo";
     case "ellipse":
       return "circulo";
     case "diamond":

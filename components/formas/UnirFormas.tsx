@@ -6,7 +6,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { FORMA_POR_ID, formaDe, type IdForma } from "./catalogo";
-import { cajaDe, construirForma, estiloDe } from "./construirForma";
+import { cajaDe, conEsquinasDe, construirForma, estiloDe } from "./construirForma";
 import { CuadriculaFormas } from "./CuadriculaFormas";
 import { escribirDentro } from "./escribirDentro";
 import {
@@ -143,7 +143,7 @@ const elegir = (api: ExcalidrawImperativeAPI, g: Extract<GestoUnir, { fase: "men
   const [ancho, alto] = id === "misma" ? [suya.ancho, suya.alto] : [forma.clic[0] / zoom, forma.clic[1] / zoom];
   const caja = apartarDelOrigen(cajaCentrada(g.punto, ancho, alto), cajaRecta(origen));
   const e = estiloDe(origen);
-  const nueva = construirForma(forma, caja, {
+  const pieza = construirForma(forma, caja, {
     strokeColor: e.strokeColor,
     backgroundColor: e.backgroundColor,
     fillStyle: e.fillStyle,
@@ -152,6 +152,8 @@ const elegir = (api: ExcalidrawImperativeAPI, g: Extract<GestoUnir, { fase: "men
     opacity: e.opacity,
     roughness: id === "misma" ? e.roughness : 0,
   });
+  // la copia exacta, también con sus esquinas redondeadas
+  const nueva = id === "misma" ? conEsquinasDe(pieza, forma, origen) : pieza;
   const hecho = api.pizarraConectar(g.origenId, ladoLocal(g.lado, origen.angle), {
     elemento: nueva,
     lado: ladoQueMira({ ...caja, angulo: 0 }, centroDe(suya)),

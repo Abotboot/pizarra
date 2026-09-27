@@ -13,7 +13,7 @@ import { esHerramientaDibujo, formaDeHerramienta } from "./herramienta";
  * Poner formas (Plan 6): las 4 cosas de Miro que eligió Alejandro, en lo que
  * toca a PONER una forma.
  *
- * - Las NATIVAS (rectángulo, redondeado, círculo, rombo) las dibuja Excalidraw
+ * - Las NATIVAS (cuadrado, rectángulo, círculo, rombo) las dibuja Excalidraw
  *   con su herramienta. Aquí solo se retoca la forma recién hecha en
  *   `onPointerUp`, que llega ANTES de que Excalidraw borre lo diminuto (su
  *   `isInvisiblySmallElement`) y cierre la forma: un clic sin arrastrar le da

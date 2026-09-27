@@ -11,8 +11,9 @@ const MARGEN = 3.5;
 
 /** La caja de dibujo: las anchas y las altas no se deforman del todo. */
 const CAJAS: Partial<Record<IdForma, readonly [number, number]>> = {
+  // un poco menor que el círculo: a igual ancho, el cuadrado parece más grande
+  cuadrado: [15, 15],
   rectangulo: [17, 12],
-  redondeado: [17, 12],
   rombo: [17, 14],
   flechaGruesa: [17, 13],
   bocadillo: [17, 15],
@@ -32,11 +33,9 @@ export function IconoForma({ id }: { id: IdForma }) {
   };
   let dibujo;
   switch (id) {
+    case "cuadrado":
     case "rectangulo":
       dibujo = <rect x={x} y={y} width={ancho} height={alto} {...trazo} />;
-      break;
-    case "redondeado":
-      dibujo = <rect x={x} y={y} width={ancho} height={alto} rx={3.5} {...trazo} />;
       break;
     case "circulo":
       dibujo = <circle cx={LADO / 2} cy={LADO / 2} r={ancho / 2} {...trazo} />;

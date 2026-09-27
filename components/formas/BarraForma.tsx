@@ -53,7 +53,7 @@ import { ListaFlechas } from "../flechas/PanelFlechas";
 import { IconoCandadoAbierto, IconoCandadoCerrado } from "../iconosBarra";
 import { FORMA_POR_ID, formaDe, type IdForma } from "./catalogo";
 import { Colores, FilaMuestras, useColoresUsados } from "./Colores";
-import { cajaDe, construirForma, estiloDe } from "./construirForma";
+import { cajaAlCambiar, cajaDe, conEsquinasDe, construirForma, estiloDe } from "./construirForma";
 import { CuadriculaFormas } from "./CuadriculaFormas";
 import { colocarLetrero, girar, type Caja, type Lado, type Punto } from "./geometriaUnir";
 import { claveGestoUnir, getGestoUnir, setGestoUnir, suscribirGestoUnir } from "./gestoUnir";
@@ -440,20 +440,32 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
     if (!destino) return;
     const cambian = formas.filter((e) => formaDe(e) !== id);
     if (!cambian.length) return;
-    if (destino.nativa && cambian.every(esNativa)) {
+    // entre las nativas, si la caja no cambia: solo el tipo (conserva todo lo
+    // demás). Las esquinas redondeadas se quedan si todas las tenían
+    const mismaCaja = cambian.every((e) => {
+      const c = cajaDe(e);
+      const n = cajaAlCambiar(destino, c);
+      return n.ancho === c.ancho && n.alto === c.alto;
+    });
+    if (destino.nativa && cambian.every(esNativa) && mismaCaja) {
       api.pizarraCambiarTipo(
         cambian.map((e) => e.id),
         destino.nativa.tipo,
-        destino.nativa.redondeada,
+        destino.nativa.tipo !== "ellipse" && cambian.every((e) => !!e.roundness),
       );
       return;
     }
-    // sustituir pieza a pieza (Plan 7): misma caja, mismo estilo, y el MISMO
-    // id, las mismas flechas, grupo, marco y capa. En UN paso de deshacer.
+    // sustituir pieza a pieza (Plan 7): mismo estilo, y el MISMO id, las mismas
+    // flechas, grupo, marco y capa; la caja, la de `cajaAlCambiar` (a cuadrado,
+    // lados iguales). En UN paso de deshacer.
     api.pizarraSustituirForma(
       cambian.map((e) => ({
         viejoId: e.id,
-        nuevo: construirForma(destino, cajaDe(e), { ...estiloDe(e), roughness: 0 }),
+        nuevo: conEsquinasDe(
+          construirForma(destino, cajaAlCambiar(destino, cajaDe(e)), { ...estiloDe(e), roughness: 0 }),
+          destino,
+          e,
+        ),
       })),
     );
   };
@@ -1463,7 +1475,8 @@ function BotonesMas({
       {donde && (
         <CapaUnir>
           <Silueta
-            forma={formaDe(forma)}
+            forma={formaDe({ ...forma, width: donde.width, height: donde.height })}
+            redondeada={!!forma.roundness}
             caja={{ x: donde.x, y: donde.y, ancho: donde.width, alto: donde.height }}
             vista={vista}
           />

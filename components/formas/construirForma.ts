@@ -1,6 +1,6 @@
 import { convertToExcalidrawElements, mutateElement, newElementWith } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawLinearElement } from "@excalidraw/excalidraw/element/types";
-import { contornoForma, type Forma, type IdFormaDibujo } from "./catalogo";
+import { contornoForma, esCuadrada, type Forma, type IdFormaDibujo } from "./catalogo";
 
 /**
  * Una forma de la cuadrícula hecha pieza de Excalidraw (Plan 6), con la API
@@ -32,6 +32,36 @@ export const cajaDe = (elemento: ExcalidrawElement): Caja => {
   }
   return { x: elemento.x, y: elemento.y, ancho: elemento.width, alto: elemento.height };
 };
+
+/**
+ * La caja de la forma que sustituye a otra («Cambiar forma»): la misma, salvo
+ * al pasar a CUADRADO (lados iguales, los del lado más largo) o de una caja
+ * cuadrada a RECTÁNGULO (el mismo ancho y la proporción del rectángulo de un
+ * clic, 160 × 100). Siempre con el mismo centro. Ir y volver deja el mismo
+ * tamaño (120 → 120 × 75 → 120); si el texto no cabe, Excalidraw la estira.
+ */
+export const cajaAlCambiar = (destino: Forma, caja: Caja): Caja => {
+  const cx = caja.x + caja.ancho / 2;
+  const cy = caja.y + caja.alto / 2;
+  if (destino.id === "cuadrado" && !esCuadrada(caja.ancho, caja.alto)) {
+    const lado = Math.max(caja.ancho, caja.alto);
+    return { x: cx - lado / 2, y: cy - lado / 2, ancho: lado, alto: lado };
+  }
+  if (destino.id === "rectangulo" && esCuadrada(caja.ancho, caja.alto)) {
+    const alto = caja.ancho * (destino.clic[1] / destino.clic[0]);
+    return { x: caja.x, y: cy - alto / 2, ancho: caja.ancho, alto };
+  }
+  return caja;
+};
+
+/**
+ * Las esquinas redondeadas de `modelo` (se ponen con «Borde» → Esquinas) en la
+ * pieza nueva, si es un rectángulo o un rombo: cambiar de forma no las quita.
+ */
+export const conEsquinasDe = (nueva: ExcalidrawElement, forma: Forma, modelo: ExcalidrawElement) =>
+  modelo.roundness && forma.nativa && forma.nativa.tipo !== "ellipse"
+    ? newElementWith(nueva, { roundness: { type: forma.nativa.tipo === "rectangle" ? 3 : 2 } })
+    : nueva;
 
 /** El estilo de una forma que ya está, para la que la sustituye. */
 export const estiloDe = (e: ExcalidrawElement): Estilo => ({
