@@ -82,6 +82,8 @@ export type ActionName =
   | "pizarraColorTexto"
   // PIZARRA (flecha como Formas): «Dar la vuelta» a las puntas
   | "pizarraInvertirPuntas"
+  // PIZARRA (notas): el tamaño de la letra de una nota
+  | "pizarraTamanoNota"
   | "toggleCanvasMenu"
   | "toggleEditMenu"
   | "undo"

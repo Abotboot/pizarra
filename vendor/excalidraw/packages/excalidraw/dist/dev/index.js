@@ -128,6 +128,7 @@ import {
   MoonIcon,
   PIZARRA_ANCHO_POR_STROKE_WIDTH,
   PIZARRA_FONT_CATEGORY,
+  PIZARRA_NOTA_TINTA,
   POINTER_BUTTON,
   POINTER_EVENTS,
   PenModeIcon,
@@ -270,6 +271,7 @@ import {
   elementsAreInSameGroup,
   elementsOverlappingBBox,
   embeddableURLValidator,
+  esPizarraNota,
   excludeElementsInFramesFromSelection,
   exportToBlob,
   exportToCanvas,
@@ -532,6 +534,8 @@ import {
   parseElementLinkFromURL,
   parseLibraryJSON,
   pizarraAgarreSoloInterior,
+  pizarraLetraMaximaDeNota,
+  pizarraTamanoDeNota,
   pngIcon,
   pointDistance,
   pointFrom,
@@ -640,16 +644,16 @@ import {
   wrapText,
   youtubeIcon,
   zoomAreaIcon
-} from "./chunk-Z3KKOR5H.js";
+} from "./chunk-WOJORNHR.js";
 import {
   define_import_meta_env_default
 } from "./chunk-XVLJCLW2.js";
 import {
   en_default
-} from "./chunk-LMHBUWQS.js";
+} from "./chunk-ZQBAWYBX.js";
 import {
   percentages_default
-} from "./chunk-MFAYKRVR.js";
+} from "./chunk-XZLJCNFM.js";
 import {
   __export,
   __glob,
@@ -672,61 +676,61 @@ var editorJotaiStore = createStore();
 
 // import("./locales/**/*.json") in i18n.ts
 var globImport_locales_json = __glob({
-  "./locales/ar-SA.json": () => import("./locales/ar-SA-XORAP2EK.js"),
-  "./locales/az-AZ.json": () => import("./locales/az-AZ-NAUU3Z4Y.js"),
-  "./locales/bg-BG.json": () => import("./locales/bg-BG-AAABLFCY.js"),
-  "./locales/bn-BD.json": () => import("./locales/bn-BD-PM4AC5WG.js"),
-  "./locales/ca-ES.json": () => import("./locales/ca-ES-YNNMFRQX.js"),
-  "./locales/cs-CZ.json": () => import("./locales/cs-CZ-DGZA5IKG.js"),
-  "./locales/da-DK.json": () => import("./locales/da-DK-N76F4QAJ.js"),
-  "./locales/de-DE.json": () => import("./locales/de-DE-DMRXZ2SZ.js"),
-  "./locales/el-GR.json": () => import("./locales/el-GR-HIKPLEXI.js"),
-  "./locales/en.json": () => import("./locales/en-OZCJJ2HN.js"),
+  "./locales/ar-SA.json": () => import("./locales/ar-SA-EPILAVH6.js"),
+  "./locales/az-AZ.json": () => import("./locales/az-AZ-H2UYBMRT.js"),
+  "./locales/bg-BG.json": () => import("./locales/bg-BG-VJKMCOJ6.js"),
+  "./locales/bn-BD.json": () => import("./locales/bn-BD-ED2ZZG7P.js"),
+  "./locales/ca-ES.json": () => import("./locales/ca-ES-A77AQG32.js"),
+  "./locales/cs-CZ.json": () => import("./locales/cs-CZ-JX3EPDTN.js"),
+  "./locales/da-DK.json": () => import("./locales/da-DK-OALUYV2B.js"),
+  "./locales/de-DE.json": () => import("./locales/de-DE-VRMGVA23.js"),
+  "./locales/el-GR.json": () => import("./locales/el-GR-DAGHBRUB.js"),
+  "./locales/en.json": () => import("./locales/en-SINWHAZ7.js"),
   "./locales/es-ES.json": () => import("./locales/es-ES-JMVRRCDC.js"),
-  "./locales/eu-ES.json": () => import("./locales/eu-ES-3TOEU5DE.js"),
-  "./locales/fa-IR.json": () => import("./locales/fa-IR-527GAKUP.js"),
-  "./locales/fi-FI.json": () => import("./locales/fi-FI-M3WLVDFP.js"),
-  "./locales/fr-FR.json": () => import("./locales/fr-FR-YE4VDJFI.js"),
-  "./locales/gl-ES.json": () => import("./locales/gl-ES-KMXUYGUN.js"),
-  "./locales/he-IL.json": () => import("./locales/he-IL-4MU5N22B.js"),
-  "./locales/hi-IN.json": () => import("./locales/hi-IN-ZHZNZWFC.js"),
-  "./locales/hu-HU.json": () => import("./locales/hu-HU-VIYZI3X4.js"),
-  "./locales/id-ID.json": () => import("./locales/id-ID-22TWZNLA.js"),
-  "./locales/it-IT.json": () => import("./locales/it-IT-MDEQ2SG3.js"),
-  "./locales/ja-JP.json": () => import("./locales/ja-JP-K2DI4W6B.js"),
-  "./locales/kaa.json": () => import("./locales/kaa-6BPSNM3R.js"),
-  "./locales/kab-KAB.json": () => import("./locales/kab-KAB-2S7ZURK7.js"),
-  "./locales/kk-KZ.json": () => import("./locales/kk-KZ-UJPYGRQQ.js"),
-  "./locales/km-KH.json": () => import("./locales/km-KH-M5T5JKUE.js"),
-  "./locales/ko-KR.json": () => import("./locales/ko-KR-RQX37SNF.js"),
-  "./locales/ku-TR.json": () => import("./locales/ku-TR-5XJDIERL.js"),
-  "./locales/lt-LT.json": () => import("./locales/lt-LT-MGUBX6CA.js"),
-  "./locales/lv-LV.json": () => import("./locales/lv-LV-MD7N5VHD.js"),
-  "./locales/mr-IN.json": () => import("./locales/mr-IN-4XWMNGQC.js"),
-  "./locales/my-MM.json": () => import("./locales/my-MM-O4Z74GN5.js"),
-  "./locales/nb-NO.json": () => import("./locales/nb-NO-BMB73KRH.js"),
-  "./locales/nl-NL.json": () => import("./locales/nl-NL-F2257BLQ.js"),
-  "./locales/nn-NO.json": () => import("./locales/nn-NO-NCORG7TS.js"),
-  "./locales/oc-FR.json": () => import("./locales/oc-FR-ATFBDMF6.js"),
-  "./locales/pa-IN.json": () => import("./locales/pa-IN-D2I375G4.js"),
-  "./locales/percentages.json": () => import("./locales/percentages-YKFLWNK2.js"),
-  "./locales/pl-PL.json": () => import("./locales/pl-PL-YJHOWAAW.js"),
-  "./locales/pt-BR.json": () => import("./locales/pt-BR-APOPYZJ7.js"),
-  "./locales/pt-PT.json": () => import("./locales/pt-PT-W56WCN7P.js"),
-  "./locales/ro-RO.json": () => import("./locales/ro-RO-L575VRQA.js"),
-  "./locales/ru-RU.json": () => import("./locales/ru-RU-BLG6HZG5.js"),
-  "./locales/si-LK.json": () => import("./locales/si-LK-KT7GGO6D.js"),
-  "./locales/sk-SK.json": () => import("./locales/sk-SK-DY6IPO5U.js"),
-  "./locales/sl-SI.json": () => import("./locales/sl-SI-5DZSRA47.js"),
-  "./locales/sv-SE.json": () => import("./locales/sv-SE-V32YHALQ.js"),
-  "./locales/ta-IN.json": () => import("./locales/ta-IN-5JRAGQAO.js"),
-  "./locales/th-TH.json": () => import("./locales/th-TH-55ACRHDJ.js"),
-  "./locales/tr-TR.json": () => import("./locales/tr-TR-7QYBXDBO.js"),
-  "./locales/uk-UA.json": () => import("./locales/uk-UA-TJS2TMRH.js"),
-  "./locales/vi-VN.json": () => import("./locales/vi-VN-Y5CQ2EKQ.js"),
-  "./locales/zh-CN.json": () => import("./locales/zh-CN-4MXUOFTH.js"),
-  "./locales/zh-HK.json": () => import("./locales/zh-HK-RBTGIU3U.js"),
-  "./locales/zh-TW.json": () => import("./locales/zh-TW-U5VF4CCU.js")
+  "./locales/eu-ES.json": () => import("./locales/eu-ES-ZO5GFVW5.js"),
+  "./locales/fa-IR.json": () => import("./locales/fa-IR-ZS5QQO6D.js"),
+  "./locales/fi-FI.json": () => import("./locales/fi-FI-GZZQJZWS.js"),
+  "./locales/fr-FR.json": () => import("./locales/fr-FR-2BYILJ2M.js"),
+  "./locales/gl-ES.json": () => import("./locales/gl-ES-LLJSNT67.js"),
+  "./locales/he-IL.json": () => import("./locales/he-IL-6CRICBHN.js"),
+  "./locales/hi-IN.json": () => import("./locales/hi-IN-F2XAXUBN.js"),
+  "./locales/hu-HU.json": () => import("./locales/hu-HU-T4R2KDFI.js"),
+  "./locales/id-ID.json": () => import("./locales/id-ID-UEJS7C4R.js"),
+  "./locales/it-IT.json": () => import("./locales/it-IT-4QY2JJNQ.js"),
+  "./locales/ja-JP.json": () => import("./locales/ja-JP-EHJEVBQF.js"),
+  "./locales/kaa.json": () => import("./locales/kaa-NKRHARKW.js"),
+  "./locales/kab-KAB.json": () => import("./locales/kab-KAB-I6PDP25J.js"),
+  "./locales/kk-KZ.json": () => import("./locales/kk-KZ-OHPNML67.js"),
+  "./locales/km-KH.json": () => import("./locales/km-KH-X3QS4YMB.js"),
+  "./locales/ko-KR.json": () => import("./locales/ko-KR-J26OZBIK.js"),
+  "./locales/ku-TR.json": () => import("./locales/ku-TR-5T7M5LFI.js"),
+  "./locales/lt-LT.json": () => import("./locales/lt-LT-LLFE4M46.js"),
+  "./locales/lv-LV.json": () => import("./locales/lv-LV-6JRG37O6.js"),
+  "./locales/mr-IN.json": () => import("./locales/mr-IN-X44XHJXW.js"),
+  "./locales/my-MM.json": () => import("./locales/my-MM-QDFOWCEH.js"),
+  "./locales/nb-NO.json": () => import("./locales/nb-NO-B4OQ36N4.js"),
+  "./locales/nl-NL.json": () => import("./locales/nl-NL-4Z4PKB6F.js"),
+  "./locales/nn-NO.json": () => import("./locales/nn-NO-2PN6CA74.js"),
+  "./locales/oc-FR.json": () => import("./locales/oc-FR-GHHOOU7P.js"),
+  "./locales/pa-IN.json": () => import("./locales/pa-IN-QIK5JR3V.js"),
+  "./locales/percentages.json": () => import("./locales/percentages-4I77B3XE.js"),
+  "./locales/pl-PL.json": () => import("./locales/pl-PL-XZVZH2AZ.js"),
+  "./locales/pt-BR.json": () => import("./locales/pt-BR-UA5STUIN.js"),
+  "./locales/pt-PT.json": () => import("./locales/pt-PT-VP6VSPG2.js"),
+  "./locales/ro-RO.json": () => import("./locales/ro-RO-GQ7GKRWA.js"),
+  "./locales/ru-RU.json": () => import("./locales/ru-RU-KLOHNLFT.js"),
+  "./locales/si-LK.json": () => import("./locales/si-LK-WLCR6MVB.js"),
+  "./locales/sk-SK.json": () => import("./locales/sk-SK-U6LDYAS5.js"),
+  "./locales/sl-SI.json": () => import("./locales/sl-SI-D54WQA5Y.js"),
+  "./locales/sv-SE.json": () => import("./locales/sv-SE-UGEWBUF2.js"),
+  "./locales/ta-IN.json": () => import("./locales/ta-IN-PK6BCFZO.js"),
+  "./locales/th-TH.json": () => import("./locales/th-TH-LY2RTEUN.js"),
+  "./locales/tr-TR.json": () => import("./locales/tr-TR-U3NRXKJK.js"),
+  "./locales/uk-UA.json": () => import("./locales/uk-UA-P5FE2UDW.js"),
+  "./locales/vi-VN.json": () => import("./locales/vi-VN-PDZDRVZE.js"),
+  "./locales/zh-CN.json": () => import("./locales/zh-CN-TLHF2PCG.js"),
+  "./locales/zh-HK.json": () => import("./locales/zh-HK-ITUVMQAA.js"),
+  "./locales/zh-TW.json": () => import("./locales/zh-TW-7AKG677F.js")
 });
 
 // i18n.ts
@@ -4880,7 +4884,7 @@ var changeFontSize = (elements, appState, app, getNewFontSize, fallbackValue) =>
     elements,
     appState,
     (oldElement) => {
-      if (isTextElement(oldElement)) {
+      if (isTextElement(oldElement) && !esPizarraNota(app.scene.getContainerElement(oldElement))) {
         const newFontSize = getNewFontSize(oldElement);
         newFontSizes.add(newFontSize);
         let newElement2 = newElementWith(oldElement, {
@@ -6768,6 +6772,62 @@ var actionPizarraInvertirPuntas = register({
   })
 });
 
+// actions/actionPizarraNota.ts
+var TAMANO_MAXIMO = 999;
+var tamanoValido = (value) => {
+  if (value === null || value === void 0) {
+    return null;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return Math.min(TAMANO_MAXIMO, Math.max(1, Math.round(value)));
+  }
+  return void 0;
+};
+var actionPizarraTamanoNota = register({
+  name: "pizarraTamanoNota",
+  label: "labels.fontSize",
+  trackEvent: false,
+  perform: (elements, appState, value, app) => {
+    const tamano = tamanoValido(value);
+    if (tamano === void 0) {
+      return false;
+    }
+    const elementsMap = app.scene.getNonDeletedElementsMap();
+    const cambios = /* @__PURE__ */ new Map();
+    for (const el of elements) {
+      if (el.isDeleted || !appState.selectedElementIds[el.id]) {
+        continue;
+      }
+      const nota = esPizarraNota(el) ? el : isTextElement(el) && el.containerId ? elementsMap.get(el.containerId) : void 0;
+      if (!nota || !esPizarraNota(nota) || cambios.has(nota.id) || pizarraTamanoDeNota(nota) === tamano) {
+        continue;
+      }
+      const datos = { ...nota.customData?.pizarraNota };
+      delete datos.tamano;
+      const nuevaNota = newElementWith(nota, {
+        customData: {
+          ...nota.customData,
+          pizarraNota: tamano === null ? datos : { ...datos, tamano }
+        }
+      });
+      cambios.set(nota.id, nuevaNota);
+      const texto = getBoundTextElement(nota, elementsMap);
+      if (texto) {
+        const nuevoTexto = newElementWith(texto, {}, true);
+        redrawTextBoundingBox(nuevoTexto, nuevaNota, elementsMap);
+        cambios.set(texto.id, nuevoTexto);
+      }
+    }
+    if (!cambios.size) {
+      return false;
+    }
+    return {
+      elements: elements.map((el) => cambios.get(el.id) ?? el),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY
+    };
+  }
+});
+
 // scene/zoom.ts
 var getStateForZoom = ({
   viewportX,
@@ -7601,7 +7661,7 @@ var exportCanvas = async (type, elements, appState, files, {
     let blob = canvasToBlob(tempCanvas);
     if (appState.exportEmbedScene) {
       blob = blob.then(
-        (blob2) => import("./data/image-GQ6QSZQB.js").then(
+        (blob2) => import("./data/image-Q7GFUGTU.js").then(
           ({ encodePngMetadata }) => encodePngMetadata({
             blob: blob2,
             metadata: serializeAsJSON(elements, appState, files, "local")
@@ -15996,7 +16056,9 @@ var addNewNode = (element, elementsMap, appState, direction) => {
     strokeWidth: element.strokeWidth,
     opacity: element.opacity,
     fillStyle: element.fillStyle,
-    strokeStyle: element.strokeStyle
+    strokeStyle: element.strokeStyle,
+    // PIZARRA: desde una nota, otra nota (su `customData`)
+    customData: esPizarraNota(element) ? element.customData : void 0
   });
   invariant(
     isFlowchartNodeElement(nextNode),
@@ -16054,7 +16116,9 @@ var addNewNodes = (startNode, elementsMap, appState, direction, numberOfNodes) =
       strokeWidth: startNode.strokeWidth,
       opacity: startNode.opacity,
       fillStyle: startNode.fillStyle,
-      strokeStyle: startNode.strokeStyle
+      strokeStyle: startNode.strokeStyle,
+      // PIZARRA: desde una nota, otra nota (su `customData`)
+      customData: esPizarraNota(startNode) ? startNode.customData : void 0
     });
     invariant(
       isFlowchartNodeElement(nextNode),
@@ -16128,7 +16192,8 @@ var createBindingArrow = (startBindingElement, endBindingElement, elementsMap, d
     y: startY,
     startArrowhead: null,
     endArrowhead: appState.currentItemEndArrowhead,
-    strokeColor: startBindingElement.strokeColor,
+    // PIZARRA: una nota no tiene borde: su flecha, negra (si no, invisible)
+    strokeColor: startBindingElement.strokeColor === "transparent" ? PIZARRA_NOTA_TINTA : startBindingElement.strokeColor,
     strokeStyle: startBindingElement.strokeStyle,
     strokeWidth: startBindingElement.strokeWidth,
     opacity: startBindingElement.opacity,
@@ -25240,7 +25305,8 @@ var textWysiwyg = ({
           container,
           updatedTextElement
         );
-        if (!isArrowElement(container) && height > maxHeight) {
+        const esNota = esPizarraNota(container);
+        if (!esNota && !isArrowElement(container) && height > maxHeight) {
           const targetContainerHeight = computeContainerDimensionForBoundText(
             height,
             container.type
@@ -25250,7 +25316,7 @@ var textWysiwyg = ({
         } else if (
           // autoshrink container height until original container height
           // is reached when text is removed
-          !isArrowElement(container) && container.height > originalContainerData.height && height < maxHeight
+          !esNota && !isArrowElement(container) && container.height > originalContainerData.height && height < maxHeight
         ) {
           const targetContainerHeight = computeContainerDimensionForBoundText(
             height,
@@ -25389,7 +25455,16 @@ var textWysiwyg = ({
   const editorRoot = editor.root;
   editorRoot.tabIndex = 0;
   Object.assign(editorRoot.style, { whiteSpace, wordBreak });
-  setActiveRichTextEditor({ elementId: element.id, handle: editor });
+  setActiveRichTextEditor({
+    elementId: element.id,
+    handle: editor,
+    // PIZARRA: terminar de escribir desde fuera, como un Escape (el Tab de las
+    // notas: api.pizarraTerminarTexto)
+    submit: () => {
+      submittedViaKeyboard = true;
+      handleSubmit();
+    }
+  });
   updateWysiwygStyle();
   const stopEvent = (event) => {
     if (event.target instanceof HTMLCanvasElement) {
@@ -25737,7 +25812,9 @@ var PIZARRA_ACCIONES = /* @__PURE__ */ new Set([
   // PIZARRA (flecha como Formas): la barra de encima de la flecha
   "changeArrowType",
   "changeArrowhead",
-  "pizarraInvertirPuntas"
+  "pizarraInvertirPuntas",
+  // PIZARRA (notas): el tamaño de la letra de una nota
+  "pizarraTamanoNota"
 ]);
 var PIZARRA_LARGO_CLIC = 160;
 var AppContext = React43.createContext(null);
@@ -26411,7 +26488,8 @@ var App = class _App extends React43.Component {
       const elementsMap = this.scene.getNonDeletedElementsMap();
       let didRemeasure = false;
       for (const element of this.scene.getNonDeletedElements()) {
-        if (isTextElement(element) && hasRichText(element)) {
+        if (isTextElement(element) && (hasRichText(element) || // PIZARRA: la letra de una nota se calcula midiendo
+        esPizarraNota(getContainerElement(element, elementsMap)))) {
           const before = `${element.width},${element.height},${element.text}`;
           redrawTextBoundingBox(
             element,
@@ -27204,6 +27282,20 @@ var App = class _App extends React43.Component {
         selectedLinearElement: null,
         showHyperlinkPopup: false
       }));
+      return true;
+    });
+    /**
+     * PIZARRA (notas): terminar de escribir como con Escape (se guarda el texto y
+     * queda elegida su caja), sin depender de que la tecla llegue: la barra de las
+     * formas se come el Escape si tiene una ventanita abierta. Lo usa el Tab de
+     * las notas (components/notas/useNotas.ts). `false` si no se estaba escribiendo.
+     */
+    __publicField(this, "pizarraTerminarTexto", () => {
+      const activo = getActiveRichTextEditor();
+      if (!activo?.submit) {
+        return false;
+      }
+      activo.submit();
       return true;
     });
     /**
@@ -28000,8 +28092,9 @@ var App = class _App extends React43.Component {
       }
       const fontFamily = existingTextElement?.fontFamily || this.state.currentItemFontFamily;
       const lineHeight = existingTextElement?.lineHeight || getLineHeight(fontFamily);
-      const fontSize = this.state.currentItemFontSize;
-      if (!existingTextElement && shouldBindToContainer && container && !isArrowElement(container)) {
+      const esNota = !!container && esPizarraNota(container);
+      const fontSize = esNota && container ? pizarraLetraMaximaDeNota(container) : this.state.currentItemFontSize;
+      if (!esNota && !existingTextElement && shouldBindToContainer && container && !isArrowElement(container)) {
         const fontString = {
           fontSize,
           fontFamily
@@ -28032,13 +28125,13 @@ var App = class _App extends React43.Component {
       const element = existingTextElement ? existingTextElement : newTextElement({
         x: parentCenterPosition ? parentCenterPosition.elementCenterX : sceneX,
         y: parentCenterPosition ? parentCenterPosition.elementCenterY : sceneY,
-        strokeColor: this.state.currentItemStrokeColor,
+        strokeColor: esNota ? PIZARRA_NOTA_TINTA : this.state.currentItemStrokeColor,
         backgroundColor: this.state.currentItemBackgroundColor,
         fillStyle: this.state.currentItemFillStyle,
         strokeWidth: this.state.currentItemStrokeWidth,
         strokeStyle: this.state.currentItemStrokeStyle,
         roughness: this.state.currentItemRoughness,
-        opacity: this.state.currentItemOpacity,
+        opacity: esNota ? 100 : this.state.currentItemOpacity,
         text: "",
         fontSize,
         fontFamily,
@@ -30867,7 +30960,9 @@ var App = class _App extends React43.Component {
         pizarraElegirBloqueado: this.pizarraElegirBloqueado,
         pizarraBloqueadoEn: this.pizarraBloqueadoEn,
         pizarraCrearNodoEnlazado: this.pizarraCrearNodoEnlazado,
-        pizarraCambiarTipo: this.pizarraCambiarTipo
+        pizarraCambiarTipo: this.pizarraCambiarTipo,
+        // PIZARRA (notas): el Tab que pasa a la nota siguiente
+        pizarraTerminarTexto: this.pizarraTerminarTexto
       };
       if (typeof excalidrawAPI === "function") {
         excalidrawAPI(api);

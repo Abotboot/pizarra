@@ -199,6 +199,13 @@ import {
   hasRichText,
   setRichTextFontLoadedListener,
 } from "../element/richText";
+// PIZARRA: las notas adhesivas (y terminar de escribir desde fuera, su Tab)
+import { getActiveRichTextEditor } from "../element/richTextEditor";
+import {
+  esPizarraNota,
+  pizarraLetraMaximaDeNota,
+  PIZARRA_NOTA_TINTA,
+} from "../element/pizarraNota";
 // PIZARRA: los lápices del estuche de Dibujo
 import {
   getPizarraLapiz,
@@ -471,6 +478,8 @@ const PIZARRA_ACCIONES: ReadonlySet<ActionName> = new Set<ActionName>([
   "changeArrowType",
   "changeArrowhead",
   "pizarraInvertirPuntas",
+  // PIZARRA (notas): el tamaño de la letra de una nota
+  "pizarraTamanoNota",
 ]);
 
 /**
@@ -810,6 +819,8 @@ class App extends React.Component<AppProps, AppState> {
         pizarraBloqueadoEn: this.pizarraBloqueadoEn,
         pizarraCrearNodoEnlazado: this.pizarraCrearNodoEnlazado,
         pizarraCambiarTipo: this.pizarraCambiarTipo,
+        // PIZARRA (notas): el Tab que pasa a la nota siguiente
+        pizarraTerminarTexto: this.pizarraTerminarTexto,
       } as const;
       if (typeof excalidrawAPI === "function") {
         excalidrawAPI(api);
@@ -2448,7 +2459,12 @@ class App extends React.Component<AppProps, AppState> {
     const elementsMap = this.scene.getNonDeletedElementsMap();
     let didRemeasure = false;
     for (const element of this.scene.getNonDeletedElements()) {
-      if (isTextElement(element) && hasRichText(element)) {
+      if (
+        isTextElement(element) &&
+        (hasRichText(element) ||
+          // PIZARRA: la letra de una nota se calcula midiendo
+          esPizarraNota(getContainerElement(element, elementsMap)))
+      ) {
         const before = `${element.width},${element.height},${element.text}`;
         redrawTextBoundingBox(
           element,
@@ -4190,6 +4206,21 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   /**
+   * PIZARRA (notas): terminar de escribir como con Escape (se guarda el texto y
+   * queda elegida su caja), sin depender de que la tecla llegue: la barra de las
+   * formas se come el Escape si tiene una ventanita abierta. Lo usa el Tab de
+   * las notas (components/notas/useNotas.ts). `false` si no se estaba escribiendo.
+   */
+  public pizarraTerminarTexto = () => {
+    const activo = getActiveRichTextEditor();
+    if (!activo?.submit) {
+      return false;
+    }
+    activo.submit();
+    return true;
+  };
+
+  /**
    * PIZARRA (Plan 6): empezar a escribir dentro de una forma, como al pulsar
    * Enter con ella seleccionada (la rama de Enter de `onKeyDown`).
    */
@@ -5662,9 +5693,16 @@ class App extends React.Component<AppProps, AppState> {
 
     const lineHeight =
       existingTextElement?.lineHeight || getLineHeight(fontFamily);
-    const fontSize = this.state.currentItemFontSize;
+    // PIZARRA: en una nota, la letra grande (luego se ajusta al texto), negra y
+    // opaca, y la nota no se agranda
+    const esNota = !!container && esPizarraNota(container);
+    const fontSize =
+      esNota && container
+        ? pizarraLetraMaximaDeNota(container)
+        : this.state.currentItemFontSize;
 
     if (
+      !esNota &&
       !existingTextElement &&
       shouldBindToContainer &&
       container &&
@@ -5708,13 +5746,15 @@ class App extends React.Component<AppProps, AppState> {
           y: parentCenterPosition
             ? parentCenterPosition.elementCenterY
             : sceneY,
-          strokeColor: this.state.currentItemStrokeColor,
+          strokeColor: esNota
+            ? PIZARRA_NOTA_TINTA
+            : this.state.currentItemStrokeColor,
           backgroundColor: this.state.currentItemBackgroundColor,
           fillStyle: this.state.currentItemFillStyle,
           strokeWidth: this.state.currentItemStrokeWidth,
           strokeStyle: this.state.currentItemStrokeStyle,
           roughness: this.state.currentItemRoughness,
-          opacity: this.state.currentItemOpacity,
+          opacity: esNota ? 100 : this.state.currentItemOpacity,
           text: "",
           fontSize,
           fontFamily,

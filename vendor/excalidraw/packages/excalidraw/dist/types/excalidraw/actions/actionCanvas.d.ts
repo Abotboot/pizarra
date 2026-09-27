@@ -122,7 +122,7 @@ export declare const actionClearCanvas: {
             openDialog: {
                 name: "imageExport" | "help" | "jsonExport";
             } | {
-                name: "ttd";
+                name: "ttd"; /** whether to fit content to viewport (beyond >100%) */
                 tab: "text-to-diagram" | "mermaid";
             } | {
                 name: "commandPalette";
@@ -288,7 +288,7 @@ export declare const actionZoomIn: {
             openDialog: {
                 name: "imageExport" | "help" | "jsonExport";
             } | {
-                name: "ttd";
+                name: "ttd"; /** whether to fit content to viewport (beyond >100%) */
                 tab: "text-to-diagram" | "mermaid";
             } | {
                 name: "commandPalette";
@@ -477,7 +477,7 @@ export declare const actionZoomOut: {
             openDialog: {
                 name: "imageExport" | "help" | "jsonExport";
             } | {
-                name: "ttd";
+                name: "ttd"; /** whether to fit content to viewport (beyond >100%) */
                 tab: "text-to-diagram" | "mermaid";
             } | {
                 name: "commandPalette";
@@ -666,7 +666,7 @@ export declare const actionResetZoom: {
             openDialog: {
                 name: "imageExport" | "help" | "jsonExport";
             } | {
-                name: "ttd";
+                name: "ttd"; /** whether to fit content to viewport (beyond >100%) */
                 tab: "text-to-diagram" | "mermaid";
             } | {
                 name: "commandPalette";
@@ -861,7 +861,7 @@ export declare const zoomToFitBounds: ({ bounds, appState, canvasOffsets, fitToV
         openDialog: {
             name: "imageExport" | "help" | "jsonExport";
         } | {
-            name: "ttd";
+            name: "ttd"; /** whether to fit content to viewport (beyond >100%) */
             tab: "text-to-diagram" | "mermaid";
         } | {
             name: "commandPalette";
@@ -1052,7 +1052,7 @@ export declare const zoomToFit: ({ canvasOffsets, targetElements, appState, fitT
         openDialog: {
             name: "imageExport" | "help" | "jsonExport";
         } | {
-            name: "ttd";
+            name: "ttd"; /** whether to fit content to viewport (beyond >100%) */
             tab: "text-to-diagram" | "mermaid";
         } | {
             name: "commandPalette";
@@ -1235,7 +1235,7 @@ export declare const actionZoomToFitSelectionInViewport: {
             openDialog: {
                 name: "imageExport" | "help" | "jsonExport";
             } | {
-                name: "ttd";
+                name: "ttd"; /** whether to fit content to viewport (beyond >100%) */
                 tab: "text-to-diagram" | "mermaid";
             } | {
                 name: "commandPalette";
@@ -1422,7 +1422,7 @@ export declare const actionZoomToFitSelection: {
             openDialog: {
                 name: "imageExport" | "help" | "jsonExport";
             } | {
-                name: "ttd";
+                name: "ttd"; /** whether to fit content to viewport (beyond >100%) */
                 tab: "text-to-diagram" | "mermaid";
             } | {
                 name: "commandPalette";
@@ -1610,7 +1610,7 @@ export declare const actionZoomToFit: {
             openDialog: {
                 name: "imageExport" | "help" | "jsonExport";
             } | {
-                name: "ttd";
+                name: "ttd"; /** whether to fit content to viewport (beyond >100%) */
                 tab: "text-to-diagram" | "mermaid";
             } | {
                 name: "commandPalette";
@@ -1800,7 +1800,7 @@ export declare const actionToggleTheme: {
             openDialog: {
                 name: "imageExport" | "help" | "jsonExport";
             } | {
-                name: "ttd";
+                name: "ttd"; /** whether to fit content to viewport (beyond >100%) */
                 tab: "text-to-diagram" | "mermaid";
             } | {
                 name: "commandPalette";
@@ -1985,7 +1985,7 @@ export declare const actionToggleEraserTool: {
             openDialog: {
                 name: "imageExport" | "help" | "jsonExport";
             } | {
-                name: "ttd";
+                name: "ttd"; /** whether to fit content to viewport (beyond >100%) */
                 tab: "text-to-diagram" | "mermaid";
             } | {
                 name: "commandPalette";
@@ -2167,7 +2167,7 @@ export declare const actionToggleHandTool: {
             openDialog: {
                 name: "imageExport" | "help" | "jsonExport";
             } | {
-                name: "ttd";
+                name: "ttd"; /** whether to fit content to viewport (beyond >100%) */
                 tab: "text-to-diagram" | "mermaid";
             } | {
                 name: "commandPalette";

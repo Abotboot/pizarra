@@ -9,9 +9,10 @@ Excalidraw, para compararlas (`components/BarraHerramientas.tsx`). De arriba aba
 · Selección · Dibujo · Formas · Flecha · Línea · Notas · Texto · Borrador · Adjuntar, sin
 números y con el nombre al pasar el ratón. Pruebas N-1…N-7 pasadas. Alejandro la va
 definiendo **botón a botón**: Bloquear y Selección, «como están» (hecho); **Dibujo, con su
-estuche (hecho, pruebas E-1…E-11)**. Quedan Formas (hoy pone el rectángulo), Flecha, Línea,
-Notas (hoy no hace nada), Texto, Borrador y Adjuntar. Cuando esté a su gusto, dirá que se
-quite la de Excalidraw.
+estuche (hecho, pruebas E-1…E-11)**. Después: Formas y Flecha (hechas y subidas), Adjuntar
+(hecho y subido, [[decision-adjuntar]]), el Borrador se queda como está (lo dijo él) y **Notas,
+hecho en el worktree `adjuntar-button-changes-54d33d` SIN commit** ([[decision-notas]]). Queda
+Texto. Cuando esté a su gusto, dirá que se quite la de Excalidraw.
 
 **Plan 5 HECHO y subido a GitHub (`1b39a56`, 2026-09-27); Alejandro lo probó con su ratón:
 «funciona bien»** (plan en `~/.claude/plans/tender-swinging-wigderson.md`): bolígrafo como el Dibujar

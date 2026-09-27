@@ -30,13 +30,104 @@ import {
 import type { ExtractSetType } from "../utility-types";
 import { measureText } from "./textMeasurements";
 import { measureTextElementText, wrapTextElementText } from "./richText";
+// PIZARRA: las notas adhesivas (ver pizarraNota.ts)
+import {
+  esPizarraNota,
+  pizarraLetraMaximaDeNota,
+  pizarraMargenNota,
+  PIZARRA_NOTA_LETRA_MINIMA,
+  PIZARRA_NOTA_PASOS,
+} from "./pizarraNota";
+
+/**
+ * PIZARRA: la LETRA que cabe en una nota: el tope (el tamaño elegido en la
+ * barra o, en «Auto», el 12 % del lado) si cabe; si no, la más grande por
+ * debajo (en pasos del lado ÷ 400) con la que el texto, partido y medido como
+ * siempre (también con formato), cabe en la nota sin agrandarla y sin cortar
+ * ninguna palabra por la mitad (si una sola palabra no cabe ni con la letra más
+ * pequeña, entonces sí se corta). Solo depende
+ * del texto, de su letra, del tope y del tamaño de la nota, NUNCA del tamaño que
+ * tenía: así deshacer, rehacer y volver a medir dan siempre lo mismo y no
+ * cambian la versión. Si ni con la más pequeña cabe, la más pequeña (el texto
+ * se sale por abajo: la nota no crece).
+ */
+export const pizarraLetraDeNota = (
+  textElement: ExcalidrawTextElement,
+  container: ExcalidrawElement,
+  originalText = textElement.originalText,
+) => {
+  const unidad =
+    Math.min(container.width, container.height) / PIZARRA_NOTA_PASOS;
+  const minima = Math.round(PIZARRA_NOTA_LETRA_MINIMA * PIZARRA_NOTA_PASOS);
+  // el tope: el tamaño elegido en la barra o, en «Auto», el 12 % del lado
+  const tope = pizarraLetraMaximaDeNota(container);
+  const anchoMax = getBoundTextMaxWidth(container, textElement);
+  const altoMax = getBoundTextMaxHeight(
+    container,
+    textElement as ExcalidrawTextElementWithContainer,
+  );
+  // cuántas palabras tiene (partido sin límite de ancho: igual con formato y
+  // listas). Si al partirlo salen más, se ha cortado una palabra por la mitad
+  const contar = (texto: string) => texto.split(/\s+/).filter(Boolean).length;
+  const palabras = contar(
+    wrapTextElementText({ ...textElement, fontSize: tope }, originalText, 1e9),
+  );
+  // ¿cabe con esta letra? Con `enteras`, además sin cortar ninguna palabra
+  // («Segun-da» a 64 px no cabe: mejor bajar la letra)
+  const cabeLetra = (letra: number, enteras: boolean) => {
+    const conLetra = { ...textElement, fontSize: letra };
+    const texto = wrapTextElementText(conLetra, originalText, anchoMax);
+    if (enteras && contar(texto) !== palabras) {
+      return false;
+    }
+    const medida = measureTextElementText(conLetra, texto);
+    return medida.height <= altoMax + 0.01 && medida.width <= anchoMax + 0.01;
+  };
+  // por debajo del tope, en pasos del lado ÷ 400 (el más grande que sea menor)
+  const pasosTope = Math.ceil(tope / unidad - 1e-9) - 1;
+  const buscar = (enteras: boolean): number | null => {
+    if (cabeLetra(tope, enteras)) {
+      return tope;
+    }
+    if (pasosTope < minima || !cabeLetra(minima * unidad, enteras)) {
+      return null;
+    }
+    let mejor = minima;
+    let bajo = minima + 1;
+    let alto = pasosTope;
+    while (bajo <= alto) {
+      const medio = Math.floor((bajo + alto) / 2);
+      if (cabeLetra(medio * unidad, enteras)) {
+        mejor = medio;
+        bajo = medio + 1;
+      } else {
+        alto = medio - 1;
+      }
+    }
+    return mejor * unidad;
+  };
+  // sin cortar palabras; si ni así (una palabra enorme), cortándolas; si ni
+  // así, la más pequeña (o la elegida, si es aún más pequeña)
+  return (
+    buscar(true) ?? buscar(false) ?? Math.min(tope, minima * unidad)
+  );
+};
 
 export const redrawTextBoundingBox = (
-  textElement: ExcalidrawTextElement,
+  textElementIn: ExcalidrawTextElement,
   container: ExcalidrawElement | null,
   elementsMap: ElementsMap,
   informMutation = true,
 ) => {
+  // PIZARRA: en una nota, la letra que cabe (y la caja no crece: ver abajo)
+  const esNota = !!container && esPizarraNota(container);
+  const textElement =
+    esNota && container
+      ? {
+          ...textElementIn,
+          fontSize: pizarraLetraDeNota(textElementIn, container),
+        }
+      : textElementIn;
   let maxWidth = undefined;
   const boundTextUpdates = {
     x: textElement.x,
@@ -45,6 +136,8 @@ export const redrawTextBoundingBox = (
     width: textElement.width,
     height: textElement.height,
     angle: container?.angle ?? textElement.angle,
+    // PIZARRA: el tamaño de la letra de una nota (el de siempre si no lo es)
+    fontSize: textElement.fontSize,
   };
 
   boundTextUpdates.text = textElement.text;
@@ -76,7 +169,12 @@ export const redrawTextBoundingBox = (
     );
     const maxContainerWidth = getBoundTextMaxWidth(container, textElement);
 
-    if (!isArrowElement(container) && metrics.height > maxContainerHeight) {
+    // PIZARRA: una nota no crece (la letra ya se ha encogido)
+    if (
+      !esNota &&
+      !isArrowElement(container) &&
+      metrics.height > maxContainerHeight
+    ) {
       const nextHeight = computeContainerDimensionForBoundText(
         metrics.height,
         container.type,
@@ -84,7 +182,7 @@ export const redrawTextBoundingBox = (
       mutateElement(container, { height: nextHeight }, informMutation);
       updateOriginalContainerCache(container.id, nextHeight);
     }
-    if (metrics.width > maxContainerWidth) {
+    if (!esNota && metrics.width > maxContainerWidth) {
       const nextWidth = computeContainerDimensionForBoundText(
         metrics.width,
         container.type,
@@ -104,7 +202,7 @@ export const redrawTextBoundingBox = (
     boundTextUpdates.y = y;
   }
 
-  mutateElement(textElement, boundTextUpdates, informMutation);
+  mutateElement(textElementIn, boundTextUpdates, informMutation);
 };
 
 export const bindTextToShapeAfterDuplication = (
@@ -160,11 +258,17 @@ export const handleBindTextResize = (
     return;
   }
   resetOriginalContainerCache(container.id);
-  const textElement = getBoundTextElement(container, elementsMap);
-  if (textElement && textElement.text) {
+  const textElementIn = getBoundTextElement(container, elementsMap);
+  if (textElementIn && textElementIn.text) {
     if (!container) {
       return;
     }
+    // PIZARRA: al estirar una nota, la letra que cabe en su tamaño nuevo
+    const esNota = esPizarraNota(container);
+    const fontSize = esNota
+      ? pizarraLetraDeNota(textElementIn, container)
+      : textElementIn.fontSize;
+    const textElement = esNota ? { ...textElementIn, fontSize } : textElementIn;
 
     let text = textElement.text;
     let nextHeight = textElement.height;
@@ -173,6 +277,7 @@ export const handleBindTextResize = (
     const maxHeight = getBoundTextMaxHeight(container, textElement);
     let containerHeight = container.height;
     if (
+      esNota ||
       shouldMaintainAspectRatio ||
       (transformHandleType !== "n" && transformHandleType !== "s")
     ) {
@@ -189,7 +294,8 @@ export const handleBindTextResize = (
       nextWidth = metrics.width;
     }
     // increase height in case text element height exceeds
-    if (nextHeight > maxHeight) {
+    // PIZARRA: salvo en una nota (no crece: la letra se ajusta)
+    if (!esNota && nextHeight > maxHeight) {
       containerHeight = computeContainerDimensionForBoundText(
         nextHeight,
         container.type,
@@ -210,16 +316,17 @@ export const handleBindTextResize = (
       });
     }
 
-    mutateElement(textElement, {
+    mutateElement(textElementIn, {
       text,
       width: nextWidth,
       height: nextHeight,
+      fontSize,
     });
 
     if (!isArrowElement(container)) {
       mutateElement(
-        textElement,
-        computeBoundTextPosition(container, textElement, elementsMap),
+        textElementIn,
+        computeBoundTextPosition(container, textElementIn, elementsMap),
       );
     }
   }
@@ -342,8 +449,11 @@ export const getContainerCenter = (
 };
 
 export const getContainerCoords = (container: NonDeletedExcalidrawElement) => {
-  let offsetX = BOUND_TEXT_PADDING;
-  let offsetY = BOUND_TEXT_PADDING;
+  // PIZARRA: el margen de una nota (el mismo que en getBoundTextMax*)
+  let offsetX = esPizarraNota(container)
+    ? pizarraMargenNota(container)
+    : BOUND_TEXT_PADDING;
+  let offsetY = offsetX;
 
   if (container.type === "ellipse") {
     // The derivation of coordinates is explained in https://github.com/excalidraw/excalidraw/pull/6172
@@ -470,6 +580,10 @@ export const getBoundTextMaxWidth = (
     // Math.round(width / 2) - https://github.com/excalidraw/excalidraw/pull/6265
     return Math.round(width / 2) - BOUND_TEXT_PADDING * 2;
   }
+  // PIZARRA: el margen de una nota
+  if (esPizarraNota(container)) {
+    return width - pizarraMargenNota(container) * 2;
+  }
   return width - BOUND_TEXT_PADDING * 2;
 };
 
@@ -495,6 +609,10 @@ export const getBoundTextMaxHeight = (
     // The height of the largest rectangle inscribed inside a rhombus is
     // Math.round(height / 2) - https://github.com/excalidraw/excalidraw/pull/6265
     return Math.round(height / 2) - BOUND_TEXT_PADDING * 2;
+  }
+  // PIZARRA: el margen de una nota
+  if (esPizarraNota(container)) {
+    return height - pizarraMargenNota(container) * 2;
   }
   return height - BOUND_TEXT_PADDING * 2;
 };

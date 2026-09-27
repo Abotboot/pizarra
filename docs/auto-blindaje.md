@@ -36,11 +36,14 @@
 - **Los adjuntos** (`components/adjuntar/`, «Adjuntos» en `lib/pizarras.ts`): lo que depende
   de que la pestaña se VEA (cargar vídeo y audio, lo que se pinta a ritmo de pantalla) y lo
   que tarda más de 5 minutos (subidas grandes).
+- **Las notas** (`components/notas/`, vendor `pizarraNota.ts` y `textElement.ts`): la letra
+  que cabe se calcula mientras se escribe; medir siempre con el texto NUEVO.
 
 ---
 
 | Fecha | Error | Qué se pensaba | Realidad | Fix |
 |---|---|---|---|---|
+| 2026-09-27 | Escribiendo en una nota, **el texto se salía por abajo**: 546 letras a 9,5 px daban 190 px de alto en un hueco de 172 | Que `refreshTextDimensions` (vendor `newElement.ts`) mide el texto del elemento que recibe | Recibe el texto NUEVO aparte, en `text`; el elemento aún lleva el `originalText` de la tecla ANTERIOR. La letra que cabe se calculaba con el texto viejo e iba una tecla por detrás | `pizarraLetraDeNota(elemento, caja, text)` recibe el texto nuevo. Medido después: cabe en cada tecla (24 → 19,5 → 10,5 px, nota 200 × 200). Al medir algo mientras se escribe, usar SIEMPRE el `text` que llega, nunca `originalText` |
 | 2026-09-27 | La ficha de un vídeo salía «Sin vista previa» y sin duración | Si el `<video>` no daba fotograma en 10 s, el vídeo no se podía leer | Chrome **no carga vídeos ni audios en una pestaña oculta**: medido, se queda en `loadstart` → `stalled`, `readyState` 0, sin un solo dato. Afecta a las pruebas (pestaña de Claude oculta) y a Alejandro si adjunta y cambia de pestaña enseguida | La ficha de un vídeo espera a que la pestaña se vea (`cuandoVisible` en `leer.ts`). El audio no espera: la onda y la duración salen de `decodeAudioData`, que sí va en oculta (4 s medidos) |
 | 2026-09-27 | Adjuntar un PDF dejaba colgadas TODAS las fichas de la tanda (ninguna aparecía en 30 s) | pdf.js pinta la página cuando se le pide | `page.render` con el `intent` de pantalla espera a `requestAnimationFrame`, que Chrome congela en una pestaña oculta; y las fichas de una tanda se meten juntas (`Promise.all`) | `intent: "print"` (no usa `requestAnimationFrame`): las 5 fichas, al momento |
 | 2026-09-27 | (Evitado en el plan) subir un vídeo grande de una sola vez | Una ruta de Next puede recibir un cuerpo tan largo como haga falta | Node corta a los **5 minutos** cualquier petición que no ha terminado de llegar (`requestTimeout`, 300 000 ms; Next no lo cambia: comprobado en `start-server.js`). Con 500 MB a 10 Mbit/s son ~7 min | Por trozos de 6 MB con la subida «resumable» de Supabase: 200 MB en 34 peticiones de ~3 s, memoria plana |

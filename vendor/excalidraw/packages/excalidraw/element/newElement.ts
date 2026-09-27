@@ -33,7 +33,8 @@ import { getNewGroupIdsForDuplication } from "../groups";
 import type { AppState } from "../types";
 import { getElementAbsoluteCoords } from ".";
 import { getResizedElementAbsoluteCoords } from "./bounds";
-import { getBoundTextMaxWidth } from "./textElement";
+import { getBoundTextMaxWidth, pizarraLetraDeNota } from "./textElement";
+import { esPizarraNota } from "./pizarraNota";
 import { wrapText } from "./textWrapping";
 import {
   getRichTextPlainText,
@@ -440,14 +441,25 @@ const adjustXYWithRotation = (
 };
 
 export const refreshTextDimensions = (
-  textElement: ExcalidrawTextElement,
+  textElementIn: ExcalidrawTextElement,
   container: ExcalidrawTextContainer | null,
   elementsMap: ElementsMap,
-  text = textElement.text,
+  text = textElementIn.text,
 ) => {
-  if (textElement.isDeleted) {
+  if (textElementIn.isDeleted) {
     return;
   }
+  // PIZARRA: en una nota, la letra que cabe (en la misma tecla: se devuelve).
+  // Con el texto NUEVO (`text`): el `originalText` del elemento aún es el de
+  // antes de la tecla (medido: con él, la letra iba una tecla por detrás)
+  const esNota = !!container && esPizarraNota(container);
+  const textElement =
+    esNota && container
+      ? {
+          ...textElementIn,
+          fontSize: pizarraLetraDeNota(textElementIn, container, text),
+        }
+      : textElementIn;
   if (container || !textElement.autoResize) {
     // PIZARRA: con su formato, si lo tiene
     text = wrapTextElementText(
@@ -459,7 +471,9 @@ export const refreshTextDimensions = (
     );
   }
   const dimensions = getAdjustedDimensions(textElement, elementsMap, text);
-  return { text, ...dimensions };
+  return esNota
+    ? { text, ...dimensions, fontSize: textElement.fontSize }
+    : { text, ...dimensions };
 };
 
 export const newFreeDrawElement = (

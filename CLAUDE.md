@@ -31,7 +31,10 @@ flecha elegida lleva **su barra encima** (tipo, puntas, dar la vuelta, color, es
 sin botón «Línea»: la línea es una flecha sin puntas. Y su botón «Adjuntar» (como Poppy): un
 **panel con Imagen, Vídeo, Audio y Documento**; los vídeos, audios y documentos entran como
 **fichas** (una imagen de Excalidraw con su fotograma, su onda o su portada) que se reproducen
-o se abren ahí mismo, y se suben por trozos a Supabase. El detalle y lo verificado, en
+o se abren ahí mismo, y se suben por trozos a Supabase. Y su botón «Notas»: **12 colores**, uno
+pone una nota en el centro ya escribiendo; la nota **no crece, la letra se encoge** (en «Auto»
+o hasta el **tamaño elegido** en su barra, que es un tope); **Tab**
+pone la siguiente al lado y los **«+»**, otra unida con flecha. El detalle y lo verificado, en
 `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
 
@@ -367,10 +370,11 @@ components/
                     con su `setActiveTool` y marca la elegida leyendo `activeTool`: las
                     dos barras marcan siempre lo mismo. Sin números; el nombre sale
                     al pasar el ratón. Solo en el ordenador y con la barra de
-                    Excalidraw en vertical. «Notas» aún no hace nada, hasta que
-                    Alejandro diga cómo la quiere. «Dibujo» abre el estuche,
+                    Excalidraw en vertical. «Dibujo» abre el estuche,
                     «Formas», la cuadrícula (components/formas/), «Flecha», su panel
-                    (components/flechas/) y «Adjuntar», el suyo (components/adjuntar/).
+                    (components/flechas/), «Adjuntar», el suyo (components/adjuntar/) y
+                    «Notas», el de los colores (components/notas/). Adjuntar y Notas
+                    no se abren a la vez.
                     Sin botón «Línea» (opción A de Alejandro)
   EstucheDibujo.tsx el estuche de «Dibujo» (aprobado sobre maqueta): Muestra, 3 lápices
                     (bolígrafo, rotulador, subrayador) cada uno con su color, grosor y
@@ -457,6 +461,31 @@ components/
                       recortar), sin voltear ni recortar las fichas, el vídeo encima de
                       su ficha, los controles del audio y «Subiendo 45 %»
     geometria.ts      las zonas de la ficha con ella movida, estirada o GIRADA
+  notas/            ⭐ el botón «Notas» (2026-09-27, sobre maqueta: panel B «nota y a
+                    escribir», letra D «se encoge»). Una nota es un RECTÁNGULO normal de
+                    Excalidraw con `customData.pizarraNota` (sin borde, `roughness 0`):
+                    mover, copiar, deshacer, guardar y exportar son los de siempre. Lo que
+                    NO se puede por fuera (que la nota no crezca y la letra se encoja) está
+                    en vendor/: element/pizarraNota.ts y sus enganches (ver PIZARRA.md)
+    catalogo.ts       los 12 colores con su nombre, el tamaño (200 px en pantalla), el
+                      hueco del Tab (16) y `esNota`
+    crearNota.ts      pone una nota en el centro o a la derecha de otra, del mismo tamaño
+                      en pantalla con cualquier zoom, elegida, en UN paso de deshacer, y
+                      se pone a escribir (`pizarraEditarTexto`). Recuerda el último color
+                      (`pizarra-notas` en localStorage)
+    PanelNotas.tsx    el panel (título y 12 colores en 4 × 3), calcado del estuche y
+                      colocado como el de Formas. Se cierra con Escape, pinchando fuera,
+                      con otra herramienta o al elegir un color
+    notas.css         sus estilos (aparte de globals.css, como adjuntar.css)
+    useNotas.ts       (en Pizarra.tsx) Tab escribiendo en una nota → la siguiente a la
+                      derecha, escribiendo (`pizarraTerminarTexto`, nuevo en vendor/); y
+                      tras Ctrl + flecha desde una nota, la nueva se pone a escribir. En
+                      otros textos, Tab sigue metiendo 4 espacios
+                    La barra de encima de una nota es la de formas/BarraForma.tsx (rama
+                    `notas`: Relleno = los 12 colores; Tamaño con «Auto» arriba, que es
+                    un TOPE: si no cabe, la letra baja; sin Cambiar forma ni Borde). El
+                    tamaño se guarda en la NOTA (`customData.pizarraNota.tamano`) y lo
+                    pone la acción `pizarraTamanoNota` de vendor/
   formas/           ⭐ el botón «Formas», como Miro (Plan 6, aprobado sobre maqueta: 1 B
                     cuadrícula, 2 A barra encima). Solo en el ordenador:
     catalogo.ts       las 12 (orden de la cuadrícula, tamaño de un clic). 4 NATIVAS de
@@ -516,6 +545,8 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
   packages/excalidraw/element/pizarraFormas.ts   enganchar una flecha a una caja
   packages/excalidraw/element/pizarraSubrayado.ts  qué palabras toca el subrayador
   packages/excalidraw/element/pizarraFormaCerrada.ts  qué es una forma de dibujo
+  packages/excalidraw/element/pizarraNota.ts  qué es una nota, su margen y su letra más
+                    grande; la letra que CABE, en `pizarraLetraDeNota` (textElement.ts)
   packages/excalidraw/actions/actionPizarraFormas.ts  relleno, color del borde y color
                     del texto POR SEPARADO (la barra de las formas)
   packages/excalidraw/dist/  COMPILADO y en el repo. No se edita a mano
@@ -667,6 +698,15 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    vídeo que no llega, en la ruta adjuntos/[archivo] (GET)
 "No sube, se corta, «Reintentar»" → components/adjuntar/subidas.ts (navegador) y
                                    lib/pizarras.ts, «Adjuntos» (servidor, subida TUS)
+"Las notas: colores, tamaño,
+ el panel, Tab, los «+»"        → components/notas/ (catalogo.ts: colores y tamaños;
+                                   PanelNotas.tsx; useNotas.ts: Tab y Ctrl + flecha) y la
+                                   rama `notas` de formas/BarraForma.tsx. Pruebas NT-…
+"La letra de una nota no cabe,
+ va a saltos o la nota crece"   → vendor/…/element/pizarraNota.ts (márgenes y límites) y
+                                   `pizarraLetraDeNota` en textElement.ts; los «si es nota,
+                                   no crece», en PIZARRA.md. Medir con el texto NUEVO
+                                   (docs/auto-blindaje.md). Pruebas NT-3 y T-2
 "Se ve mal en el móvil"         → panel: el bloque «Móvil» al final de panel.css (≤720 px).
                                    Pizarra: lo que va en renderTopRightUI (Pizarra.tsx) y
                                    BotonMisPizarras.tsx. Medir con las pruebas M-… de abajo
@@ -821,7 +861,7 @@ valen para los dos tamaños (con 36 sobra más sitio).
 | # | Qué | Tiene que pasar |
 |---|---|---|
 | N-1 | Colocación (1710 × 1229) | 48 × 413 en x 16, y 646→1059 (sin «Línea», medido el 2026-09-27; antes 457): 8 px bajo la de Excalidraw (80→638) y 114 por encima del zoom (1173). Botones de 40, de 44 en 44 y 57 del candado a Selección, como en la de Excalidraw |
-| N-2 | Cada botón | Selección, Dibujo, Formas (rectángulo), Flecha, Texto y Borrador ponen su herramienta, y la barra de Excalidraw marca la misma; Notas no hace nada. Sin «Línea» desde el 2026-09-27 (está dentro de «Flecha»): 8 botones y el candado |
+| N-2 | Cada botón | Selección, Dibujo, Formas (rectángulo), Flecha, Texto y Borrador ponen su herramienta, y la barra de Excalidraw marca la misma; Notas abre su panel (pruebas NT-). Sin «Línea» desde el 2026-09-27 (está dentro de «Flecha»): 8 botones y el candado |
 | N-3 | Al revés | Elegir rombo o elipse en la de Excalidraw, o pulsar R, marca «Formas» en la nueva |
 | N-4 | Bloquear | Candado cerrado y marcado en las dos; al soltarlo, vuelve a Selección |
 | N-5 | Adjuntar | Abre y cierra su panel (pruebas A-… de abajo). Su fila «Imagen» llama a `setActiveTool({ type: "image", insertOnCanvasDirectly: true })` (se prueba con un espía: con un clic de verdad se abriría la ventana de elegir archivo en la pantalla de Alejandro) |
@@ -1062,6 +1102,26 @@ onda y su duración salen de descodificarlo, que sí va oculto). Y pdf.js pinta 
 - **Para VER una ficha**: la herramienta del navegador no deja sacar imágenes en base64
   («BLOCKED»). Se bajan del servidor, que ya las tiene: `curl` a
   `/api/pizarras/<id>/imagenes/<fileId>` (WebP) y se juntan con Python (PIL) en un PNG.
+
+**Las pruebas de «Notas»** (todas pasadas el 2026-09-27, en una pizarra de pruebas en el
+3200, con la pestaña oculta). Si se toca `components/notas/*`, la rama `notas` de
+`BarraForma.tsx` o lo de las notas en `vendor/` (ver su `PIZARRA.md`), se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| NT-1 | Panel | 198 de ancho, relleno 10, 12 colores de 40 × 40 en 4 × 3 con su nombre, a la altura de «Notas» y 8 px a su derecha; Escape, fuera, otra herramienta y elegir color lo cierran; abrir Notas cierra Adjuntar y al revés; en oscuro, fondo de isla (35,35,41) y colores con el filtro del lienzo |
+| NT-2 | Crear | Rectángulo con `customData.pizarraNota`, el color elegido, `strokeColor` transparente, `roughness 0`, en el centro de la vista, elegido y escribiendo con letra 12 % del lado, `#1b1b1f` y opaca. 200 × 200 a zoom 1 (letra 24, esquina 6), 400 × 400 a zoom 0,5 (48, 12), 100 × 100 a zoom 2 (12, 3). Un Ctrl+Z la quita |
+| NT-3 | La letra se encoge | Escribiendo mucho, la nota sigue 200 × 200 y el texto cabe EN CADA TECLA (24 → 19,5 → 10,5); borrarlo todo → 24; estirar la nota a 400 → la letra crece (10,5 → 21) y cabe; deshacer y rehacer, coherentes; al recargar, la misma letra y la misma versión |
+| NT-4 | Tab | 3 Tabs → 4 notas en fila (cada 216 a zoom 1), mismo color y tamaño, cada una con su texto y la última escribiendo; cada Tab son dos pasos de deshacer (texto y nota) y se rehacen; Tab en una nota vacía la deja vacía; **en un texto que no es nota, Tab mete 4 espacios** y no crea nada |
+| NT-5 | «+» y Ctrl + flecha | Nota nueva (mismo color, `customData`) unida con flecha `#1b1b1f` y escribiendo; un Ctrl+Z quita nota y flecha. Desde una forma normal, los «+» y Ctrl + flecha como antes (flecha del color del borde, sin escribir) |
+| NT-6 | Barra encima | «Color de la nota» (12 colores con su nombre; cambia el relleno y se deshace), Letra, Tamaño, Formato, Alinear, Color del texto, Bloquear y «⋯»; sin Cambiar forma ni Borde. Cambiar la letra o poner negrita (en Inter: 12 → 13 líneas) reajusta y cabe. Ctrl+Mayús+&lt;/&gt; no cambia nada ni deja paso de deshacer |
+| NT-10 | Tamaño (A + E) | El botón dice «Auto»; su lista: «Auto» marcado, una raya y los 12 de Miro. 48 → `customData.pizarraNota.tamano` 48 y «Hook» a 48; escribiendo más, la letra baja (40,5 → 27,5 → 18) y la nota sigue 200 × 200. «Auto» quita `tamano`; Ctrl+Z / rehacer, paso a paso (10 ↔ Auto ↔ 48). Doble clic → casilla con el número (64 → 20). Cambiarlo escribiendo → el editor pasa a esa letra y se sigue escribiendo. Tab y «+» → la nueva hereda el tope y nace con esa letra. Estirar a 400 con tope 64 → 64 (no más). Borrar el texto y volver a escribir → la elegida. **Nunca corta una palabra** si bajando la letra cabe entera («Segunda idea» a 64 → 43 px en dos líneas; «Supercalifragilisticoexpialidoso» → 11,5 en una). Una caja normal: su Tamaño sin «Auto» y crece como siempre (36 → 505 de alto) |
+| NT-7 | Guardar y exportar | En la base de datos, las notas con su `customData` y su letra (21, 24…); el SVG lleva esas mismas letras; PNG y miniatura existen |
+| NT-8 | Móvil (375) | Sin barra nueva ni panel; nada se sale; las notas llegan con la misma letra |
+| NT-9 | Lo de siempre | Una forma normal: el texto la hace crecer (100 → 185) y Ctrl+Mayús+&gt; cambia la letra (20 → 22) y se deshace (T-2); `probar:formas`, `probar:poligonos`, `probar:adjuntos`; tipos, lint y `npm run build` sin errores |
+
+⚠️ **Sin probar desde aquí: con el ratón y el teclado de VERDAD** (Tab y teclas se fabricaron
+como `KeyboardEvent`). La prueba buena es la de Alejandro.
 
 **Las pruebas del texto con formato** (todas pasadas el 2026-09-27). Si se toca algo del
 texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:

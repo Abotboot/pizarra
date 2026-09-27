@@ -22,6 +22,7 @@ import { BarraForma } from "./formas/BarraForma";
 import { HerramientaForma } from "./formas/HerramientaForma";
 import { IndicadorGuardado } from "./IndicadorGuardado";
 import { MenuPrincipal } from "./MenuPrincipal";
+import { useNotas } from "./notas/useNotas";
 import { AvisoLeyendo } from "./pasarATexto/AvisoLeyendo";
 import { usePasarATexto } from "./pasarATexto/usePasarATexto";
 import { useClicBloqueado } from "./useClicBloqueado";
@@ -75,6 +76,9 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
   // Un clic en algo bloqueado lo elige, para poder desbloquearlo (el candado
   // sale encima). Arrastrar encima sigue moviendo el tablero.
   useClicBloqueado(api);
+
+  // Notas: Tab escribiendo en una nota → la siguiente, a la derecha
+  useNotas(api);
 
   // Qué hace la rueda del ratón: desplazar (por defecto) o zoom. Se elige en
   // el menú de las tres rayas.

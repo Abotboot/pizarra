@@ -35,7 +35,8 @@ Flecha). Se avanzó la rama a `main` (sin commit), los estilos van en su propio 
 (`MEMORY.md`) y `project_status.md` se dejaron sin tocar porque la otra sesión los estaba
 cambiando: **añadir aquí su línea cuando se junten las dos ramas.**
 
-**Commiteado y juntado con `main` (`028777b`, 2026-09-27, lo pidió él), sin push.** Probado
+**Commiteado, juntado con `main` y subido a GitHub (`028777b` y `4cdc1bc`, 2026-09-27, lo
+pidió él).** Probado
 entero, también con la pestaña a la vista (A-18): fotograma, vídeo y audio sonando y saltando.
 La pizarra de pruebas, eliminada para siempre (0 filas, 0 archivos).
 
@@ -43,7 +44,6 @@ La pizarra de pruebas, eliminada para siempre (0 filas, 0 archivos).
 - Que Alejandro lo vea con su ratón y diga si cambia algo (y lo de la imagen en el centro).
   Lo único que no se pudo probar desde aquí: que el vídeo arranque SOLO al pulsar el ▶ con un
   clic de verdad (con uno fabricado, Chrome no deja reproducir con sonido).
-- La línea de esta nota en `MEMORY.md` (la otra sesión estaba cambiando ese archivo).
 
 **Aprendido al probar:** no tomar el control de la pantalla para poner delante la ventana de
 pruebas; basta con la pestaña (lo dijo él). Cada sesión de Claude tiene su propio grupo de

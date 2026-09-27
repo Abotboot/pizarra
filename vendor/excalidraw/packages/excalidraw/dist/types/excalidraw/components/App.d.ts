@@ -908,6 +908,13 @@ declare class App extends React.Component<AppProps, AppState> {
      */
     pizarraElegirBloqueado: (sceneX: number, sceneY: number) => boolean;
     /**
+     * PIZARRA (notas): terminar de escribir como con Escape (se guarda el texto y
+     * queda elegida su caja), sin depender de que la tecla llegue: la barra de las
+     * formas se come el Escape si tiene una ventanita abierta. Lo usa el Tab de
+     * las notas (components/notas/useNotas.ts). `false` si no se estaba escribiendo.
+     */
+    pizarraTerminarTexto: () => boolean;
+    /**
      * PIZARRA (Plan 6): empezar a escribir dentro de una forma, como al pulsar
      * Enter con ella seleccionada (la rama de Enter de `onKeyDown`).
      */
