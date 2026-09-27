@@ -1,6 +1,6 @@
 # Project Status
 
-**Última actualización:** 2026-09-27 (Plan 5: formas perfectas)
+**Última actualización:** 2026-09-27 (estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
 
@@ -105,6 +105,17 @@ prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el
 
 ## Pendiente / abierto
 
+- **El estuche de Dibujo NO cabe en un portátil: esperando que Alejandro elija A, B o C.**
+  Con «Pasar a texto» encendido y «A mi gusto», el estuche mide ~830 px de alto; en un
+  portátil hay ~590 px entre arriba y el zoom. Quitar la barra de Excalidraw NO lo arregla (se
+  lo planteó él): es el alto del propio estuche. Vio tres maquetas en el chat (no hay archivo):
+  **A · una columna, más apretada** (mismo ancho, 226 px: los 3 lápices en una fila de
+  iconos, Letra y Tamaño lado a lado, grosor con sus 4 botones y la casilla en una fila, sin
+  barra deslizante; la ayuda de los interruptores, tras un ⓘ al pasar el ratón), **B · dos
+  columnas** (440 px de ancho: lápices, color, grosor y opacidad a la izquierda; interruptores
+  y opciones del texto a la derecha) y **C · dos pestañas** («Lápiz» y «Opciones»). Le
+  recomendé la **A**. No ha elegido: es una propuesta, no una decisión. No se toca hasta que
+  elija y lo ordene.
 - **«Pasar a texto» ya lo probó él** («el tema del texto funciona bien»). «Como lo escribo»
   / «A mi gusto» se hizo el 2026-09-27 mientras estaba fuera; como dijo «hazlo tú», lo probé
   yo de principio a fin con 2 lecturas reales (0,0007 $): Caveat 48 y Excalifont a la
