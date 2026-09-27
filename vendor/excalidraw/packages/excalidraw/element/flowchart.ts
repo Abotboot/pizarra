@@ -9,16 +9,22 @@ import {
 } from "./heading";
 import { bindLinearElement } from "./binding";
 import { LinearElementEditor } from "./linearElementEditor";
-import { newArrowElement, newElement } from "./newElement";
+import { newArrowElement, newElement, newLinearElement } from "./newElement";
 import {
   type ElementsMap,
   type ExcalidrawBindableElement,
   type ExcalidrawElement,
   type ExcalidrawFlowchartNodeElement,
+  type ExcalidrawLinearElement,
   type NonDeletedSceneElementsMap,
   type Ordered,
   type OrderedExcalidrawElement,
 } from "./types";
+import { isPizarraFormaCerrada } from "./pizarraFormaCerrada";
+import {
+  pizarraBordeEnEje,
+  pizarraComoCaja,
+} from "./pizarraFormaCerradaGeometria";
 import { KEYS } from "../keys";
 import type { AppState, PendingExcalidrawElements } from "../types";
 import { mutateElement } from "./mutateElement";
@@ -35,6 +41,64 @@ import { aabbForElement } from "../shapes";
 import { updateElbowArrowPoints } from "./elbowArrow";
 
 type LinkDirection = "up" | "right" | "down" | "left";
+
+// PIZARRA (Plan 7): las formas de dibujo son nodos (tienen «+») aunque para
+// Excalidraw sean líneas; para enganchar flechas cuentan como enganchables
+const comoEnganchable = (element: ExcalidrawFlowchartNodeElement) =>
+  element as unknown as ExcalidrawBindableElement;
+
+const PIZARRA_RUMBO: Record<LinkDirection, readonly [number, number]> = {
+  up: [0, -1],
+  right: [1, 0],
+  down: [0, 1],
+  left: [-1, 0],
+};
+
+/**
+ * PIZARRA (Plan 7): otra forma igual a `modelo` con su CAJA en (x, y). Las de
+ * dibujo son líneas: se copian sus puntos y su `customData.pizarraForma` (con
+ * `newElement` saldría una línea sin puntos). Las demás, como Excalidraw.
+ */
+const pizarraNuevoNodo = (
+  modelo: ExcalidrawFlowchartNodeElement,
+  x: number,
+  y: number,
+) => {
+  const estilo = {
+    roundness: modelo.roundness,
+    roughness: modelo.roughness,
+    backgroundColor: modelo.backgroundColor,
+    strokeColor: modelo.strokeColor,
+    strokeWidth: modelo.strokeWidth,
+    opacity: modelo.opacity,
+    fillStyle: modelo.fillStyle,
+    strokeStyle: modelo.strokeStyle,
+  };
+  if (isPizarraFormaCerrada(modelo)) {
+    const caja = pizarraComoCaja(modelo);
+    return newLinearElement({
+      type: "line",
+      x: modelo.x + (x - caja.x),
+      y: modelo.y + (y - caja.y),
+      width: modelo.width,
+      height: modelo.height,
+      points: (modelo as ExcalidrawLinearElement).points.map((p) =>
+        pointFrom<LocalPoint>(p[0], p[1]),
+      ),
+      ...estilo,
+      customData: { pizarraForma: modelo.customData?.pizarraForma },
+    });
+  }
+  return newElement({
+    type: modelo.type as "rectangle" | "diamond" | "ellipse",
+    x,
+    y,
+    // TODO: extract this to a util
+    width: modelo.width,
+    height: modelo.height,
+    ...estilo,
+  });
+};
 
 const VERTICAL_OFFSET = 100;
 const HORIZONTAL_OFFSET = 100;
@@ -144,6 +208,9 @@ const getOffsets = (
   linkedNodes: ExcalidrawElement[],
   direction: LinkDirection,
 ) => {
+  // PIZARRA (Plan 7): las formas de dibujo, con su caja de verdad
+  element = pizarraComoCaja(element);
+  linkedNodes = linkedNodes.map((node) => pizarraComoCaja(node));
   const _HORIZONTAL_OFFSET = HORIZONTAL_OFFSET + element.width;
 
   // check if vertical space or horizontal space is available first
@@ -229,37 +296,51 @@ const getOffsets = (
   };
 };
 
-const addNewNode = (
+/**
+ * PIZARRA (Plan 7): la caja donde saldría la forma nueva del «+» hacia ese
+ * lado (lo mismo que calcula `addNewNode`, sin crear nada). La usa la vista
+ * previa en gris del «+».
+ */
+export const pizarraPosicionNodoEnlazado = (
   element: ExcalidrawFlowchartNodeElement,
   elementsMap: ElementsMap,
-  appState: AppState,
   direction: LinkDirection,
 ) => {
-  const successors = getSuccessors(element, elementsMap, direction);
-  const predeccessors = getPredecessors(element, elementsMap, direction);
+  const successors = getSuccessors(
+    comoEnganchable(element),
+    elementsMap,
+    direction,
+  );
+  const predeccessors = getPredecessors(
+    comoEnganchable(element),
+    elementsMap,
+    direction,
+  );
 
   const offsets = getOffsets(
     element,
     [...successors, ...predeccessors],
     direction,
   );
+  const caja = pizarraComoCaja(element);
+  return {
+    x: caja.x + offsets.x,
+    y: caja.y + offsets.y,
+    width: caja.width,
+    height: caja.height,
+  };
+};
 
-  const nextNode = newElement({
-    type: element.type,
-    x: element.x + offsets.x,
-    y: element.y + offsets.y,
-    // TODO: extract this to a util
-    width: element.width,
-    height: element.height,
-    roundness: element.roundness,
-    roughness: element.roughness,
-    backgroundColor: element.backgroundColor,
-    strokeColor: element.strokeColor,
-    strokeWidth: element.strokeWidth,
-    opacity: element.opacity,
-    fillStyle: element.fillStyle,
-    strokeStyle: element.strokeStyle,
-  });
+const addNewNode = (
+  element: ExcalidrawFlowchartNodeElement,
+  elementsMap: ElementsMap,
+  appState: AppState,
+  direction: LinkDirection,
+) => {
+  // PIZARRA (Plan 7): el sitio, con su caja de verdad; la forma, copiada
+  // también si es de dibujo
+  const sitio = pizarraPosicionNodoEnlazado(element, elementsMap, direction);
+  const nextNode = pizarraNuevoNodo(element, sitio.x, sitio.y);
 
   invariant(
     isFlowchartNodeElement(nextNode),
@@ -289,6 +370,9 @@ export const addNewNodes = (
 ) => {
   // always start from 0 and distribute evenly
   const newNodes: ExcalidrawElement[] = [];
+  // PIZARRA (Plan 7): las formas de dibujo, con su caja de verdad
+  const modelo = startNode;
+  startNode = pizarraComoCaja(startNode);
 
   for (let i = 0; i < numberOfNodes; i++) {
     let nextX: number;
@@ -322,22 +406,7 @@ export const addNewNodes = (
       nextX = startX + offsetX;
     }
 
-    const nextNode = newElement({
-      type: startNode.type,
-      x: nextX,
-      y: nextY,
-      // TODO: extract this to a util
-      width: startNode.width,
-      height: startNode.height,
-      roundness: startNode.roundness,
-      roughness: startNode.roughness,
-      backgroundColor: startNode.backgroundColor,
-      strokeColor: startNode.strokeColor,
-      strokeWidth: startNode.strokeWidth,
-      opacity: startNode.opacity,
-      fillStyle: startNode.fillStyle,
-      strokeStyle: startNode.strokeStyle,
-    });
+    const nextNode = pizarraNuevoNodo(modelo, nextX, nextY);
 
     invariant(
       isFlowchartNodeElement(nextNode),
@@ -345,7 +414,7 @@ export const addNewNodes = (
     );
 
     const bindingArrow = createBindingArrow(
-      startNode,
+      modelo,
       nextNode,
       elementsMap,
       direction,
@@ -394,6 +463,13 @@ const createBindingArrow = (
     }
   }
 
+  // PIZARRA (Plan 7): una forma de dibujo empieza en su CONTORNO (el lado
+  // inclinado del triángulo), no en el borde de su caja
+  if (isPizarraFormaCerrada(startBindingElement)) {
+    const [dx, dy] = PIZARRA_RUMBO[direction];
+    [startX, startY] = pizarraBordeEnEje(startBindingElement, dx, dy, PADDING);
+  }
+
   let endX: number;
   let endY: number;
 
@@ -420,6 +496,18 @@ const createBindingArrow = (
     }
   }
 
+  if (isPizarraFormaCerrada(endBindingElement)) {
+    const [dx, dy] = PIZARRA_RUMBO[direction];
+    const [finX, finY] = pizarraBordeEnEje(
+      endBindingElement,
+      -dx,
+      -dy,
+      PADDING,
+    );
+    endX = finX - startX;
+    endY = finY - startY;
+  }
+
   const bindingArrow = newArrowElement({
     type: "arrow",
     x: startX,
@@ -437,13 +525,13 @@ const createBindingArrow = (
 
   bindLinearElement(
     bindingArrow,
-    startBindingElement,
+    comoEnganchable(startBindingElement),
     "start",
     elementsMap as NonDeletedSceneElementsMap,
   );
   bindLinearElement(
     bindingArrow,
-    endBindingElement,
+    comoEnganchable(endBindingElement),
     "end",
     elementsMap as NonDeletedSceneElementsMap,
   );

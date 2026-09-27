@@ -20,6 +20,7 @@ import {
 } from "./typeChecks";
 import { getBoundTextShape, isPathALoop } from "../shapes";
 import { isPizarraFormaCerrada } from "./pizarraFormaCerrada";
+import { pizarraCortesForma } from "./pizarraFormaCerradaGeometria";
 import type {
   GlobalPoint,
   LineSegment,
@@ -178,6 +179,10 @@ export const intersectElementWithLineSegment = (
   line: LineSegment<GlobalPoint>,
   offset: number = 0,
 ): GlobalPoint[] => {
+  // PIZARRA (Plan 7): las formas de dibujo, por su contorno de verdad
+  if (isPizarraFormaCerrada(element)) {
+    return pizarraCortesForma(element, line, offset);
+  }
   switch (element.type) {
     case "rectangle":
     case "image":

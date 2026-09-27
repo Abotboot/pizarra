@@ -3,6 +3,7 @@ import type { ElementOrToolType } from "../types";
 import type { MarkNonNullable } from "../utility-types";
 import { assertNever } from "../utils";
 import type { Bounds } from "./bounds";
+import { isPizarraFormaCerrada } from "./pizarraFormaCerrada";
 import type {
   ExcalidrawElement,
   ExcalidrawTextElement,
@@ -157,7 +158,11 @@ export const isBindableElement = (
       element.type === "embeddable" ||
       element.type === "frame" ||
       element.type === "magicframe" ||
-      (element.type === "text" && !element.containerId))
+      (element.type === "text" && !element.containerId) ||
+      // PIZARRA (Plan 7): las 8 formas de dibujo (líneas cerradas) también
+      // admiten flechas. Su geometría de enganche es la de su contorno:
+      // element/pizarraFormaCerradaGeometria.ts
+      isPizarraFormaCerrada(element))
   );
 };
 
@@ -245,7 +250,9 @@ export const isFlowchartNodeElement = (
   return (
     element.type === "rectangle" ||
     element.type === "ellipse" ||
-    element.type === "diamond"
+    element.type === "diamond" ||
+    // PIZARRA (Plan 7): las formas de dibujo también tienen «+» (flowchart)
+    isPizarraFormaCerrada(element)
   );
 };
 

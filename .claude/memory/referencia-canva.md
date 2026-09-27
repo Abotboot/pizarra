@@ -43,3 +43,11 @@ dos trazos distintos, sí. No convierte garabatos en formas (probado manteniendo
 fabricar `pointerdown/mousedown/pointerup/mouseup/click`. El lienzo sí acepta
 `PointerEvent` fabricados (con `pointerId: 1`), así que se pueden dibujar curvas. Borrar
 al acabar: Seleccionar, clic en vacío, Ctrl+A, Supr.
+
+## Cómo une Canva las formas (visto el 2026-09-27, en su pizarra «Texto - Pizarra online»)
+
+- Con la forma ELEGIDA salen **4 botoncitos redondos con una flecha** en los lados; el asa de
+  girar está ABAJO. Al pasar por uno: se pone morado, sale el letrero «Arrastra la línea
+  desde la forma» y, en gris, la forma que crearía un clic.
+- Sin comprobar: si salen también al pasar el ratón sin elegirla, qué hacen el clic y el
+  arrastre, y el texto de sus líneas.

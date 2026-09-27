@@ -40,6 +40,7 @@ import type { Bounds } from "./element/bounds";
 import { shouldTestInside } from "./element/collision";
 import { LinearElementEditor } from "./element/linearElementEditor";
 import { getBoundTextElement } from "./element/textElement";
+import { pizarraComoCaja } from "./element/pizarraFormaCerradaGeometria";
 import type {
   ElementsMap,
   ExcalidrawElement,
@@ -384,6 +385,9 @@ export const aabbForElement = (
   element: Readonly<ExcalidrawElement>,
   offset?: [number, number, number, number],
 ) => {
+  // PIZARRA (Plan 7): una forma de dibujo, con su caja de verdad (su x, y es
+  // su primer punto, no la esquina)
+  element = pizarraComoCaja(element);
   const bbox = {
     minX: element.x,
     minY: element.y,

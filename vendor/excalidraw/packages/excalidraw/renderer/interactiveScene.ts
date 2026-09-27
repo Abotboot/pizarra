@@ -85,6 +85,8 @@ import {
   type Radians,
 } from "@excalidraw/math";
 import { getCornerRadius } from "../shapes";
+import { isPizarraFormaCerrada } from "../element/pizarraFormaCerrada";
+import { pizarraPoligonoForma } from "../element/pizarraFormaCerradaGeometria";
 
 const renderElbowArrowMidPointHighlight = (
   context: CanvasRenderingContext2D,
@@ -261,6 +263,22 @@ const renderBindingHighlightForBindableElement = (
     Math.min(element.width, element.height),
     element,
   );
+
+  // PIZARRA (Plan 7): una forma de dibujo se resalta con su contorno
+  // ensanchado, no con su caja
+  if (isPizarraFormaCerrada(element)) {
+    const contorno = pizarraPoligonoForma(element, padding);
+    context.save();
+    context.lineJoin = "round";
+    context.beginPath();
+    contorno.forEach(([px, py], i) =>
+      i ? context.lineTo(px, py) : context.moveTo(px, py),
+    );
+    context.closePath();
+    context.stroke();
+    context.restore();
+    return;
+  }
 
   switch (element.type) {
     case "rectangle":

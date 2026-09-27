@@ -78,6 +78,15 @@ import {
 } from "@excalidraw/math";
 import { intersectElementWithLineSegment } from "./collision";
 import { distanceToBindableElement } from "./distance";
+import { isPizarraFormaCerrada } from "./pizarraFormaCerrada";
+import {
+  pizarraBordeEnEje,
+  pizarraCentroForma,
+  pizarraComoCaja,
+  pizarraDentroForma,
+  pizarraDistanciaForma,
+} from "./pizarraFormaCerradaGeometria";
+import { pizarraMasCercano } from "./pizarraPoligono";
 
 export type SuggestedBinding =
   | NonDeleted<ExcalidrawBindableElement>
@@ -876,6 +885,8 @@ export const getHeadingForElbowArrowSnap = (
   origPoint: GlobalPoint,
   zoom?: AppState["zoom"],
 ): Heading => {
+  // PIZARRA (Plan 7): las formas de dibujo, con su caja de verdad
+  bindableElement = bindableElement && pizarraComoCaja(bindableElement);
   const otherPointHeading = vectorToHeading(vectorFromPoint(otherPoint, p));
 
   if (!bindableElement || !aabb) {
@@ -926,6 +937,8 @@ export const bindPointToSnapToElementOutline = (
   bindableElement: ExcalidrawBindableElement | undefined,
   startOrEnd: "start" | "end",
 ): GlobalPoint => {
+  // PIZARRA (Plan 7): las formas de dibujo, con su caja de verdad
+  bindableElement = bindableElement && pizarraComoCaja(bindableElement);
   const aabb = bindableElement && aabbForElement(bindableElement);
   const localP =
     arrow.points[startOrEnd === "start" ? 0 : arrow.points.length - 1];
@@ -940,7 +953,7 @@ export const bindPointToSnapToElementOutline = (
   if (bindableElement && aabb) {
     const center = getCenterForBounds(aabb);
 
-    const intersection = intersectElementWithLineSegment(
+    const cortes = intersectElementWithLineSegment(
       bindableElement,
       lineSegment(
         center,
@@ -952,7 +965,12 @@ export const bindPointToSnapToElementOutline = (
           center,
         ),
       ),
-    )[0];
+    );
+    // PIZARRA (Plan 7): una forma de dibujo puede ser cóncava (la nube, el
+    // corazón) y cruzarse más de una vez: el borde que vale es el de la punta
+    const intersection: GlobalPoint = isPizarraFormaCerrada(bindableElement)
+      ? (pizarraMasCercano(cortes, p) as GlobalPoint | null) ?? cortes[0]
+      : cortes[0];
     const currentDistance = pointDistance(p, center);
     const fullDistance = Math.max(
       pointDistance(intersection ?? p, center),
@@ -993,6 +1011,12 @@ const headingToMidBindPoint = (
 ): GlobalPoint => {
   const center = getCenterForBounds(aabb);
   const heading = vectorToHeading(vectorFromPoint(p, center));
+
+  // PIZARRA (Plan 7): en una forma de dibujo, el medio del lado es donde su
+  // CONTORNO corta ese eje (el lado inclinado del triángulo, no su caja)
+  if (isPizarraFormaCerrada(bindableElement)) {
+    return pizarraBordeEnEje(bindableElement, heading[0], heading[1]);
+  }
 
   switch (true) {
     case compareHeading(heading, HEADING_UP):
@@ -1125,6 +1149,12 @@ export const snapToMid = (
   p: GlobalPoint,
   tolerance: number = 0.05,
 ): GlobalPoint => {
+  // PIZARRA (Plan 7): una forma de dibujo, con su caja de verdad y los puntos
+  // medios en su contorno
+  const forma = isPizarraFormaCerrada(element);
+  element = pizarraComoCaja(element);
+  const enBorde = (dx: number, dy: number) =>
+    pizarraBordeEnEje(element, dx, dy, FIXED_BINDING_DISTANCE);
   const { x, y, width, height, angle } = element;
   const center = pointFrom<GlobalPoint>(
     x + width / 2 - 0.1,
@@ -1143,6 +1173,9 @@ export const snapToMid = (
     nonRotated[1] < center[1] + verticalThrehsold
   ) {
     // LEFT
+    if (forma) {
+      return enBorde(-1, 0);
+    }
     return pointRotateRads(
       pointFrom(x - FIXED_BINDING_DISTANCE, center[1]),
       center,
@@ -1154,6 +1187,9 @@ export const snapToMid = (
     nonRotated[0] < center[0] + horizontalThrehsold
   ) {
     // TOP
+    if (forma) {
+      return enBorde(0, -1);
+    }
     return pointRotateRads(
       pointFrom(center[0], y - FIXED_BINDING_DISTANCE),
       center,
@@ -1165,6 +1201,9 @@ export const snapToMid = (
     nonRotated[1] < center[1] + verticalThrehsold
   ) {
     // RIGHT
+    if (forma) {
+      return enBorde(1, 0);
+    }
     return pointRotateRads(
       pointFrom(x + width + FIXED_BINDING_DISTANCE, center[1]),
       center,
@@ -1176,6 +1215,9 @@ export const snapToMid = (
     nonRotated[0] < center[0] + horizontalThrehsold
   ) {
     // DOWN
+    if (forma) {
+      return enBorde(0, 1);
+    }
     return pointRotateRads(
       pointFrom(center[0], y + height + FIXED_BINDING_DISTANCE),
       center,
@@ -1193,6 +1235,8 @@ const updateBoundPoint = (
   bindableElement: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
 ): LocalPoint | null => {
+  // PIZARRA (Plan 7): las formas de dibujo, con su caja de verdad
+  bindableElement = pizarraComoCaja(bindableElement);
   if (
     binding == null ||
     // We only need to update the other end if this is a 2 point line element
@@ -1269,23 +1313,34 @@ const updateBoundPoint = (
       pointDistance(adjacentPoint, edgePointAbsolute) +
       pointDistance(adjacentPoint, center) +
       Math.max(bindableElement.width, bindableElement.height) * 2;
-    const intersections = intersectElementWithLineSegment(
-      bindableElement,
-      lineSegment<GlobalPoint>(
-        adjacentPoint,
-        pointFromVector(
-          vectorScale(
-            vectorNormalize(vectorFromPoint(focusPointAbsolute, adjacentPoint)),
-            interceptorLength,
-          ),
+    const cortarHacia = (objetivo: GlobalPoint) =>
+      intersectElementWithLineSegment(
+        bindableElement,
+        lineSegment<GlobalPoint>(
           adjacentPoint,
+          pointFromVector(
+            vectorScale(
+              vectorNormalize(vectorFromPoint(objetivo, adjacentPoint)),
+              interceptorLength,
+            ),
+            adjacentPoint,
+          ),
         ),
-      ),
-      binding.gap,
-    ).sort(
-      (g, h) =>
-        pointDistanceSq(g, adjacentPoint) - pointDistanceSq(h, adjacentPoint),
-    );
+        binding.gap,
+      ).sort(
+        (g, h) =>
+          pointDistanceSq(g, adjacentPoint) - pointDistanceSq(h, adjacentPoint),
+      );
+    let intersections = cortarHacia(focusPointAbsolute);
+    // PIZARRA (Plan 7): en una forma de dibujo el punto de foco (calculado con
+    // su caja) puede caer en un hueco (la esquina vacía del triángulo) y la
+    // recta no tocarla: entonces, hacia su centro. Si no, la punta se quedaría
+    // quieta en el aire al mover la forma.
+    let apuntado = focusPointAbsolute;
+    if (!intersections.length && isPizarraFormaCerrada(bindableElement)) {
+      apuntado = pizarraCentroForma(bindableElement);
+      intersections = cortarHacia(apuntado);
+    }
 
     // debugClear();
     // debugDrawPoint(intersections[0], { color: "red", permanent: true });
@@ -1308,7 +1363,7 @@ const updateBoundPoint = (
       newEdgePoint = intersections[0];
     } else if (intersections.length === 1) {
       // The adjacent point is inside the shape (+ gap)
-      newEdgePoint = focusPointAbsolute;
+      newEdgePoint = apuntado;
     } else {
       // Shouldn't happend, but just in case
       newEdgePoint = edgePointAbsolute;
@@ -1328,6 +1383,8 @@ export const calculateFixedPointForElbowArrowBinding = (
   startOrEnd: "start" | "end",
   elementsMap: ElementsMap,
 ): { fixedPoint: FixedPoint } => {
+  // PIZARRA (Plan 7): las formas de dibujo, con su caja de verdad
+  hoveredElement = pizarraComoCaja(hoveredElement);
   const bounds = [
     hoveredElement.x,
     hoveredElement.y,
@@ -1562,6 +1619,16 @@ export const bindingBorderTest = (
 ): boolean => {
   const threshold = maxBindingGap(element, element.width, element.height, zoom);
 
+  // PIZARRA (Plan 7): una forma de dibujo, cerca de su contorno de verdad o,
+  // con `fullShape`, dentro de él (no en las esquinas vacías de su caja)
+  if (isPizarraFormaCerrada(element)) {
+    const punto = pointFrom<GlobalPoint>(x, y);
+    return (
+      pizarraDistanciaForma(element, punto) <= threshold ||
+      (fullShape === true && pizarraDentroForma(element, punto))
+    );
+  }
+
   const shape = getElementShape(element, elementsMap);
   return (
     isPointOnShape(pointFrom(x, y), shape, threshold) ||
@@ -1603,6 +1670,8 @@ const determineFocusDistance = (
   // Another point on the line, in absolute coordinates (closer to element)
   b: GlobalPoint,
 ): number => {
+  // PIZARRA (Plan 7): las formas de dibujo, con su caja de verdad
+  element = pizarraComoCaja(element);
   const center = pointFrom<GlobalPoint>(
     element.x + element.width / 2,
     element.y + element.height / 2,
@@ -1751,6 +1820,8 @@ const determineFocusPoint = (
   focus: number,
   adjacentPoint: GlobalPoint,
 ): GlobalPoint => {
+  // PIZARRA (Plan 7): las formas de dibujo, con su caja de verdad
+  element = pizarraComoCaja(element);
   const center = pointFrom<GlobalPoint>(
     element.x + element.width / 2,
     element.y + element.height / 2,
@@ -2178,6 +2249,8 @@ export const getGlobalFixedPointForBindableElement = (
   fixedPointRatio: [number, number],
   element: ExcalidrawBindableElement,
 ): GlobalPoint => {
+  // PIZARRA (Plan 7): las formas de dibujo, con su caja de verdad
+  element = pizarraComoCaja(element);
   const [fixedX, fixedY] = normalizeFixedPoint(fixedPointRatio);
 
   return pointRotateRads(

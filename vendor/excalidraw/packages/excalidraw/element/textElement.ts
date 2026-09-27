@@ -22,6 +22,10 @@ import { isTextElement } from ".";
 import { wrapText } from "./textWrapping";
 import { isBoundToContainer, isArrowElement } from "./typeChecks";
 import { LinearElementEditor } from "./linearElementEditor";
+import {
+  pizarraFraccionGuardada,
+  pizarraPuntoEnFraccion,
+} from "./pizarraRecorrido";
 import type { AppState } from "../types";
 import {
   resetOriginalContainerCache,
@@ -309,6 +313,18 @@ export const getContainerCenter = (
       x: container.x + container.width / 2,
       y: container.y + container.height / 2,
     };
+  }
+  // PIZARRA (Plan 7): el texto deslizado se edita donde está (Enter, doble
+  // clic, «Texto en la flecha»)
+  const fraccion = pizarraFraccionGuardada(
+    getBoundTextElement(container, elementsMap)?.customData,
+  );
+  if (fraccion !== null) {
+    const [x, y] = pizarraPuntoEnFraccion(
+      LinearElementEditor.pizarraRecorrido(container, elementsMap),
+      fraccion,
+    );
+    return { x, y };
   }
   const points = LinearElementEditor.getPointsGlobalCoordinates(
     container,

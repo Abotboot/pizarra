@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { contornoForma, FORMA_POR_ID, type Forma, type IdFormaDibujo } from "./catalogo";
 import { construirForma, redondez, type Caja } from "./construirForma";
+import { escribirDentro } from "./escribirDentro";
 import { esHerramientaDibujo, formaDeHerramienta } from "./herramienta";
 
 /**
@@ -74,13 +75,7 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
       if (tool.locked) return;
       // Cuando Excalidraw haya cerrado la forma (seleccionada, en Selección):
       // a escribir dentro, como en Miro.
-      const idNueva = nueva.id;
-      window.setTimeout(() => {
-        const ahora = api.getAppState();
-        if (ahora.selectedElementIds[idNueva] && !ahora.editingTextElement && !ahora.newElement) {
-          api.pizarraEditarTexto(idNueva);
-        }
-      }, 0);
+      escribirDentro(api, nueva.id);
     });
   }, [api]);
 

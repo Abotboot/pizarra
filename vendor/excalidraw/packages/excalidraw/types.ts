@@ -785,6 +785,14 @@ export interface ExcalidrawImperativeAPI {
   >["pizarraCrearNodoEnlazado"];
   /** PIZARRA (Plan 6): cambiar entre rectángulo, óvalo y rombo. */
   pizarraCambiarTipo: InstanceType<typeof App>["pizarraCambiarTipo"];
+  // PIZARRA (Plan 7): unir formas
+  pizarraDondeNodoEnlazado: InstanceType<
+    typeof App
+  >["pizarraDondeNodoEnlazado"];
+  pizarraFormaParaUnir: InstanceType<typeof App>["pizarraFormaParaUnir"];
+  pizarraConectar: InstanceType<typeof App>["pizarraConectar"];
+  pizarraSustituirForma: InstanceType<typeof App>["pizarraSustituirForma"];
+  pizarraPuntoDeLado: InstanceType<typeof App>["pizarraPuntoDeLado"];
   updateLibrary: InstanceType<typeof Library>["updateLibrary"];
   resetScene: InstanceType<typeof App>["resetScene"];
   getSceneElementsIncludingDeleted: InstanceType<

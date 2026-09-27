@@ -1,8 +1,19 @@
 # Project Status
 
-**Última actualización:** 2026-09-27 (Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-27 (Plan 7, unir formas como Miro y Canva, HECHO sin commit; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
+
+**Plan 7 HECHO en el código, SIN COMMIT (2026-09-27): unir formas como Miro y Canva**
+(plan en `~/.claude/plans/peaceful-puzzling-leaf.md`, aprobado por él). 4 «+» en las 12
+formas (clic = otra igual unida y escribiendo; arrastrar = unir con otra; soltar en un hueco
+= menú con «La misma forma ↵» y las 12), silueta gris y letrero al pasar, asa de girar
+DEBAJO (como Canva), las 8 formas de dibujo admiten flechas por su contorno («Engancharlas
+ya», lo eligió él) y el texto de una flecha se coge y se desliza. Pruebas EN/MA/UN/GI/ET de
+CLAUDE.md, casi todas medidas; las «(sin medir)» están marcadas allí. Arreglados de paso
+dos fallos (ver `docs/auto-blindaje.md`): «Cambiar forma» dejaba flotando la punta de las
+flechas en codo, y Ctrl+clic en un enlace del texto de una flecha movida no abría nada.
+**Él lo probó el 2026-09-28: «está bien hecho». Falta el commit si lo pide.**
 
 **EN CURSO (2026-09-27): la barra de herramientas NUEVA** (subida en `1b39a56`). Debajo de la de
 Excalidraw, para compararlas (`components/BarraHerramientas.tsx`). De arriba abajo: Bloquear
@@ -89,6 +100,7 @@ prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el
 | **«Pasar a texto»** | Para bolígrafo y rotulador (no subrayador), apagado de fábrica. IA: Gemini 3.1 Flash-Lite (la eligió él). Ver «Dónde estamos» | 2026-09-27 |
 | **Cómo sale el texto de «Pasar a texto»** | Pidió poder elegir letra y tamaño, y también que «se escriba tal cual». Vio 3 maquetas (A listas, B botones, C con muestra) y eligió la **A**; luego, de dos formas de meter «tal cual», eligió **«primero eliges cómo sale»**: dos botones, «Como lo escribo» (de fábrica: la altura de lo escrito y Excalifont, la letra a mano de la Pizarra; su trazo exacto no se puede copiar, se le explicó) y «A mi gusto» (aparecen Letra y Tamaño, las listas del panel). Todo solo con el interruptor encendido. Y «Saldría: hola» debajo, que le gustó de la C. Hecho y probado sin gastar lecturas | 2026-09-27 |
 | **Copia propia de Excalidraw** (`vendor/excalidraw/`) | Necesaria para el formato por palabra: cambia cómo se guarda, mide, dibuja y escribe el texto. Descartado un «embebido» HTML encima del lienzo: no iría dentro de formas ni flechas ni en las miniaturas. Editor: TipTap (miré tres: TipTap, Lexical, a mano). El `dist/` va al repo. **Actualizar Excalidraw desde npm lo borraría todo** | 2026-09-27 |
+| **Unir formas como Miro y Canva (Plan 7)** | Pidió hacerlo «mucho mejor que Miro y Canva, y sobre todo mucho más intuitivo». Aprobó el plan sobre maqueta: 4 «+» y asa de girar abajo (Canva), vista previa en gris con letrero al pasar, clic = nueva y arrastrar = unir, menú al soltar en un hueco («La misma forma ↵» + las 12, como el de Miro que él enseñó en captura), texto de la flecha deslizable. En una pregunta eligió **«Engancharlas ya»**: las 8 de dibujo admiten flechas en este mismo plan. Decisiones mías, dichas en el plan: la flecha que une es en codo; la copia exacta con «La misma forma» y las demás del tamaño de un clic con los colores del origen; el texto gana al punto del medio de la flecha | 2026-09-27 |
 | **Barra de herramientas a la IZQUIERDA, en vertical, como Miro** | Pedido por él. HECHO (plan 3). Eligió en maqueta la **opción A**: barra arriba a la izquierda bajo el menú y el panel de colores pegado a su derecha (descartadas: barra centrada con el panel a la derecha, porque la Biblioteca sin fijar lo tapa; y centrada con el panel al lado, porque no quedan alineados). Solo CSS en `globals.css`. En pantallas de menos de 620 px de alto sigue en horizontal; entre 620 y 719, botones de 32 px. El zoom y deshacer siguen abajo a la izquierda (en Miro no: posible siguiente paso) | 2026-09-26 |
 
 ## Verificado midiendo (no «se ve bien»)

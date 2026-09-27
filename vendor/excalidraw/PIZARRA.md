@@ -154,6 +154,36 @@ El panel y la barra de la flecha viven en la Pizarra (`components/flechas/` y la
 | `actions/actionPizarraFormas.ts`, `actions/index.ts`, `actions/types.ts` | `pizarraInvertirPuntas`: «Dar la vuelta», la punta del principio pasa al final y al revés, en UN paso |
 | `locales/es-ES.json` | Los avisos de arriba con la flecha y la línea: «Haz clic para poner una flecha o arrastra para hacerla a tu medida» (antes hablaban de «varios puntos») |
 
+## Qué hemos cambiado (Plan 7, 2026-09-27: unir formas, compilación A)
+
+Unir cajas como Miro y Canva: el gesto, la vista previa y el menú viven en la Pizarra
+(`components/formas/UnirFormas.tsx`, `VistaUnir.tsx`, `geometriaUnir.ts` y los «+» de
+`BarraForma.tsx`). Aquí, lo que no se puede desde fuera:
+
+| Archivo | Por qué |
+|---|---|
+| `element/pizarraPoligono.ts` (nuevo, PURO) | Un polígono cerrado: ensancharlo (con límite en las puntas), distancia, dentro/fuera (par-impar, vale para cóncavas), cortes con un segmento y el borde en un rayo. Se prueba con `npm run probar:enganche` |
+| `element/pizarraFormaCerradaGeometria.ts` (nuevo) | Las 8 formas de dibujo son líneas y su `x, y` es su PRIMER PUNTO (en el triángulo, arriba en medio), no la esquina: `pizarraComoCaja` da una copia (solo para calcular, cacheada por versión) con `x, y, width, height` de su caja y los puntos movidos. Y su contorno de verdad: `pizarraPoligonoForma`, `pizarraDistanciaForma`, `pizarraDentroForma`, `pizarraCortesForma`, `pizarraBordeEnEje` |
+| `element/typeChecks.ts`, `element/types.ts` | `isBindableElement` e `isFlowchartNodeElement` incluyen las formas de dibujo (admiten flechas y tienen «+»). El tipo `ExcalidrawBindableElement` NO se ensancha (rompería `data/transform.ts` y los `.d.ts`); solo `ExcalidrawFlowchartNodeElement` |
+| `element/collision.ts`, `element/distance.ts` | `intersectElementWithLineSegment` y `distanceToBindableElement`: con una forma de dibujo, su contorno. Sin esto, la primera lanzaba «Unimplemented element type» y la segunda daba `undefined` |
+| `element/binding.ts` | Cada función de enganche que calcula con la caja usa `pizarraComoCaja`; `bindingBorderTest` mira el contorno (y, con `fullShape`, dentro de él, no las esquinas vacías de la caja); el punto medio de un lado (`headingToMidBindPoint`, `snapToMid`) cae en el contorno; `bindPointToSnapToElementOutline` coge el corte más cercano a la punta (formas cóncavas); `updateBoundPoint`, si la recta no toca la forma (el foco cae en una esquina vacía), apunta al centro |
+| `shapes.tsx` | `aabbForElement`: la caja de verdad de una forma de dibujo (con eso las flechas en codo rodean su caja bien sin tocar `elbowArrow.ts`) |
+| `renderer/interactiveScene.ts` | El resaltado al enganchar una forma de dibujo: su contorno ensanchado, no su caja |
+| `element/flowchart.ts` | El «+» de una forma de dibujo crea OTRA igual (`newLinearElement` con sus puntos y su `customData.pizarraForma`; con `newElement` salía una línea sin puntos), en su caja de verdad y con la flecha saliendo de su contorno. Y `pizarraPosicionNodoEnlazado`: dónde saldría la forma nueva, sin crearla (la vista previa en gris) |
+| `element/transformHandles.ts`, `element/resizeElements.ts` | El asa de girar va DEBAJO (como Canva): su centro, a ~48 px del borde. Y la cuenta del ángulo pasa de 5π/2 a 3π/2 (con el asa arriba, «recto» era el ratón encima; ahora, debajo). Las pruebas de Excalidraw `rotate.test` y `binding.test` quedan rotas: aquí no se usan |
+| `element/pizarraUnir.ts` (nuevo) | `pizarraPuntoDeLado` (el medio de un lado, girado; en las de dibujo, en su contorno), `pizarraFlechaEntre` (la flecha en codo de una forma a otra, como `createBindingArrow`) y `pizarraRecolocarFlechasEnCodo` (ver abajo) |
+| `components/App.tsx`, `types.ts` | En la API: `pizarraDondeNodoEnlazado`, `pizarraFormaParaUnir` (a qué se uniría una flecha soltada ahí: las reglas de la herramienta Flecha, sin el origen, marcos ni bloqueados), `pizarraConectar` (unir con una que está o con una NUEVA, en UN paso de deshacer y con su selección; la nueva entra en su marco), `pizarraSustituirForma` («Cambiar forma» conservando id, flechas, grupo, marco y capa) y `pizarraPuntoDeLado`. `pizarraCambiarTipo` deja fuera las de dibujo (les cambiaría el `type`) |
+| `components/App.tsx` (`pizarraCambiarTipo` y `pizarraSustituirForma`) | Primero la escena nueva y DESPUÉS las flechas: las de codo se recalculan mirando la ESCENA (`mutateElement`), y con la forma vieja todavía en ella se quedaban en su borde viejo. Y `pizarraRecolocarFlechasEnCodo` lleva cada punta al borde nuevo: las de codo guardan un punto fijo relativo a la caja, que con otro contorno quedaba flotando (medido: de la estrella al triángulo, la punta se quedó a 17 px del borde) |
+
+## Qué hemos cambiado (Plan 7, 2026-09-27: el texto de la flecha, compilación B)
+
+| Archivo | Por qué |
+|---|---|
+| `element/pizarraRecorrido.ts` (nuevo, PURO) | El recorrido de una flecha: el punto a una fracción del largo, la fracción más cercana a un punto, una curva de Bézier en trocitos (con la cuenta de `getBezierXY`, que va al revés) y la fracción guardada (limitada al 5 %–95 %). Se prueba con `npm run probar:recorrido` |
+| `element/linearElementEditor.ts` | `pizarraRecorrido`: el de cada flecha (las curvas, con su curva de verdad; cacheado por versión). `getBoundTextElementPosition`: si el texto trae `customData.pizarraPosicionTexto`, va a esa fracción. Sin ella, el camino de siempre: los textos de antes, idénticos |
+| `element/textElement.ts` | `getContainerCenter`: el editor de un texto deslizado se abre donde está (Enter, doble clic, «Texto en la flecha») |
+| `components/App.tsx` | El gesto: al pulsar en el texto de una flecha (sin teclas, sin bloquear, no junto a sus puntas, no en un grupo sin editar) se elige la flecha y se desliza el texto (a partir de 4 px; `customData` NUEVO + x/y). Gana al punto del medio de una flecha en codo. Al soltar, UN paso de deshacer, sin pasar por lo de las flechas (no se vuelven a enganchar las puntas). Doble clic en el texto de una flecha en codo: escribir, no `deleteFixedSegment`. El cursor de mover encima. Y `pizarraSitioTexto`: el texto de una flecha lo coloca Excalidraw AL PINTARLO, su x/y guardado se queda viejo; los «¿el ratón está encima?» (el gesto, el doble clic y Ctrl+clic en un enlace, `openRichTextLinkAt`) usan el sitio calculado |
+
 ## Lo que no se puede romper
 
 - **Un texto SIN formato va por el código original, entero.** Medido el 2026-09-27: la misma

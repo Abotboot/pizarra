@@ -1026,6 +1026,86 @@ body .excalidraw .pizarra-formas__mas:hover {
   stroke-width: 2.25;
 }
 
+/* ── Unir formas (Plan 7): el «+» arrastrado ──────────────────────────────
+   components/formas/UnirFormas.tsx, VistaUnir.tsx y BotonesMas (BarraForma).
+   El SVG tapa el lienzo sin dejarse tocar (el ratón sigue llegando a lo de
+   debajo, y `elementFromPoint` no lo ve) y lleva el filtro del tema, como lo
+   dibujado: en oscuro se invierte igual. */
+.pizarra-unir__vista {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: var(--theme-filter);
+}
+/* El «+» que se está arrastrando se queda marcado */
+body .excalidraw .pizarra-formas__mas[data-activo] {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+  color: var(--island-bg-color);
+}
+/* El letrero del «+»: como el nombre de los botones, en dos renglones */
+.pizarra-unir__letrero {
+  position: absolute;
+  z-index: var(--zIndex-popup);
+  display: flex;
+  flex-direction: column;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background-color: var(--color-primary);
+  color: var(--island-bg-color);
+  font-family: var(--ui-font);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* El menú al soltar en un hueco: la isla de la cuadrícula de Formas, con
+   «La misma forma ↵» encima */
+.pizarra-unir__menu {
+  z-index: var(--zIndex-popup);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+body .excalidraw .pizarra-unir__misma {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: var(--lg-button-size);
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--border-radius-lg);
+  background: transparent;
+  color: var(--icon-fill-color);
+  font-family: var(--ui-font);
+  font-size: 13px;
+  cursor: pointer;
+}
+body .excalidraw .pizarra-unir__misma:hover {
+  background-color: var(--button-hover-bg);
+}
+.pizarra-unir__misma svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.pizarra-unir__misma span {
+  flex: 1;
+  text-align: left;
+}
+.pizarra-unir__misma kbd {
+  font-family: var(--ui-font);
+  font-size: 12px;
+  color: var(--color-gray-50, #8a8a93);
+}
+
 /* La vista previa de la forma limpia, encima del garabato. Con el filtro del
    tema, como el lienzo (en oscuro se invierte igual que lo dibujado). */
 .pizarra-forma-previa {
