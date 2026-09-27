@@ -1037,7 +1037,16 @@ mano (texto de objetos y su `xref`) y `.txt`, `.md` y `.docx` de relleno. Se met
 | A-15 | Privacidad | 0 peticiones fuera de `localhost` de 110; pdf.js solo desde `/pdfjs` |
 | A-16 | Móvil (375 px) | Sin barra nueva ni panel, nada se sale (`scrollWidth` = 375) y tocar el ▶ del audio saca sus controles |
 | A-17 | Lo de siempre | I-3 (clic en vacío deselecciona), I-1 (arrastrar en vacío mueve el tablero y la selección se queda); `probar:adjuntos`, `probar:formas` y `probar:poligonos` en verde; tipos, lint y `npm run build` con 0 errores |
-| A-18 | **PENDIENTE** (necesita la pestaña a la vista) | El fotograma de un vídeo de verdad (horizontal y vertical, con su duración); el vídeo suena, avanza y salta (respuestas 206); el audio suena y la onda avanza; mientras sube, el ▶ ya reproduce |
+| A-18 | Con la pestaña A LA VISTA | Fotograma de verdad y duración (3 s) en un vídeo horizontal (320 × 212) y en uno vertical (180 × 352); el vídeo del servidor avanza 1 s por segundo y salta (206); el recién adjuntado se reproduce desde el ordenador mientras sube; el audio avanza, la onda se oscurece (11 barras en 1 s de 4) y un clic al 75 % salta ahí; Escape lo para. ⚠️ Con clics FABRICADOS el vídeo no arranca solo (Chrome pide un clic de verdad para reproducir con sonido): se prueba con `muted` + `play()` |
+| A-14 | Eliminar para siempre | La pizarra de pruebas, desde la papelera del panel: 0 filas y 0 archivos (también el de 200 MB y los adjuntos sueltos); en la papelera, POST → 404 y GET → 206 (las copias siguen leyendo) |
+
+⚠️ **La pestaña de pruebas tiene que estar A LA VISTA para lo del vídeo y el audio.** Cada
+sesión de Claude tiene su PROPIO grupo de pestañas en Comet (el de Alejandro, con su pizarra,
+Miro, Canva y Poppy, es de otra sesión: desde aquí no se ve). Si al crear el grupo
+(`tabs_context_mcp` con `createIfEmpty`) la ventana de Alejandro está delante, la pestaña se
+abre ahí y queda a la vista; si no, sale en una ventana nueva, detrás, y cuenta como oculta.
+**No hace falta el control de la pantalla** (Alejandro, 2026-09-27: «solamente tienes que
+tomar el control de la pestaña»): se le pide que ponga la ventana delante.
 
 ⚠️ **Con la pestaña OCULTA no se puede probar lo que necesita cargar el vídeo o el audio**
 (sacar el fotograma, reproducir y saltar, el audio sonando): Chrome no los carga hasta que la
