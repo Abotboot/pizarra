@@ -48,5 +48,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# fuentes de Excalidraw: las genera scripts/copiar-fuentes.mjs en cada dev/build
+# fuentes de Excalidraw y pdf.js: las generan scripts/copiar-fuentes.mjs y copiar-pdfjs.mjs en cada dev/build
 /public/fonts
+/public/pdfjs

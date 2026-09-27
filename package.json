@@ -4,14 +4,15 @@
   "private": true,
   "scripts": {
     "postinstall": "node scripts/usar-excalidraw-propio.mjs",
-    "predev": "node scripts/usar-excalidraw-propio.mjs && node scripts/copiar-fuentes.mjs",
+    "predev": "node scripts/usar-excalidraw-propio.mjs && node scripts/copiar-fuentes.mjs && node scripts/copiar-pdfjs.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/usar-excalidraw-propio.mjs && node scripts/copiar-fuentes.mjs",
+    "prebuild": "node scripts/usar-excalidraw-propio.mjs && node scripts/copiar-fuentes.mjs && node scripts/copiar-pdfjs.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "probar:formas": "node --experimental-strip-types --no-warnings --test scripts/probar-formas.mjs",
     "probar:poligonos": "node --experimental-strip-types --no-warnings --test scripts/probar-poligonos.mjs",
+    "probar:adjuntos": "node --experimental-strip-types --no-warnings --test scripts/probar-adjuntos.mjs",
     "fuentes": "node scripts/copiar-fuentes.mjs",
     "excalidraw:construir": "npm --prefix vendor/excalidraw run construir && node scripts/usar-excalidraw-propio.mjs"
   },
@@ -25,6 +26,7 @@
     "@tiptap/pm": "3.31.3",
     "@tiptap/starter-kit": "3.31.3",
     "next": "16.3.4",
+    "pdfjs-dist": "6.3.289",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "zod": "^4.6.5"

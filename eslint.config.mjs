@@ -15,6 +15,9 @@ const eslintConfig = defineConfig([
     // La copia propia de Excalidraw: se revisa al construirla (su propio
     // TypeScript, en vendor/excalidraw/scripts/construir.mjs), con sus reglas
     "vendor/**",
+    // pdf.js copiado de node_modules (scripts/copiar-pdfjs.mjs): código ajeno
+    // y minificado, como el de node_modules
+    "public/pdfjs/**",
     // Las copias de los worktrees de otras sesiones de Claude (con su propio
     // .next): sin esto, sus miles de avisos taparían los de verdad
     ".claude/**",

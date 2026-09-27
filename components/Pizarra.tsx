@@ -15,6 +15,7 @@ import type {
 } from "@excalidraw/excalidraw/types";
 import { useEffect, useState } from "react";
 import type { PizarraInicial } from "@/lib/tipos-pizarra";
+import { CapaAdjuntos } from "./adjuntar/CapaAdjuntos";
 import { BarraHerramientas } from "./BarraHerramientas";
 import { BotonMisPizarras } from "./BotonMisPizarras";
 import { BarraForma } from "./formas/BarraForma";
@@ -142,6 +143,8 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
         <MenuPrincipal rueda={rueda} alCambiarRueda={setRueda} />
       </Excalidraw>
       <BotonMisPizarras nombre={pizarra.nombre} estado={estado} alSalir={salir} />
+      {/* Vídeos, audios y documentos: soltar, pegar, reproducir y subir. */}
+      <CapaAdjuntos api={api} pizarraId={pizarra.id} />
       {/* La barra nueva, en construcción, debajo de la de Excalidraw. */}
       <BarraHerramientas api={api} />
       {/* Las formas (Plan 6): poner una (clic, escribir al momento, las de

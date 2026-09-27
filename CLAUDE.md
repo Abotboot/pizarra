@@ -28,7 +28,10 @@ seleccionada lleva **encima una barra** (relleno, borde, texto…) y **«+» a l
 crear otra unida con flecha. Y su botón «Flecha», igual: un **panel con Línea, Recta, Curva y
 En codo**, un clic pone una flecha de tamaño normal (ya no el zigzag punto a punto) y una
 flecha elegida lleva **su barra encima** (tipo, puntas, dar la vuelta, color, estilo, texto);
-sin botón «Línea»: la línea es una flecha sin puntas. El detalle y lo verificado, en
+sin botón «Línea»: la línea es una flecha sin puntas. Y su botón «Adjuntar» (como Poppy): un
+**panel con Imagen, Vídeo, Audio y Documento**; los vídeos, audios y documentos entran como
+**fichas** (una imagen de Excalidraw con su fotograma, su onda o su portada) que se reproducen
+o se abren ahí mismo, y se suben por trozos a Supabase. El detalle y lo verificado, en
 `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
 
@@ -188,6 +191,7 @@ propósito: dos proyectos con el mismo stack significa que lo aprendido en uno s
 | Lienzo | `@excalidraw/excalidraw` (MIT) — **copia propia en `vendor/excalidraw/`** puesta encima del paquete de npm (Golden Rules #1 y #6) | **0.18.1, congelada** |
 | Texto con formato | TipTap (MIT, sobre ProseMirror), dentro de la copia de Excalidraw | **3.31.3** exacta |
 | BD y archivos | Supabase — **el proyecto de AI Studio**, tablas `wb_` y espacio `wb-archivos` (Golden Rule #7) | `@supabase/supabase-js` 2.x |
+| Portada de los PDF adjuntos | pdf.js (`pdfjs-dist`, Apache-2.0), **servido desde `public/pdfjs`** y cargado solo cuando llega un PDF (`components/adjuntar/leer.ts`) | **6.3.289** exacta |
 | Validación | Zod | 4.x |
 | IA de «Pasar a texto» | Gemini **3.1 Flash-Lite** por su API REST, **solo desde el servidor** (`lib/escritura.ts`), clave `GEMINI_API_KEY` en `.env.local` | `gemini-3.1-flash-lite` (cambiable con `GEMINI_MODEL`) |
 | Guardado | Automático, 1 s después del último cambio, vía el servidor de la Pizarra | — |
@@ -213,6 +217,16 @@ propósito: dos proyectos con el mismo stack significa que lo aprendido en uno s
 - **La clave vive en `.env.local`** (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`), copiada
   del `.env.local` de AI Studio sin mostrarla. Si AI Studio la cambia, hay que copiarla otra
   vez o la Pizarra deja de guardar (el aviso diría «Sin conexión»).
+- **`wb-archivos` admite 500 MB por archivo y, además de imágenes, los tipos exactos de
+  `lib/adjuntos.ts`** (migración 0002, aplicada el 2026-09-27 con AI Studio idéntico antes y
+  después). 500 MB es también el tope de Supabase para TODO el proyecto (mirado en su panel,
+  Settings → Storage): más no se puede sin cambiar la cuenta. Un tipo nuevo de adjunto = añadirlo
+  a `lib/adjuntos.ts` Y a una migración nueva.
+- **Los adjuntos se suben por TROZOS de 6 MB** (la subida «resumable» de Supabase, protocolo TUS,
+  en `lib/pizarras.ts`). De una vez no se puede: Node corta a los 5 minutos
+  (`requestTimeout`, que Next no cambia) y el archivo pasaría entero por la memoria. Medido el
+  2026-09-27: 200 MB en ~2 min, 34 trozos, la memoria del servidor plana (470 → 495 MB).
+  ⚠️ Vercel no deja pasar trozos de 6 MB: si algún día se publica ahí, esto no vale tal cual.
 - **`GEMINI_API_KEY` (y `GEMINI_MODEL`) también viven en `.env.local`.** HOY es la clave de
   ViralFeed, de forma temporal (decisión de Alejandro; ver
   `.claude/memory/decision-pasar-a-texto.md`). Cambiarla = cambiar ESA línea y **reiniciar
@@ -236,6 +250,10 @@ de que la pizarra sea privada. Por eso:
 2. `components/CargadorPizarra.tsx` pone `window.EXCALIDRAW_ASSET_PATH = "/"` **dentro del
    cargador de `dynamic`**, no en un import: los imports se izan y Excalidraw se cargaría
    antes de que la variable existiera.
+3. **pdf.js, igual:** `scripts/copiar-pdfjs.mjs` (también en `predev` y `prebuild`) copia la
+   librería, su «worker», `wasm/`, `cmaps/`, `standard_fonts/` e `iccs/` a `public/pdfjs`
+   (ignorado por git y por el lint), y `leer.ts` la carga de ahí con
+   `import(/* webpackIgnore: true */ "/pdfjs/pdf.min.mjs")`, con esas direcciones locales.
 
 **Cómo se comprueba:** abrir la pizarra y contar las peticiones de red a dominios que no sean
 `localhost`. **Tiene que salir cero** — también con el guardado: el navegador nunca habla con
@@ -243,6 +261,8 @@ Supabase, lo hace el servidor de la Pizarra (medido el 2026-09-26: 31 peticiones
 Y con «Pasar a texto»: el navegador manda la imagen a la Pizarra y es el SERVIDOR el que habla
 con Google (medido el 2026-09-27: 150 peticiones, 0 externas). ⚠️ Eso sí: la imagen de lo
 escrito SALE a Google. Por eso el interruptor viene apagado y la clave tiene que ser de pago.
+Y con los adjuntos (vídeos, audios, PDF, subidas por trozos): 110 peticiones, 0 externas, y
+pdf.js solo desde `/pdfjs` (medido el 2026-09-27).
 
 **Descartado y por qué** (el detalle, en `.claude/memory/base-excalidraw.md`):
 
@@ -276,6 +296,14 @@ app/
   api/pizarras/[id]/escritura/route.ts          POST «Pasar a texto»: PNG → { esTexto, texto }.
                     Solo desde la propia Pizarra (Origin), PNG ≤ 1 MB, 20/min por
                     pizarra y 60 en total. ⚠️ Sin login: antes de publicar, saber quién llama
+  api/pizarras/[id]/adjuntos/route.ts           POST empezar la subida de un adjunto
+                    (`{ archivo, bytes }` → por dónde va). Origen, nombre, tipo (415),
+                    500 MB (413) y pizarra viva (404)
+  api/pizarras/[id]/adjuntos/[archivo]/route.ts  PATCH un trozo de 6 MB (`x-desde`; 409
+                    si no iba por ahí, 410 si la subida ya no existe) · GET el archivo
+                    por RANGOS (206/416), sin mirar la base de datos y aunque la
+                    pizarra esté en la papelera (las copias apuntan a la original);
+                    el Word, como descarga
   globals.css       Tailwind + estilos propios DENTRO de la pizarra (menú, aviso,
                     botón «← Mis pizarras») + Excalidraw en blanco y negro
 lib/
@@ -285,6 +313,11 @@ lib/
                     Clave por cabecera, nunca en la dirección; AI Studio o Vertex
                     según la clave; respuesta con esquema y comprobada con Zod
   tipos-pizarra.ts  tipos compartidos servidor/lienzo, sin código de Supabase
+  adjuntos.ts       ⭐ PURO (sin imports: se prueba con node) y compartido: qué se puede
+                    adjuntar (el tipo lo decide la EXTENSIÓN, uno fijo por extensión),
+                    500 MB, trozos de 6 MB, el nombre `adjunto-<uuid>.<ext>` y lo que
+                    lleva cada ficha (`customData.pizarraAdjunto`, comprobado)
+  origen.ts         ¿la petición viene de la propia Pizarra? (cabecera Origin)
   fechas.ts         «Editada hoy / ayer / hace 3 días» y buscar sin tildes
 components/
   panel/            las piezas del panel: BarraLateral, VistaPizarras (cabecera,
@@ -336,8 +369,9 @@ components/
                     al pasar el ratón. Solo en el ordenador y con la barra de
                     Excalidraw en vertical. «Notas» aún no hace nada, hasta que
                     Alejandro diga cómo la quiere. «Dibujo» abre el estuche,
-                    «Formas», la cuadrícula (components/formas/) y «Flecha», su panel
-                    (components/flechas/). Sin botón «Línea» (opción A de Alejandro)
+                    «Formas», la cuadrícula (components/formas/), «Flecha», su panel
+                    (components/flechas/) y «Adjuntar», el suyo (components/adjuntar/).
+                    Sin botón «Línea» (opción A de Alejandro)
   EstucheDibujo.tsx el estuche de «Dibujo» (aprobado sobre maqueta): Muestra, 3 lápices
                     (bolígrafo, rotulador, subrayador) cada uno con su color, grosor y
                     opacidad, todo a la vista, y los interruptores «Formas perfectas»
@@ -394,6 +428,35 @@ components/
                     misma pieza que la de las formas, rama `flechas`). Un clic con la
                     flecha pone una de 160 px ÷ zoom hacia la derecha: eso es vendor
                     (App.tsx, `PIZARRA_LARGO_CLIC`)
+  adjuntar/         ⭐ el botón «Adjuntar», como Poppy (2026-09-27, sobre maqueta: panel A
+                    «como el estuche», documento D «una ficha»). TODO por fuera: cada
+                    FICHA es una IMAGEN de Excalidraw (su dibujo, generado aquí) con
+                    `customData.pizarraAdjunto`: mover, girar, copiar, deshacer, guardar,
+                    miniatura y exportar son los de siempre. Encima, el reproductor
+    PanelAdjuntar.tsx el panel (Imagen, Vídeo, Audio, Documento + «O suéltalos»), calcado
+                      del estuche y colocado como el de Formas. Imagen = la herramienta
+                      de Excalidraw, en el centro; las otras, la ventana de Windows
+    adjuntar.css      sus estilos y los de encima de las fichas (aparte de globals.css:
+                      se hizo a la vez que otra sesión cambiaba ese archivo)
+    leer.ts           del archivo, en el navegador: fotograma y duración del vídeo, onda
+                      del audio (Web Audio a 3000 Hz, hasta 20 min), portada y páginas del
+                      PDF (pdf.js desde /pdfjs, `intent: "print"`)
+    ficha.ts          dibuja la ficha con Canvas (Assistant, blanco y negro, esquinas de
+                      8), a doble resolución y en WebP (pocos KB), y dónde están el ▶,
+                      el vídeo y la onda en PROPORCIONES de la ficha
+    insertar.ts       mete las fichas en el centro (o donde se sueltan), del mismo tamaño
+                      en pantalla con cualquier zoom, seleccionadas, en UN paso de
+                      deshacer (`pizarraReemplazarConHistorial` + la selección sin
+                      `captureUpdate` justo después) y empieza a subirlas
+    subidas.ts        la cola de subidas por trozos (fuera de React): porcentaje, 3
+                      reintentos, «Reintentar», aviso al cerrar, y el archivo de TU
+                      ordenador para reproducir mientras sube
+    CapaAdjuntos.tsx  (en Pizarra.tsx) soltar y pegar archivos (captura en `window`: la
+                      prop `onPaste` llega tarde), clic en el ▶ (menos de 4 px, mirado
+                      en la ficha, también bloqueada), doble clic y Enter (en vez de
+                      recortar), sin voltear ni recortar las fichas, el vídeo encima de
+                      su ficha, los controles del audio y «Subiendo 45 %»
+    geometria.ts      las zonas de la ficha con ella movida, estirada o GIRADA
   formas/           ⭐ el botón «Formas», como Miro (Plan 6, aprobado sobre maqueta: 1 B
                     cuadrícula, 2 A barra encima). Solo en el ordenador:
     catalogo.ts       las 12 (orden de la cuadrícula, tamaño de un clic). 4 NATIVAS de
@@ -438,7 +501,10 @@ scripts/
                     temblor, tamaños y giros, y letras que NO se pueden convertir
   probar-poligonos.mjs  las de las 8 formas de dibujo (`npm run probar:poligonos`):
                     cerradas, sin puntos repetidos, llenan su caja a cualquier tamaño
+  probar-adjuntos.mjs  las de lib/adjuntos.ts (`npm run probar:adjuntos`): formatos,
+                    nombres en el almacén, límites y lo que se acepta de una ficha
   copiar-fuentes.mjs  copia las fuentes a public/ (privacidad). predev + prebuild
+  copiar-pdfjs.mjs  copia pdf.js a public/pdfjs (privacidad). predev + prebuild
   usar-excalidraw-propio.mjs  pone el dist/ de vendor/excalidraw encima del paquete
                     de npm (marca dist/PIZARRA.txt). postinstall + predev + prebuild
 vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo cambiado,
@@ -455,7 +521,9 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
   packages/excalidraw/dist/  COMPILADO y en el repo. No se edita a mano
 types/global.d.ts   declara window.EXCALIDRAW_ASSET_PATH, __pizarra y __pizarraHerramientas
 public/fonts/       GENERADO por el script. No se edita a mano
-db/migrations/      0001_wb_guardado.sql (+ .deshacer.sql). Aplicadas vía MCP
+public/pdfjs/       GENERADO por el script. No se edita a mano
+db/migrations/      0001_wb_guardado.sql y 0002_wb_adjuntos.sql (+ .deshacer.sql). Aplicadas
+                    vía MCP
 docs/               auto-blindaje.md (errores) · auditorias.md (qué se ha revisado)
                     · separar-de-ai-studio.md (la mudanza futura, paso a paso)
 ```
@@ -586,6 +654,19 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
  de Gemini"                     → la línea GEMINI_API_KEY / GEMINI_MODEL de .env.local y
                                    reiniciar el servidor por el puerto (ver «Supabase: lo
                                    que hay que saber»). La clave NUNCA por el chat
+"Adjuntar: el panel, qué
+ formatos, cuánto pesa"         → components/adjuntar/PanelAdjuntar.tsx (el panel) y
+                                   lib/adjuntos.ts (formatos y límite: un tipo nuevo, TAMBIÉN
+                                   en una migración para wb-archivos). Pruebas A-… de abajo
+"Una ficha sale mal (sin
+ fotograma, sin portada, fea)"  → components/adjuntar/leer.ts (qué se saca del archivo) y
+                                   ficha.ts (cómo se dibuja). Antes, ¿la pestaña está a la
+                                   vista? Chrome no carga vídeos en una oculta
+"No se reproduce, el ▶ no
+ responde, se recorta"          → components/adjuntar/CapaAdjuntos.tsx (+ geometria.ts). El
+                                   vídeo que no llega, en la ruta adjuntos/[archivo] (GET)
+"No sube, se corta, «Reintentar»" → components/adjuntar/subidas.ts (navegador) y
+                                   lib/pizarras.ts, «Adjuntos» (servidor, subida TUS)
 "Se ve mal en el móvil"         → panel: el bloque «Móvil» al final de panel.css (≤720 px).
                                    Pizarra: lo que va en renderTopRightUI (Pizarra.tsx) y
                                    BotonMisPizarras.tsx. Medir con las pruebas M-… de abajo
@@ -743,7 +824,7 @@ valen para los dos tamaños (con 36 sobra más sitio).
 | N-2 | Cada botón | Selección, Dibujo, Formas (rectángulo), Flecha, Texto y Borrador ponen su herramienta, y la barra de Excalidraw marca la misma; Notas no hace nada. Sin «Línea» desde el 2026-09-27 (está dentro de «Flecha»): 8 botones y el candado |
 | N-3 | Al revés | Elegir rombo o elipse en la de Excalidraw, o pulsar R, marca «Formas» en la nueva |
 | N-4 | Bloquear | Candado cerrado y marcado en las dos; al soltarlo, vuelve a Selección |
-| N-5 | Adjuntar | Llama a `setActiveTool({ type: "image", insertOnCanvasDirectly: false })` con el ratón, como la suya (se prueba con un espía: con un clic de verdad se abriría la ventana de elegir archivo en la pantalla de Alejandro) |
+| N-5 | Adjuntar | Abre y cierra su panel (pruebas A-… de abajo). Su fila «Imagen» llama a `setActiveTool({ type: "image", insertOnCanvasDirectly: true })` (se prueba con un espía: con un clic de verdad se abriría la ventana de elegir archivo en la pantalla de Alejandro) |
 | N-6 | El nombre | Al pasar el ratón: el nombre exacto, 8 px a la derecha de la barra y centrado en el botón; el foco NO se queda en el botón (la barra espaciadora lo volvería a pulsar) |
 | N-7 | Dónde no sale | Móvil (375), pantalla baja (1280 × 600, la de Excalidraw en horizontal), modo zen y solo lectura. En tema oscuro, mismos colores que la de Excalidraw |
 
@@ -932,6 +1013,47 @@ compartidos), I-1…I-4, G-1, P-12/T-14, tipos, lint, build y las dos de node.
 viejo.** Pasó el 2026-09-27 (ver `docs/auto-blindaje.md`). Orden obligatorio: parar el
 servidor por el puerto → `npm run excalidraw:construir` → `npm run dev`.
 
+**Las pruebas de «Adjuntar»** (2026-09-27, en una pizarra de pruebas en el 3200). Si se toca
+`components/adjuntar/*`, `lib/adjuntos.ts`, las rutas de `adjuntos` o lo de «Adjuntos» de
+`lib/pizarras.ts`, se repiten. Los archivos de prueba se hacen en la propia pestaña: vídeo
+WebM con `MediaRecorder` sobre un lienzo, un WAV escrito a mano, un PDF de 3 páginas escrito a
+mano (texto de objetos y su `xref`) y `.txt`, `.md` y `.docx` de relleno. Se meten por el
+`input` del panel (`files` de un `DataTransfer` + `change`), soltando y pegando.
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| A-1 | Panel | 226 × ~222, relleno 10, radio 8, filas de 34, título 12 px `#7a7a7a` (lo del estuche), 8 px a la derecha de la barra y 8 px por encima del zoom (sube desde «Adjuntar»); «Adjuntar» marcado mientras está abierto; Escape, otro clic en «Adjuntar» y elegir otra herramienta lo cierran; en oscuro, los colores de la barra |
+| A-2 | Imagen | La fila llama a la herramienta de Excalidraw con `insertOnCanvasDirectly: true`; una imagen soltada sola la mete Excalidraw (sin `customData`) y se sigue recortando con doble clic |
+| A-3 | Ficha y deshacer | Cada tipo: UNA imagen seleccionada, en el centro de la vista, con su `customData.pizarraAdjunto`, WebP de 4-6 KB; vídeo 320 × 212, audio 260 × 64 (44 barras), PDF 200 × 296 («3 páginas»), TXT/MD/Word 200 × 186 con icono; varias, una al lado de otra a 16 px. Ctrl+Z → fuera y selección de antes; Ctrl+Shift+Z → vuelve igual |
+| A-4 | Subida | Por trozos a `wb-archivos/<id>/adjunto-<uuid>.<ext>` con su tamaño y su tipo exactos (`storage.objects`); el aviso «Subiendo %» se va al acabar |
+| A-5 | Rutas | POST: sin origen 403, `.avi` 415, nombre raro 400, más de 500 MB 413, pizarra que no existe 404. PATCH: sin subida 410, fuera de sitio 409, trozo que no mide 6 MB sin ser el último 400; volver a empezar uno ya subido → `completo`. GET: sin rango 200 + `Accept-Ranges`, `bytes=0-99` 206 con 100 bytes, rango imposible 416, Word como descarga con su nombre, TXT con `charset=utf-8`, `nosniff` |
+| A-6 | Archivo grande | 200 MB en ~2 min (34 trozos de ~3 s con la conexión de Alejandro), 209.715.200 bytes en Supabase, memoria del servidor plana (470 → 495 MB) |
+| A-7 | Vídeo encima | Clic en el ▶ → el `<video>` tapa el fotograma con 0 px de diferencia; también tras mover el tablero, con zoom 1,5 y con la ficha girada 30°; Escape, un clic fuera y borrar la ficha lo quitan; con la ficha bloqueada, también; arrastrar desde el ▶ mueve la ficha y NO reproduce |
+| A-8 | Audio | Clic en el ▶ → ▶/⏸ y la onda encima (44 barras); Escape lo para |
+| A-9 | Documento | Doble clic en el PDF → pestaña nueva (espía de `window.open`) con `application/pdf` desde el servidor (o desde tu ordenador si se acaba de adjuntar); Enter en el Word → se descarga con su nombre |
+| A-10 | Recortar y voltear | En una ficha, doble clic y Enter no recortan, un recorte forzado se cierra solo, Mayúsculas+H no voltea, y no se ven «Recortar imagen» (panel y menú) ni «Voltear» (menú); en una imagen normal, sí |
+| A-11 | Soltar y pegar | Vídeo + dos imágenes a la vez → la ficha y LAS DOS imágenes (antes, solo la primera); un `.zip` → aviso «no se puede adjuntar» y nada más; Ctrl+V de un audio → ficha donde está el ratón |
+| A-12 | Guardar y volver | Tras recargar: las mismas fichas (ids, `customData`, `fileId`) con su dibujo; la miniatura del panel las enseña |
+| A-15 | Privacidad | 0 peticiones fuera de `localhost` de 110; pdf.js solo desde `/pdfjs` |
+| A-16 | Móvil (375 px) | Sin barra nueva ni panel, nada se sale (`scrollWidth` = 375) y tocar el ▶ del audio saca sus controles |
+| A-17 | Lo de siempre | I-3 (clic en vacío deselecciona), I-1 (arrastrar en vacío mueve el tablero y la selección se queda); `probar:adjuntos`, `probar:formas` y `probar:poligonos` en verde; tipos, lint y `npm run build` con 0 errores |
+| A-18 | **PENDIENTE** (necesita la pestaña a la vista) | El fotograma de un vídeo de verdad (horizontal y vertical, con su duración); el vídeo suena, avanza y salta (respuestas 206); el audio suena y la onda avanza; mientras sube, el ▶ ya reproduce |
+
+⚠️ **Con la pestaña OCULTA no se puede probar lo que necesita cargar el vídeo o el audio**
+(sacar el fotograma, reproducir y saltar, el audio sonando): Chrome no los carga hasta que la
+pestaña se ve (medido: se quedan en `stalled`). Por eso la ficha de un VÍDEO espera a que la
+pestaña esté a la vista antes de leerlo (`cuandoVisible` en `leer.ts`); la del audio, no (su
+onda y su duración salen de descodificarlo, que sí va oculto). Y pdf.js pinta la portada con
+`intent: "print"`: con el de pantalla espera a `requestAnimationFrame`, congelado en oculta.
+
+- **Si la ventana de pruebas se queda minimizada** (`innerWidth` de 288 × 228): no se le
+  cambia el tamaño a la ventana de Alejandro; se prueba en un `<iframe>` de 1713 × 1270 dentro
+  de una página ligera del 3200 (una que no exista: sale «Esta página no existe» y se vacía el
+  `body`), midiendo con `iframe.contentWindow.__pizarra`.
+- **Para VER una ficha**: la herramienta del navegador no deja sacar imágenes en base64
+  («BLOCKED»). Se bajan del servidor, que ya las tiene: `curl` a
+  `/api/pizarras/<id>/imagenes/<fileId>` (WebP) y se juntan con Python (PIL) en un PNG.
+
 **Las pruebas del texto con formato** (todas pasadas el 2026-09-27). Si se toca algo del
 texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:
 
@@ -1008,6 +1130,7 @@ npm run lint      # eslint
 npm run fuentes   # recopia las fuentes a mano, si hiciera falta
 npm run probar:formas  # pruebas del reconocedor de formas perfectas (node --test)
 npm run probar:poligonos  # pruebas de las 8 formas de dibujo del botón «Formas»
+npm run probar:adjuntos   # pruebas de lib/adjuntos.ts (formatos, nombres, límites)
 npm run excalidraw:construir  # compila vendor/excalidraw y lo pone en node_modules.
                               # ANTES, parar `npm run dev` (por el puerto: ver arriba);
                               # con la Pizarra abierta puede subir un dibujo viejo.

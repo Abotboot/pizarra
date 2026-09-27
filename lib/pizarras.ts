@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { esArchivoAdjunto, formatoDe, LIMITE_BYTES, TROZO_BYTES } from "./adjuntos";
 import { env } from "./env";
 import type { Carpeta, Documento, Filtro, PizarraResumen, Vista } from "./tipos-pizarra";
 
@@ -99,6 +100,17 @@ export async function obtenerPizarra(id: string): Promise<Pizarra | null> {
     version: Number(data.version),
     actualizadaEn: data.actualizada_en,
   };
+}
+
+/**
+ * ¿Existe y NO está en la papelera? Solo pide el `id`: para comprobarlo no
+ * hace falta el documento, que pesa (`obtenerPizarra` lo trae entero).
+ */
+export async function pizarraActiva(id: string): Promise<boolean> {
+  if (!esIdPizarra(id)) return false;
+  const { data, error } = await db("pizarras").select("id").eq("id", id).is("borrada_en", null).maybeSingle();
+  if (error) throw new Error(`No se pudo comprobar la pizarra: ${error.message}`);
+  return !!data;
 }
 
 /** Una pizarra nueva y vacía, dentro de una carpeta si se da. Devuelve su id. */
@@ -313,7 +325,8 @@ export async function eliminarPizarraParaSiempre(id: string): Promise<void> {
   if (errorFila) throw new Error(`No se pudo comprobar la pizarra: ${errorFila.message}`);
   if (!fila) throw new Error("Solo se borra para siempre lo que está en la papelera");
 
-  // Sus archivos: <id>/<imagen> y <id>/_miniatura.png
+  // Sus archivos: <id>/<imagen>, <id>/_miniatura.png y <id>/adjunto-<uuid>.<ext>.
+  // `list` NO entra en subcarpetas: por eso todo va suelto en <id>/.
   for (;;) {
     const { data: objetos, error } = await archivos().list(id, { limit: 100 });
     if (error) throw new Error(`No se pudieron listar sus archivos: ${error.message}`);
@@ -419,4 +432,192 @@ export async function borrarMiniatura(pizarraId: string): Promise<void> {
   if (!esIdPizarra(pizarraId)) throw new Error("Identificador no válido");
   const { error } = await archivos().remove([rutaMiniatura(pizarraId)]);
   if (error) throw new Error(`No se pudo borrar la miniatura: ${error.message}`);
+}
+
+// ── Adjuntos: vídeos, audios y documentos ───────────────────────────────────
+// <id>/adjunto-<uuid>.<ext>, SUELTOS en la carpeta de la pizarra (no en una
+// subcarpeta: `eliminarPizarraParaSiempre` no entraría). Qué se admite y cómo se
+// llaman: lib/adjuntos.ts.
+//
+// Se suben por TROZOS de 6 MB con la subida «resumable» de Supabase (protocolo
+// TUS). De una vez, un vídeo que tardara más de 5 minutos en subir lo cortaría
+// Node (`requestTimeout`, que Next no cambia) y pasaría entero por la memoria.
+// El `upload()` de supabase-js no hace trozos ni pide RANGOS al leer (sus
+// opciones pisan las cabeceras de la clave): por eso aquí se llama a la API de
+// Storage con `fetch`, con la misma clave y siempre por el guardia `espacio()`.
+
+const TUS = "1.0.0";
+
+const urlStorage = (camino: string) => `${env.supabaseUrl().replace(/\/+$/, "")}/storage/v1/${camino}`;
+
+function clave(): Record<string, string> {
+  const secreto = env.supabaseClaveServidor();
+  return { authorization: `Bearer ${secreto}`, apikey: secreto };
+}
+
+function rutaAdjunto(pizarraId: string, archivo: string): string {
+  if (!esIdPizarra(pizarraId) || !esArchivoAdjunto(archivo)) throw new Error("Identificador no válido");
+  return `${pizarraId}/${archivo}`;
+}
+
+/**
+ * Las subidas a medias: la dirección que da Supabase para cada una NO sale del
+ * servidor (el navegador nunca habla con Supabase). En memoria: si el servidor
+ * se reinicia, la subida vuelve a empezar desde el navegador. En `globalThis`
+ * para que en `npm run dev` sobreviva a que Next recargue este módulo.
+ */
+type Subida = { direccion: string; bytes: number; hecho: number; creada: number };
+const DURA_MS = 23 * 60 * 60 * 1000; // Supabase las guarda 24 h
+const almacen = globalThis as typeof globalThis & { __pizarraSubidas?: Map<string, Subida> };
+const subidas = (almacen.__pizarraSubidas ??= new Map<string, Subida>());
+
+/** Lo que lleva un adjunto ya subido, o `null` si no está. */
+async function tamanoAdjunto(pizarraId: string, archivo: string): Promise<number | null> {
+  const { data, error } = await archivos().list(pizarraId, { search: archivo, limit: 5 });
+  if (error) throw new Error(`No se pudo mirar el adjunto: ${error.message}`);
+  const objeto = data?.find((o) => o.name === archivo);
+  return objeto ? Number(objeto.metadata?.size ?? 0) : null;
+}
+
+/** Por dónde va una subida según Supabase, o `null` si ya no existe. */
+async function progresoEnSupabase(direccion: string): Promise<number | null> {
+  const r = await fetch(direccion, { method: "HEAD", headers: { ...clave(), "tus-resumable": TUS }, cache: "no-store" });
+  if (!r.ok) return null;
+  const hecho = Number(r.headers.get("upload-offset"));
+  return Number.isFinite(hecho) ? hecho : null;
+}
+
+export type InicioSubida = { tipo: "lista"; hecho: number } | { tipo: "ya-subido" };
+
+/**
+ * Empieza (o retoma) la subida de un adjunto de `bytes` de tamaño. Si ya estaba
+ * subido entero (un reintento después de acabar), cuenta como hecho.
+ */
+export async function iniciarSubidaAdjunto(pizarraId: string, archivo: string, bytes: number): Promise<InicioSubida> {
+  const camino = rutaAdjunto(pizarraId, archivo);
+  const formato = formatoDe(archivo);
+  if (!formato || !Number.isSafeInteger(bytes) || bytes <= 0 || bytes > LIMITE_BYTES) {
+    throw new Error("Adjunto no válido");
+  }
+  const ahora = Date.now();
+  for (const [k, s] of subidas) if (ahora - s.creada > DURA_MS) subidas.delete(k);
+
+  const previa = subidas.get(camino);
+  if (previa && previa.bytes === bytes) {
+    const hecho = await progresoEnSupabase(previa.direccion);
+    if (hecho !== null) {
+      previa.hecho = hecho;
+      return { tipo: "lista", hecho };
+    }
+    subidas.delete(camino);
+  }
+  if ((await tamanoAdjunto(pizarraId, archivo)) === bytes) return { tipo: "ya-subido" };
+
+  const metadatos: Record<string, string> = {
+    bucketName: espacio(ESPACIO_ARCHIVOS),
+    objectName: camino,
+    contentType: formato.mime,
+    cacheControl: "31536000",
+  };
+  const r = await fetch(urlStorage("upload/resumable"), {
+    method: "POST",
+    headers: {
+      ...clave(),
+      "tus-resumable": TUS,
+      "upload-length": String(bytes),
+      "upload-metadata": Object.entries(metadatos)
+        .map(([k, v]) => `${k} ${Buffer.from(v).toString("base64")}`)
+        .join(","),
+    },
+    cache: "no-store",
+  });
+  const donde = r.headers.get("location");
+  if (!r.ok || !donde) {
+    throw new Error(`No se pudo empezar la subida: ${r.status} ${(await r.text()).slice(0, 200)}`);
+  }
+  subidas.set(camino, { direccion: new URL(donde, urlStorage("upload/resumable")).toString(), bytes, hecho: 0, creada: ahora });
+  return { tipo: "lista", hecho: 0 };
+}
+
+export type ResultadoTrozo =
+  | { tipo: "ok"; hecho: number; completo: boolean }
+  | { tipo: "fuera-de-sitio"; hecho: number }
+  | { tipo: "sin-subida" };
+
+/**
+ * Sube UN trozo, empezando en el byte `desde`. Tiene que medir 6 MB justos,
+ * salvo el último. Si el navegador y Supabase no están de acuerdo en por dónde
+ * va, se contesta por dónde va de verdad y el navegador sigue desde ahí.
+ */
+export async function subirTrozoAdjunto(
+  pizarraId: string,
+  archivo: string,
+  desde: number,
+  trozo: ArrayBuffer,
+): Promise<ResultadoTrozo> {
+  const camino = rutaAdjunto(pizarraId, archivo);
+  const s = subidas.get(camino);
+  if (!s) return { tipo: "sin-subida" };
+  const largo = trozo.byteLength;
+  const ultimo = desde + largo === s.bytes;
+  if (!Number.isSafeInteger(desde) || largo === 0 || desde + largo > s.bytes || (!ultimo && largo !== TROZO_BYTES)) {
+    throw new Error("Trozo no válido");
+  }
+  if (desde !== s.hecho) return { tipo: "fuera-de-sitio", hecho: s.hecho };
+
+  const r = await fetch(s.direccion, {
+    method: "PATCH",
+    headers: {
+      ...clave(),
+      "tus-resumable": TUS,
+      "upload-offset": String(desde),
+      "content-type": "application/offset+octet-stream",
+    },
+    body: trozo,
+    cache: "no-store",
+  });
+  if (r.status === 409) {
+    const hecho = await progresoEnSupabase(s.direccion);
+    if (hecho === null) {
+      subidas.delete(camino);
+      return { tipo: "sin-subida" };
+    }
+    s.hecho = hecho;
+    return { tipo: "fuera-de-sitio", hecho };
+  }
+  if (r.status === 404 || r.status === 410) {
+    subidas.delete(camino);
+    return { tipo: "sin-subida" };
+  }
+  if (!r.ok) throw new Error(`No se pudo subir el trozo: ${r.status} ${(await r.text()).slice(0, 200)}`);
+  const hecho = Number(r.headers.get("upload-offset"));
+  s.hecho = Number.isFinite(hecho) ? hecho : desde + largo;
+  const completo = s.hecho >= s.bytes;
+  if (completo) subidas.delete(camino);
+  return { tipo: "ok", hecho: s.hecho, completo };
+}
+
+/**
+ * Un adjunto, o SOLO el trozo que pide `rango` (`bytes=…`: el reproductor de
+ * vídeo salta así a la mitad sin bajar lo de antes). Devuelve la respuesta de
+ * Supabase tal cual, para pasar su cuerpo sin cargarlo en memoria, o `null` si
+ * no está. `senal`: si el navegador abandona la petición (al saltar), se corta
+ * también la de Supabase; si no, seguiría bajando cientos de MB para nadie.
+ */
+export async function leerAdjunto(
+  pizarraId: string,
+  archivo: string,
+  rango: string | null,
+  senal: AbortSignal,
+): Promise<Response | null> {
+  const camino = rutaAdjunto(pizarraId, archivo);
+  const r = await fetch(urlStorage(`object/authenticated/${espacio(ESPACIO_ARCHIVOS)}/${camino}`), {
+    headers: { ...clave(), "accept-encoding": "identity", ...(rango ? { range: rango } : {}) },
+    signal: senal,
+    cache: "no-store",
+  });
+  if (r.ok || r.status === 416) return r;
+  await r.body?.cancel();
+  if (r.status === 400 || r.status === 404) return null; // Supabase dice 400 «Object not found»
+  throw new Error(`No se pudo leer el adjunto: ${r.status}`);
 }

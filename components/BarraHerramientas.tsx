@@ -1,8 +1,9 @@
 "use client";
 
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { useEffect, useState, type ComponentType, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ComponentType, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { PanelAdjuntar } from "./adjuntar/PanelAdjuntar";
 import { EstucheDibujo } from "./EstucheDibujo";
 import type { IdFlecha } from "./flechas/catalogo";
 import { getFlechaElegida } from "./flechas/eleccion";
@@ -51,6 +52,8 @@ import {
  *   elegida puesta. Pulsados otra vez, vuelven a Selección.
  * - Sin botón «Línea» (2026-09-27, opción A de Alejandro): la línea es una
  *   flecha sin puntas, la primera opción del panel de «Flecha».
+ * - «Adjuntar» abre su panel (components/adjuntar/PanelAdjuntar.tsx: imagen,
+ *   vídeo, audio y documento) y, pulsado otra vez, lo cierra.
  *
  * ⚠️ Se mide con `setTimeout`, NO con `requestAnimationFrame` (Chrome congela
  * rAF en las pestañas ocultas): ver `BotonMisPizarras`.
@@ -106,6 +109,9 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
   const [nombre, setNombre] = useState<Nombre | null>(null);
   // La barra en sí: el estuche de Dibujo se coloca midiéndola.
   const [barra, setBarra] = useState<HTMLDivElement | null>(null);
+  // El panel de «Adjuntar», abierto o no
+  const [adjuntando, setAdjuntando] = useState(false);
+  const cerrarAdjuntar = useCallback(() => setAdjuntando(false), []);
 
   // Dónde va: debajo de la barra de Excalidraw, midiéndola.
   useEffect(() => {
@@ -194,9 +200,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
 
   if (!sitio || !api || estado.oculta) return null;
 
-  // `puntero`: con qué se pulsó (ratón, dedo, lápiz). Adjuntar lo necesita,
-  // como en su barra: con el ratón, la imagen se coloca con un clic después.
-  const elegir = (herramienta: Herramienta | "formas" | "flechas", puntero: string) => {
+  const elegir = (herramienta: Herramienta | "formas" | "flechas") => {
     if (herramienta === "formas") {
       if (estado.forma) api.setActiveTool({ type: "selection" });
       else ponerForma(api, getFormaElegida());
@@ -206,7 +210,9 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
     } else if (herramienta === "freedraw" && estado.tipo === "freedraw") {
       api.setActiveTool({ type: "selection" });
     } else if (herramienta === "image") {
-      api.setActiveTool({ type: "image", insertOnCanvasDirectly: puntero !== "mouse" });
+      // Su panel; el lápiz, las formas… se sueltan (el panel se cerraría solo)
+      if (!adjuntando && api.getAppState().activeTool.type !== "selection") api.setActiveTool({ type: "selection" });
+      setAdjuntando(!adjuntando);
     } else {
       api.setActiveTool({ type: herramienta });
     }
@@ -240,7 +246,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
   const boton = (
     texto: string,
     elegido: boolean,
-    alPulsar: ((puntero: string) => void) | null,
+    alPulsar: (() => void) | null,
     icono: ReactNode,
   ) => (
     <button
@@ -254,8 +260,8 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       onMouseDown={(e) => e.preventDefault()}
       onPointerEnter={(e) => mostrarNombre(e, texto)}
       onPointerLeave={() => setNombre(null)}
-      onClick={(e) => {
-        alPulsar?.(tipoDePuntero(e));
+      onClick={() => {
+        alPulsar?.();
         // Como su barra (`App.focusContainer`): el foco, al lienzo, para que
         // los atajos (P, Escape…) funcionen justo después. Sin esto, con la
         // página recién abierta, no llegaban a Excalidraw (medido).
@@ -290,8 +296,10 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
               ? estado.forma
               : herramienta === "flechas"
                 ? estado.flecha !== null
-                : tipos.includes(estado.tipo),
-            herramienta ? (puntero) => elegir(herramienta, puntero) : null,
+                : herramienta === "image"
+                  ? adjuntando || tipos.includes(estado.tipo)
+                  : tipos.includes(estado.tipo),
+            herramienta ? () => elegir(herramienta) : null,
             <Icono />,
           ),
         )}
@@ -303,6 +311,9 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       {estado.flecha && barra && (
         <PanelFlechas api={api} contenedor={sitio.contenedor} barra={barra} elegida={estado.flecha} />
       )}
+      {adjuntando && barra && (
+        <PanelAdjuntar api={api} contenedor={sitio.contenedor} barra={barra} alCerrar={cerrarAdjuntar} />
+      )}
       {nombre && (
         <span className="pizarra-barra__nombre" style={{ left: nombre.left, top: nombre.top }} aria-hidden="true">
           {nombre.texto}
@@ -311,10 +322,4 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
     </>,
     sitio.contenedor,
   );
-}
-
-/** En Chrome el clic llega como PointerEvent y dice con qué se pulsó. */
-function tipoDePuntero(e: MouseEvent): string {
-  const nativo = e.nativeEvent;
-  return "pointerType" in nativo && typeof nativo.pointerType === "string" ? nativo.pointerType : "mouse";
 }
