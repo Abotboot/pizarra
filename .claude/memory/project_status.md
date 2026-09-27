@@ -1,6 +1,6 @@
 # Project Status
 
-**Última actualización:** 2026-09-27 (candado y grosor en directo HECHOS; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-27 (Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
 
@@ -105,7 +105,7 @@ prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el
 
 ## Pendiente / abierto
 
-- **Botón «Formas»: PLAN 6 HECHO en local, SIN commit (2026-09-27)**
+- **Botón «Formas»: PLAN 6 HECHO y subido a GitHub (`de947eb`, 2026-09-27), junto al candado y el grosor en directo**
   (`~/.claude/plans/cheerful-discovering-cook.md`). Eligió «1 B, 2 A» (cuadrícula de 12 +
   barra encima de la forma), **los 4 extras de Miro** (clic = tamaño normal, escribir al
   momento, «+» de los lados, líneas limpias) y **texto dentro solo en las 4 nativas** (A).
@@ -135,7 +135,7 @@ prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el
   tablero entero, que parecía mover la figura. Arreglado el mismo día: **1 sí, 2 B** (eligió
   que arrastrar encima de algo bloqueado no haga nada; con el botón derecho el tablero sí
   se mueve). Pruebas CA-4, CA-7, CA-8, I-1…I-8, D-1…D-4, R-1 y R-3 con arrastres de
-  verdad. Falta: que lo vuelva a probar él, y el commit si lo pide.
+  verdad. Subido en `de947eb`. Falta: que lo vuelva a probar él.
 - **Recompilar Excalidraw con la página abierta sube un dibujo viejo** (ver
   `docs/auto-blindaje.md`, 2026-09-27). **Decidido (2026-09-27): ni seguro en el guardado
   ni cerrojo en el comando.** Sus palabras: «estamos en modo pruebas» y le da igual que se
