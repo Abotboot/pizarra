@@ -8,7 +8,7 @@ metadata:
 **Pedido (2026-09-28):** «hacer contigo la función de texto», coherente con la Pizarra y
 parecida a la de Miro, con propuesta visual. Plan aprobado:
 `~/.claude/plans/jiggly-tinkering-stroustrup.md`. Hecho en el worktree
-`adjuntar-button-changes-54d33d`, guardado en git en `76c72bd` (sin subir: lo autorizó el plan de las páginas).
+`adjuntar-button-changes-54d33d`, guardado en git en `76c72bd` y subido con las páginas (`baea2d3`).
 
 **Qué hace Miro (su ayuda y su animación, 2026-09-28; su tablero no se dejó probar con la
 pestaña detrás):** T o el botón, clic donde quieras y a escribir; arrastrar el borde izquierdo o

@@ -1,24 +1,22 @@
 # Project Status
 
-**Última actualización:** 2026-09-28 (PÁGINAS como Canva HECHAS en el worktree, probadas (PG-1…PG-24), revisadas por un agente aparte (19 hallazgos: 13 arreglados), en git y JUNTADAS con los «Apuntes» de main, SIN SUBIR hasta que Alejandro las pruebe; botón «Texto» como Miro HECHO en el mismo worktree (76c72bd), también sin subir; «Apuntes» (Plan 10) HECHOS, probados por él («me gustan») y SUBIDOS en 68f64e1, migración 0003 aplicada; puntero LÁSER HECHO, probado por él («está genial») y SUBIDO en 3c6171c; interruptores «Relleno» y «Borde» de las formas nuevas HECHOS, probados por él («se ve bien») y SUBIDOS en 73cc0fd; zoom como Canva y AI Studio HECHO, probado por él («funciona, me gusta») y SUBIDO en abf290b; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-28 (PÁGINAS como Canva HECHAS, probadas (PG-1…PG-24), revisadas por un agente aparte (19 hallazgos: 13 arreglados), juntadas con los «Apuntes», probadas por él («me parece bien») y SUBIDAS en baea2d3, con el 3000 reiniciado con ellas; botón «Texto» como Miro HECHO y SUBIDO en el mismo empuje (76c72bd); «Apuntes» (Plan 10) HECHOS, probados por él («me gustan») y SUBIDOS en 68f64e1, migración 0003 aplicada; puntero LÁSER HECHO, probado por él («está genial») y SUBIDO en 3c6171c; interruptores «Relleno» y «Borde» de las formas nuevas HECHOS, probados por él («se ve bien») y SUBIDOS en 73cc0fd; zoom como Canva y AI Studio HECHO, probado por él («funciona, me gusta») y SUBIDO en abf290b; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
 
-**HECHO el 2026-09-28 en el worktree, en git (`d121437`) y juntado con main (los Apuntes),
-SIN SUBIR: las PÁGINAS como Canva** (ver [[decision-paginas]]; plan aprobado, pruebas
+**HECHO el 2026-09-28, probado por él («lo he probado y me parece bien») y SUBIDO
+(`baea2d3`, con `d121437`): las PÁGINAS como Canva** (ver [[decision-paginas]]; plan aprobado, pruebas
 PG-1…PG-24 de `CLAUDE.md` pasadas; revisión del código en `docs/auditorias.md`, ficha 1).
 Migración 0004 aplicada (AI Studio idéntico antes y después). Excalidraw recompilado en el
 worktree (`pizarraCambiarPagina` y el deshacer por página). **Al juntar:** «Apuntes» y
 «Grupos» pasaron a la fila 2 de la franja (prop `pie` de `FranjaPaginas`; `FilaPie` ya no
 existe), los apuntes siguen llegando al abrir (`obtenerNombrePizarra` trae `notas`), y con una
 página BLOQUEADA (modo vista) los apuntes siguen a mano (antes se escondían en solo lectura).
-Juntado y vuelto a probar el 2026-09-28: PG (lo básico: cambiar, un deshacer, recargar) y AP-1…AP-8 (con las medidas nuevas en `CLAUDE.md`). **Subir solo cuando Alejandro lo haya probado** (lo pidió la otra sesión y él lo aceptó). Al
-subir: reiniciar el 3000 por el puerto (el dist cambió).
+Juntado y vuelto a probar el 2026-09-28: PG (lo básico: cambiar, un deshacer, recargar) y AP-1…AP-8 (con las medidas nuevas en `CLAUDE.md`). Subido cuando él lo probó; el 3000 se paró por el puerto ANTES de poner la carpeta principal al día (`git pull --ff-only`, `npm install`) y se volvió a arrancar: abre su «Sin título» con sus 2 páginas.
 ⚠️ La pestaña de Alejandro en el 3200 tiene abierta su pizarra «Sin título» (35c9efc5, versión
 1051): al volver a ella, se abrirá ya con páginas (su página 1, por el espejo).
 
-**HECHO el 2026-09-28 en el worktree y guardado en git (`76c72bd`, SIN subir; va con las
-páginas): el botón «Texto»** (plan en `~/.claude/plans/jiggly-tinkering-stroustrup.md`,
+**HECHO el 2026-09-28 y SUBIDO con las páginas (`76c72bd`): el botón «Texto»** (plan en `~/.claude/plans/jiggly-tinkering-stroustrup.md`,
 aprobado; elegido sobre maqueta 1 A, 2 A, 3 B, ver [[decision-texto]]). Una barra encima de
 los textos sueltos (la de las Formas, también escribiendo) y un texto nuevo del mismo tamaño en
 pantalla con cualquier zoom (setter nuevo en vendor). Pruebas TX-1…TX-12 pasadas con clics de

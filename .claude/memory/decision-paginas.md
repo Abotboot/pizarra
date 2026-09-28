@@ -8,7 +8,8 @@ metadata:
 **Pedido (2026-09-28):** una franja de páginas abajo, como Canva; «quiero que te salga bien a
 la primera» y, al acabar, «que lo pruebes para ver si encuentras errores». Plan aprobado:
 `~/.claude/plans/jiggly-tinkering-stroustrup.md`. Hecho en el worktree
-`adjuntar-button-changes-54d33d`, **sin commit** (a la espera de que lo pida).
+`adjuntar-button-changes-54d33d`; probado por él («me parece bien») y **subido** en `baea2d3`
+(con `d121437`), junto con los «Apuntes» de la otra sesión.
 
 **Elegido por Alejandro:**
 - **A — cada pizarra tiene sus propias páginas**, guardadas de verdad en Supabase (tabla
