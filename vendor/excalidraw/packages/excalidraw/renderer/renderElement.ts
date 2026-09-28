@@ -82,6 +82,12 @@ import { isRightAngleRads } from "@excalidraw/math";
 import { getCornerRadius } from "../shapes";
 import { getUncroppedImageElement } from "../element/cropElement";
 import { getLineHeightInPx } from "../element/textMeasurements";
+import {
+  pizarraAplazar,
+  pizarraFueAplazado,
+  pizarraGastado,
+  pizarraPintarDiminuto,
+} from "./pizarraDiminuto";
 
 // using a stronger invert (100% vs our regular 93%) and saturate
 // as a temp hack to make images in dark theme look closer to original
@@ -583,6 +589,30 @@ const generateElementWithCanvas = (
   const containingFrameOpacity =
     getContainingFrame(element, elementsMap)?.opacity || 100;
 
+  // PIZARRA (2026-09-28): rehacer por turnos (renderer/pizarraDiminuto.ts).
+  // Solo cuando lo único que cambia es el zoom; lo que cambia de dibujo, al
+  // momento
+  const pizarraCambiaElDibujo =
+    !prevElementWithCanvas ||
+    prevElementWithCanvas.theme !== appState.theme ||
+    prevElementWithCanvas.boundTextElementVersion !== boundTextElementVersion ||
+    prevElementWithCanvas.imageCrop !== imageCrop ||
+    prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity ||
+    (isArrowElement(element) &&
+      boundTextElement &&
+      element.angle !== prevElementWithCanvas.angle);
+  if (
+    prevElementWithCanvas &&
+    shouldRegenerateBecauseZoom &&
+    !pizarraCambiaElDibujo
+  ) {
+    if (pizarraAplazar(element, appState)) {
+      return prevElementWithCanvas;
+    }
+  } else if (!prevElementWithCanvas && pizarraAplazar(element, appState)) {
+    return null;
+  }
+
   if (
     !prevElementWithCanvas ||
     shouldRegenerateBecauseZoom ||
@@ -598,6 +628,7 @@ const generateElementWithCanvas = (
       boundTextElement &&
       element.angle !== prevElementWithCanvas.angle)
   ) {
+    const pizarraDesde = performance.now();
     const elementWithCanvas = generateElementCanvas(
       element,
       elementsMap,
@@ -605,6 +636,7 @@ const generateElementWithCanvas = (
       renderConfig,
       appState,
     );
+    pizarraGastado(performance.now() - pizarraDesde);
 
     if (!elementWithCanvas) {
       return null;
@@ -884,6 +916,16 @@ export const renderElement = (
           appState,
         );
         if (!elementWithCanvas) {
+          // PIZARRA: aplazado, su silueta mientras tanto
+          if (pizarraFueAplazado(element)) {
+            pizarraPintarDiminuto(
+              element,
+              context,
+              appState,
+              renderConfig,
+              true,
+            );
+          }
           context.globalCompositeOperation = previousCompositeOperation;
           return;
         }
@@ -1029,6 +1071,16 @@ export const renderElement = (
         );
 
         if (!elementWithCanvas) {
+          // PIZARRA: aplazado, su silueta mientras tanto
+          if (pizarraFueAplazado(element)) {
+            pizarraPintarDiminuto(
+              element,
+              context,
+              appState,
+              renderConfig,
+              true,
+            );
+          }
           return;
         }
 
@@ -1038,6 +1090,9 @@ export const renderElement = (
           // do not disable smoothing during zoom as blurry shapes look better
           // on low resolution (while still zooming in) than sharp ones
           !appState?.shouldCacheIgnoreZoom &&
+          // PIZARRA: ni con un dibujo de otro zoom (aplazado, por turnos):
+          // sin suavizado, encogido o estirado sale a trozos
+          elementWithCanvas.zoomValue === appState.zoom.value &&
           // angle is 0 -> always disable smoothing
           (!element.angle ||
             // or check if angle is a right angle in which case we can still

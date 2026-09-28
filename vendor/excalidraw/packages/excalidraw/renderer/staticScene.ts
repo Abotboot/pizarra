@@ -14,6 +14,11 @@ import {
 } from "../element/typeChecks";
 import { isTransparent } from "../utils";
 import { esGrupoPlegado } from "../element/pizarraGrupo";
+import {
+  pizarraAcabarPintado,
+  pizarraEmpezarPintado,
+  pizarraPintarDiminuto,
+} from "./pizarraDiminuto";
 import { renderElement } from "../renderer/renderElement";
 import { createPlaceholderEmbeddableLabel } from "../element/embeddable";
 import type { StaticCanvasAppState, Zoom } from "../types";
@@ -49,20 +54,23 @@ const GridLineColor = {
  * pantalla. Si al alejar quedaran a menos de 10 px, se toma uno de cada dos
  * (cada 32, 64…): si no, sería un borrón gris. En oscuro el lienzo se invierte.
  *
- * Cómo, para que salgan LIMPIOS y no cueste: la rejilla se pinta una vez por
- * zoom en una hoja aparte, cada punto en su píxel entero (todos iguales), y al
- * mover el tablero solo se desplaza esa hoja, también a píxel entero. Con un
- * azulejo repetido (patrón) un zoom que no es redondo lo estiraba y unos puntos
- * salían de 1 px, otros de 3 o corridos (lo vio Alejandro al acercar y alejar);
- * y pintarlos uno a uno en cada fotograma tardaba hasta 14 ms (medido).
+ * Cómo, para que salgan LIMPIOS y no cueste: UNA FILA de puntos se pinta una
+ * vez por zoom en un lienzo aparte, cada punto en su píxel entero (todos
+ * iguales), y en cada fotograma esa fila se copia una vez por cada fila de la
+ * pantalla, a píxel entero. Con un azulejo repetido (patrón) un zoom que no es
+ * redondo lo estiraba y unos puntos salían de 1 px, otros de 3 o corridos (lo
+ * vio Alejandro al acercar y alejar); pintarlos uno a uno en cada fotograma
+ * tardaba hasta 14 ms; y una hoja con la pantalla entera había que rehacerla
+ * en CADA paso del zoom (la rueda multiplica: cada paso es un zoom nuevo), con
+ * todos sus puntos y un lienzo nuevo del tamaño de la pantalla.
  */
 const PIZARRA_PUNTOS_HUECO = 16;
 const PIZARRA_PUNTOS_MINIMO = 10;
 const PIZARRA_PUNTOS_TAMANO = 2;
 const PIZARRA_PUNTOS_COLOR = "#cad1da";
-let pizarraHojaPuntos: {
+let pizarraFilaPuntos: {
   clave: string;
-  hoja: HTMLCanvasElement;
+  fila: HTMLCanvasElement;
   margen: number;
 } | null = null;
 
@@ -84,38 +92,36 @@ const pizarraPintarPuntos = (
   const punto = Math.max(1, Math.round(PIZARRA_PUNTOS_TAMANO * scale));
   const anchoReal = Math.ceil(ancho * scale);
   const altoReal = Math.ceil(alto * scale);
-  const clave = `${periodo}:${punto}:${anchoReal}:${altoReal}`;
-  if (pizarraHojaPuntos?.clave !== clave) {
-    // un periodo de más por cada lado, para poder correrla al mover el tablero
+  const clave = `${periodo}:${punto}:${anchoReal}`;
+  if (pizarraFilaPuntos?.clave !== clave) {
+    // un periodo de más, para poder correrla al mover el tablero; el lienzo se
+    // reutiliza (cambiarle el tamaño lo deja en blanco)
     const margen = punto;
-    const hoja = document.createElement("canvas");
-    hoja.width = anchoReal + Math.ceil(periodo) + margen * 2;
-    hoja.height = altoReal + Math.ceil(periodo) + margen * 2;
-    const c = hoja.getContext("2d")!;
+    const fila = pizarraFilaPuntos?.fila ?? document.createElement("canvas");
+    fila.width = anchoReal + Math.ceil(periodo) + margen * 2;
+    fila.height = punto;
+    const c = fila.getContext("2d")!;
     c.fillStyle = PIZARRA_PUNTOS_COLOR;
     c.beginPath();
-    const columnas = Math.ceil(hoja.width / periodo) + 1;
-    const filas = Math.ceil(hoja.height / periodo) + 1;
-    for (let f = 0; f < filas; f++) {
-      const y = margen + Math.round(f * periodo - punto / 2);
-      for (let k = 0; k < columnas; k++) {
-        c.rect(margen + Math.round(k * periodo - punto / 2), y, punto, punto);
-      }
+    const columnas = Math.ceil(fila.width / periodo) + 1;
+    for (let k = 0; k < columnas; k++) {
+      c.rect(margen + Math.round(k * periodo - punto / 2), 0, punto, punto);
     }
     c.fill();
-    pizarraHojaPuntos = { clave, hoja, margen };
+    pizarraFilaPuntos = { clave, fila, margen };
   }
-  const { hoja, margen } = pizarraHojaPuntos;
-  // el primer punto de la hoja cae en un múltiplo del hueco de la pizarra
+  const { fila, margen } = pizarraFilaPuntos;
+  // el primer punto cae en un múltiplo del hueco de la pizarra
   const resto = (v: number) =>
     (((v * zoom * scale) % periodo) + periodo) % periodo;
+  const x = Math.round(resto(scrollX) - periodo) - margen;
+  const y0 = Math.round(resto(scrollY) - periodo);
+  const filas = Math.ceil((altoReal + periodo) / periodo) + 1;
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
-  context.drawImage(
-    hoja,
-    Math.round(resto(scrollX) - periodo) - margen,
-    Math.round(resto(scrollY) - periodo) - margen,
-  );
+  for (let f = 0; f < filas; f++) {
+    context.drawImage(fila, x, y0 + Math.round(f * periodo - punto / 2));
+  }
   context.restore();
 };
 
@@ -286,21 +292,32 @@ const renderLinkIcon = (
     context.restore();
   }
 };
-const _renderStaticScene = ({
-  canvas,
-  rc,
-  elementsMap,
-  allElementsMap,
-  visibleElements,
-  scale,
-  appState,
-  renderConfig,
-}: StaticSceneRenderConfig) => {
+let pizarraUltimoPintado: StaticSceneRenderConfig | null = null;
+let pizarraRepetir = false;
+
+const _renderStaticScene = (pizarraPintado: StaticSceneRenderConfig) => {
+  const {
+    canvas,
+    rc,
+    elementsMap,
+    allElementsMap,
+    visibleElements,
+    scale,
+    appState,
+    renderConfig,
+  } = pizarraPintado;
   if (canvas === null) {
     return;
   }
 
   const { renderGrid = true, isExporting } = renderConfig;
+
+  // PIZARRA (2026-09-28): los dibujos se rehacen por turnos
+  // (renderer/pizarraDiminuto.ts); en pantalla, no al exportar
+  if (!isExporting) {
+    pizarraUltimoPintado = pizarraPintado;
+    pizarraEmpezarPintado();
+  }
 
   const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
     canvas,
@@ -418,6 +435,27 @@ const _renderStaticScene = ({
           elementsMap.has(element.containerId)
         ) {
           // will be rendered with the container
+          return;
+        }
+
+        // PIZARRA (2026-09-28): lo que en pantalla es diminuto, en sencillo
+        // (pizarraDiminuto.ts): con el zoom al 1 % puede haber miles a la vista
+        if (
+          !isExporting &&
+          pizarraPintarDiminuto(element, context, appState, renderConfig)
+        ) {
+          // y su etiqueta (la letra de dentro), como una mancha
+          const etiqueta = getBoundTextElement(element, elementsMap);
+          if (etiqueta) {
+            pizarraPintarDiminuto(
+              etiqueta,
+              context,
+              appState,
+              renderConfig,
+              true,
+            );
+          }
+          renderLinkIcon(element, context, appState, elementsMap);
           return;
         }
 
@@ -567,6 +605,18 @@ const _renderStaticScene = ({
         console.error(error);
       }
     });
+
+  // PIZARRA: si quedaron dibujos por rehacer, otra vez en el siguiente
+  // fotograma (con lo último que se pidió pintar)
+  if (!isExporting && pizarraAcabarPintado() && !pizarraRepetir) {
+    pizarraRepetir = true;
+    requestAnimationFrame(() => {
+      pizarraRepetir = false;
+      if (pizarraUltimoPintado) {
+        _renderStaticScene(pizarraUltimoPintado);
+      }
+    });
+  }
 
   // render pending nodes for flowcharts
   renderConfig.pendingFlowchartNodes?.forEach((element) => {

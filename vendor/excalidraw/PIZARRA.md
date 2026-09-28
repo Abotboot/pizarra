@@ -250,11 +250,29 @@ abre**. `customData.pizarraGrupo.carpeta = { ancho, alto }` recuerda su tamaño.
 
 | Archivo | Por qué |
 |---|---|
-| `renderer/staticScene.ts` | `pizarraPintarPuntos`: el fondo de puntitos calcado de Canva (2 × 2 px, `#cad1da`, cada 16 de pizarra; a menos de 10 px en pantalla, uno de cada dos). Solo en pantalla (ni al exportar ni en la miniatura) y sin la cuadrícula de Excalidraw. La rejilla se pinta UNA vez por zoom en una hoja aparte con cada punto en su píxel entero, y al mover el tablero solo se desplaza esa hoja a píxel entero: todos los puntos iguales con cualquier zoom (con un patrón, un zoom no redondo los deformaba) y sin coste al desplazar (pintarlos en cada fotograma tardaba hasta 14 ms, medido) |
+| `renderer/staticScene.ts` | `pizarraPintarPuntos`: el fondo de puntitos calcado de Canva (2 × 2 px, `#cad1da`, cada 16 de pizarra; a menos de 10 px en pantalla, uno de cada dos). Solo en pantalla (ni al exportar ni en la miniatura) y sin la cuadrícula de Excalidraw. Cada punto en su píxel entero y todo copiado a píxel entero: todos los puntos iguales con cualquier zoom (con un patrón, un zoom no redondo los deformaba; pintarlos uno a uno en cada fotograma tardaba hasta 14 ms, medido). Desde el zoom como Canva, una FILA por zoom copiada fila a fila (ver abajo); antes, una hoja de la pantalla entera |
 | `renderer/renderSnaps.ts` | Las rayas del «ajustar a objetos» como las de Miro: azul `#3859ff`, discontinuas 4/4 que se pasan 16 px de cada punta, sin crucecitas; el hueco igual, un segmento con patilla en cada punta. A zoom 100 % con pantalla normal, medio píxel de lado (nítidas) |
 | `snapping.ts` | `snapResizingElements`: las rayas al ESTIRAR, con la caja ya ajustada (Excalidraw usaba la del movimiento anterior: llegaban un paso tarde y parpadeaban, medido) |
 
 El «ajustar a objetos» se enciende POR FUERA: `objectsSnapModeEnabled: true` en el `initialData` de `components/Pizarra.tsx` (no se guarda con la pizarra; Alt+S lo apaga en la sesión; con Ctrl pulsado a mitad del arrastre se mueve suelto).
+
+## Qué hemos cambiado (2026-09-28: el zoom como Canva y AI Studio)
+
+Pedido por Alejandro: alejarse mucho más, como en Canva y AI Studio (los dos van del 1 % al 500 % y su rueda MULTIPLICA el zoom), y que vaya rápido y sin tirones. Pruebas ZO- de `CLAUDE.md`.
+
+| Archivo | Por qué |
+|---|---|
+| `constants.ts` | `MIN_ZOOM` 0,1 → **0,01** y `MAX_ZOOM` 30 → **5**: del 1 % al 500 %, los topes de Canva (su barra de zoom va de ln 0,01 a ln 5, medido) y de AI Studio (`minZoom`/`maxZoom` de React Flow) |
+| `scene/pizarraZoom.ts` (nuevo) | La cuenta de la rueda de AI Studio (`wheelDelta` de React Flow): el zoom se MULTIPLICA por `2^(-deltaY × 0,002)` (un giro normal: × 0,87 o × 1,15; en Mac el pellizco × 10). Los botones, un 25 %. Y «ajustar a la pantalla» redondeado hacia abajo a dos cifras |
+| `components/App.tsx` | `handleWheel`: Ctrl + rueda (y el pellizco del panel táctil, que llega igual) con `pizarraFactorRueda`, anclado al ratón como antes. Antes restaba 0,1 por giro: de 20 % a 10 % la vista se partía por la mitad |
+| `actions/actionCanvas.tsx` | `zoomIn`/`zoomOut` (botones + y −, Ctrl + / Ctrl −): × / ÷ 1,25 (antes ± 0,1: 50 clics del 500 % al 1 %). `zoomToFitBounds` con `pizarraZoomRedondo`: antes bajaba al 10 % entero, que por debajo del 10 % daba 0 y el tope lo dejaba en el mínimo (todo diminuto) |
+| `renderer/staticScene.ts` | Puntitos: UNA fila repintada por zoom y copiada fila a fila (la hoja de la pantalla entera había que rehacerla en CADA paso de la rueda, con un lienzo nuevo). Mismos píxeles. Lo diminuto en sencillo (y su etiqueta) y los turnos para rehacer (abajo) |
+| `renderer/pizarraDiminuto.ts` (nuevo) | **Lo diminuto en sencillo**: lo que en pantalla no pasa de 8 px (y un texto, si además su letra no llega a 3 px) se pinta con su silueta y sus colores, calibrado contra la exportación (ver su comentario: como mucho 3-5 niveles de 255 de diferencia). **Los turnos**: rehacer los dibujos guardados cuesta hasta 12 ms por pintado; lo demás espera al siguiente fotograma |
+| `renderer/renderElement.ts` | `generateElementWithCanvas`: si lo único que cambia es el zoom (o es la primera vez) y en este pintado ya se gastaron 12 ms rehaciendo, se deja para el siguiente fotograma (con el dibujo de antes, o su silueta). Nunca lo elegido ni lo que cambia de dibujo. Y el «sin suavizado» de Excalidraw, solo con un dibujo del zoom de ahora (encogido o estirado sin suavizar sale a trozos) |
+
+Medido con 2.150 cosas a la vista (en desarrollo): al parar la rueda, el parón más largo pasó de 540-680 ms a 28-162 ms (se afina en 0,3-2 s sin bloquear); al 1 %, el lienzo de 25-40 ms a unos 15. Con 338 cosas, 7-13 ms por paso de rueda (versión final). Descartado: reaprovechar al alejar el dibujo de un zoom mayor (ahorraba más, pero el texto quedaba algo borroso).
+
+Por fuera, `components/useGuardado.ts` guarda el zoom de la vista con 4 cifras (con 3 decimales, al 1 % se redondeaba hasta un 5 %).
 
 ## Lo que no se puede romper
 

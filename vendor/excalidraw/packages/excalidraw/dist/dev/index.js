@@ -195,7 +195,6 @@ import {
   WelcomeScreenTopToolbarArrow,
   XBrandIcon,
   YOUTUBE_STATES,
-  ZOOM_STEP,
   ZoomInIcon,
   ZoomOutIcon,
   ZoomResetIcon,
@@ -606,7 +605,6 @@ import {
   rgbToHex,
   round,
   roundArrowIcon,
-  roundToStep,
   save,
   saveAs,
   saveAsJSON,
@@ -673,7 +671,7 @@ import {
   wrapText,
   youtubeIcon,
   zoomAreaIcon
-} from "./chunk-27KN77EN.js";
+} from "./chunk-6DSDJIUZ.js";
 import {
   define_import_meta_env_default
 } from "./chunk-XVLJCLW2.js";
@@ -6963,6 +6961,21 @@ var Tooltip = ({
   );
 };
 
+// scene/pizarraZoom.ts
+var PIZARRA_ZOOM_BOTON = 1.25;
+var pizarraFactorRueda = (event, esMac) => {
+  const porUnidad = event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 2e-3;
+  const pellizco = event.ctrlKey && esMac ? 10 : 1;
+  return 2 ** (-event.deltaY * porUnidad * pellizco);
+};
+var pizarraZoomRedondo = (valor) => {
+  if (!(valor > 0) || !Number.isFinite(valor)) {
+    return valor;
+  }
+  const paso = 10 ** (Math.floor(Math.log10(valor)) - 1);
+  return Math.floor(valor / paso + 1e-9) * paso;
+};
+
 // actions/actionCanvas.tsx
 import { jsx as jsx39, jsxs as jsxs23 } from "react/jsx-runtime";
 var actionChangeViewBackgroundColor = register({
@@ -7045,7 +7058,10 @@ var actionZoomIn = register({
           {
             viewportX: appState.width / 2 + appState.offsetLeft,
             viewportY: appState.height / 2 + appState.offsetTop,
-            nextZoom: getNormalizedZoom(appState.zoom.value + ZOOM_STEP)
+            // PIZARRA (2026-09-28): un 25 % más, no 10 puntos (pizarraZoom.ts)
+            nextZoom: getNormalizedZoom(
+              appState.zoom.value * PIZARRA_ZOOM_BOTON
+            )
           },
           appState
         ),
@@ -7084,7 +7100,10 @@ var actionZoomOut = register({
           {
             viewportX: appState.width / 2 + appState.offsetLeft,
             viewportY: appState.height / 2 + appState.offsetTop,
-            nextZoom: getNormalizedZoom(appState.zoom.value - ZOOM_STEP)
+            // PIZARRA (2026-09-28): un 25 % menos, no 10 puntos (pizarraZoom.ts)
+            nextZoom: getNormalizedZoom(
+              appState.zoom.value / PIZARRA_ZOOM_BOTON
+            )
           },
           appState
         ),
@@ -7198,7 +7217,8 @@ var zoomToFitBounds = ({
     );
   }
   const newZoomValue = getNormalizedZoom(
-    clamp(roundToStep(adjustedZoomValue, ZOOM_STEP, "floor"), minZoom, maxZoom)
+    // PIZARRA (2026-09-28): a dos cifras, no al 10 % entero (pizarraZoom.ts)
+    clamp(pizarraZoomRedondo(adjustedZoomValue), minZoom, maxZoom)
   );
   const centerScroll = centerScrollOn({
     scenePoint: { x: centerX, y: centerY },
@@ -7696,7 +7716,7 @@ var exportCanvas = async (type, elements, appState, files, {
     let blob = canvasToBlob(tempCanvas);
     if (appState.exportEmbedScene) {
       blob = blob.then(
-        (blob2) => import("./data/image-IV5QDE5N.js").then(
+        (blob2) => import("./data/image-GDQFEIJV.js").then(
           ({ encodePngMetadata }) => encodePngMetadata({
             blob: blob2,
             metadata: serializeAsJSON(elements, appState, files, "local")
@@ -31739,16 +31759,7 @@ var App = class _App extends React43.Component {
         }
         const { deltaX, deltaY } = event;
         if (event.metaKey || event.ctrlKey) {
-          const sign = Math.sign(deltaY);
-          const MAX_STEP = ZOOM_STEP * 100;
-          const absDelta = Math.abs(deltaY);
-          let delta = deltaY;
-          if (absDelta > MAX_STEP) {
-            delta = MAX_STEP * sign;
-          }
-          let newZoom = this.state.zoom.value - delta / 100;
-          newZoom += Math.log10(Math.max(1, this.state.zoom.value)) * -sign * // reduced amplification for small deltas (small movements on a trackpad)
-          Math.min(1, absDelta / 20);
+          const newZoom = this.state.zoom.value * pizarraFactorRueda(event, isDarwin);
           this.translateCanvas((state) => ({
             ...getStateForZoom(
               {

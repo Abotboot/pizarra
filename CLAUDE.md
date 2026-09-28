@@ -44,7 +44,9 @@ marco de Excalidraw): «Agrupar» encima de lo elegido y Ctrl+G, 9 colores claro
 solo**, se **pliega** en una barra, borrarlo borra lo de dentro, y una **lista de grupos**
 junto al zoom; plegado es una **carpeta** que se estira (doble clic la abre). Y en todo el
 lienzo, **fondo de puntitos** como Canva y **rayas azules de alineación** como Miro al mover
-o estirar. El detalle y lo verificado, en
+o estirar, y el **zoom como Canva y AI Studio**: del 1 % al 500 %, la rueda multiplica y, con
+miles de cosas a la vista, lo diminuto se pinta en sencillo y se redibuja por turnos (sin
+parones). El detalle y lo verificado, en
 `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
 
@@ -622,6 +624,10 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
                     flecha (Plan 7, PURO)
   packages/excalidraw/actions/actionPizarraFormas.ts  relleno, color del borde y color
                     del texto POR SEPARADO (la barra de las formas)
+  packages/excalidraw/scene/pizarraZoom.ts   el zoom como Canva y AI Studio: cuánto
+                    multiplica un giro de la rueda y un botón (los topes, en constants.ts)
+  packages/excalidraw/renderer/pizarraDiminuto.ts  lo diminuto en sencillo (≤ 8 px en
+                    pantalla, calibrado contra la exportación) y rehacer por turnos de 12 ms
   packages/excalidraw/dist/  COMPILADO y en el repo. No se edita a mano
 types/global.d.ts   declara window.EXCALIDRAW_ASSET_PATH, __pizarra y __pizarraHerramientas
 public/fonts/       GENERADO por el script. No se edita a mano
@@ -664,6 +670,17 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    de abajo («Cómo se prueba»), no solo que «se mueve»
 "Qué hace la rueda"             → components/useRuedaRaton.ts (+ el selector, en
                                    components/MenuPrincipal.tsx)
+"El zoom: hasta dónde llega,
+ cuánto avanza la rueda o un
+ botón, «ajustar a la pantalla»" → vendor/…/constants.ts (MIN_ZOOM 0,01, MAX_ZOOM 5),
+                                   scene/pizarraZoom.ts (la cuenta), components/App.tsx
+                                   (`handleWheel`) y actions/actionCanvas.tsx (botones y
+                                   `zoomToFitBounds`). Pruebas ZO-…
+"Va a tirones o se para al
+ alejar con muchas cosas; lo
+ lejano se ve distinto"         → vendor/…/renderer/pizarraDiminuto.ts (lo diminuto y los
+                                   turnos) y `generateElementWithCanvas` en renderElement.ts.
+                                   Medir con una pizarra de pruebas CARGADA (ZO-5…ZO-7)
 "Añadir/quitar algo del menú"   → components/MenuPrincipal.tsx. Una fila nueva se CALCA a
                                    sus vecinas midiendo (margen 1, borde 1, relleno 8, icono
                                    16×16 con trazo 1): ver sus reglas en app/globals.css
@@ -1348,6 +1365,33 @@ fabricados). Si se toca `pizarraPintarPuntos`, `renderSnaps.ts`, `snapping.ts` o
 | GU-2 | Huecos iguales | Entre dos formas separadas 300, la del medio a 47 y 53 → se engancha a 50 y 50 y arriba (550, 300), con 2 rayas `gap` (segmento + patillas) |
 | GU-3 | Ctrl | Ctrl pulsado a mitad del arrastre → suelta, sin imán ni rayas (547, 301). ⚠️ Ctrl pulsado AL EMPEZAR es otro gesto de Excalidraw (no mueve la forma) |
 | GU-4 | Estirar | Lado izquierdo arrastrado hasta 7 px del borde de otra → 400 exacto y las rayas estables en cada movimiento mientras sigue enganchada (antes parpadeaban); también por abajo |
+| PU-5 | Del 1 % al 500 % | A 0,01 · 0,013 · 0,037 · 0,3 · 1 · 2,7 · 4,7 · 5 (desplazamiento no redondo): 0 puntos deformes y 0 píxeles de otro color |
+
+**Las pruebas del zoom** (2026-09-28, como Canva y AI Studio; pestaña oculta, rueda y teclas
+fabricadas, y una pizarra de pruebas con 2.150 cosas: 600 cajas con texto, 300 óvalos, 200
+flechas, 150 textos y 300 trazos, en 12.000 × 6.400). Si se toca `constants.ts` (MIN/MAX_ZOOM),
+`pizarraZoom.ts`, `handleWheel`, `actionCanvas.tsx`, `pizarraDiminuto.ts`,
+`generateElementWithCanvas` o los puntitos, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| ZO-1 | La rueda | Ctrl + un giro (deltaY 100) → × 0,870551; el de vuelta → 1 (1,000001); el punto bajo el ratón NO se mueve (900, 500 antes y después); 34 giros del 100 % al 1 % y 45 del 1 % al 500 %; en los topes, un giro más no cambia nada |
+| ZO-2 | Botones y teclas | − × 3 → 0,8 · 0,64 · 0,512; + × 3 → vuelve a 1; Ctrl − → 0,8, Ctrl + → 1; 21 clics hasta el 1 % (− se apaga, dice «1%») y 28 hasta el 500 % (+ se apaga) |
+| ZO-3 | Ajustar a la pantalla | Mayús+1 con algo a 60.000 de distancia → 0,027 y todo dentro (1.628 de 1.709 de ancho). Antes: 0,1 y no cabía |
+| ZO-4 | Lo de antes | Rueda sin Ctrl en «Desplazar»: se mueve 100 y el zoom igual (R-1); Mayús + rueda: en horizontal (R-4); en «Zoom» del menú, un giro sin Ctrl → × 0,870551 anclado (R-2). Al acabar, la rueda en «Desplazar» |
+| ZO-5 | Sin tirones (2.150 cosas, versión final) | Por paso de rueda: 100→25 % 15 ms, 3→1 % 32 ms (media). Con 338 cosas: 7-13 ms, y como mucho 22 |
+| ZO-6 | Sin parones al parar | 2.150 cosas: la tarea más larga al parar la rueda, 28-162 ms (antes 540-680) y todo nítido en 0,3-2 s; con 338, 29 ms |
+| ZO-7 | Lo diminuto se ve igual | En pantalla frente a la exportación (que se pinta entera), celdas de 600 × 600 de pizarra: como mucho 4,7 niveles de 255 de diferencia de media del 1 al 4 % (con los puntitos), menos de 1 al 5 y al 10 % |
+| ZO-8 | Carga y vista | La pizarra de 2.150 guardada al 1,37 % abre en 2,1 s (como al 100 %) y vuelve a 0,0137 exacto (`vista` en la BD: 4 cifras, antes 3 decimales) |
+| ZO-9 | Nítido al 100 % | Cajas, texto, óvalos, flechas y trazos como siempre (captura); 0 errores en consola recorriendo del 1 % al 500 % |
+
+⚠️ **Medir el zoom en una pestaña OCULTA**: los turnos se repiten con `requestAnimationFrame`
+(congelado): cambiarlo por `MessageChannel` mientras se mide (y devolverlo). Lo que tarda cada
+paso se mide como el tiempo entre dos vueltas de `MessageChannel` (la tarea más larga = el
+parón). En `npm run dev` React va más lento: para las cifras de verdad, `npm run build` y
+`npx next start -p 3300` (la carpeta del build es otra que la del dev: pueden ir a la vez),
+con la API sacada de React (`__reactFiber` de `.excalidraw` → el que tiene `onChangeEmitter`),
+porque en producción `window.__pizarra` no existe.
 
 **Las pruebas del texto con formato** (todas pasadas el 2026-09-27). Si se toca algo del
 texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:

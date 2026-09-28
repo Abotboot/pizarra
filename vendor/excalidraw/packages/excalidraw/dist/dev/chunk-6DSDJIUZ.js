@@ -347,9 +347,8 @@ var IMAGE_RENDER_TIMEOUT = 500;
 var TAP_TWICE_TIMEOUT = 300;
 var TOUCH_CTX_MENU_TIMEOUT = 500;
 var SCROLL_TIMEOUT = 100;
-var ZOOM_STEP = 0.1;
-var MIN_ZOOM = 0.1;
-var MAX_ZOOM = 30;
+var MIN_ZOOM = 0.01;
+var MAX_ZOOM = 5;
 var HYPERLINK_TOOLTIP_DELAY = 300;
 var THEME_FILTER = "invert(93%) hue-rotate(180deg)";
 var URL_QUERY_KEYS = {
@@ -744,10 +743,6 @@ var clamp = (value, min, max) => {
 var round = (value, precision, func = "round") => {
   const multiplier = Math.pow(10, precision);
   return Math[func]((value + Number.EPSILON) * multiplier) / multiplier;
-};
-var roundToStep = (value, step, func = "round") => {
-  const factor = 1 / step;
-  return Math[func](value * factor) / factor;
 };
 var average = (a, b) => (a + b) / 2;
 var isFiniteNumber = (value) => {
@@ -10545,6 +10540,179 @@ var getFlipAdjustedCropPosition = (element, natural = false) => {
   };
 };
 
+// renderer/pizarraDiminuto.ts
+var PIZARRA_DIMINUTO_PX = 8;
+var PIZARRA_LETRA_ILEGIBLE_PX = 3;
+var PIZARRA_DIMINUTO_PUNTOS = 16;
+var COBERTURA_RELLENO = {
+  solid: 1,
+  "cross-hatch": 0.75,
+  hachure: 0.5,
+  zigzag: 0.5
+};
+var COBERTURA_TEXTO = 0.25;
+var PIZARRA_LETRA_INVISIBLE_PX = 0.3;
+var GANANCIA_BORDE = 1.5;
+var ANCHO_TRAZO_A_MANO = 4.25 * 0.75;
+var grosorBorde = (grosor, zoom) => grosor * zoom < 1 ? Math.min(grosor * GANANCIA_BORDE, 1 / zoom) : grosor;
+var PIZARRA_TURNO_MS = 12;
+var pintando = false;
+var gastado = 0;
+var pendiente = false;
+var aplazado = null;
+var pizarraEmpezarPintado = () => {
+  pintando = true;
+  pendiente = false;
+  gastado = 0;
+};
+var pizarraGastado = (ms) => {
+  gastado += ms;
+};
+var pizarraAcabarPintado = () => {
+  pintando = false;
+  aplazado = null;
+  return pendiente;
+};
+var PIZARRA_CON_SILUETA = /* @__PURE__ */ new Set([
+  "rectangle",
+  "ellipse",
+  "diamond",
+  "line",
+  "arrow",
+  "freedraw",
+  "text"
+]);
+var pizarraAplazar = (element, appState) => {
+  if (!pintando || gastado < PIZARRA_TURNO_MS || appState.selectedElementIds[element.id] || !PIZARRA_CON_SILUETA.has(element.type)) {
+    return false;
+  }
+  pendiente = true;
+  aplazado = element;
+  return true;
+};
+var pizarraFueAplazado = (element) => aplazado === element;
+var pizarraPintarDiminuto = (element, context, appState, renderConfig, forzar = false) => {
+  const { type } = element;
+  if (type !== "rectangle" && type !== "ellipse" && type !== "diamond" && type !== "line" && type !== "arrow" && type !== "freedraw" && type !== "text") {
+    return false;
+  }
+  const zoom = appState.zoom.value;
+  const lado = Math.max(Math.abs(element.width), Math.abs(element.height));
+  if (!forzar && (lado * zoom > PIZARRA_DIMINUTO_PX || // un texto, solo si su letra ya no se lee (un «Sí» grande sí se lee)
+  type === "text" && element.fontSize * zoom > PIZARRA_LETRA_ILEGIBLE_PX)) {
+    return false;
+  }
+  let alfa = element.opacity / 100;
+  if (renderConfig.elementsPendingErasure.has(element.id)) {
+    alfa *= ELEMENT_READY_TO_ERASE_OPACITY / 100;
+  }
+  if (alfa <= 0) {
+    return true;
+  }
+  const x = element.x + appState.scrollX;
+  const y = element.y + appState.scrollY;
+  const { width: w, height: h } = element;
+  context.save();
+  context.beginPath();
+  if (type === "line" || type === "arrow" || type === "freedraw") {
+    const puntos = element.points;
+    const paso = Math.max(
+      1,
+      Math.ceil(puntos.length / PIZARRA_DIMINUTO_PUNTOS)
+    );
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    const usados = [];
+    for (let i = 0; i < puntos.length; i += paso) {
+      usados.push(puntos[i]);
+    }
+    if (usados[usados.length - 1] !== puntos[puntos.length - 1]) {
+      usados.push(puntos[puntos.length - 1]);
+    }
+    for (const [px, py] of usados) {
+      minX = Math.min(minX, px);
+      minY = Math.min(minY, py);
+      maxX = Math.max(maxX, px);
+      maxY = Math.max(maxY, py);
+    }
+    if (element.angle) {
+      const cx = x + (minX + maxX) / 2;
+      const cy = y + (minY + maxY) / 2;
+      context.translate(cx, cy);
+      context.rotate(element.angle);
+      context.translate(-cx, -cy);
+    }
+    usados.forEach(
+      ([px, py], i) => i ? context.lineTo(x + px, y + py) : context.moveTo(x + px, y + py)
+    );
+    if (type === "line" && !isTransparent(element.backgroundColor) && isPathALoop(element.points)) {
+      context.closePath();
+      context.fillStyle = element.backgroundColor;
+      context.globalAlpha = alfa * (COBERTURA_RELLENO[element.fillStyle] ?? 1);
+      context.fill();
+    }
+    if (!isTransparent(element.strokeColor)) {
+      const lapiz = type === "freedraw" ? getPizarraTipoLapiz(element) : null;
+      if (lapiz === "subrayador") {
+        context.globalCompositeOperation = "multiply";
+      }
+      context.globalAlpha = alfa;
+      context.strokeStyle = element.strokeColor;
+      context.lineWidth = type === "freedraw" ? element.strokeWidth * ANCHO_TRAZO_A_MANO : grosorBorde(element.strokeWidth, zoom);
+      context.lineCap = lapiz === "subrayador" ? "butt" : "round";
+      context.lineJoin = "round";
+      context.stroke();
+    }
+    context.restore();
+    return true;
+  }
+  if (element.angle) {
+    context.translate(x + w / 2, y + h / 2);
+    context.rotate(element.angle);
+    context.translate(-(x + w / 2), -(y + h / 2));
+  }
+  if (type === "text") {
+    if (element.fontSize * zoom >= PIZARRA_LETRA_INVISIBLE_PX) {
+      context.globalAlpha = alfa * COBERTURA_TEXTO;
+      context.fillStyle = element.strokeColor;
+      context.fillRect(x, y, w, h);
+    }
+    context.restore();
+    return true;
+  }
+  if (type === "rectangle") {
+    const radio = element.roundness ? getCornerRadius(Math.min(w, h), element) : 0;
+    if (radio && context.roundRect) {
+      context.roundRect(x, y, w, h, radio);
+    } else {
+      context.rect(x, y, w, h);
+    }
+  } else if (type === "ellipse") {
+    context.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+  } else {
+    context.moveTo(x + w / 2, y);
+    context.lineTo(x + w, y + h / 2);
+    context.lineTo(x + w / 2, y + h);
+    context.lineTo(x, y + h / 2);
+    context.closePath();
+  }
+  if (!isTransparent(element.backgroundColor)) {
+    context.globalAlpha = alfa * (COBERTURA_RELLENO[element.fillStyle] ?? 1);
+    context.fillStyle = element.backgroundColor;
+    context.fill();
+  }
+  if (!isTransparent(element.strokeColor)) {
+    context.globalAlpha = alfa;
+    context.strokeStyle = element.strokeColor;
+    context.lineWidth = grosorBorde(element.strokeWidth, zoom);
+    context.stroke();
+  }
+  context.restore();
+  return true;
+};
+
 // renderer/renderElement.ts
 var IMAGE_INVERT_FILTER = "invert(100%) hue-rotate(180deg) saturate(1.25)";
 var defaultAppState = getDefaultAppState();
@@ -10833,11 +11001,20 @@ var generateElementWithCanvas = (element, elementsMap, renderConfig, appState) =
   const boundTextElementVersion = boundTextElement?.version || null;
   const imageCrop = isImageElement(element) ? element.crop : null;
   const containingFrameOpacity = getContainingFrame(element, elementsMap)?.opacity || 100;
+  const pizarraCambiaElDibujo = !prevElementWithCanvas || prevElementWithCanvas.theme !== appState.theme || prevElementWithCanvas.boundTextElementVersion !== boundTextElementVersion || prevElementWithCanvas.imageCrop !== imageCrop || prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity || isArrowElement(element) && boundTextElement && element.angle !== prevElementWithCanvas.angle;
+  if (prevElementWithCanvas && shouldRegenerateBecauseZoom && !pizarraCambiaElDibujo) {
+    if (pizarraAplazar(element, appState)) {
+      return prevElementWithCanvas;
+    }
+  } else if (!prevElementWithCanvas && pizarraAplazar(element, appState)) {
+    return null;
+  }
   if (!prevElementWithCanvas || shouldRegenerateBecauseZoom || prevElementWithCanvas.theme !== appState.theme || prevElementWithCanvas.boundTextElementVersion !== boundTextElementVersion || prevElementWithCanvas.imageCrop !== imageCrop || prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity || // since we rotate the canvas when copying from cached canvas, we don't
   // regenerate the cached canvas. But we need to in case of labels which are
   // cached alongside the arrow, and we want the labels to remain unrotated
   // with respect to the arrow.
   isArrowElement(element) && boundTextElement && element.angle !== prevElementWithCanvas.angle) {
+    const pizarraDesde = performance.now();
     const elementWithCanvas = generateElementCanvas(
       element,
       elementsMap,
@@ -10845,6 +11022,7 @@ var generateElementWithCanvas = (element, elementsMap, renderConfig, appState) =
       renderConfig,
       appState
     );
+    pizarraGastado(performance.now() - pizarraDesde);
     if (!elementWithCanvas) {
       return null;
     }
@@ -11033,6 +11211,15 @@ var renderElement = (element, elementsMap, allElementsMap, rc, context, renderCo
           appState
         );
         if (!elementWithCanvas) {
+          if (pizarraFueAplazado(element)) {
+            pizarraPintarDiminuto(
+              element,
+              context,
+              appState,
+              renderConfig,
+              true
+            );
+          }
           context.globalCompositeOperation = previousCompositeOperation;
           return;
         }
@@ -11145,13 +11332,24 @@ var renderElement = (element, elementsMap, allElementsMap, rc, context, renderCo
           appState
         );
         if (!elementWithCanvas) {
+          if (pizarraFueAplazado(element)) {
+            pizarraPintarDiminuto(
+              element,
+              context,
+              appState,
+              renderConfig,
+              true
+            );
+          }
           return;
         }
         const currentImageSmoothingStatus = context.imageSmoothingEnabled;
         if (
           // do not disable smoothing during zoom as blurry shapes look better
           // on low resolution (while still zooming in) than sharp ones
-          !appState?.shouldCacheIgnoreZoom && // angle is 0 -> always disable smoothing
+          !appState?.shouldCacheIgnoreZoom && // PIZARRA: ni con un dibujo de otro zoom (aplazado, por turnos):
+          // sin suavizado, encogido o estirado sale a trozos
+          elementWithCanvas.zoomValue === appState.zoom.value && // angle is 0 -> always disable smoothing
           (!element.angle || // or check if angle is a right angle in which case we can still
           // disable smoothing without adversely affecting the result
           // We need less-than comparison because of FP artihmetic
@@ -20576,7 +20774,7 @@ var PIZARRA_PUNTOS_HUECO = 16;
 var PIZARRA_PUNTOS_MINIMO = 10;
 var PIZARRA_PUNTOS_TAMANO = 2;
 var PIZARRA_PUNTOS_COLOR = "#cad1da";
-var pizarraHojaPuntos = null;
+var pizarraFilaPuntos = null;
 var pizarraPintarPuntos = (context, scrollX, scrollY, zoom, scale, ancho, alto) => {
   let hueco = PIZARRA_PUNTOS_HUECO;
   while (hueco * zoom < PIZARRA_PUNTOS_MINIMO) {
@@ -20586,35 +20784,32 @@ var pizarraPintarPuntos = (context, scrollX, scrollY, zoom, scale, ancho, alto) 
   const punto = Math.max(1, Math.round(PIZARRA_PUNTOS_TAMANO * scale));
   const anchoReal = Math.ceil(ancho * scale);
   const altoReal = Math.ceil(alto * scale);
-  const clave = `${periodo}:${punto}:${anchoReal}:${altoReal}`;
-  if (pizarraHojaPuntos?.clave !== clave) {
+  const clave = `${periodo}:${punto}:${anchoReal}`;
+  if (pizarraFilaPuntos?.clave !== clave) {
     const margen2 = punto;
-    const hoja2 = document.createElement("canvas");
-    hoja2.width = anchoReal + Math.ceil(periodo) + margen2 * 2;
-    hoja2.height = altoReal + Math.ceil(periodo) + margen2 * 2;
-    const c = hoja2.getContext("2d");
+    const fila2 = pizarraFilaPuntos?.fila ?? document.createElement("canvas");
+    fila2.width = anchoReal + Math.ceil(periodo) + margen2 * 2;
+    fila2.height = punto;
+    const c = fila2.getContext("2d");
     c.fillStyle = PIZARRA_PUNTOS_COLOR;
     c.beginPath();
-    const columnas = Math.ceil(hoja2.width / periodo) + 1;
-    const filas = Math.ceil(hoja2.height / periodo) + 1;
-    for (let f = 0; f < filas; f++) {
-      const y = margen2 + Math.round(f * periodo - punto / 2);
-      for (let k = 0; k < columnas; k++) {
-        c.rect(margen2 + Math.round(k * periodo - punto / 2), y, punto, punto);
-      }
+    const columnas = Math.ceil(fila2.width / periodo) + 1;
+    for (let k = 0; k < columnas; k++) {
+      c.rect(margen2 + Math.round(k * periodo - punto / 2), 0, punto, punto);
     }
     c.fill();
-    pizarraHojaPuntos = { clave, hoja: hoja2, margen: margen2 };
+    pizarraFilaPuntos = { clave, fila: fila2, margen: margen2 };
   }
-  const { hoja, margen } = pizarraHojaPuntos;
+  const { fila, margen } = pizarraFilaPuntos;
   const resto = (v) => (v * zoom * scale % periodo + periodo) % periodo;
+  const x = Math.round(resto(scrollX) - periodo) - margen;
+  const y0 = Math.round(resto(scrollY) - periodo);
+  const filas = Math.ceil((altoReal + periodo) / periodo) + 1;
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
-  context.drawImage(
-    hoja,
-    Math.round(resto(scrollX) - periodo) - margen,
-    Math.round(resto(scrollY) - periodo) - margen
-  );
+  for (let f = 0; f < filas; f++) {
+    context.drawImage(fila, x, y0 + Math.round(f * periodo - punto / 2));
+  }
   context.restore();
 };
 var strokeGrid = (context, gridSize, gridStep, scrollX, scrollY, zoom, width, height) => {
@@ -20728,20 +20923,27 @@ var renderLinkIcon = (element, context, appState, elementsMap) => {
     context.restore();
   }
 };
-var _renderStaticScene = ({
-  canvas,
-  rc,
-  elementsMap,
-  allElementsMap,
-  visibleElements,
-  scale,
-  appState,
-  renderConfig
-}) => {
+var pizarraUltimoPintado = null;
+var pizarraRepetir = false;
+var _renderStaticScene = (pizarraPintado) => {
+  const {
+    canvas,
+    rc,
+    elementsMap,
+    allElementsMap,
+    visibleElements,
+    scale,
+    appState,
+    renderConfig
+  } = pizarraPintado;
   if (canvas === null) {
     return;
   }
   const { renderGrid = true, isExporting } = renderConfig;
+  if (!isExporting) {
+    pizarraUltimoPintado = pizarraPintado;
+    pizarraEmpezarPintado();
+  }
   const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
     canvas,
     scale
@@ -20823,6 +21025,20 @@ var _renderStaticScene = ({
     try {
       const frameId = element.frameId || appState.frameToHighlight?.id;
       if (isTextElement(element) && element.containerId && elementsMap.has(element.containerId)) {
+        return;
+      }
+      if (!isExporting && pizarraPintarDiminuto(element, context, appState, renderConfig)) {
+        const etiqueta = getBoundTextElement(element, elementsMap);
+        if (etiqueta) {
+          pizarraPintarDiminuto(
+            etiqueta,
+            context,
+            appState,
+            renderConfig,
+            true
+          );
+        }
+        renderLinkIcon(element, context, appState, elementsMap);
         return;
       }
       context.save();
@@ -20934,6 +21150,15 @@ var _renderStaticScene = ({
       console.error(error);
     }
   });
+  if (!isExporting && pizarraAcabarPintado() && !pizarraRepetir) {
+    pizarraRepetir = true;
+    requestAnimationFrame(() => {
+      pizarraRepetir = false;
+      if (pizarraUltimoPintado) {
+        _renderStaticScene(pizarraUltimoPintado);
+      }
+    });
+  }
   renderConfig.pendingFlowchartNodes?.forEach((element) => {
     try {
       renderElement(
@@ -27017,7 +27242,7 @@ var parseFileContents = async (blob) => {
   let contents;
   if (blob.type === MIME_TYPES.png) {
     try {
-      return await (await import("./data/image-IV5QDE5N.js")).decodePngMetadata(blob);
+      return await (await import("./data/image-GDQFEIJV.js")).decodePngMetadata(blob);
     } catch (error) {
       if (error.message === "INVALID") {
         throw new ImageSceneDataError(
@@ -27522,7 +27747,6 @@ export {
   TAP_TWICE_TIMEOUT,
   TOUCH_CTX_MENU_TIMEOUT,
   SCROLL_TIMEOUT,
-  ZOOM_STEP,
   MIN_ZOOM,
   MAX_ZOOM,
   HYPERLINK_TOOLTIP_DELAY,
@@ -27559,7 +27783,6 @@ export {
   UserIdleState,
   clamp,
   round,
-  roundToStep,
   isFiniteNumber,
   degreesToRadians,
   radiansToDegrees,
@@ -28146,4 +28369,4 @@ export {
   getNormalizedZoom,
   getNormalizedGridStep
 };
-//# sourceMappingURL=chunk-27KN77EN.js.map
+//# sourceMappingURL=chunk-6DSDJIUZ.js.map

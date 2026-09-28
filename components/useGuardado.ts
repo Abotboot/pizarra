@@ -112,7 +112,9 @@ function vistaDe(appState: AppState): Vista {
   return {
     scrollX: redondear(appState.scrollX, 1),
     scrollY: redondear(appState.scrollY, 1),
-    zoom: redondear(appState.zoom.value, 3),
+    // 4 cifras, no 3 decimales: con el zoom hasta el 1 % (2026-09-28), 0,0149
+    // se guardaba 0,015 y al volver la pizarra salía otra
+    zoom: Number(appState.zoom.value.toPrecision(4)),
   };
 }
 
