@@ -1,8 +1,22 @@
 # Project Status
 
-**Última actualización:** 2026-09-28 (Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-28 (zoom como Canva y AI Studio HECHO, probado por él («funciona, me gusta») y SUBIDO en abf290b; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
+
+**HECHO el 2026-09-28 y SUBIDO (`abf290b`): el zoom como Canva y AI Studio** (pruebas ZO- de `CLAUDE.md`,
+detalle en `vendor/excalidraw/PIZARRA.md`). Lo pidió él: alejarse mucho más, como en Canva y
+AI Studio, «tanto al alejar como al acercar», y «que la carga y todo sea rápida y que no vaya
+con lag». Medido antes de proponerlo: los dos van del 1 % al 500 % y su rueda MULTIPLICA el
+zoom (Canva: su barra de zoom es logarítmica; AI Studio: React Flow, `2^(-deltaY × 0,002)`); la
+Pizarra iba del 10 % al 3000 % restando 0,1 por giro. Hecho: los mismos topes y la misma cuenta
+de la rueda (también el modo «Zoom» del menú); botones y Ctrl +/− un 25 %; «ajustar a la
+pantalla» ya baja del 10 %. Y para que no vaya a tirones con miles de cosas a la vista: lo
+diminuto (≤ 8 px) en sencillo, calibrado para que se vea igual; rehacer los dibujos por turnos
+de 12 ms (antes, al parar la rueda, hasta 680 ms congelada con 2.150 cosas); los puntitos, una
+fila por zoom; y la vista guarda el zoom con 4 cifras. **Él lo probó: «funciona, me gusta».** ⚠️ Lo que NO cambia y se le dijo: a 1 % la letra no se lee (en Canva tampoco); y lo que
+se crea con un clic (notas, formas, fichas) sale del mismo tamaño EN PANTALLA con cualquier
+zoom, así que al 1 % una nota mide 20.000 de pizarra.
 
 **Plan 8 HECHO y subido (4344d94, 2026-09-28): el botón «Grupo»** (como la «Sección» de Canva;
 plan en `~/.claude/plans/peaceful-puzzling-leaf.md`, aprobado). Es el Marco de Excalidraw con
@@ -133,6 +147,7 @@ prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el
 | **Copia propia de Excalidraw** (`vendor/excalidraw/`) | Necesaria para el formato por palabra: cambia cómo se guarda, mide, dibuja y escribe el texto. Descartado un «embebido» HTML encima del lienzo: no iría dentro de formas ni flechas ni en las miniaturas. Editor: TipTap (miré tres: TipTap, Lexical, a mano). El `dist/` va al repo. **Actualizar Excalidraw desde npm lo borraría todo** | 2026-09-27 |
 | **Cuadrado el primero, sin «Redondeado»** | Orden suya: «añádelo el primero, antes del rectángulo y borra el redondeado». Mías, dichas al hacerlo: un clic = 120 × 120; «Cambiar forma» a cuadrado iguala los lados (el más largo) y de cuadrado a rectángulo da 160:100 con el mismo ancho (ir y volver, mismo tamaño); las esquinas redondeadas siguen en «Borde» → Esquinas y cambiar de forma no las quita | 2026-09-28 |
 | **Unir formas como Miro y Canva (Plan 7)** | Pidió hacerlo «mucho mejor que Miro y Canva, y sobre todo mucho más intuitivo». Aprobó el plan sobre maqueta: 4 «+» y asa de girar abajo (Canva), vista previa en gris con letrero al pasar, clic = nueva y arrastrar = unir, menú al soltar en un hueco («La misma forma ↵» + las 12, como el de Miro que él enseñó en captura), texto de la flecha deslizable. En una pregunta eligió **«Engancharlas ya»**: las 8 de dibujo admiten flechas en este mismo plan. Decisiones mías, dichas en el plan: la flecha que une es en codo; la copia exacta con «La misma forma» y las demás del tamaño de un clic con los colores del origen; el texto gana al punto del medio de la flecha | 2026-09-27 |
+| **Zoom como Canva y AI Studio** | Orden suya: «aplica el zoom que tiene Canva y AI Studio tanto al alejar como al acercar», rápido y sin lag. Del 1 % al 500 % y la rueda multiplica (la cuenta de AI Studio). Mías, dichas al entregarlo: botones un 25 % (en AI Studio son de 1 punto, pedido allí; aquí serían 499 clics); lo diminuto en sencillo y el redibujo por turnos; descartado reaprovechar el dibujo de un zoom mayor (texto algo borroso) | 2026-09-28 |
 | **Barra de herramientas a la IZQUIERDA, en vertical, como Miro** | Pedido por él. HECHO (plan 3). Eligió en maqueta la **opción A**: barra arriba a la izquierda bajo el menú y el panel de colores pegado a su derecha (descartadas: barra centrada con el panel a la derecha, porque la Biblioteca sin fijar lo tapa; y centrada con el panel al lado, porque no quedan alineados). Solo CSS en `globals.css`. En pantallas de menos de 620 px de alto sigue en horizontal; entre 620 y 719, botones de 32 px. El zoom y deshacer siguen abajo a la izquierda (en Miro no: posible siguiente paso) | 2026-09-26 |
 
 ## Verificado midiendo (no «se ve bien»)
@@ -189,6 +204,13 @@ prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el
   (opción A, recomendada: una flecha sin puntas se engancha y admite texto; la pega, que se
   engancha a una caja si acabas pegado a ella). Pruebas FL-1…FL-8 y las de Formas que
   tocan, con clics y arrastres de verdad.
+- **Dos sesiones A LA VEZ, y él lo quiere así** (2026-09-28: «me gustaría que trabajéis ambos
+  a la vez, porque así voy más rápido»). Cómo no pisarse, comprobado ese día: la otra sesión
+  («PIZARRA (texto)», con el TEXTO) está en el worktree de abajo, con su servidor en el 3200;
+  esta, en la carpeta principal y el 3000. Dónde está cada una se ve con `list_sessions` (su
+  `cwd`), y se le avisa con `SendMessage` de qué archivos se tocan. Recompilar Excalidraw aquí
+  no le afecta (su `node_modules` y su `dist/` son suyos). Al juntar, el `dist/` chocará: se
+  recompila después.
 - **Hay un WORKTREE en paralelo** (2026-09-27): otra sesión de Claude en
   `.claude/worktrees/adjuntar-button-changes-54d33d/` (rama
   `claude/adjuntar-button-changes-54d33d`, solo en local), con su servidor en el 3200. Ahí

@@ -52,6 +52,14 @@ al acabar: Seleccionar, clic en vacío, Ctrl+A, Supr.
 - Sin comprobar: si salen también al pasar el ratón sin elegirla, qué hacen el clic y el
   arrastre, y el texto de sus líneas.
 
+## El zoom de Canva (leído el 2026-09-28 en su barra de zoom, sin tocar el diseño)
+
+- Del **1 % al 500 %**: su barra es un `input[type=range]` «Ampliar o reducir» LOGARÍTMICO
+  (`min` −4,606 = ln 0,01, `max` 1,61 = ln 5, paso 0,001), así que cada tramo de la barra
+  multiplica el zoom lo mismo. El % sale en el botón «Opciones de zoom». AI Studio usa los
+  mismos topes (`ZOOM_MIN` 1 y `ZOOM_MAX` 500 en `components/canvas/CanvasEditor.tsx`) con la
+  rueda de React Flow. La Pizarra los copió el 2026-09-28.
+
 ## La herramienta «Sección» de Canva (probada el 2026-09-28, en la misma pizarra)
 
 - Es un botón de la barra de herramientas de la pizarra (icono: un cuadrado de esquinas
