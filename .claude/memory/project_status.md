@@ -1,28 +1,38 @@
 # Project Status
 
-**Última actualización:** 2026-09-28 (PÁGINAS como Canva HECHAS en el worktree, probadas (PG-1…PG-24) y revisadas por un agente aparte (19 hallazgos: 13 arreglados), SIN commit, pendiente de juntar con el Plan 10 de la otra sesión; botón «Texto» como Miro HECHO en el worktree, commit 76c72bd sin subir; puntero LÁSER HECHO, probado por él («está genial») y SUBIDO en 3c6171c; interruptores «Relleno» y «Borde» de las formas nuevas HECHOS, probados por él («se ve bien») y SUBIDOS en 73cc0fd; zoom como Canva y AI Studio HECHO, probado por él («funciona, me gusta») y SUBIDO en abf290b; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-28 (PÁGINAS como Canva HECHAS en el worktree, probadas (PG-1…PG-24), revisadas por un agente aparte (19 hallazgos: 13 arreglados), en git y JUNTADAS con los «Apuntes» de main, SIN SUBIR hasta que Alejandro las pruebe; botón «Texto» como Miro HECHO en el mismo worktree (76c72bd), también sin subir; «Apuntes» (Plan 10) HECHOS, probados por él («me gustan») y SUBIDOS en 68f64e1, migración 0003 aplicada; puntero LÁSER HECHO, probado por él («está genial») y SUBIDO en 3c6171c; interruptores «Relleno» y «Borde» de las formas nuevas HECHOS, probados por él («se ve bien») y SUBIDOS en 73cc0fd; zoom como Canva y AI Studio HECHO, probado por él («funciona, me gusta») y SUBIDO en abf290b; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
 
-**HECHO el 2026-09-28 en el worktree, SIN commit: las PÁGINAS como Canva** (ver
-[[decision-paginas]]; plan aprobado, pruebas PG-1…PG-24 de `CLAUDE.md` pasadas; revisión del código en `docs/auditorias.md`, ficha 1). Pizarras de prueba eliminadas para siempre (0 filas, 0 archivos). Migración
-0004 aplicada (AI Studio idéntico antes y después). Excalidraw recompilado en el worktree
-(`pizarraCambiarPagina` y el deshacer por página). **Al juntar con main:** la otra sesión tiene
-el Plan 10 (Apuntes + `FilaPie`) sin subir y toca `Pizarra.tsx`, `page.tsx`, `globals.css`,
-`ListaGrupos.tsx`, `lib/pizarras.ts` y `tipos-pizarra.ts`: juntar a mano, meter la fila de
-Apuntes y Grupos en la fila 2 de la franja (prop `pie` de `FranjaPaginas`), sus `notas` en
-`obtenerNombrePizarra`, recompilar el dist (nunca mezclarlo) y reiniciar el 3000 por el puerto.
+**HECHO el 2026-09-28 en el worktree, en git (`d121437`) y juntado con main (los Apuntes),
+SIN SUBIR: las PÁGINAS como Canva** (ver [[decision-paginas]]; plan aprobado, pruebas
+PG-1…PG-24 de `CLAUDE.md` pasadas; revisión del código en `docs/auditorias.md`, ficha 1).
+Migración 0004 aplicada (AI Studio idéntico antes y después). Excalidraw recompilado en el
+worktree (`pizarraCambiarPagina` y el deshacer por página). **Al juntar:** «Apuntes» y
+«Grupos» pasaron a la fila 2 de la franja (prop `pie` de `FranjaPaginas`; `FilaPie` ya no
+existe), los apuntes siguen llegando al abrir (`obtenerNombrePizarra` trae `notas`), y con una
+página BLOQUEADA (modo vista) los apuntes siguen a mano (antes se escondían en solo lectura).
+Juntado y vuelto a probar el 2026-09-28: PG (lo básico: cambiar, un deshacer, recargar) y AP-1…AP-8 (con las medidas nuevas en `CLAUDE.md`). **Subir solo cuando Alejandro lo haya probado** (lo pidió la otra sesión y él lo aceptó). Al
+subir: reiniciar el 3000 por el puerto (el dist cambió).
 ⚠️ La pestaña de Alejandro en el 3200 tiene abierta su pizarra «Sin título» (35c9efc5, versión
 1051): al volver a ella, se abrirá ya con páginas (su página 1, por el espejo).
 
-**HECHO el 2026-09-28 en el worktree y guardado en git (`76c72bd`, SIN subir): el botón «Texto»** (plan en
-`~/.claude/plans/jiggly-tinkering-stroustrup.md`, aprobado; elegido sobre maqueta 1 A, 2 A,
-3 B, ver [[decision-texto]]). Una barra encima de los textos sueltos (la de las Formas, también
-escribiendo) y un texto nuevo del mismo tamaño en pantalla con cualquier zoom (setter nuevo en
-vendor, Excalidraw recompilado en el worktree). Pruebas TX-1…TX-10 pasadas con clics de verdad
-y la pestaña a la vista; node (7 scripts), tipos, lint y build en verde. **Al juntar con main:**
-recompilar el dist encima (nunca mezclarlo a mano) y reiniciar el 3000 por el puerto.
+**HECHO el 2026-09-28 en el worktree y guardado en git (`76c72bd`, SIN subir; va con las
+páginas): el botón «Texto»** (plan en `~/.claude/plans/jiggly-tinkering-stroustrup.md`,
+aprobado; elegido sobre maqueta 1 A, 2 A, 3 B, ver [[decision-texto]]). Una barra encima de
+los textos sueltos (la de las Formas, también escribiendo) y un texto nuevo del mismo tamaño en
+pantalla con cualquier zoom (setter nuevo en vendor). Pruebas TX-1…TX-12 pasadas con clics de
+verdad y la pestaña a la vista.
 
+**HECHO el 2026-09-28 y SUBIDO (`68f64e1`): los «Apuntes» (Plan 10)** — las notas de la
+pizarra como las «Notas» de Canva ([[decision-apuntes]]; pruebas AP-1…AP-8 de `CLAUDE.md`).
+Botón abajo (icono A; desde las páginas, en la fila 2 de la franja), panel a la izquierda de
+360 px con barra de formato fija arriba (A), tareas que se tachan, 5.000 caracteres, guardados
+aparte en `wb_pizarras.notas` (migración 0003 aplicada con su permiso, AI Studio idéntico).
+Encontrados y arreglados al probar: al recargar justo al escribir, la página nueva leía los
+apuntes de antes (copia en el navegador 5 min); y la primera vez que se abrían, un panel de
+herramientas ya abierto se quedaba debajo (ahora se apartan cuando el panel de apuntes YA está
+puesto). **Él los probó: «me gustan».**
 
 **HECHO el 2026-09-28 y SUBIDO (`73cc0fd`): los interruptores «Relleno» y «Borde» del panel de «Formas»**
 (pruebas FO-9…FO-13 de `CLAUDE.md`). Idea suya: en Canva las formas salen rellenas y aquí
@@ -178,6 +188,7 @@ prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el
 | **Copia propia de Excalidraw** (`vendor/excalidraw/`) | Necesaria para el formato por palabra: cambia cómo se guarda, mide, dibuja y escribe el texto. Descartado un «embebido» HTML encima del lienzo: no iría dentro de formas ni flechas ni en las miniaturas. Editor: TipTap (miré tres: TipTap, Lexical, a mano). El `dist/` va al repo. **Actualizar Excalidraw desde npm lo borraría todo** | 2026-09-27 |
 | **Cuadrado el primero, sin «Redondeado»** | Orden suya: «añádelo el primero, antes del rectángulo y borra el redondeado». Mías, dichas al hacerlo: un clic = 120 × 120; «Cambiar forma» a cuadrado iguala los lados (el más largo) y de cuadrado a rectángulo da 160:100 con el mismo ancho (ir y volver, mismo tamaño); las esquinas redondeadas siguen en «Borde» → Esquinas y cambiar de forma no las quita | 2026-09-28 |
 | **Unir formas como Miro y Canva (Plan 7)** | Pidió hacerlo «mucho mejor que Miro y Canva, y sobre todo mucho más intuitivo». Aprobó el plan sobre maqueta: 4 «+» y asa de girar abajo (Canva), vista previa en gris con letrero al pasar, clic = nueva y arrastrar = unir, menú al soltar en un hueco («La misma forma ↵» + las 12, como el de Miro que él enseñó en captura), texto de la flecha deslizable. En una pregunta eligió **«Engancharlas ya»**: las 8 de dibujo admiten flechas en este mismo plan. Decisiones mías, dichas en el plan: la flecha que une es en codo; la copia exacta con «La misma forma» y las demás del tamaño de un clic con los colores del origen; el texto gana al punto del medio de la flecha | 2026-09-27 |
+| **«Apuntes» (Plan 10)** | Idea suya (las «Notas» de Canva). Generales ahora y por página después; botón abajo con icono A; con formato y barra fija arriba (A); 5.000 caracteres; migración 0003 aplicada. Ver [[decision-apuntes]] | 2026-09-28 |
 | **Puntero láser** | Idea suya. Botón propio bajo Selección (1 A), icono B dado la vuelta, panel de la maqueta (color, grosor con barra, duración o «mientras»), sin punto al pasar, atajo mantener L. El «modo foco», PENDIENTE sin hacer | 2026-09-28 |
 | **Interruptores «Relleno» y «Borde» (formas nuevas)** | Idea suya, sobre maqueta: «1 A, 2 A, 3 B» (dibujitos del panel negros, sin atajo «Usar este estilo…», letra blanca sobre relleno oscuro) y con opacidad. Solo las formas NUEVAS de la herramienta; lo ya puesto, con la barra o «Pegar estilos» | 2026-09-28 |
 | **Zoom como Canva y AI Studio** | Orden suya: «aplica el zoom que tiene Canva y AI Studio tanto al alejar como al acercar», rápido y sin lag. Del 1 % al 500 % y la rueda multiplica (la cuenta de AI Studio). Mías, dichas al entregarlo: botones un 25 % (en AI Studio son de 1 punto, pedido allí; aquí serían 499 clics); lo diminuto en sencillo y el redibujo por turnos; descartado reaprovechar el dibujo de un zoom mayor (texto algo borroso) | 2026-09-28 |

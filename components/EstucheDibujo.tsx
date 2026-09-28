@@ -15,6 +15,8 @@ import { LETRAS, OpcionesLetra, OpcionesTamano, TAMANOS } from "./formas/ListasT
 import { useNombreAlPasar } from "./formas/NombreAlPasar";
 import { useFormasPerfectas, type VistaPrevia } from "./formasPerfectas/useFormasPerfectas";
 import { setPasarATexto, type ModoTexto } from "./pasarATexto/interruptor";
+import { useBordeApuntes } from "./apuntes/abierto";
+import { bordePaneles } from "./panelesIzquierda";
 
 /**
  * El ESTUCHE de Dibujo de la barra nueva (components/BarraHerramientas.tsx):
@@ -354,6 +356,8 @@ export function EstucheDibujo({
   // hasta el zoom de abajo (se sube lo que haga falta).
   // Se vuelve a colocar si cambia la ventana o su propio alto (un color propio
   // o los usados pueden añadirle una fila).
+  // con los «Apuntes» abiertos, a su derecha (Plan 10)
+  const apuntes = useBordeApuntes();
   useLayoutEffect(() => {
     const colocar = () => {
       const dibujo = barra.querySelector<HTMLElement>('[aria-label="Dibujo"]');
@@ -364,7 +368,7 @@ export function EstucheDibujo({
       const pie = contenedor.querySelector<HTMLElement>(".layer-ui__wrapper__footer-left");
       const limite = (pie ? pie.getBoundingClientRect().top : c.bottom) - c.top - HUECO;
       const top = Math.round(Math.max(HUECO, Math.min(d.top - c.top, limite - caja.current.offsetHeight)));
-      const left = Math.round(b.right - c.left + HUECO);
+      const left = Math.round(bordePaneles(contenedor, b) - c.left + HUECO);
       setPos((antes) => (antes && antes.left === left && antes.top === top ? antes : { left, top }));
     };
     colocar();
@@ -372,7 +376,7 @@ export function EstucheDibujo({
     observador.observe(contenedor);
     if (caja.current) observador.observe(caja.current);
     return () => observador.disconnect();
-  }, [barra, contenedor]);
+  }, [barra, contenedor, apuntes]);
 
   // Escape vuelve a Selección (en Excalidraw no hace nada con el lápiz).
   useEffect(() => {

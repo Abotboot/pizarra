@@ -51,6 +51,9 @@
   font: inherit;
   color: inherit;
 }
+.pizarra-franja [hidden] {
+  display: none !important;
+}
 
 /* ── Fila 1: las miniaturas ──────────────────────────────────────────────── */
 .pizarra-franja__fila1 {
@@ -331,6 +334,87 @@
 }
 .pizarra-franja__bloqueada button:hover {
   background-color: var(--f-boton-encima);
+}
+
+/* «Apuntes» y «Grupos» (su prop `pie`): botones como los de la franja, y la
+   lista de grupos hacia arriba, con los colores de aquí */
+.pizarra-franja__pie {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pizarra-franja__pie[hidden],
+.pizarra-franja__raya[data-zen] {
+  display: none;
+}
+.pizarra-franja .pizarra-pie__boton,
+.pizarra-franja .pizarra-grupos__boton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px 0 7px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--f-tinta);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pizarra-franja .pizarra-pie__boton:hover,
+.pizarra-franja .pizarra-grupos__boton:hover,
+.pizarra-franja .pizarra-pie__boton[aria-expanded="true"],
+.pizarra-franja .pizarra-grupos__boton[aria-expanded="true"] {
+  background-color: var(--f-boton);
+}
+.pizarra-franja .pizarra-pie__boton svg,
+.pizarra-franja .pizarra-grupos__boton svg {
+  width: 18px;
+  height: 18px;
+}
+.pizarra-franja .pizarra-grupos {
+  position: relative;
+  display: flex;
+}
+.pizarra-franja .pizarra-grupos__lista {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  min-width: 220px;
+  max-width: 300px;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid var(--f-raya);
+  border-radius: 10px;
+  background-color: var(--f-isla);
+  box-shadow: var(--f-sombra);
+  color: var(--f-tinta);
+}
+.pizarra-franja .pizarra-grupos__fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 32px;
+  padding: 0 10px 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.pizarra-franja .pizarra-grupos__fila:hover {
+  background-color: var(--f-boton);
+}
+.pizarra-franja .pizarra-estuche__titulo {
+  margin: 0 0 6px;
+  color: var(--f-suave);
 }
 
 /* ── El aviso (Página eliminada · Deshacer) ─────────────────────────────── */

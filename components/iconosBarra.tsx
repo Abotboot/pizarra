@@ -105,6 +105,19 @@ export function IconoLaser() {
   );
 }
 
+/**
+ * «Apuntes» (Plan 10, 2026-09-28, opción A de la maqueta): tres rayas de
+ * texto y un lápiz, como el de las «Notas» de Canva, dibujado aquí.
+ */
+export function IconoApuntes() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...TABLER} strokeWidth="1.5">
+      <path d="M4 6h12M4 10h9M4 14h6" />
+      <path d="M13.5 19.5l1-3.5 5.5-5.5a1.6 1.6 0 0 1 2.3 2.3l-5.5 5.5z" />
+    </svg>
+  );
+}
+
 export function IconoDibujo() {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true" {...TABLER}>

@@ -6,6 +6,8 @@ import { FORMAS, type IdForma } from "./catalogo";
 import { getFormaElegida, suscribirFormaElegida } from "./eleccion";
 import { formaDeHerramienta, ponerForma } from "./herramienta";
 import { IconoForma } from "./IconoForma";
+import { useBordeApuntes } from "../apuntes/abierto";
+import { bordePaneles } from "../panelesIzquierda";
 
 /**
  * La cuadrícula de las 12 formas (Plan 6, maqueta aprobada: opción B), sin
@@ -93,6 +95,8 @@ export function PanelFormas({
   useSyncExternalStore(suscribirFormaElegida, getFormaElegida, getFormaElegida);
   const elegida = formaDeHerramienta(api.getAppState().activeTool);
 
+  // con los «Apuntes» abiertos, a su derecha (Plan 10)
+  const apuntes = useBordeApuntes();
   useLayoutEffect(() => {
     const colocar = () => {
       const boton = barra.querySelector<HTMLElement>('[aria-label="Formas"]');
@@ -103,7 +107,7 @@ export function PanelFormas({
       const pie = contenedor.querySelector<HTMLElement>(".layer-ui__wrapper__footer-left");
       const limite = (pie ? pie.getBoundingClientRect().top : c.bottom) - c.top - HUECO;
       const top = Math.round(Math.max(HUECO, Math.min(f.top - c.top, limite - caja.current.offsetHeight)));
-      const left = Math.round(b.right - c.left + HUECO);
+      const left = Math.round(bordePaneles(contenedor, b) - c.left + HUECO);
       setPos((antes) => (antes && antes.left === left && antes.top === top ? antes : { left, top }));
     };
     colocar();
@@ -111,7 +115,7 @@ export function PanelFormas({
     observador.observe(contenedor);
     if (caja.current) observador.observe(caja.current);
     return () => observador.disconnect();
-  }, [barra, contenedor]);
+  }, [barra, contenedor, apuntes]);
 
   return (
     <div

@@ -24,6 +24,7 @@ import { MenuPrincipal } from "./MenuPrincipal";
 import { useNotas } from "./notas/useNotas";
 import { ListaGrupos } from "./grupos/ListaGrupos";
 import { useGrupos } from "./grupos/useGrupos";
+import { Apuntes } from "./apuntes/Apuntes";
 import { useAtajoLaser } from "./laser/useAtajoLaser";
 import { AvisoLeyendo } from "./pasarATexto/AvisoLeyendo";
 import { usePasarATexto } from "./pasarATexto/usePasarATexto";
@@ -36,7 +37,7 @@ import { EnlaceAlPasar } from "./texto/EnlaceAlPasar";
 import { tamanoTextoNuevo } from "./texto/tamano";
 
 /** Lo que el servidor pinta de una pizarra: solo su nombre (los dibujos, del navegador). */
-export type PizarraAbierta = Pick<PizarraInicial, "id" | "nombre">;
+export type PizarraAbierta = Pick<PizarraInicial, "id" | "nombre" | "notas">;
 
 type Carga =
   | { tipo: "cargando" }
@@ -80,7 +81,7 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraAbierta }) {
     };
   }, [pizarra.id, intento]);
 
-  if (carga.tipo === "lista") return <Lienzo datos={carga.datos} />;
+  if (carga.tipo === "lista") return <Lienzo datos={carga.datos} notas={pizarra.notas} />;
   return (
     <div className="grid h-dvh w-screen place-items-center text-sm">
       {carga.tipo === "cargando" ? (
@@ -115,7 +116,7 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraAbierta }) {
  * ⚠️ Excalidraw no se vuelve a montar NUNCA al cambiar de página (su sitio en
  * el árbol es fijo): la página se cambia dentro (`pizarraCambiarPagina`).
  */
-function Lienzo({ datos }: { datos: PizarraConPaginas }) {
+function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbierta["notas"] }) {
   const pizarra = datos;
   // Lo que se pide en la dirección: `?pagina=` y `?element=` (un enlace a un elemento)
   const [pedido] = useState(() => {
@@ -249,8 +250,19 @@ function Lienzo({ datos }: { datos: PizarraConPaginas }) {
         <MenuPrincipal rueda={rueda} alCambiarRueda={setRueda} />
       </Excalidraw>
       </div>
-      {/* Las páginas, abajo del todo (opción B: dos filas, como Canva) */}
-      <FranjaPaginas api={api} paginas={paginas} />
+      {/* Las páginas, abajo del todo (opción B: dos filas, como Canva). En su
+          fila 2, junto al zoom y deshacer: los «Apuntes» (Plan 10) y la lista de
+          los grupos (Plan 8) */}
+      <FranjaPaginas
+        api={api}
+        paginas={paginas}
+        pie={
+          <>
+            <Apuntes api={api} pizarraId={pizarra.id} notasIniciales={notas} />
+            <ListaGrupos api={api} />
+          </>
+        }
+      />
       <BotonMisPizarras nombre={pizarra.nombre} estado={estado} alSalir={salir} />
       {/* Vídeos, audios y documentos: soltar, pegar, reproducir y subir. */}
       <CapaAdjuntos api={api} pizarraId={pizarra.id} />
@@ -264,8 +276,6 @@ function Lienzo({ datos }: { datos: PizarraConPaginas }) {
       <EnlaceAlPasar api={api} />
       {/* siempre montado: la barra se esconde mientras se arrastra un «+» */}
       <UnirFormas api={api} />
-      {/* Plan 8: la lista de los grupos, junto al zoom */}
-      <ListaGrupos api={api} />
       <AvisoLeyendo api={api} leyendo={leyendo} />
     </div>
   );

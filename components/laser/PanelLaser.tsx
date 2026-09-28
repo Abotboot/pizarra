@@ -12,6 +12,8 @@ import {
   setAjustesLaser,
   suscribirAjustesLaser,
 } from "./ajustesLaser";
+import { useBordeApuntes } from "../apuntes/abierto";
+import { bordePaneles } from "../panelesIzquierda";
 
 /**
  * El panel del puntero láser (2026-09-28, maqueta aprobada por Alejandro): se
@@ -38,6 +40,8 @@ export function PanelLaser({ contenedor, barra }: { contenedor: HTMLElement; bar
   const caja = useRef<HTMLDivElement>(null);
 
   // A la altura de «Láser», sin bajar hasta el zoom (como el panel de Formas)
+  // con los «Apuntes» abiertos, a su derecha (Plan 10)
+  const apuntes = useBordeApuntes();
   useLayoutEffect(() => {
     const colocar = () => {
       const boton = barra.querySelector<HTMLElement>('[aria-label="Láser"]');
@@ -48,7 +52,7 @@ export function PanelLaser({ contenedor, barra }: { contenedor: HTMLElement; bar
       const pie = contenedor.querySelector<HTMLElement>(".layer-ui__wrapper__footer-left");
       const limite = (pie ? pie.getBoundingClientRect().top : c.bottom) - c.top - HUECO;
       const top = Math.round(Math.max(HUECO, Math.min(f.top - c.top, limite - caja.current.offsetHeight)));
-      const left = Math.round(b.right - c.left + HUECO);
+      const left = Math.round(bordePaneles(contenedor, b) - c.left + HUECO);
       setPos((antes) => (antes && antes.left === left && antes.top === top ? antes : { left, top }));
     };
     colocar();
@@ -56,7 +60,7 @@ export function PanelLaser({ contenedor, barra }: { contenedor: HTMLElement; bar
     observador.observe(contenedor);
     if (caja.current) observador.observe(caja.current);
     return () => observador.disconnect();
-  }, [barra, contenedor]);
+  }, [barra, contenedor, apuntes]);
 
   return (
     <div

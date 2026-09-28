@@ -97,6 +97,12 @@ export function FranjaPaginas({
     () => api?.getAppState().theme ?? "light",
     () => "light",
   );
+  // En modo zen, «Apuntes» y «Grupos» se esconden (como hacía su fila de antes)
+  const zen = useSyncExternalStore(
+    useCallback((aviso: () => void) => (api ? api.onChange(aviso) : () => {}), [api]),
+    () => !!api?.getAppState().zenModeEnabled,
+    () => false,
+  );
   const zoom = useSyncExternalStore(
     useCallback((aviso: () => void) => (api ? api.onScrollChange(aviso) : () => {}), [api]),
     () => api?.getAppState().zoom.value ?? 1,
@@ -426,15 +432,15 @@ export function FranjaPaginas({
         </div>
       ) : null}
 
-      {movil ? (
+      {verPaginas ? (
         <div className="pizarra-franja__fila1">
           {filaPaginas}
-          {contador}
+          {movil ? contador : null}
         </div>
-      ) : (
-        <>
-          {verPaginas ? <div className="pizarra-franja__fila1">{filaPaginas}</div> : null}
-          <div className="pizarra-franja__fila2">
+      ) : null}
+      {/* SIEMPRE montada (en el móvil, escondida): lo de `pie` (los Apuntes) no
+          se puede desmontar sin perder lo que se está guardando */}
+      <div className="pizarra-franja__fila2" hidden={movil}>
             <div className="pizarra-franja__lado">
               <button type="button" className="pizarra-franja__icono" aria-label="Alejar" data-nombre="Alejar" onMouseDown={sinFoco} onClick={() => accion("zoomOut")}>
                 <IconMinus />
@@ -475,8 +481,14 @@ export function FranjaPaginas({
               >
                 <IconArrowForwardUp />
               </button>
-              {pie ? <span className="pizarra-franja__raya" aria-hidden="true" /> : null}
-              {pie}
+              {pie ? (
+                <>
+                  <span className="pizarra-franja__raya" aria-hidden="true" data-zen={zen || undefined} />
+                  <span className="pizarra-franja__pie" hidden={zen}>
+                    {pie}
+                  </span>
+                </>
+              ) : null}
             </div>
             <div className="pizarra-franja__centro">
               {lineaATerminar ? (
@@ -515,8 +527,6 @@ export function FranjaPaginas({
               </button>
             </div>
           </div>
-        </>
-      )}
 
       {arrastre && cogida ? (
         <div

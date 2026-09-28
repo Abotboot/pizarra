@@ -7,6 +7,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from
 import { aceptarPara, formatosDe, type TipoAdjunto } from "@/lib/adjuntos";
 import "./adjuntar.css";
 import { adjuntar } from "./insertar";
+import { useBordeApuntes } from "../apuntes/abierto";
+import { bordePaneles } from "../panelesIzquierda";
 
 /**
  * El panel de «Adjuntar» (maqueta aprobada: opción A, «como el estuche»): sale
@@ -57,6 +59,8 @@ export function PanelAdjuntar({
   const selector = useRef<HTMLInputElement>(null);
 
   // Dónde va: como el panel de Formas (components/formas/CuadriculaFormas.tsx)
+  // con los «Apuntes» abiertos, a su derecha (Plan 10)
+  const apuntes = useBordeApuntes();
   useLayoutEffect(() => {
     const colocar = () => {
       const boton = barra.querySelector<HTMLElement>('[aria-label="Adjuntar"]');
@@ -67,7 +71,7 @@ export function PanelAdjuntar({
       const pie = contenedor.querySelector<HTMLElement>(".layer-ui__wrapper__footer-left");
       const limite = (pie ? pie.getBoundingClientRect().top : c.bottom) - c.top - HUECO;
       const top = Math.round(Math.max(HUECO, Math.min(f.top - c.top, limite - caja.current.offsetHeight)));
-      const left = Math.round(b.right - c.left + HUECO);
+      const left = Math.round(bordePaneles(contenedor, b) - c.left + HUECO);
       setPos((antes) => (antes && antes.left === left && antes.top === top ? antes : { left, top }));
     };
     colocar();
@@ -75,7 +79,7 @@ export function PanelAdjuntar({
     observador.observe(contenedor);
     if (caja.current) observador.observe(caja.current);
     return () => observador.disconnect();
-  }, [barra, contenedor]);
+  }, [barra, contenedor, apuntes]);
 
   // Se cierra con Escape, pinchando fuera (el botón «Adjuntar» lo cierra él) y
   // al elegir otra herramienta (una tecla, la barra de Excalidraw…)

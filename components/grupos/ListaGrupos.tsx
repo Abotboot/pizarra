@@ -1,9 +1,8 @@
 "use client";
 
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { IconoGrupo } from "../iconosBarra";
 import { esGrupo, esPlegado, nombreGrupo } from "./catalogo";
 
@@ -14,15 +13,13 @@ import { esGrupo, esPlegado, nombreGrupo } from "./catalogo";
  * lleva la pizarra hasta él y lo elige (`pizarraIrAGrupo`). Para pizarras
  * grandes: «¿dónde estaba el grupo de Ideas?».
  *
- * Sin grupos, no sale. Ni en el móvil, ni en modo zen, ni en solo lectura. Su
- * sitio se MIDE en el pie de Excalidraw (como la barra nueva mide la suya).
+ * Sin grupos, no sale. Va en la fila 2 de la franja de las páginas
+ * (`components/paginas/FranjaPaginas.tsx`, prop `pie`), junto al zoom, que lo
+ * esconde en el móvil y en modo zen (antes, en la fila de abajo del Plan 10, y
+ * antes aún se medía y se colocaba él solo).
  */
 
 type Grupo = { id: string; nombre: string; cosas: number; plegado: boolean };
-type Sitio = { contenedor: HTMLElement; left: number; top: number; alto: number };
-
-/** Como entre el zoom y deshacer/rehacer (medido: 10 px). */
-const HUECO = 10;
 
 function leerGrupos(todos: readonly ExcalidrawElement[]): Grupo[] {
   // `onChange` los da TODOS, también los borrados
@@ -39,12 +36,8 @@ function leerGrupos(todos: readonly ExcalidrawElement[]): Grupo[] {
     .map((g) => ({ id: g.id, nombre: nombreGrupo(g), cosas: cuenta.get(g.id) ?? 0, plegado: esPlegado(g) }));
 }
 
-const oculta = (s: AppState) => s.zenModeEnabled || s.viewModeEnabled;
-
 export function ListaGrupos({ api }: { api: ExcalidrawImperativeAPI | null }) {
   const [grupos, setGrupos] = useState<Grupo[]>([]);
-  const [escondida, setEscondida] = useState(false);
-  const [sitio, setSitio] = useState<Sitio | null>(null);
   const [abierta, setAbierta] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
 
@@ -52,72 +45,19 @@ export function ListaGrupos({ api }: { api: ExcalidrawImperativeAPI | null }) {
   useEffect(() => {
     if (!api) return;
     let ultima = "";
-    const leer = (elementos: readonly ExcalidrawElement[], s: AppState) => {
+    const leer = (elementos: readonly ExcalidrawElement[]) => {
       const lista = leerGrupos(elementos);
       const clave = JSON.stringify(lista);
       if (clave !== ultima) {
         ultima = clave;
         setGrupos(lista);
       }
-      setEscondida(oculta(s));
     };
-    leer(api.getSceneElements(), api.getAppState());
-    return api.onChange((elementos, s) => leer(elementos, s));
+    leer(api.getSceneElements());
+    return api.onChange((elementos) => leer(elementos));
   }, [api]);
 
-  // Dónde va: a la derecha del zoom y de deshacer/rehacer, midiéndolos
   const hayGrupos = grupos.length > 0;
-  useEffect(() => {
-    if (!hayGrupos) return;
-    let temporizador = 0;
-    let observado: Element | null = null;
-    const observador = new ResizeObserver(() => medir());
-    function medir() {
-      const contenedor = document.querySelector<HTMLElement>(".excalidraw");
-      const pie = contenedor?.querySelector<HTMLElement>(".layer-ui__wrapper__footer-left");
-      if (!contenedor || !pie) {
-        // aún cargando: se vuelve a mirar en un momento
-        setSitio(null);
-        temporizador = window.setTimeout(medir, 500);
-        return;
-      }
-      if (contenedor.classList.contains("excalidraw--mobile")) {
-        setSitio(null);
-        return;
-      }
-      const bloque = pie.querySelector("section") ?? pie;
-      if (observado !== bloque) {
-        if (observado) observador.unobserve(observado);
-        observador.observe(bloque);
-        observado = bloque;
-      }
-      const c = contenedor.getBoundingClientRect();
-      const r = bloque.getBoundingClientRect();
-      const zoom = pie.querySelector(".zoom-actions")?.getBoundingClientRect();
-      const nuevo: Sitio = {
-        contenedor,
-        left: Math.round(r.right - c.left + HUECO),
-        top: Math.round((zoom?.top ?? r.top) - c.top),
-        alto: Math.round(zoom?.height ?? r.height),
-      };
-      setSitio((antes) =>
-        antes &&
-        antes.contenedor === nuevo.contenedor &&
-        antes.left === nuevo.left &&
-        antes.top === nuevo.top &&
-        antes.alto === nuevo.alto
-          ? antes
-          : nuevo,
-      );
-    }
-    temporizador = window.setTimeout(medir, 0);
-    window.addEventListener("resize", medir);
-    return () => {
-      window.clearTimeout(temporizador);
-      window.removeEventListener("resize", medir);
-      observador.disconnect();
-    };
-  }, [hayGrupos]);
 
   // Escape o un clic fuera la cierran
   useEffect(() => {
@@ -139,20 +79,16 @@ export function ListaGrupos({ api }: { api: ExcalidrawImperativeAPI | null }) {
     };
   }, [abierta]);
 
-  if (!api || !hayGrupos || escondida || !sitio) return null;
+  if (!api || !hayGrupos) return null;
 
   const ir = (id: string) => {
     setAbierta(false);
     api.pizarraIrAGrupo(id);
-    sitio.contenedor.focus({ preventScroll: true });
+    document.querySelector<HTMLElement>(".excalidraw")?.focus({ preventScroll: true });
   };
 
-  return createPortal(
-    <div
-      ref={caja}
-      className="pizarra-grupos"
-      style={{ left: sitio.left, top: sitio.top, height: sitio.alto }}
-    >
+  return (
+    <div ref={caja} className="pizarra-grupos">
       <button
         type="button"
         className="pizarra-grupos__boton"
@@ -190,7 +126,6 @@ export function ListaGrupos({ api }: { api: ExcalidrawImperativeAPI | null }) {
           ))}
         </div>
       )}
-    </div>,
-    sitio.contenedor,
+    </div>
   );
 }
