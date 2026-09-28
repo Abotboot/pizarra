@@ -1,8 +1,20 @@
 # Project Status
 
-**Última actualización:** 2026-09-28 (puntero LÁSER HECHO, probado por él («está genial») y SUBIDO en 3c6171c; interruptores «Relleno» y «Borde» de las formas nuevas HECHOS, probados por él («se ve bien») y SUBIDOS en 73cc0fd; zoom como Canva y AI Studio HECHO, probado por él («funciona, me gusta») y SUBIDO en abf290b; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-28 («Apuntes» (Plan 10) HECHOS, probados por él («me gustan»), SIN commit, migración 0003 aplicada; puntero LÁSER HECHO, probado por él («está genial») y SUBIDO en 3c6171c; interruptores «Relleno» y «Borde» de las formas nuevas HECHOS, probados por él («se ve bien») y SUBIDOS en 73cc0fd; zoom como Canva y AI Studio HECHO, probado por él («funciona, me gusta») y SUBIDO en abf290b; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
+
+**HECHO el 2026-09-28, SIN commit (espera su orden): los «Apuntes» (Plan 10)** — las notas de la
+pizarra como las «Notas» de Canva ([[decision-apuntes]]; pruebas AP-1…AP-8 de `CLAUDE.md`).
+Botón abajo junto al zoom (icono A), panel a la izquierda de 360 px con barra de formato fija
+arriba (A), tareas que se tachan, 5.000 caracteres, guardados aparte en `wb_pizarras.notas`
+(migración 0003 aplicada con su permiso, AI Studio idéntico). Encontrados y arreglados al
+probar: al recargar justo al escribir, la página nueva leía los apuntes de antes (copia en el
+navegador 5 min); y la primera vez que se abrían, un panel de herramientas ya abierto se
+quedaba debajo (ahora se apartan cuando el panel de apuntes YA está puesto). **Él los probó:
+«me gustan».** ⚠️ Al juntar con la sesión del TEXTO/páginas: toca `Pizarra.tsx`, `globals.css`,
+`ListaGrupos.tsx`, los 6 paneles de herramientas, `lib/pizarras.ts` y `package.json`; su
+migración será la 0004.
 
 **HECHO el 2026-09-28 y SUBIDO (`73cc0fd`): los interruptores «Relleno» y «Borde» del panel de «Formas»**
 (pruebas FO-9…FO-13 de `CLAUDE.md`). Idea suya: en Canva las formas salen rellenas y aquí
@@ -158,6 +170,7 @@ prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el
 | **Copia propia de Excalidraw** (`vendor/excalidraw/`) | Necesaria para el formato por palabra: cambia cómo se guarda, mide, dibuja y escribe el texto. Descartado un «embebido» HTML encima del lienzo: no iría dentro de formas ni flechas ni en las miniaturas. Editor: TipTap (miré tres: TipTap, Lexical, a mano). El `dist/` va al repo. **Actualizar Excalidraw desde npm lo borraría todo** | 2026-09-27 |
 | **Cuadrado el primero, sin «Redondeado»** | Orden suya: «añádelo el primero, antes del rectángulo y borra el redondeado». Mías, dichas al hacerlo: un clic = 120 × 120; «Cambiar forma» a cuadrado iguala los lados (el más largo) y de cuadrado a rectángulo da 160:100 con el mismo ancho (ir y volver, mismo tamaño); las esquinas redondeadas siguen en «Borde» → Esquinas y cambiar de forma no las quita | 2026-09-28 |
 | **Unir formas como Miro y Canva (Plan 7)** | Pidió hacerlo «mucho mejor que Miro y Canva, y sobre todo mucho más intuitivo». Aprobó el plan sobre maqueta: 4 «+» y asa de girar abajo (Canva), vista previa en gris con letrero al pasar, clic = nueva y arrastrar = unir, menú al soltar en un hueco («La misma forma ↵» + las 12, como el de Miro que él enseñó en captura), texto de la flecha deslizable. En una pregunta eligió **«Engancharlas ya»**: las 8 de dibujo admiten flechas en este mismo plan. Decisiones mías, dichas en el plan: la flecha que une es en codo; la copia exacta con «La misma forma» y las demás del tamaño de un clic con los colores del origen; el texto gana al punto del medio de la flecha | 2026-09-27 |
+| **«Apuntes» (Plan 10)** | Idea suya (las «Notas» de Canva). Generales ahora y por página después; botón abajo con icono A; con formato y barra fija arriba (A); 5.000 caracteres; migración 0003 aplicada. Ver [[decision-apuntes]] | 2026-09-28 |
 | **Puntero láser** | Idea suya. Botón propio bajo Selección (1 A), icono B dado la vuelta, panel de la maqueta (color, grosor con barra, duración o «mientras»), sin punto al pasar, atajo mantener L. El «modo foco», PENDIENTE sin hacer | 2026-09-28 |
 | **Interruptores «Relleno» y «Borde» (formas nuevas)** | Idea suya, sobre maqueta: «1 A, 2 A, 3 B» (dibujitos del panel negros, sin atajo «Usar este estilo…», letra blanca sobre relleno oscuro) y con opacidad. Solo las formas NUEVAS de la herramienta; lo ya puesto, con la barra o «Pegar estilos» | 2026-09-28 |
 | **Zoom como Canva y AI Studio** | Orden suya: «aplica el zoom que tiene Canva y AI Studio tanto al alejar como al acercar», rápido y sin lag. Del 1 % al 500 % y la rueda multiplica (la cuenta de AI Studio). Mías, dichas al entregarlo: botones un 25 % (en AI Studio son de 1 punto, pedido allí; aquí serían 499 clics); lo diminuto en sencillo y el redibujo por turnos; descartado reaprovechar el dibujo de un zoom mayor (texto algo borroso) | 2026-09-28 |

@@ -26,6 +26,8 @@ import { MenuPrincipal } from "./MenuPrincipal";
 import { useNotas } from "./notas/useNotas";
 import { ListaGrupos } from "./grupos/ListaGrupos";
 import { useGrupos } from "./grupos/useGrupos";
+import { Apuntes } from "./apuntes/Apuntes";
+import { FilaPie } from "./pie/FilaPie";
 import { useAtajoLaser } from "./laser/useAtajoLaser";
 import { AvisoLeyendo } from "./pasarATexto/AvisoLeyendo";
 import { usePasarATexto } from "./pasarATexto/usePasarATexto";
@@ -172,8 +174,12 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
       <BarraForma api={api} />
       {/* siempre montado: la barra se esconde mientras se arrastra un «+» */}
       <UnirFormas api={api} />
-      {/* Plan 8: la lista de los grupos, junto al zoom */}
-      <ListaGrupos api={api} />
+      {/* La fila de abajo, junto al zoom: los «Apuntes» (Plan 10) y la lista de
+          los grupos (Plan 8) */}
+      <FilaPie api={api}>
+        <Apuntes api={api} pizarraId={pizarra.id} notasIniciales={pizarra.notas} />
+        <ListaGrupos api={api} />
+      </FilaPie>
       <AvisoLeyendo api={api} leyendo={leyendo} />
     </div>
   );

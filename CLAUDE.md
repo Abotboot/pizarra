@@ -47,7 +47,10 @@ solo**, se **pliega** en una barra, borrarlo borra lo de dentro, y una **lista d
 junto al zoom; plegado es una **carpeta** que se estira (doble clic la abre). Y su botón
 «Láser», debajo de Selección: un **puntero láser** que deja una estela que se borra sola, con
 su panel (color, grosor, cuánto dura o «mientras mantengas pulsado») y el atajo de **mantener
-la L**. Y en todo el
+la L**. Y abajo, junto al zoom, el botón **«Apuntes»** (Plan 10, como las «Notas» de Canva): un
+**panel a la izquierda** con las notas de la pizarra, que no se ven en ella, **con formato**
+(títulos, negrita…, color, listas y **tareas** que se tachan al marcarlas), hasta **5.000
+caracteres**, guardadas aparte del dibujo (hoy generales; preparadas para ir por página). Y en todo el
 lienzo, **fondo de puntitos** como Canva y **rayas azules de alineación** como Miro al mover
 o estirar, y el **zoom como Canva y AI Studio**: del 1 % al 500 %, la rueda multiplica y, con
 miles de cosas a la vista, lo diminuto se pinta en sencillo y se redibuja por turnos (sin
@@ -209,7 +212,7 @@ propósito: dos proyectos con el mismo stack significa que lo aprendido en uno s
 | Lenguaje | TypeScript | 5.x |
 | Estilos | Tailwind CSS | 4.x |
 | Lienzo | `@excalidraw/excalidraw` (MIT) — **copia propia en `vendor/excalidraw/`** puesta encima del paquete de npm (Golden Rules #1 y #6) | **0.18.1, congelada** |
-| Texto con formato | TipTap (MIT, sobre ProseMirror), dentro de la copia de Excalidraw | **3.31.3** exacta |
+| Texto con formato | TipTap (MIT, sobre ProseMirror), dentro de la copia de Excalidraw, y en los «Apuntes» (con `@tiptap/extension-list` y `@tiptap/extensions`, de la misma versión) | **3.31.3** exacta |
 | BD y archivos | Supabase — **el proyecto de AI Studio**, tablas `wb_` y espacio `wb-archivos` (Golden Rule #7) | `@supabase/supabase-js` 2.x |
 | Portada de los PDF adjuntos | pdf.js (`pdfjs-dist`, Apache-2.0), **servido desde `public/pdfjs`** y cargado solo cuando llega un PDF (`components/adjuntar/leer.ts`) | **6.3.289** exacta |
 | Validación | Zod | 4.x |
@@ -228,6 +231,11 @@ propósito: dos proyectos con el mismo stack significa que lo aprendido en uno s
   repo y se aplican vía MCP de Supabase **solo si Alejandro lo pide**, con foto de AI Studio
   ANTES y DESPUÉS (tablas y filas, disparadores, funciones, reglas, espacios, avisos de
   seguridad). Así se hizo la 0001 el 2026-09-26: AI Studio quedó idéntico.
+- **Los «Apuntes» viven en `wb_pizarras.notas`** (jsonb, migración 0003, aplicada el
+  2026-09-28 con AI Studio idéntico antes y después): `{ version: 1, general, paginas? }`, un
+  documento de TipTap. Van APARTE del documento (su ruta `…/notas`, su guardado): guardarlos
+  **no mueve `actualizada_en`** (no son el dibujo, como renombrar) y el listado no los pide
+  (regla #8). ⚠️ La sesión de las páginas trae su propia migración: **la suya es la 0004**.
 - **Justo después de crear una tabla, la API de Supabase tarda unos segundos en verla**
   («Could not find the table … in the schema cache»). Una petición en ese momento falla; las
   siguientes no. No es un fallo del código: esperar y repetir.
@@ -324,6 +332,9 @@ app/
                     por RANGOS (206/416), sin mirar la base de datos y aunque la
                     pizarra esté en la papelera (las copias apuntan a la original);
                     el Word, como descarga
+  api/pizarras/[id]/notas/route.ts              PUT los «Apuntes» (`{ notas }`): origen (403),
+                    id (404), ≤ 256 KB (413), JSON y forma (400), ≤ 5.000 caracteres
+                    (413) y pizarra viva (404: en la papelera no se guardan)
   globals.css       Tailwind + estilos propios DENTRO de la pizarra (menú, aviso,
                     botón «← Mis pizarras») + Excalidraw en blanco y negro
 lib/
@@ -337,6 +348,9 @@ lib/
                     adjuntar (el tipo lo decide la EXTENSIÓN, uno fijo por extensión),
                     500 MB, trozos de 6 MB, el nombre `adjunto-<uuid>.<ext>` y lo que
                     lleva cada ficha (`customData.pizarraAdjunto`, comprobado)
+  apuntes.ts        PURO y compartido: la forma de los «Apuntes» (`Notas`: versión 1,
+                    `general` y, cuando haya páginas, `paginas`), el límite de 5.000
+                    caracteres y cómo se cuentan (`comoNotas` comprueba lo que llega)
   origen.ts         ¿la petición viene de la propia Pizarra? (cabecera Origin)
   fechas.ts         «Editada hoy / ayer / hace 3 días» y buscar sin tildes
 components/
@@ -506,6 +520,38 @@ components/
                     un TOPE: si no cabe, la letra baja; sin Cambiar forma ni Borde). El
                     tamaño se guarda en la NOTA (`customData.pizarraNota.tamano`) y lo
                     pone la acción `pizarraTamanoNota` de vendor/
+  apuntes/          ⭐ «Apuntes» (Plan 10, 2026-09-28, como las «Notas» de Canva; icono A,
+                    barra de formato fija arriba, opción A): las notas de la pizarra, que
+                    no se ven en ella. Solo en el ordenador y fuera del modo zen:
+    Apuntes.tsx       (en Pizarra.tsx, dentro de FilaPie) el botón y el panel: a la
+                      izquierda, 8 px junto a la barra nueva, 360 de ancho y desde arriba
+                      de la barra de Excalidraw hasta 8 px encima del pie. Se queda abierto
+                      (se cierra con su X o con el botón) y, una vez abierto, MONTADO (solo
+                      se esconde: no pierde lo escrito ni su deshacer). Para en su caja las
+                      teclas y copiar/cortar/pegar: escribir aquí no toca la pizarra
+    EditorApuntes.tsx el editor (TipTap SIN React, `new Editor`, como el texto de vendor/)
+                      y su barra: Texto/Título/Subtítulo, B I U S, color (los de «Color del
+                      texto» sin el blanco), listas con puntos, numeradas y de TAREAS (la
+                      marcada, tachada y en gris). «- », «1. », «[] » y Ctrl+B/I/U, solos.
+                      5.000 caracteres (`CharacterCount`: ni escribiendo ni pegando pasa)
+    guardarApuntes.ts guardar: 1 s después del último cambio, «Sin conexión» y otra vez
+                      cada 5 s, 404 = papelera (para), y al cerrar un último envío
+                      (`keepalive`) + una COPIA en el navegador (`pizarra:apuntes:<id>`,
+                      vale 5 min): al recargar en seguida, la página nueva puede leer lo de
+                      antes de que llegue ese envío (medido). Con copia, manda ella
+    abierto.ts        abierto o cerrado (el botón) y dónde acaba el panel YA PUESTO
+                      (`useBordeApuntes`: lo miran los paneles de las herramientas)
+    apuntes.css       su aspecto, con las variables de Excalidraw (el oscuro sale solo).
+                      Excalidraw quita los puntos de las listas: aquí se devuelven
+  pie/
+    FilaPie.tsx       la fila de abajo: MIDE una vez el bloque del zoom y deshacer/rehacer
+                      y pone a 10 px su derecha, con su alto, lo de dentro («Apuntes» y
+                      «Grupos»). Cuando lleguen las páginas, se mueve la fila entera. En el
+                      móvil no sale (ni busca el pie), y en zen o solo lectura se esconde
+                      (lo de dentro sigue montado)
+  panelesIzquierda.ts  `bordePaneles`: dónde empiezan los paneles de las herramientas
+                    (estuche, formas, flechas, adjuntar, notas, láser): junto a la barra o,
+                    con «Apuntes» abierto, a su derecha (no se tapan)
   laser/            ⭐ el botón «Láser» (2026-09-28, sobre maqueta: 1 A debajo de Selección;
                     icono B dado la vuelta). La estela la pinta Excalidraw (vendor:
                     laser-trails.ts, animated-trail.ts y pizarraLaser.ts). Aquí:
@@ -529,9 +575,9 @@ components/
     useGrupos.ts      (en Pizarra.tsx) Ctrl+G agrupa lo elegido (en vez del grupo
                       invisible de Excalidraw); Ctrl+Mayús+G desagrupa un grupo elegido
                       (con un grupo invisible de antes, sigue siendo de Excalidraw)
-    ListaGrupos.tsx   (en Pizarra.tsx) el botón con la carpeta y el número de grupos,
-                      10 px a la derecha de deshacer/rehacer y calcado a ellos (MEDIDO en
-                      su pie); su lista lleva la pizarra hasta el grupo y lo elige
+    ListaGrupos.tsx   el botón con la carpeta y el número de grupos, en la fila de abajo
+                      (`pie/FilaPie.tsx`, detrás de «Apuntes») y calcado a deshacer/rehacer;
+                      su lista lleva la pizarra hasta el grupo y lo elige
                       (`pizarraIrAGrupo`). Sin grupos, no sale
                     La barra de encima de un grupo, en formas/BarraForma.tsx (rama
                     `grupo`: Cambiar el nombre, Color, Plegar/Desplegar, Desagrupar,
@@ -660,8 +706,8 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
 types/global.d.ts   declara window.EXCALIDRAW_ASSET_PATH, __pizarra y __pizarraHerramientas
 public/fonts/       GENERADO por el script. No se edita a mano
 public/pdfjs/       GENERADO por el script. No se edita a mano
-db/migrations/      0001_wb_guardado.sql y 0002_wb_adjuntos.sql (+ .deshacer.sql). Aplicadas
-                    vía MCP
+db/migrations/      0001_wb_guardado.sql, 0002_wb_adjuntos.sql y 0003_wb_notas.sql (+
+                    .deshacer.sql). Aplicadas vía MCP. La siguiente, 0004 (las páginas)
 docs/               auto-blindaje.md (errores) · auditorias.md (qué se ha revisado)
                     · separar-de-ai-studio.md (la mudanza futura, paso a paso)
 ```
@@ -876,6 +922,20 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
  estirar (alinear, huecos, imán)" → encendido: `objectsSnapModeEnabled` en Pizarra.tsx; su
                                    dibujo: vendor/…/renderer/renderSnaps.ts; cuándo y dónde
                                    se ajusta: vendor/…/snapping.ts. Pruebas GU-…
+"Los apuntes: el panel, la barra
+ de formato, el límite"         → components/apuntes/ (Apuntes.tsx: botón, sitio y que no
+                                   toque la pizarra; EditorApuntes.tsx: formato y límite;
+                                   apuntes.css: aspecto) y lib/apuntes.ts (forma y cuenta).
+                                   Pruebas AP-…
+"Los apuntes no se guardan /
+ salen los de antes"            → components/apuntes/guardarApuntes.ts (navegador), la ruta
+                                   api/pizarras/[id]/notas y `guardarNotas` en
+                                   lib/pizarras.ts. Repetir AP-5 y AP-7
+"La fila de abajo (Apuntes,
+ Grupos) o un panel que tapa
+ los apuntes"                   → components/pie/FilaPie.tsx (dónde va la fila) y
+                                   components/panelesIzquierda.ts (dónde empiezan los paneles).
+                                   Repetir AP-1, AP-2 y GR-13
 "Se ve mal en el móvil"         → panel: el bloque «Móvil» al final de panel.css (≤720 px).
                                    Pizarra: lo que va en renderTopRightUI (Pizarra.tsx) y
                                    BotonMisPizarras.tsx. Medir con las pruebas M-… de abajo
@@ -1364,7 +1424,7 @@ o el «Agrupar» de `BarraForma.tsx`, `useClicBloqueado.ts` o lo de los grupos e
 | GR-10 | Desagrupar | Desde la barra: fuera el recuadro, lo de dentro en el MISMO sitio, sin marco y elegido (solo eso); UN Ctrl+Z lo devuelve; Ctrl+Mayús+G igual |
 | GR-11 | Plegar | (Desde el Plan 9, una CARPETA: pruebas CP-… de abajo.) `customData.pizarraGrupo.plegado = { ancho, alto }`; la barra de encima dice «Desplegar». Lo de dentro: un clic donde estaba no elige nada; Ctrl+A y el recuadro (con Mayúsculas) no lo cogen; no sale en el SVG («hola» plegado: fuera). Soltar una forma encima → no entra. Mover la carpeta → lo escondido también. Plegado, se guarda y al recargar sigue igual |
 | GR-12 | Flechas | Una flecha enganchada a algo de dentro: se elige; plegado, NO (escondida); desplegado, otra vez sí |
-| GR-13 | Lista | Botón con la carpeta (20 px) y «2», 40 de alto, 10 px a la derecha de deshacer/rehacer (x 256), fondo `--color-surface-low` y borde blanco de 1 px como ellos; la lista encima con «Ideas» y «Grupo» y sus cosas; desde (−3000, −2000), un clic en «Ideas» → el grupo en el CENTRO de la pantalla (855, 615), zoom 1 (nunca más) y elegido |
+| GR-13 | Lista | Botón con la carpeta (20 px) y «2», 40 de alto, en la fila de abajo (desde el Plan 10, detrás de «Apuntes»: x 362; antes, 10 px a la derecha de deshacer/rehacer, x 256), fondo `--color-surface-low` y borde blanco de 1 px como ellos; la lista encima con «Ideas» y «Grupo» y sus cosas; desde (−3000, −2000), un clic en «Ideas» → el grupo en el CENTRO de la pantalla (855, 615), zoom 1 (nunca más) y elegido |
 | GR-14 | Lo de antes | Dos formas con un grupo invisible viejo: Ctrl+Mayús+G lo deshace (`groupIds` vacíos) y no crea ni quita marcos; el clic derecho sin «Agrupar selección» ni «Agrupar» |
 | GR-15 | Tema oscuro y móvil | Oscuro: nombres `rgb(214, 214, 220)`, barra y lista con el fondo de las islas (35, 35, 41), el fondo del grupo con el filtro del lienzo. Móvil (375, en `<iframe>`): `scrollWidth` 375, sin barra nueva ni lista, los nombres a la vista |
 
@@ -1455,6 +1515,28 @@ parón). En `npm run dev` React va más lento: para las cifras de verdad, `npm r
 `npx next start -p 3300` (la carpeta del build es otra que la del dev: pueden ir a la vez),
 con la API sacada de React (`__reactFiber` de `.excalidraw` → el que tiene `onChangeEmitter`),
 porque en producción `window.__pizarra` no existe.
+
+**Las pruebas de los «Apuntes»** (Plan 10, todas pasadas el 2026-09-28, en una pizarra de
+pruebas con la pestaña OCULTA y gestos fabricados, 1288 × 926). Si se toca
+`components/apuntes/*`, `components/pie/FilaPie.tsx`, `components/panelesIzquierda.ts`,
+`lib/apuntes.ts`, la ruta `notas` o `guardarNotas`, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| AP-1 | Botón | «Apuntes» (icono y texto) 10 px a la derecha de deshacer/rehacer (x 256), 40 de alto y con el aspecto de «Grupos»; con grupos, «Grupos» detrás (x 362) y su lista se abre encima |
+| AP-2 | Panel | Botón y X lo abren y cierran; en (72, 80), 360 × 1085 (hasta 8 px encima del pie). Con él abierto, estuche, formas, flechas, adjuntar, notas y láser salen a 440 (su borde 432 + 8), también el que ya estaba abierto cuando se abren POR PRIMERA VEZ; cerrados, a 72 (barra 64 + 8). En zen se esconde y el estuche vuelve a 440 al salir |
+| AP-3 | Formato | Cada botón (Texto/Título/Subtítulo, B I U S, color y «Color de siempre», las 3 listas) y «- », «1. », «[] »; marcar una tarea la tacha y la pone gris (153) |
+| AP-4 | Límite | Contador exacto; a 5.000 no se escribe más; pegar 6.000 deja 5.000 |
+| AP-5 | Guardar | 1 s después, PUT 200 y `notas` en la BD (1.250 bytes) con la versión del dibujo y `actualizada_en` sin tocar; sin red → «Sin conexión: se guardará al volver» y llega ~6 s después de volver; recargar al escribir → llega (`keepalive`) y la página nueva abre con la copia, la sube y la borra |
+| AP-6 | No toca la pizarra | Escribiendo con una forma elegida: l, Supr, Retroceso, Ctrl+G/K/Z/D, copiar, cortar y pegar → la pizarra igual y 0 eventos llegan a `document`. **Control**: Supr en la pizarra sí borra |
+| AP-7 | La ruta | Sin origen u otro sitio 403; id malo o pizarra que no existe 404; JSON roto o versión mala 400; más de 5.000 caracteres o de 256 KB 413; en la papelera 404 |
+| AP-8 | Lo de antes | El dibujo se guarda (G-1); el listado sin `notas` ni `documento` (P-1); tema oscuro (fondo 35, 35, 41); móvil (375, en `<iframe>`): sin fila, botón ni panel, `scrollWidth` 375; 44 peticiones, 0 fuera; las 6 de node, tipos, lint y `npm run build` |
+
+⚠️ **Para probar el formato sin teclado de verdad:** el editor cuelga de su caja
+(`document.querySelector('.pizarra-apuntes__texto').editor`), y los atajos «- », «1. » y «[] »
+se lanzan con `ed.view.someProp('handleTextInput', f => f(ed.view, desde, hasta, texto))`.
+Las tareas de TipTap 3 son `ul[data-type="taskList"] > li[data-checked]` (el `li` NO lleva
+`data-type`).
 
 **Las pruebas del texto con formato** (todas pasadas el 2026-09-27). Si se toca algo del
 texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:

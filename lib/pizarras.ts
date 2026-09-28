@@ -2,6 +2,7 @@ import "server-only";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { esArchivoAdjunto, formatoDe, LIMITE_BYTES, TROZO_BYTES } from "./adjuntos";
+import { comoNotas, type Notas } from "./apuntes";
 import { env } from "./env";
 import type { Carpeta, Documento, Filtro, PizarraResumen, Vista } from "./tipos-pizarra";
 
@@ -71,6 +72,8 @@ export type Pizarra = {
   vista: Vista | null;
   version: number;
   actualizadaEn: string;
+  /** Sus «Apuntes» (Plan 10, columna `notas`, migración 0003). */
+  notas: Notas | null;
 };
 
 export type ResultadoGuardar =
@@ -86,7 +89,7 @@ export type { Carpeta, Filtro, PizarraResumen } from "./tipos-pizarra";
 export async function obtenerPizarra(id: string): Promise<Pizarra | null> {
   if (!esIdPizarra(id)) return null;
   const { data, error } = await db("pizarras")
-    .select("id, nombre, documento, vista, version, actualizada_en")
+    .select("id, nombre, documento, vista, version, actualizada_en, notas")
     .eq("id", id)
     .is("borrada_en", null)
     .maybeSingle();
@@ -99,6 +102,7 @@ export async function obtenerPizarra(id: string): Promise<Pizarra | null> {
     vista: data.vista as Vista | null,
     version: Number(data.version),
     actualizadaEn: data.actualizada_en,
+    notas: comoNotas(data.notas),
   };
 }
 
@@ -290,6 +294,19 @@ async function cambiarUna(cual: keyof typeof TABLAS, id: string, cambios: Record
   const { data, error } = await db(cual).update(cambios).eq("id", id).select("id");
   if (error) throw new Error(`${que}: ${error.message}`);
   if (data.length !== 1) throw new Error(`${que}: no existe`);
+}
+
+/**
+ * Guarda los «Apuntes» de una pizarra (Plan 10): SOLO la columna `notas`, sin
+ * tocar el dibujo, su versión ni `actualizada_en` (apuntar no es dibujar: no
+ * mueve «Recientes», como renombrar). Gana lo último guardado: es una libreta
+ * personal. `false` si la pizarra no existe o está en la papelera.
+ */
+export async function guardarNotas(id: string, notas: Notas): Promise<boolean> {
+  if (!esIdPizarra(id)) return false;
+  const { data, error } = await db("pizarras").update({ notas }).eq("id", id).is("borrada_en", null).select("id");
+  if (error) throw new Error(`No se pudieron guardar los apuntes: ${error.message}`);
+  return data.length === 1;
 }
 
 export const renombrarPizarra = (id: string, nombre: string) =>

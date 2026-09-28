@@ -134,7 +134,7 @@ export const RELLENOS = [
   "#1b1b1f",
 ];
 export const BORDES = ["#1b1b1f", "#8a8a93", "#e03131", "#f76707", "#2f9e44", "#1971c2", "#7048e8"];
-const TEXTOS = ["#1b1b1f", "#8a8a93", "#e03131", "#f76707", "#2f9e44", "#1971c2", "#7048e8", "#ffffff"];
+export const TEXTOS = ["#1b1b1f", "#8a8a93", "#e03131", "#f76707", "#2f9e44", "#1971c2", "#7048e8", "#ffffff"];
 /** Los del resaltado del panel (actionPizarraText): sin resaltar y cuatro claros. */
 const RESALTADOS = ["#ffec99", "#b2f2bb", "#a5d8ff", "#ffc9c9"];
 export const GROSORES = [1, 2, 4, 8];
@@ -367,7 +367,16 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
         setVentana(null);
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k" && info.nativas) {
+      // escribiendo en los «Apuntes» (Plan 10), Ctrl+K no es de la forma elegida
+      const enApuntes = e.target instanceof Element && !!e.target.closest(".pizarra-apuntes");
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        !e.shiftKey &&
+        e.key.toLowerCase() === "k" &&
+        info.nativas &&
+        !enApuntes
+      ) {
         setVentana({ de: primeraId, cual: "enlace" });
       }
     };

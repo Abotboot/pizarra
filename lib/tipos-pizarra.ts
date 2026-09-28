@@ -3,6 +3,8 @@
  * hay código de Supabase, así que el navegador puede importarlos sin riesgo.
  */
 
+import type { Notas } from "./apuntes";
+
 /**
  * El documento TAL CUAL lo prepara Excalidraw para base de datos
  * (`serializeAsJSON(…, "database")`): se guarda y se devuelve entero, sin
@@ -41,4 +43,6 @@ export type PizarraInicial = {
   vista: Vista | null;
   version: number;
   actualizadaEn: string;
+  /** Sus «Apuntes» (Plan 10); `null` si nunca se escribió nada. */
+  notas: Notas | null;
 };

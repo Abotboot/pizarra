@@ -30,6 +30,7 @@ export default async function PaginaPizarra({ params }: PageProps<"/p/[id]">) {
         vista: pizarra.vista,
         version: pizarra.version,
         actualizadaEn: pizarra.actualizadaEn,
+        notas: pizarra.notas,
       }}
     />
   );

@@ -1336,13 +1336,21 @@ body .excalidraw .pizarra-grupo-nombre__lapiz:hover {
 .pizarra-grupo-nombre[data-plegado] .pizarra-grupo-nombre__lapiz {
   display: none;
 }
-/* La lista de grupos, a la derecha de deshacer/rehacer: calcada a sus botones
-   (alto medido, 10 px de hueco, su fondo, su borde blanco y su icono de 20) */
-.pizarra-grupos {
+/* La fila de abajo (Plan 10, components/pie/FilaPie.tsx): a la derecha de
+   deshacer/rehacer, con su alto, «Apuntes» y detrás la lista de grupos. Sus
+   botones, calcados a los de Excalidraw (10 px de hueco, su fondo, su borde
+   blanco y su icono de 20) */
+.pizarra-pie {
   position: absolute;
   z-index: 3;
   display: flex;
+  gap: 10px;
 }
+.pizarra-grupos {
+  position: relative;
+  display: flex;
+}
+body .excalidraw .pizarra-pie__boton,
 body .excalidraw .pizarra-grupos__boton {
   box-sizing: border-box;
   display: flex;
@@ -1360,13 +1368,16 @@ body .excalidraw .pizarra-grupos__boton {
   font-size: 14px;
   cursor: pointer;
 }
+body .excalidraw .pizarra-pie__boton:hover,
 body .excalidraw .pizarra-grupos__boton:hover {
   background-color: var(--button-hover-bg);
 }
+body .excalidraw .pizarra-pie__boton[aria-expanded="true"],
 body .excalidraw .pizarra-grupos__boton[aria-expanded="true"] {
   background-color: var(--color-surface-primary-container);
   color: var(--color-on-primary-container);
 }
+.pizarra-pie__boton svg,
 .pizarra-grupos__boton svg {
   width: var(--lg-icon-size);
   height: var(--lg-icon-size);
