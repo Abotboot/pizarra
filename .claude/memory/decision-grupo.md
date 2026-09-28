@@ -8,8 +8,8 @@ metadata:
 **Pedido (2026-09-28):** traer la «Sección» de Canva (recuadro con título y color que se lleva
 lo de dentro) con el nombre **«Grupo»** y un icono de carpeta como el del Grupo de AI Studio,
 sin copiarlo. Plan aprobado: `~/.claude/plans/peaceful-puzzling-leaf.md` (Plan 8). Hecho y
-probado desde aquí el 2026-09-28 (pruebas GR-1…GR-15 de CLAUDE.md); **sin commitear** hasta
-que él lo pida.
+probado desde aquí el 2026-09-28 (pruebas GR-1…GR-15 de CLAUDE.md), probado por él («me gusta»)
+y subido en `4344d94`.
 
 **Elegido por Alejandro sobre maqueta:**
 - Icono **B**: carpeta con «+», redibujada. Abajo del todo de la barra nueva, bajo «Adjuntar».

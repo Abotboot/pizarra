@@ -1,18 +1,17 @@
 # Project Status
 
-**Última actualización:** 2026-09-28 (Plan 8, el botón «Grupo», HECHO y probado desde aquí, SIN commitear; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-28 (Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
 
-**Plan 8 HECHO (2026-09-28), sin commitear: el botón «Grupo»** (como la «Sección» de Canva;
+**Plan 8 HECHO y subido (4344d94, 2026-09-28): el botón «Grupo»** (como la «Sección» de Canva;
 plan en `~/.claude/plans/peaceful-puzzling-leaf.md`, aprobado). Es el Marco de Excalidraw con
 fondo de color, nombre «Ideas · 3 cosas» con lápiz, «Agrupar» encima de lo elegido y Ctrl+G,
 9 colores, crece solo, se pliega, borrar borra lo de dentro y lista de grupos junto al zoom
 ([[decision-grupo]]). Pruebas GR-1…GR-15 pasadas con la pestaña oculta y gestos fabricados,
-más I-1/2/3/8, CA-1, P-12, node, tipos, lint y build. **Falta: que él lo pruebe con su ratón
-y que pida el commit.** Sin probar desde aquí: T-11 (textos de antes idénticos: no se tocó
+más I-1/2/3/8, CA-1, P-12, node, tipos, lint y build. **Él lo probó: «me gusta».** Sin probar desde aquí: T-11 (textos de antes idénticos: no se tocó
 nada del texto) y A-7 con una ficha dentro de un grupo plegado (el filtro está, no se midió).
-**HECHO el 2026-09-28 (Plan 9, sin commitear; pruebas CP- de CLAUDE.md; ver [[decision-grupo]]): el grupo PLEGADO como carpeta.** Lo pedido: el plegado no le gustaba (una
+**HECHO el 2026-09-28 (Plan 9, subido en 4344d94; pruebas CP- de CLAUDE.md; ver [[decision-grupo]]): el grupo PLEGADO como carpeta.** Lo pedido: el plegado no le gustaba (una
 barrita vacía con el nombre flotando encima al alejar). Quiere que plegado se vea como el
 **icono de la carpeta con «+»** (el del botón «Grupo»). Sobre la propuesta visual (A-D)
 **eligió la D: una carpeta GRANDE con el nombre y «N cosas» dentro**, con el color del grupo, y
@@ -21,12 +20,12 @@ encoger el marco saca a los hijos). Como quedó: estirar la carpeta no toca lo d
 al desplegar vuelve a su tamaño de antes; la carpeta recuerda su propio tamaño al volver a
 plegar. Un clic la despliega. **Se implementa cuando él lo diga.**
 
-**HECHO el 2026-09-28 (sin commitear; pruebas PU- de CLAUDE.md): fondo de PUNTITOS como el de Canva**. Él avisó de que al acercar y alejar unos puntos salían distintos: arreglado (hoja pintada por zoom, todos 2 × 2). Lo pedido era (captura suya: puntos grises
+**HECHO el 2026-09-28 (subido en 4344d94; pruebas PU- de CLAUDE.md): fondo de PUNTITOS como el de Canva**. Él avisó de que al acercar y alejar unos puntos salían distintos: arreglado (hoja pintada por zoom, todos 2 × 2). Lo pedido era (captura suya: puntos grises
 pequeños en rejilla sobre blanco). Según él, el lienzo de AI Studio
 (`Desktop/Developer/Proyectos/ai-studio`) ya lo tiene: mirar ese código antes. Solo anotado:
 **se implementa cuando él lo diga.**
 
-**HECHO el 2026-09-28 (sin commitear; pruebas GU- de CLAUDE.md): guías de alineación como Miro**. Lo pedido era (capturas suyas: rayas azules
+**HECHO el 2026-09-28 (subido en 4344d94; pruebas GU- de CLAUDE.md): guías de alineación como Miro**. Lo pedido era (capturas suyas: rayas azules
 discontinuas). Al MOVER una forma (y al estirarla), raya azul cuando su borde izquierdo,
 derecho, de arriba, de abajo o su centro coincide con el de otra; rayitas con topes cuando los
 huecos entre formas son IGUALES; solo mientras se mueve; y un pequeño imán hacia la otra forma
