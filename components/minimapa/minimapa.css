@@ -1,0 +1,51 @@
+/* ── El MINIMAPA (components/minimapa/Minimapa.tsx) ────────────────────────────
+   Una isla como los paneles de las herramientas (las variables de Excalidraw:
+   cambian con el tema). Por debajo de ellos (z-index 2; los paneles y los
+   Apuntes, 3): un panel que se abre encima lo tapa mientras está abierto. */
+
+.pizarra-minimapa {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  overflow: hidden;
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  border-radius: var(--border-radius-lg);
+}
+/* Lo dibujado, con el filtro del lienzo en oscuro (como las miniaturas). No se
+   toca: se toca la capa de encima (ver Minimapa.tsx) */
+.pizarra-minimapa__dibujo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  filter: var(--theme-filter);
+}
+/* Encima de lo dibujado: Excalidraw pone a sus <canvas> un z-index 1, y sin
+   esto el recuadro quedaba debajo (medido: no se veía) */
+.excalidraw .pizarra-minimapa__capa {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: block;
+  cursor: pointer;
+  touch-action: none;
+}
+.pizarra-minimapa__capa[data-cogido] {
+  cursor: grabbing;
+}
+/* Fuera de lo que se ve, un poco más oscuro (como el de AI Studio) */
+.pizarra-minimapa__mascara {
+  fill: rgba(27, 27, 31, 0.08);
+}
+.pizarra-minimapa__marco {
+  fill: none;
+  stroke: #1b1b1f;
+  stroke-width: 1.5;
+}
+.excalidraw.theme--dark .pizarra-minimapa__mascara {
+  fill: rgba(0, 0, 0, 0.35);
+}
+.excalidraw.theme--dark .pizarra-minimapa__marco {
+  stroke: #e3e3e8;
+}

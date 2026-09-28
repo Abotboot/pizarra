@@ -65,8 +65,10 @@ parones). Y cada pizarra tiene **páginas, como Canva**: una franja abajo del to
 dos filas) con las miniaturas, el «+», el zoom, deshacer y «1 de 3»; cada página con su dibujo,
 su zoom y su deshacer, guardada aparte en Supabase (`wb_paginas`), y su menú «⋯» (título,
 copiar y pegar también a otra pizarra, duplicar, eliminar con «Deshacer», bloquear, descargar
-y el enlace). El detalle y lo verificado, en
-`.claude/memory/project_status.md`. **Un mapa inventado es peor
+y el enlace). Y junto al zoom de la franja, traídos de AI Studio: el **minimapa** (la página en
+pequeño con un recuadro de lo que se ve: pinchar, arrastrar y la rueda) y **«Encajar todo»**
+(lo que ya hacía Mayús+1, que además dejaba vacía la mitad de arriba: arreglado). El detalle y
+lo verificado, en `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
 
 ---
@@ -205,6 +207,11 @@ Lo que vale para cualquier tarea de este repo (el caso completo, en el historial
   existía (arreglado de raíz en `change.ts`). Para cambiar elementos desde fuera con su
   propio paso de deshacer: `api.pizarraReemplazarConHistorial` (guarda como las acciones de
   Excalidraw, sin el filtro que `updateScene` aplica a lo que va «por delante» de su foto).
+
+- **Cambiar el ESTILO de una forma por fuera (`mutateElement`) no cambia cómo se VE** si no
+  cambia también su tamaño: Excalidraw guarda el dibujo de cada forma y solo lo rehace con el
+  ancho, el alto o los puntos. Pasar el tamaño aunque sea el mismo. Y probarlo con el repintado
+  en marcha: en una pestaña oculta no se pinta mientras se arrastra y el fallo no sale.
 
 *(Lo genérico —compilar ≠ funcionar, el lint con ruido, las pestañas ocultas— está en el
 CLAUDE.md universal.)*
@@ -424,6 +431,7 @@ components/
                       avisa, fotografía y cambia) y todo el menú «⋯»
     FranjaPaginas.tsx la franja de abajo (dos filas; en el móvil, una): miniaturas, «+»,
                       arrastrar para ordenar, zoom y deshacer (las acciones de Excalidraw),
+                      el minimapa y «Encajar todo» (junto al zoom, como AI Studio),
                       «1 de 3», «Páginas» (`pizarra-franja-paginas`) y los avisos
     MenuPagina.tsx    el menú «⋯» (título ahí mismo; sin «Ocultar» ni «Notas»)
     useMiniaturas.ts  cada página dibujada de verdad y en pequeño (`exportToCanvas`)
@@ -617,6 +625,28 @@ components/
                       (`useBordeApuntes`: lo miran los paneles de las herramientas)
     apuntes.css       su aspecto, con las variables de Excalidraw (el oscuro sale solo).
                       Excalidraw quita los puntos de las listas: aquí se devuelven
+  minimapa/         ⭐ el MINIMAPA (2026-09-28, traído de AI Studio; opción A: su botón junto
+                    al zoom de la franja, detrás del «+», y «Encajar todo» al lado). Solo en el
+                    ordenador y fuera del modo zen:
+    Minimapa.tsx      (en Pizarra.tsx) el mapa: 200 × 140 (como AI Studio), abajo a la
+                      izquierda junto a la barra nueva (o a la derecha de los Apuntes), con
+                      su borde de abajo donde acaban ellos. Lo dibujado + el recuadro de lo
+                      que se ve; lo de fuera, un poco más oscuro. Pinchar = la vista salta
+                      ahí; arrastrar = se mueve (desde el recuadro, por donde se cogió; la
+                      escala no cambia mientras); rueda encima = zoom sin mover el centro.
+                      Lo que se toca es un SVG (los gestos de la pizarra solo atienden a un
+                      <canvas>). z-index 2: los paneles de las herramientas (3) lo tapan
+    dibujar.ts        lo dibujado, en SENCILLO (formas con su color, textos sueltos como
+                      raya, imágenes en gris; el texto de dentro de una forma, no). NO con
+                      `exportToCanvas`: con 1.855 cosas paraba la pizarra 0,6 s por cambio;
+                      así, 2-8 ms (`performance.getEntriesByName("pizarra-minimapa")`)
+    geometria.ts      PURO (`npm run probar:minimapa`): vista, encuadre, mapa ↔ pizarra,
+                      centrar y la rueda (la cuenta de vendor `pizarraZoom.ts`)
+    estado.ts         encendido o apagado (`pizarra-minimapa` en localStorage)
+    minimapa.css      su aspecto, con las variables de Excalidraw (el oscuro, con su filtro)
+                    «Encajar todo» es vendor `pizarraEncajarTodo` (Mayús+1, animado 200 ms);
+                    los márgenes de la interfaz, `pizarraMargenes` (la barra nueva y los
+                    Apuntes llevan `data-pizarra-izquierda` para que los aparte)
   panelesIzquierda.ts  `bordePaneles`: dónde empiezan los paneles de las herramientas
                     (estuche, formas, flechas, adjuntar, notas, láser): junto a la barra o,
                     con «Apuntes» abierto, a su derecha (no se tapan)
@@ -1077,6 +1107,14 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    `pie`, sus estilos en paginas.css) y
                                    components/panelesIzquierda.ts (dónde empiezan los paneles).
                                    Repetir AP-1, AP-2 y GR-13
+"El minimapa: dónde sale, qué
+ dibuja, pinchar o arrastrar"   → components/minimapa/ (Minimapa.tsx el sitio y los gestos,
+                                   dibujar.ts lo dibujado, geometria.ts las cuentas:
+                                   `npm run probar:minimapa`). Pruebas MM-…
+"«Encajar todo» o Mayús+1 dejan
+ algo debajo de una barra"      → vendor `pizarraMargenes` (App.tsx): lo que tapa la interfaz
+                                   por cada lado. Algo NUEVO fijo a la izquierda, con
+                                   `data-pizarra-izquierda`. Pruebas MM-7 y MM-8
 "Se ve mal en el móvil"         → panel: el bloque «Móvil» al final de panel.css (≤720 px).
                                    Pizarra: lo que va en renderTopRightUI (Pizarra.tsx) y
                                    BotonMisPizarras.tsx. Medir con las pruebas M-… de abajo
@@ -1374,6 +1412,7 @@ los `pizarra*` de la API en `App.tsx`, se repiten:
 | FO-11 | Apagados, como antes | Relleno `transparent`, borde `#1e1e1e` de 2 |
 | FO-12 | La letra | Al empezar a escribir: sobre negro (`#1b1b1f`) y azul (`#5b8def`), BLANCA (`#ffffff`, también en el editor); sobre azul claro al 50 % y rojo claro (`#ff6464`), la de siempre. «Hola» en la negra sigue blanco al recargar |
 | FO-13 | Deshacer y lo de antes | UN Ctrl+Z quita la forma nueva (con su estilo) y rehacer la devuelve igual; en el clic derecho siguen «Copiar estilos» y «Pegar estilos» |
+| FO-14 | Arrastrando, igual que con un clic (2026-09-28) | Rectángulo, rombo y óvalo arrastrados: `roughness 0` y sin esquinas redondeadas YA a mitad del arrastre y al soltar, y en PANTALLA rectos (se mide con el repintado en marcha: en una pestaña oculta, `requestAnimationFrame` cambiado por `MessageChannel` durante el arrastre; sin eso no se pinta mientras se arrastra y el fallo no sale). Antes: datos rectos y en pantalla redondeado y a mano hasta recargar. Redondear después con «Borde» → «Esquinas» sigue funcionando |
 | FO-8 | El cuadrado (2026-09-28) | La cuadrícula empieza por Cuadrado, Rectángulo, Círculo, sin «Redondeado»; un clic → 120 × 120 centrado y escribiendo; «Cambiar forma» cuadrado → rectángulo → cuadrado: 120 → 120 × 75 → 120, mismo centro, con su texto; la cuadrícula marca la que es; con esquinas redondeadas, las conserva y UN Ctrl+Z lo devuelve; el «+» de un cuadrado crea otro igual |
 | BF-1 | Sale y se coloca | Centrada 48 px encima (desde el Plan 7: por encima del «+» de arriba; antes 40); se mueve con el tablero y el zoom; se esconde al arrastrar, estirar y girar, y al arrastrar un «+» |
 | BF-2 | Dónde no sale | Selección mezclada (forma + flecha, forma + texto…) → el panel de Excalidraw a la vista y encima SOLO «Agrupar» (Plan 8); móvil (375, en `<iframe>`): ni barra ni «+» |
@@ -1723,6 +1762,33 @@ se repiten. Lo marcado **(sin medir)** no se ha comprobado todavía:
 
 - ⚠️ **`window.__pizarraPaginas` es la foto del ÚLTIMO pintado**: justo después de un `await`
   que cambia la lista puede no estar al día. Medir en la franja (el DOM) o esperar un poco.
+- ⚠️ **Una pestaña VIEJA de la misma pizarra sube su dibujo si el código se recarga** (solo en
+  `npm run dev`): un cambio que añade o quita un archivo del lienzo hace que TODAS las pestañas
+  vuelvan a pedir las páginas, y la que tenía un dibujo viejo lo guarda encima (reproducido el
+  2026-09-28: 3 cosas → 0). Mientras no se arregle (`docs/auto-blindaje.md`): al probar, UNA
+  sola pestaña por pizarra de pruebas, y ninguna de Alejandro abierta en el puerto donde se
+  cambia código.
+
+**Las pruebas del minimapa y de «Encajar todo»** (2026-09-28, en pizarras de pruebas en el
+3200, con la pestaña oculta; clic y arrastre de ratón de verdad en el mapa, lo demás con
+gestos fabricados y 1.851 cosas para la velocidad). Si se toca `components/minimapa/*`, sus
+botones en `FranjaPaginas.tsx` o, en vendor, `pizarraMargenes` / `pizarraEncajarTodo`, se
+repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| MM-1 | Botones | En la fila 2: −, %, +, Minimapa, Encajar todo, deshacer, rehacer, Apuntes. Minimapa: «Mostrar minimapa» / «Ocultar minimapa» y, encendido, el fondo de «Páginas» (230, 230, 236). Encajar todo, apagado con la página vacía |
+| MM-2 | Sitio | 200 × 140 en x 72 (barra 64 + 8) y su borde de abajo 8 px encima del pie escondido (1182 = 1190 − 8); con los Apuntes abiertos, a su derecha (440 = 432 + 8) y con el mismo borde de abajo (1047); se recoloca al cambiar el tamaño de la ventana; el panel de Adjuntar lo tapa (es el de encima) |
+| MM-3 | Pinchar | Fuera del recuadro: el centro de la vista va a ese punto exacto (1985, 669 = lo calculado); dentro, no salta |
+| MM-4 | Arrastrar | El recuadro sigue al ratón paso a paso (4 y 2 px), sin cambiar de escala mientras (143,3 fijo); al soltar, la escala se pone al día; el centro final = lo calculado. Con el ratón de verdad: salta, se mueve y NO elige nada en la pizarra |
+| MM-5 | Rueda y derecho | Un giro encima → × 0,8706 y el centro quieto; el de vuelta, al zoom de antes. El derecho arrastrando encima: el tablero quieto y sin menú |
+| MM-6 | Se pone al día | Una forma nueva lejos → el mapa la incluye (en la pestaña oculta, 2,4 s; a la vista, ~0,1 s). Cambiar de página → lo de esa página (vacía: solo el recuadro) |
+| MM-7 | Encajar todo | Botón y Mayús+1 dejan la MISMA vista; lo dibujado entre las barras: x 91 → 1.847 e y 90 → 1.212 de 1.874 × 1.246, al 66 % (antes, Mayús+1: y 656 → 1.183, al 31 %). Nunca más del 100 % |
+| MM-8 | Con los Apuntes | Lo dibujado empieza 16 px a la derecha de ellos (448 = 432 + 16) |
+| MM-9 | Velocidad (1.851 cosas) | Dibujar el mapa: 2-8 ms (con `exportToCanvas` eran parones de 0,6 s por cambio y 1,3 s al encenderlo) |
+| MM-10 | Modos | Zen: sin mapa ni su botón («Encajar» sigue). Oscuro: lo dibujado con el filtro del lienzo, isla (35, 35, 41), recuadro claro. Página bloqueada: pinchar mueve la vista y «Encajar» funciona. Móvil (375, en `<iframe>`), aunque esté encendido: sin mapa y nada se sale (375) |
+| MM-11 | Recordado | Encendido y recargar → sigue encendido (`pizarra-minimapa`); apagarlo lo quita de la página |
+| MM-12 | Lo de siempre | Ctrl + flecha desde una forma arriba a la izquierda: la nueva sale y la vista NO se mueve; 0 peticiones fuera (45); 0 errores en la consola; las 9 de node, tipos, lint y `npm run build` |
 - ⚠️ **En la pestaña oculta, antes de un arrastre de verdad, una captura de pantalla**: sin
   ella, los arrastres del lienzo (dibujar) a veces no llegan; con ella, sí (medido 3 veces).
 
@@ -1856,6 +1922,7 @@ npm run probar:texto      # el tamaño de un texto nuevo con cada zoom (botón �
 npm run probar:adjuntos   # pruebas de lib/adjuntos.ts (formatos, nombres, límites)
 npm run probar:paginas    # lib/paginas.ts: orden, mover, ids repetibles, nombres
 npm run probar:publicaciones  # lib/publicaciones.ts: enlaces de las 4 redes, fichas, portadas
+npm run probar:minimapa   # las cuentas del minimapa (vista, encuadre, rueda)
 npm run excalidraw:construir  # compila vendor/excalidraw y lo pone en node_modules.
                               # ANTES, parar `npm run dev` (por el puerto: ver arriba);
                               # con la Pizarra abierta puede subir un dibujo viejo.

@@ -22,6 +22,7 @@ import { HerramientaForma } from "./formas/HerramientaForma";
 import { UnirFormas } from "./formas/UnirFormas";
 import { IndicadorGuardado } from "./IndicadorGuardado";
 import { MenuPrincipal } from "./MenuPrincipal";
+import { Minimapa } from "./minimapa/Minimapa";
 import { useNotas } from "./notas/useNotas";
 import { ListaGrupos } from "./grupos/ListaGrupos";
 import { useGrupos } from "./grupos/useGrupos";
@@ -265,6 +266,8 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
         }
       />
       <BotonMisPizarras nombre={pizarra.nombre} estado={estado} alSalir={salir} />
+      {/* El minimapa (traído de AI Studio): su botón, junto al zoom de la franja */}
+      <Minimapa api={api} />
       {/* Vídeos, audios y documentos: soltar, pegar, reproducir y subir. */}
       <CapaAdjuntos api={api} pizarraId={pizarra.id} />
       <CapaPublicaciones api={api} pizarraId={pizarra.id} />

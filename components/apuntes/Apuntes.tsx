@@ -184,6 +184,8 @@ export function Apuntes({
           <div
             ref={panel}
             className="pizarra-apuntes"
+            // Excalidraw lo aparta al encajar (vendor `pizarraMargenes`)
+            data-pizarra-izquierda=""
             role="dialog"
             aria-label="Apuntes"
             hidden={!visible}

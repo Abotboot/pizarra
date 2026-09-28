@@ -325,6 +325,19 @@ que ha visto, así que sin separarlo un Ctrl+Z en la página 2 resucitaría cosa
 Su zoom y su deshacer de abajo a la izquierda siguen ahí, INVISIBLES (`visibility`, en
 `app/globals.css`): los paneles que se colocan «8 px por encima del zoom» lo miden.
 
+## Qué hemos cambiado (2026-09-28: «Encajar todo» y el minimapa, de AI Studio)
+
+El botón «Encajar todo» de la franja hace lo de Mayús+1, que ya existía; el minimapa es todo
+por fuera (`components/minimapa/`). Lo de dentro es que Excalidraw medía la interfaz como si su
+barra de herramientas estuviera ARRIBA, y aquí va a la izquierda: al encajar dejaba sin usar
+la franja de arriba entera (medido: con Mayús+1, lo dibujado entre los 656 y los 1.183 px de
+1.201 de alto, al 31 % en vez del 65 %).
+
+| Archivo | Por qué |
+|---|---|
+| `components/App.tsx` | `pizarraMargenes`: lo que tapa la interfaz por cada lado, medido de verdad (arriba, el menú y «Guardado», o la barra si está en horizontal; a la izquierda, la barra si está en vertical, el panel de estilo y lo que la Pizarra marca con `data-pizarra-izquierda`, que son su barra nueva y los «Apuntes»; a la derecha, la biblioteca abierta). `getEditorUIOffsets` lo usa de izquierda a derecha. Vale para Mayús+1, Mayús+2, insertar con encuadre y el «¿se ve la forma nueva?» del «+» y de Ctrl + flecha (que antes daba «no» en la mitad de arriba y movía la vista sin hacer falta) |
+| `components/App.tsx` + `types.ts` | `pizarraEncajarTodo()`: `scrollToContent` de todo lo de la página con `fitToContent` (sin pasar del 100 % y sin lo escondido en un grupo plegado, como `zoomToFit`), con esos márgenes y animado 200 ms, como en AI Studio. `false` con la página vacía |
+
 ## Lo que no se puede romper
 
 - **Un texto SIN formato va por el código original, entero.** Medido el 2026-09-27: la misma

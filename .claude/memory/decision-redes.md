@@ -6,7 +6,7 @@ metadata:
 ---
 
 **«Redes sociales» = el botón social de Poppy en la Pizarra** (Plan 11, aprobado el 2026-09-28;
-hecho y probado desde aquí el mismo día, SIN commit hasta que él lo pida). Lo pidió él: «poder
+hecho el mismo día, probado por él y SUBIDO en `2499d23`). Lo pidió él: «poder
 reproducir dentro de la pizarra los vídeos o posts» y hacerlos «más grandes o más pequeños».
 **No** transcribir ni analizar (lo dijo expresamente: «No quiero transcribir ni hacer lo que hace
 Poppy»). Lo que le interesa son las **publicaciones** (vídeos, carruseles…), no perfiles.

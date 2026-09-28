@@ -4,12 +4,28 @@
 
 ## Dónde estamos
 
-**HECHO el 2026-09-28, SIN commit (espera su orden): «Redes sociales» (Plan 11)** — pegar el
-enlace de una publicación de Instagram, TikTok, X o YouTube y verla y reproducirla en la pizarra
-([[decision-redes]], [[referencia-incrustar-redes]]; pruebas RS-1…RS-10 de `CLAUDE.md`). Botón
-propio bajo «Adjuntar» (icono A), panel A, ficha B «como en su red», reproductor oficial encima,
-Ctrl+V. Gratis y sin Apify. **Falta que él lo pruebe** (y que suene de verdad: desde aquí la
-pestaña de pruebas estaba oculta y Chrome no carga vídeo en una oculta).
+**HECHO el 2026-09-28 y SUBIDO (`2499d23`, juntado con el minimapa): «Redes sociales» (Plan 11)**
+— pegar el enlace de una publicación de Instagram, TikTok, X o YouTube y verla y reproducirla en
+la pizarra ([[decision-redes]], [[referencia-incrustar-redes]]; pruebas RS-1…RS-12 de
+`CLAUDE.md`). Botón propio bajo «Adjuntar» (icono A), panel A, ficha B «como en su red»,
+reproductor oficial encima a tamaño real y sin parpadeo, marco y «Mover» para moverla con él
+abierto (A), pegar con Ctrl+V y con el clic derecho → «Pegar». Gratis y sin Apify. **Él lo
+probó: «el vídeo suena y no está mal»**; los arreglos que pidió después (parpadeo, pegar con el
+clic derecho, calidad, moverla con el marco) están probados desde aquí y subidos a petición suya.
+**HECHO el 2026-09-28, SIN commit (mismo worktree que el minimapa): las formas nuevas salen
+iguales con clic o arrastrando** — esquinas rectas y línea limpia (pedido suyo, con su captura).
+No era la Pizarra sino el dibujo guardado de Excalidraw (`docs/auto-blindaje.md`, FO-14).
+Descartado por él: una opción «Esquinas» en el panel de Formas (no hace falta: se redondea
+después con «Borde» → «Esquinas», solo cuadrado, rectángulo y rombo).
+
+**HECHO el 2026-09-28, SIN commit (esperando a que lo pruebe en el 3200): el minimapa y
+«Encajar todo»**, traídos de AI Studio ([[decision-minimapa]]; pruebas MM-1…MM-12 de
+`CLAUDE.md`). Excalidraw recompilado en el worktree (`pizarraMargenes`, `pizarraEncajarTodo`).
+**PENDIENTE que decida:** arreglar que una pestaña vieja suba su dibujo al recargarse el código
+en `npm run dev` (reproducido; `docs/auto-blindaje.md`). ⚠️ Al probar esto se cerró por error su
+pestaña del 3200 con «Sin título» (se volvió a abrir en el grupo) y, tras el primer cambio de
+código, esa pestaña guardó su página 2 (594c4667, ahora vacía, versión 4): preguntado si tenía
+algo.
 
 **HECHO el 2026-09-28, probado por él («lo he probado y me parece bien») y SUBIDO
 (`baea2d3`, con `d121437`): las PÁGINAS como Canva** (ver [[decision-paginas]]; plan aprobado, pruebas

@@ -273,6 +273,7 @@
   font-variant-numeric: tabular-nums;
 }
 .pizarra-franja__icono:hover:not(:disabled),
+.pizarra-franja__icono[aria-pressed="true"], /* el minimapa puesto, como «Páginas» */
 .pizarra-franja__zoom:hover {
   background-color: var(--f-boton);
 }

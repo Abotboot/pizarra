@@ -785,6 +785,8 @@ export interface ExcalidrawImperativeAPI {
   pizarraDesagrupar: InstanceType<typeof App>["pizarraDesagrupar"];
   pizarraPlegarGrupo: InstanceType<typeof App>["pizarraPlegarGrupo"];
   pizarraIrAGrupo: InstanceType<typeof App>["pizarraIrAGrupo"];
+  /** PIZARRA (2026-09-28): «Encajar todo», animado (el botón de la franja). */
+  pizarraEncajarTodo: InstanceType<typeof App>["pizarraEncajarTodo"];
   pizarraElegirGrupoEn: InstanceType<typeof App>["pizarraElegirGrupoEn"];
   /** PIZARRA (candado): lo bloqueado de ese punto (sin nada encima), o `null`. */
   pizarraBloqueadoEn: InstanceType<typeof App>["pizarraBloqueadoEn"];
