@@ -10,7 +10,7 @@ derecha… mostrar minimapa y encajar todo. Analízalo y dime si sería interesa
 sí (Encajar casi gratis; el minimapa, más trabajo) y, sobre maqueta, eligió **A: los dos
 botones junto al zoom de la franja** (− % + ▱ ⛶, el orden de AI Studio) y el mapa abajo a la
 izquierda. Luego: «1. hazlos 2. A». Hecho en el worktree `adjuntar-button-changes-54d33d`
-(puerto 3200), **sin commit** hasta que lo pruebe.
+(puerto 3200) y **subido** a main (`e49b8a6` + `174cf2a`) cuando él lo pidió.
 
 **Mías (dichas al entregar):**
 - El minimapa se **recuerda** al recargar (`pizarra-minimapa`), como «Páginas»; en AI Studio no.
