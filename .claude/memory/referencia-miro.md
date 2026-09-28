@@ -16,7 +16,7 @@ Probado el 2026-09-26 en la cuenta de Miro de Alejandro, con el tablero editable
 
 | Gesto | Miro | La Pizarra |
 |---|---|---|
-| Arrastrar con el izquierdo en un hueco | Recuadro de selección 🔬 | Mueve el tablero |
+| Arrastrar con el izquierdo en un hueco | Recuadro de selección 🔬 | Recuadro de selección (desde 2026-09-28; antes movía el tablero); Control + izquierdo, la mano |
 | Arrastrar con el derecho | Mueve el tablero 📖 | Mueve el tablero (desde 2026-09-26) |
 | Barra espaciadora + arrastrar | Mueve el tablero 📖 | Igual |
 | Mayúsculas + arrastrar | Selección múltiple 📖 | Igual |

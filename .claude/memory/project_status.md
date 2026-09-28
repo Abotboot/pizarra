@@ -4,13 +4,19 @@
 
 ## Dónde estamos
 
-**HECHO el 2026-09-28, SIN commit (mismo worktree que el minimapa): las formas nuevas salen
+**HECHO el 2026-09-28, probado por él («funciona bien») y SUBIDO: los gestos como Miro y Canva.** El
+izquierdo en un hueco hace el recuadro de selección; la mano es el derecho, la rueda pulsada
+y Control + izquierdo (con la flecha, pinches donde pinches). Pruebas I-1…I-11 rehechas en
+`CLAUDE.md`. Para AI Studio le di un prompt para que lo haga su sesión. Al probarlo dijo «no
+funciona»: su pestaña del 3200 era de antes del cambio; al recargar, sí. Decirle que recargue.
+
+**HECHO el 2026-09-28 y SUBIDO (`e49b8a6`): las formas nuevas salen
 iguales con clic o arrastrando** — esquinas rectas y línea limpia (pedido suyo, con su captura).
 No era la Pizarra sino el dibujo guardado de Excalidraw (`docs/auto-blindaje.md`, FO-14).
 Descartado por él: una opción «Esquinas» en el panel de Formas (no hace falta: se redondea
 después con «Borde» → «Esquinas», solo cuadrado, rectángulo y rombo).
 
-**HECHO el 2026-09-28, SIN commit (esperando a que lo pruebe en el 3200): el minimapa y
+**HECHO el 2026-09-28 y SUBIDO (`e49b8a6`, con su memoria en `174cf2a`): el minimapa y
 «Encajar todo»**, traídos de AI Studio ([[decision-minimapa]]; pruebas MM-1…MM-12 de
 `CLAUDE.md`). Excalidraw recompilado en el worktree (`pizarraMargenes`, `pizarraEncajarTodo`).
 **PENDIENTE que decida:** arreglar que una pestaña vieja suba su dibujo al recargarse el código
