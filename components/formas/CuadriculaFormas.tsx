@@ -1,7 +1,7 @@
 "use client";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { FORMAS, type IdForma } from "./catalogo";
 import { getFormaElegida, suscribirFormaElegida } from "./eleccion";
 import { formaDeHerramienta, ponerForma } from "./herramienta";
@@ -72,16 +72,20 @@ const HUECO = 8;
  * La cuadrícula junto a la barra nueva, mientras la herramienta puesta sea una
  * forma (se elija en esta barra, en la de Excalidraw o con R, O o D). Como el
  * estuche de Dibujo: a la derecha de la barra, a la altura de «Formas», y sin
- * bajar hasta el zoom.
+ * bajar hasta el zoom. Debajo, lo que se le pase (`children`: los
+ * interruptores «Relleno» y «Borde», `PanelEstilo.tsx`); con ellos el panel
+ * mide lo que el estuche (226 px), para que quepan los colores.
  */
 export function PanelFormas({
   api,
   contenedor,
   barra,
+  children,
 }: {
   api: ExcalidrawImperativeAPI;
   contenedor: HTMLElement;
   barra: HTMLElement;
+  children?: ReactNode;
 }) {
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const caja = useRef<HTMLDivElement>(null);
@@ -112,7 +116,7 @@ export function PanelFormas({
   return (
     <div
       ref={caja}
-      className="pizarra-formas"
+      className={children ? "pizarra-formas pizarra-formas--con-estilo" : "pizarra-formas"}
       style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden" }}
     >
       <CuadriculaFormas
@@ -122,6 +126,7 @@ export function PanelFormas({
           contenedor.focus({ preventScroll: true });
         }}
       />
+      {children}
     </div>
   );
 }

@@ -1,16 +1,42 @@
 # Project Status
 
-**Última actualización:** 2026-09-28 (botón «Texto» como Miro HECHO en el worktree `adjuntar-button-changes-54d33d`, sin commit: ver abajo; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-28 (botón «Texto» como Miro HECHO en el worktree, commit 76c72bd sin subir; PÁGINAS como Canva EN CURSO (plan aprobado); puntero LÁSER HECHO, probado por él («está genial») y SUBIDO en 3c6171c; interruptores «Relleno» y «Borde» de las formas nuevas HECHOS, probados por él («se ve bien») y SUBIDOS en 73cc0fd; zoom como Canva y AI Studio HECHO, probado por él («funciona, me gusta») y SUBIDO en abf290b; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
 
-**HECHO el 2026-09-28 en el worktree, SIN commit (lo pedirá él): el botón «Texto»** (plan en
+**HECHO el 2026-09-28 en el worktree y guardado en git (`76c72bd`, SIN subir): el botón «Texto»** (plan en
 `~/.claude/plans/jiggly-tinkering-stroustrup.md`, aprobado; elegido sobre maqueta 1 A, 2 A,
 3 B, ver [[decision-texto]]). Una barra encima de los textos sueltos (la de las Formas, también
 escribiendo) y un texto nuevo del mismo tamaño en pantalla con cualquier zoom (setter nuevo en
 vendor, Excalidraw recompilado en el worktree). Pruebas TX-1…TX-10 pasadas con clics de verdad
 y la pestaña a la vista; node (7 scripts), tipos, lint y build en verde. **Al juntar con main:**
 recompilar el dist encima (nunca mezclarlo a mano) y reiniciar el 3000 por el puerto.
+
+
+**HECHO el 2026-09-28 y SUBIDO (`73cc0fd`): los interruptores «Relleno» y «Borde» del panel de «Formas»**
+(pruebas FO-9…FO-13 de `CLAUDE.md`). Idea suya: en Canva las formas salen rellenas y aquí
+vacías; quería elegir. Encendidos, las formas NUEVAS salen con ese relleno (color y opacidad) y
+ese borde (color y grosor); apagados, como antes. Sobre la maqueta eligió **1 A** (los dibujitos
+del panel siguen negros; antes había dicho que no), **2 A** (sin el atajo «Usar este estilo
+para las nuevas») y **3 B** (sobre un relleno oscuro, la letra sale blanca). Dijo que la opacidad
+del relleno sí. Mías, dichas en el resumen que aprobó: los colores y controles de la barra de
+encima de la forma; se recuerda al recargar; panel de 226 px como el estuche; el «+» sigue
+copiando su forma; notas y formas perfectas, igual. Para lo ya puesto, «Copiar/Pegar estilos»
+del clic derecho (ya existía; lo que él describió). **Él lo probó: «se ve bien».** ⚠️ Al juntar con la sesión del TEXTO: esto toca `startTextEditing` en vendor App.tsx (el color del texto que nace) y exporta piezas de `BarraForma.tsx`; si esa sesión tocó lo mismo, se junta a mano y el `dist/` se recompila.
+
+**HECHO el 2026-09-28 y SUBIDO (`abf290b`): el zoom como Canva y AI Studio** (pruebas ZO- de `CLAUDE.md`,
+detalle en `vendor/excalidraw/PIZARRA.md`). Lo pidió él: alejarse mucho más, como en Canva y
+AI Studio, «tanto al alejar como al acercar», y «que la carga y todo sea rápida y que no vaya
+con lag». Medido antes de proponerlo: los dos van del 1 % al 500 % y su rueda MULTIPLICA el
+zoom (Canva: su barra de zoom es logarítmica; AI Studio: React Flow, `2^(-deltaY × 0,002)`); la
+Pizarra iba del 10 % al 3000 % restando 0,1 por giro. Hecho: los mismos topes y la misma cuenta
+de la rueda (también el modo «Zoom» del menú); botones y Ctrl +/− un 25 %; «ajustar a la
+pantalla» ya baja del 10 %. Y para que no vaya a tirones con miles de cosas a la vista: lo
+diminuto (≤ 8 px) en sencillo, calibrado para que se vea igual; rehacer los dibujos por turnos
+de 12 ms (antes, al parar la rueda, hasta 680 ms congelada con 2.150 cosas); los puntitos, una
+fila por zoom; y la vista guarda el zoom con 4 cifras. **Él lo probó: «funciona, me gusta».** ⚠️ Lo que NO cambia y se le dijo: a 1 % la letra no se lee (en Canva tampoco); y lo que
+se crea con un clic (notas, formas, fichas) sale del mismo tamaño EN PANTALLA con cualquier
+zoom, así que al 1 % una nota mide 20.000 de pizarra.
 
 **Plan 8 HECHO y subido (4344d94, 2026-09-28): el botón «Grupo»** (como la «Sección» de Canva;
 plan en `~/.claude/plans/peaceful-puzzling-leaf.md`, aprobado). Es el Marco de Excalidraw con
@@ -141,6 +167,9 @@ prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el
 | **Copia propia de Excalidraw** (`vendor/excalidraw/`) | Necesaria para el formato por palabra: cambia cómo se guarda, mide, dibuja y escribe el texto. Descartado un «embebido» HTML encima del lienzo: no iría dentro de formas ni flechas ni en las miniaturas. Editor: TipTap (miré tres: TipTap, Lexical, a mano). El `dist/` va al repo. **Actualizar Excalidraw desde npm lo borraría todo** | 2026-09-27 |
 | **Cuadrado el primero, sin «Redondeado»** | Orden suya: «añádelo el primero, antes del rectángulo y borra el redondeado». Mías, dichas al hacerlo: un clic = 120 × 120; «Cambiar forma» a cuadrado iguala los lados (el más largo) y de cuadrado a rectángulo da 160:100 con el mismo ancho (ir y volver, mismo tamaño); las esquinas redondeadas siguen en «Borde» → Esquinas y cambiar de forma no las quita | 2026-09-28 |
 | **Unir formas como Miro y Canva (Plan 7)** | Pidió hacerlo «mucho mejor que Miro y Canva, y sobre todo mucho más intuitivo». Aprobó el plan sobre maqueta: 4 «+» y asa de girar abajo (Canva), vista previa en gris con letrero al pasar, clic = nueva y arrastrar = unir, menú al soltar en un hueco («La misma forma ↵» + las 12, como el de Miro que él enseñó en captura), texto de la flecha deslizable. En una pregunta eligió **«Engancharlas ya»**: las 8 de dibujo admiten flechas en este mismo plan. Decisiones mías, dichas en el plan: la flecha que une es en codo; la copia exacta con «La misma forma» y las demás del tamaño de un clic con los colores del origen; el texto gana al punto del medio de la flecha | 2026-09-27 |
+| **Puntero láser** | Idea suya. Botón propio bajo Selección (1 A), icono B dado la vuelta, panel de la maqueta (color, grosor con barra, duración o «mientras»), sin punto al pasar, atajo mantener L. El «modo foco», PENDIENTE sin hacer | 2026-09-28 |
+| **Interruptores «Relleno» y «Borde» (formas nuevas)** | Idea suya, sobre maqueta: «1 A, 2 A, 3 B» (dibujitos del panel negros, sin atajo «Usar este estilo…», letra blanca sobre relleno oscuro) y con opacidad. Solo las formas NUEVAS de la herramienta; lo ya puesto, con la barra o «Pegar estilos» | 2026-09-28 |
+| **Zoom como Canva y AI Studio** | Orden suya: «aplica el zoom que tiene Canva y AI Studio tanto al alejar como al acercar», rápido y sin lag. Del 1 % al 500 % y la rueda multiplica (la cuenta de AI Studio). Mías, dichas al entregarlo: botones un 25 % (en AI Studio son de 1 punto, pedido allí; aquí serían 499 clics); lo diminuto en sencillo y el redibujo por turnos; descartado reaprovechar el dibujo de un zoom mayor (texto algo borroso) | 2026-09-28 |
 | **Barra de herramientas a la IZQUIERDA, en vertical, como Miro** | Pedido por él. HECHO (plan 3). Eligió en maqueta la **opción A**: barra arriba a la izquierda bajo el menú y el panel de colores pegado a su derecha (descartadas: barra centrada con el panel a la derecha, porque la Biblioteca sin fijar lo tapa; y centrada con el panel al lado, porque no quedan alineados). Solo CSS en `globals.css`. En pantallas de menos de 620 px de alto sigue en horizontal; entre 620 y 719, botones de 32 px. El zoom y deshacer siguen abajo a la izquierda (en Miro no: posible siguiente paso) | 2026-09-26 |
 
 ## Verificado midiendo (no «se ve bien»)
@@ -157,6 +186,21 @@ prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el
 
 ## Pendiente / abierto
 
+- **Puntero LÁSER: HECHO el 2026-09-28 y SUBIDO (`3c6171c`)** (pruebas LA-1…LA-5 de `CLAUDE.md`).
+  Confirmado por él sobre lista y maqueta: botón PROPIO en la barra nueva, **debajo de
+  Selección (1 A)**, con el icono **B (puntero con rayo) dado la vuelta** para que apunte como
+  Selección (lo pidió él; las primeras propuestas de icono no le gustaron: «no son para nada
+  bonitos», se hicieron siete nuevas con el trazo de la barra); mantener pulsado y mover deja
+  una estela que se borra sola (no se guarda ni se deshace); panel como el estuche con color
+  (6 + «Otro color…»), grosor (4 botones + barra y casilla) y cuánto dura la estela (0,5 a 5 s,
+  o «mientras mantengas pulsado»); se recuerda en el navegador (`pizarra-laser`); SIN punto al
+  pasar sin pulsar (lo descartó); atajo: mantener la L y pulsar el ratón (un toque de L sigue
+  poniendo la Línea, al soltar). Mías, dichas al entregar: el cursor del láser es su icono.
+  **Él lo probó: «está genial, me gusta».** ⚠️ Al juntar con la sesión del TEXTO: toca
+  `BarraHerramientas.tsx`, `Pizarra.tsx` y `Colores.tsx`; el `dist/` se recompila.
+- **PENDIENTE, sin hacer: el «modo foco» del láser** (2026-09-28, «anótalo como pendiente, pero
+  ahora mismo no quiero que lo apliques»): oscurecer toda la pizarra menos un círculo alrededor
+  del ratón, como una linterna, para presentar. No se toca hasta que lo pida.
 - **Botón «Formas»: PLAN 6 HECHO y subido a GitHub (`de947eb`, 2026-09-27), junto al candado y el grosor en directo**
   (`~/.claude/plans/cheerful-discovering-cook.md`). Eligió «1 B, 2 A» (cuadrícula de 12 +
   barra encima de la forma), **los 4 extras de Miro** (clic = tamaño normal, escribir al
@@ -197,6 +241,13 @@ prueba también se llaman «Sin título»: al borrar, identificar SIEMPRE por el
   (opción A, recomendada: una flecha sin puntas se engancha y admite texto; la pega, que se
   engancha a una caja si acabas pegado a ella). Pruebas FL-1…FL-8 y las de Formas que
   tocan, con clics y arrastres de verdad.
+- **Dos sesiones A LA VEZ, y él lo quiere así** (2026-09-28: «me gustaría que trabajéis ambos
+  a la vez, porque así voy más rápido»). Cómo no pisarse, comprobado ese día: la otra sesión
+  («PIZARRA (texto)», con el TEXTO) está en el worktree de abajo, con su servidor en el 3200;
+  esta, en la carpeta principal y el 3000. Dónde está cada una se ve con `list_sessions` (su
+  `cwd`), y se le avisa con `SendMessage` de qué archivos se tocan. Recompilar Excalidraw aquí
+  no le afecta (su `node_modules` y su `dist/` son suyos). Al juntar, el `dist/` chocará: se
+  recompila después.
 - **Hay un WORKTREE en paralelo** (2026-09-27): otra sesión de Claude en
   `.claude/worktrees/adjuntar-button-changes-54d33d/` (rama
   `claude/adjuntar-button-changes-54d33d`, solo en local), con su servidor en el 3200. Ahí

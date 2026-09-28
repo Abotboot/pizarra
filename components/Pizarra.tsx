@@ -28,6 +28,7 @@ import { MenuPrincipal } from "./MenuPrincipal";
 import { useNotas } from "./notas/useNotas";
 import { ListaGrupos } from "./grupos/ListaGrupos";
 import { useGrupos } from "./grupos/useGrupos";
+import { useAtajoLaser } from "./laser/useAtajoLaser";
 import { AvisoLeyendo } from "./pasarATexto/AvisoLeyendo";
 import { usePasarATexto } from "./pasarATexto/usePasarATexto";
 import { useClicBloqueado } from "./useClicBloqueado";
@@ -95,6 +96,8 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
 
   // Grupos (Plan 8): Ctrl+G agrupa lo elegido; Ctrl+Mayús+G desagrupa
   useGrupos(api);
+  // el puntero láser: mantener la L (y sus ajustes, a Excalidraw desde el principio)
+  useAtajoLaser(api);
 
   // Un texto suelto nuevo (clic con «Texto», doble clic, pegar) se ve igual de
   // grande en pantalla con cualquier zoom (opción 3 B): 24 ÷ zoom, redondeado a

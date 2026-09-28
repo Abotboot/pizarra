@@ -195,7 +195,6 @@ import {
   WelcomeScreenTopToolbarArrow,
   XBrandIcon,
   YOUTUBE_STATES,
-  ZOOM_STEP,
   ZoomInIcon,
   ZoomOutIcon,
   ZoomResetIcon,
@@ -606,7 +605,6 @@ import {
   rgbToHex,
   round,
   roundArrowIcon,
-  roundToStep,
   save,
   saveAs,
   saveAsJSON,
@@ -673,7 +671,7 @@ import {
   wrapText,
   youtubeIcon,
   zoomAreaIcon
-} from "./chunk-N2MDFFES.js";
+} from "./chunk-XA6JKXHO.js";
 import {
   define_import_meta_env_default
 } from "./chunk-XVLJCLW2.js";
@@ -6963,6 +6961,21 @@ var Tooltip = ({
   );
 };
 
+// scene/pizarraZoom.ts
+var PIZARRA_ZOOM_BOTON = 1.25;
+var pizarraFactorRueda = (event, esMac) => {
+  const porUnidad = event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 2e-3;
+  const pellizco = event.ctrlKey && esMac ? 10 : 1;
+  return 2 ** (-event.deltaY * porUnidad * pellizco);
+};
+var pizarraZoomRedondo = (valor) => {
+  if (!(valor > 0) || !Number.isFinite(valor)) {
+    return valor;
+  }
+  const paso = 10 ** (Math.floor(Math.log10(valor)) - 1);
+  return Math.floor(valor / paso + 1e-9) * paso;
+};
+
 // actions/actionCanvas.tsx
 import { jsx as jsx39, jsxs as jsxs23 } from "react/jsx-runtime";
 var actionChangeViewBackgroundColor = register({
@@ -7045,7 +7058,10 @@ var actionZoomIn = register({
           {
             viewportX: appState.width / 2 + appState.offsetLeft,
             viewportY: appState.height / 2 + appState.offsetTop,
-            nextZoom: getNormalizedZoom(appState.zoom.value + ZOOM_STEP)
+            // PIZARRA (2026-09-28): un 25 % más, no 10 puntos (pizarraZoom.ts)
+            nextZoom: getNormalizedZoom(
+              appState.zoom.value * PIZARRA_ZOOM_BOTON
+            )
           },
           appState
         ),
@@ -7084,7 +7100,10 @@ var actionZoomOut = register({
           {
             viewportX: appState.width / 2 + appState.offsetLeft,
             viewportY: appState.height / 2 + appState.offsetTop,
-            nextZoom: getNormalizedZoom(appState.zoom.value - ZOOM_STEP)
+            // PIZARRA (2026-09-28): un 25 % menos, no 10 puntos (pizarraZoom.ts)
+            nextZoom: getNormalizedZoom(
+              appState.zoom.value / PIZARRA_ZOOM_BOTON
+            )
           },
           appState
         ),
@@ -7198,7 +7217,8 @@ var zoomToFitBounds = ({
     );
   }
   const newZoomValue = getNormalizedZoom(
-    clamp(roundToStep(adjustedZoomValue, ZOOM_STEP, "floor"), minZoom, maxZoom)
+    // PIZARRA (2026-09-28): a dos cifras, no al 10 % entero (pizarraZoom.ts)
+    clamp(pizarraZoomRedondo(adjustedZoomValue), minZoom, maxZoom)
   );
   const centerScroll = centerScrollOn({
     scenePoint: { x: centerX, y: centerY },
@@ -7696,7 +7716,7 @@ var exportCanvas = async (type, elements, appState, files, {
     let blob = canvasToBlob(tempCanvas);
     if (appState.exportEmbedScene) {
       blob = blob.then(
-        (blob2) => import("./data/image-FA623RNW.js").then(
+        (blob2) => import("./data/image-N7CUSUV5.js").then(
           ({ encodePngMetadata }) => encodePngMetadata({
             blob: blob2,
             metadata: serializeAsJSON(elements, appState, files, "local")
@@ -15196,6 +15216,29 @@ var ActionManager = class {
     trackAction(action, source, appState, elements, this.app, value);
     this.updater(action.perform(elements, appState, value, this.app));
   }
+};
+
+// element/pizarraTinta.ts
+var PIZARRA_TINTA_CLARA = "#ffffff";
+var PIZARRA_FONDO_OSCURO = 0.3;
+var lineal = (canal) => {
+  const v = canal / 255;
+  return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+};
+var pizarraFondoOscuro = (elemento) => {
+  if (elemento.fillStyle !== "solid") {
+    return false;
+  }
+  const color = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(
+    elemento.backgroundColor
+  );
+  if (!color) {
+    return false;
+  }
+  const alfa = (color[2] ? parseInt(color[2], 16) / 255 : 1) * (elemento.opacity / 100);
+  const canal = (i) => lineal(alfa * parseInt(color[1].slice(i, i + 2), 16) + (1 - alfa) * 255);
+  const luz = 0.2126 * canal(0) + 0.7152 * canal(2) + 0.0722 * canal(4);
+  return luz < PIZARRA_FONDO_OSCURO;
 };
 
 // element/pizarraTexto.ts
@@ -25191,6 +25234,23 @@ var AnimationFrameHandler = class {
 
 // animated-trail.ts
 import { LaserPointer } from "@excalidraw/laser-pointer";
+
+// pizarraLaser.ts
+var laser = {
+  color: "red",
+  grosor: 4,
+  duracion: 1,
+  mientras: false
+};
+var setPizarraLaser = (cambio) => {
+  laser = { ...laser, ...cambio };
+};
+var getPizarraLaser = () => laser;
+var PIZARRA_LASER_VIVO = Number.MAX_SAFE_INTEGER;
+var PIZARRA_LASER_DESVANECER_MS = 500;
+var PIZARRA_LASER_PUNTOS_POR_SEGUNDO = 50;
+
+// animated-trail.ts
 var AnimatedTrail = class {
   constructor(animationFrameHandler, app, options) {
     this.animationFrameHandler = animationFrameHandler;
@@ -25200,6 +25260,8 @@ var AnimatedTrail = class {
     __publicField(this, "pastTrails", []);
     __publicField(this, "container");
     __publicField(this, "trailElement");
+    /** PIZARRA: la estela de ahora no se apaga hasta soltar (modo «mientras»). */
+    __publicField(this, "pizarraVivo", false);
     this.animationFrameHandler.register(this, this.onFrame.bind(this));
     this.trailElement = document.createElementNS(SVG_NS, "path");
   }
@@ -25229,19 +25291,39 @@ var AnimatedTrail = class {
     }
   }
   startPath(x, y) {
-    this.currentTrail = new LaserPointer(this.options);
-    this.currentTrail.addPoint([x, y, performance.now()]);
+    const { vivo, ...propias } = this.options.pizarraAlEmpezar?.() ?? {};
+    this.pizarraVivo = !!vivo;
+    this.currentTrail = new LaserPointer({ ...this.options, ...propias });
+    this.currentTrail.addPoint([x, y, this.pizarraHora()]);
     this.update();
   }
   addPointToPath(x, y) {
     if (this.currentTrail) {
-      this.currentTrail.addPoint([x, y, performance.now()]);
+      this.currentTrail.addPoint([x, y, this.pizarraHora()]);
       this.update();
     }
+  }
+  /** PIZARRA: la «hora» de un punto: la de ahora, o «viva» hasta soltar. */
+  pizarraHora() {
+    return this.pizarraVivo ? PIZARRA_LASER_VIVO : performance.now();
   }
   endPath() {
     if (this.currentTrail) {
       this.currentTrail.close();
+      if (this.pizarraVivo) {
+        const ahora = performance.now();
+        const puntos = this.currentTrail;
+        for (const lista of [
+          puntos.originalPoints,
+          puntos.stablePoints,
+          puntos.tailPoints
+        ]) {
+          for (const punto of lista ?? []) {
+            punto[2] = ahora;
+          }
+        }
+        this.pizarraVivo = false;
+      }
       this.currentTrail.options.keepHead = false;
       this.pastTrails.push(this.currentTrail);
       this.currentTrail = void 0;
@@ -25296,8 +25378,33 @@ var LaserTrails = class {
     this.animationFrameHandler.register(this, this.onFrame.bind(this));
     this.localTrail = new AnimatedTrail(animationFrameHandler, app, {
       ...this.getTrailOptions(),
-      fill: () => DEFAULT_LASER_COLOR
+      fill: () => getPizarraLaser().color || DEFAULT_LASER_COLOR,
+      pizarraAlEmpezar: () => this.pizarraOpciones()
     });
+  }
+  /**
+   * PIZARRA: las opciones de una estela nueva. Con los ajustes de fábrica (4
+   * px, 1 s) es la cuenta de Excalidraw: se apaga por el tiempo (1 s) y por el
+   * largo (50 puntos). Con otra duración, las dos cosas en proporción. En modo
+   * «mientras», nada se apaga hasta soltar (`PIZARRA_LASER_VIVO`) y al soltar
+   * se desvanece entera en medio segundo.
+   */
+  pizarraOpciones() {
+    const { grosor, duracion, mientras } = getPizarraLaser();
+    const tiempo = mientras ? PIZARRA_LASER_DESVANECER_MS : duracion * 1e3;
+    const largo = mientras ? Infinity : PIZARRA_LASER_PUNTOS_POR_SEGUNDO * duracion;
+    return {
+      size: grosor / 2,
+      vivo: mientras,
+      sizeMapping: (c) => {
+        if (c.pressure >= PIZARRA_LASER_VIVO) {
+          return 1;
+        }
+        const t2 = Math.max(0, 1 - (performance.now() - c.pressure) / tiempo);
+        const l = largo === Infinity ? 1 : (largo - Math.min(largo, c.totalLength - c.currentIndex)) / largo;
+        return Math.min(easeOut(l), easeOut(t2));
+      }
+    };
   }
   getTrailOptions() {
     return {
@@ -28993,6 +29100,8 @@ var App = class _App extends React43.Component {
       const lineHeight = existingTextElement?.lineHeight || getLineHeight(fontFamily);
       const esNota = !!container && esPizarraNota(container);
       const tamanoSuelto = !existingTextElement && !(shouldBindToContainer && container) ? getPizarraTamanoTextoNuevo() : null;
+      const pizarraOscura = !!container && !isArrowElement(container) && pizarraFondoOscuro(container);
+      const pizarraTinta = esNota ? PIZARRA_NOTA_TINTA : pizarraOscura ? PIZARRA_TINTA_CLARA : this.state.currentItemStrokeColor;
       const fontSize = esNota && container ? pizarraLetraMaximaDeNota(container) : tamanoSuelto ? tamanoSuelto(this.state.zoom.value) : this.state.currentItemFontSize;
       if (!esNota && !existingTextElement && shouldBindToContainer && container && !isArrowElement(container)) {
         const fontString = {
@@ -29025,7 +29134,7 @@ var App = class _App extends React43.Component {
       const element = existingTextElement ? existingTextElement : newTextElement({
         x: parentCenterPosition ? parentCenterPosition.elementCenterX : sceneX,
         y: parentCenterPosition ? parentCenterPosition.elementCenterY : sceneY,
-        strokeColor: esNota ? PIZARRA_NOTA_TINTA : this.state.currentItemStrokeColor,
+        strokeColor: pizarraTinta,
         backgroundColor: this.state.currentItemBackgroundColor,
         fillStyle: this.state.currentItemFillStyle,
         strokeWidth: this.state.currentItemStrokeWidth,
@@ -31809,16 +31918,7 @@ var App = class _App extends React43.Component {
         }
         const { deltaX, deltaY } = event;
         if (event.metaKey || event.ctrlKey) {
-          const sign = Math.sign(deltaY);
-          const MAX_STEP = ZOOM_STEP * 100;
-          const absDelta = Math.abs(deltaY);
-          let delta = deltaY;
-          if (absDelta > MAX_STEP) {
-            delta = MAX_STEP * sign;
-          }
-          let newZoom = this.state.zoom.value - delta / 100;
-          newZoom += Math.log10(Math.max(1, this.state.zoom.value)) * -sign * // reduced amplification for small deltas (small movements on a trackpad)
-          Math.min(1, absDelta / 20);
+          const newZoom = this.state.zoom.value * pizarraFactorRueda(event, isDarwin);
           this.translateCanvas((state) => ({
             ...getStateForZoom(
               {
@@ -35938,6 +36038,7 @@ export {
   getLibraryItemsHash,
   getNonDeletedElements,
   getPizarraLapiz,
+  getPizarraLaser,
   getPizarraSubrayadoTexto,
   getPizarraTrazoMuestra,
   getSceneVersion,
@@ -35969,6 +36070,7 @@ export {
   serializeLibraryAsJSON,
   setCustomTextMetricsProvider,
   setPizarraLapiz,
+  setPizarraLaser,
   setPizarraTamanoTextoNuevo,
   useDevice,
   useHandleLibrary,

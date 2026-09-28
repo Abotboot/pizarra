@@ -249,6 +249,9 @@ export {
   getPizarraLapiz,
   PIZARRA_ANCHO_POR_STROKE_WIDTH,
 } from "./element/pizarraLapiz";
+// PIZARRA: el puntero láser con los ajustes de su panel (2026-09-28)
+export { setPizarraLaser, getPizarraLaser } from "./pizarraLaser";
+export type { PizarraLaser } from "./pizarraLaser";
 // PIZARRA: formas perfectas y subrayado inteligente (Plan 5)
 export { pizarraEngancharFlecha } from "./element/pizarraFormas";
 export { getPizarraSubrayadoTexto } from "./element/pizarraSubrayado";

@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { contornoForma, FORMA_POR_ID, type Forma, type IdFormaDibujo } from "./catalogo";
 import { construirForma, redondez, type Caja } from "./construirForma";
 import { escribirDentro } from "./escribirDentro";
+import { estiloDeLaNueva } from "./estiloNuevas";
 import { esHerramientaDibujo, formaDeHerramienta } from "./herramienta";
 
 /**
@@ -26,6 +27,10 @@ import { esHerramientaDibujo, formaDeHerramienta } from "./herramienta";
  *   no hace nada: el gesto, la vista previa y la forma los hace este
  *   componente. Se mete con `pizarraReemplazarConHistorial`: UN paso de
  *   deshacer.
+ *
+ * Y las dos, con los interruptores «Relleno» y «Borde» del panel encendidos
+ * (`estiloNuevas.ts`), salen con ese relleno y ese borde: las nativas desde que
+ * nacen (también mientras se arrastran), las de dibujo al ponerlas.
  *
  * Solo en el ordenador: en el móvil, las formas siguen como en Excalidraw.
  */
@@ -65,7 +70,11 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
       const id = formaDeHerramienta(tool);
       const forma = id ? FORMA_POR_ID.get(id) : null;
       if (!forma?.nativa) return;
-      const cambios: Record<string, unknown> = { roughness: 0, roundness: redondez(forma) };
+      const cambios: Record<string, unknown> = {
+        roughness: 0,
+        roundness: redondez(forma),
+        ...estiloDeLaNueva(),
+      };
       if (nueva.width < 2 && nueva.height < 2) {
         const origen = pointerDownState.origin;
         const caja = cajaDeClic(forma, [origen.x, origen.y], s.zoom.value);
@@ -76,6 +85,24 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
       // Cuando Excalidraw haya cerrado la forma (seleccionada, en Selección):
       // a escribir dentro, como en Miro.
       escribirDentro(api, nueva.id);
+    });
+  }, [api]);
+
+  // Las nativas, con los interruptores «Relleno» y «Borde»: en cuanto Excalidraw
+  // la crea (al pulsar), para que se vea así también mientras se arrastra.
+  useEffect(() => {
+    if (!api) return;
+    const hechas = new WeakSet<object>();
+    return api.onChange((_, s) => {
+      const nueva = s.newElement;
+      if (!nueva || hechas.has(nueva) || !["rectangle", "ellipse", "diamond"].includes(nueva.type)) return;
+      const id = formaDeHerramienta(s.activeTool);
+      if (!id || !FORMA_POR_ID.get(id)?.nativa || esMovil()) return;
+      hechas.add(nueva);
+      const estilo = estiloDeLaNueva();
+      if (Object.keys(estilo).length) {
+        mutateElement(nueva, estilo as Parameters<typeof mutateElement>[1]);
+      }
     });
   }, [api]);
 
@@ -161,6 +188,7 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
         strokeStyle: s.currentItemStrokeStyle,
         opacity: s.currentItemOpacity,
         roughness: 0,
+        ...estiloDeLaNueva(),
         frameId: marco?.id ?? null,
       });
       const lista = marco

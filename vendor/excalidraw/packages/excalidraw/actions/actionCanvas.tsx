@@ -10,13 +10,7 @@ import {
   ZoomResetIcon,
 } from "../components/icons";
 import { ToolButton } from "../components/ToolButton";
-import {
-  CURSOR_TYPE,
-  MAX_ZOOM,
-  MIN_ZOOM,
-  THEME,
-  ZOOM_STEP,
-} from "../constants";
+import { CURSOR_TYPE, MAX_ZOOM, MIN_ZOOM, THEME } from "../constants";
 import { getCommonBounds, getNonDeletedElements } from "../element";
 import type { ExcalidrawElement } from "../element/types";
 import { t } from "../i18n";
@@ -39,7 +33,8 @@ import { DEFAULT_CANVAS_BACKGROUND_PICKS } from "../colors";
 import type { SceneBounds } from "../element/bounds";
 import { setCursor } from "../cursor";
 import { CaptureUpdateAction } from "../store";
-import { clamp, roundToStep } from "@excalidraw/math";
+import { clamp } from "@excalidraw/math";
+import { PIZARRA_ZOOM_BOTON, pizarraZoomRedondo } from "../scene/pizarraZoom";
 
 export const actionChangeViewBackgroundColor = register({
   name: "changeViewBackgroundColor",
@@ -135,7 +130,10 @@ export const actionZoomIn = register({
           {
             viewportX: appState.width / 2 + appState.offsetLeft,
             viewportY: appState.height / 2 + appState.offsetTop,
-            nextZoom: getNormalizedZoom(appState.zoom.value + ZOOM_STEP),
+            // PIZARRA (2026-09-28): un 25 % más, no 10 puntos (pizarraZoom.ts)
+            nextZoom: getNormalizedZoom(
+              appState.zoom.value * PIZARRA_ZOOM_BOTON,
+            ),
           },
           appState,
         ),
@@ -176,7 +174,10 @@ export const actionZoomOut = register({
           {
             viewportX: appState.width / 2 + appState.offsetLeft,
             viewportY: appState.height / 2 + appState.offsetTop,
-            nextZoom: getNormalizedZoom(appState.zoom.value - ZOOM_STEP),
+            // PIZARRA (2026-09-28): un 25 % menos, no 10 puntos (pizarraZoom.ts)
+            nextZoom: getNormalizedZoom(
+              appState.zoom.value / PIZARRA_ZOOM_BOTON,
+            ),
           },
           appState,
         ),
@@ -322,7 +323,8 @@ export const zoomToFitBounds = ({
   }
 
   const newZoomValue = getNormalizedZoom(
-    clamp(roundToStep(adjustedZoomValue, ZOOM_STEP, "floor"), minZoom, maxZoom),
+    // PIZARRA (2026-09-28): a dos cifras, no al 10 % entero (pizarraZoom.ts)
+    clamp(pizarraZoomRedondo(adjustedZoomValue), minZoom, maxZoom),
   );
 
   const centerScroll = centerScrollOn({

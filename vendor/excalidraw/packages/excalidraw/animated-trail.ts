@@ -5,6 +5,7 @@ import type { AppState } from "./types";
 import { getSvgPathFromStroke, sceneCoordsToViewportCoords } from "./utils";
 import type App from "./components/App";
 import { SVG_NS } from "./constants";
+import { PIZARRA_LASER_VIVO } from "./pizarraLaser";
 
 export interface Trail {
   start(container: SVGSVGElement): void;
@@ -17,6 +18,11 @@ export interface Trail {
 
 export interface AnimatedTrailOptions {
   fill: (trail: AnimatedTrail) => string;
+  /**
+   * PIZARRA (2026-09-28): opciones propias de CADA estela, al empezarla (las
+   * del panel del láser). Con `vivo`, sus puntos no se apagan hasta soltar.
+   */
+  pizarraAlEmpezar?: () => Partial<LaserPointerOptions> & { vivo?: boolean };
 }
 
 export class AnimatedTrail implements Trail {
@@ -25,6 +31,8 @@ export class AnimatedTrail implements Trail {
 
   private container?: SVGSVGElement;
   private trailElement: SVGPathElement;
+  /** PIZARRA: la estela de ahora no se apaga hasta soltar (modo «mientras»). */
+  private pizarraVivo = false;
 
   constructor(
     private animationFrameHandler: AnimationFrameHandler,
@@ -74,23 +82,51 @@ export class AnimatedTrail implements Trail {
   }
 
   startPath(x: number, y: number) {
-    this.currentTrail = new LaserPointer(this.options);
+    // PIZARRA: con las opciones de esta estela (el panel del láser)
+    const { vivo, ...propias } = this.options.pizarraAlEmpezar?.() ?? {};
+    this.pizarraVivo = !!vivo;
+    this.currentTrail = new LaserPointer({ ...this.options, ...propias });
 
-    this.currentTrail.addPoint([x, y, performance.now()]);
+    this.currentTrail.addPoint([x, y, this.pizarraHora()]);
 
     this.update();
   }
 
   addPointToPath(x: number, y: number) {
     if (this.currentTrail) {
-      this.currentTrail.addPoint([x, y, performance.now()]);
+      this.currentTrail.addPoint([x, y, this.pizarraHora()]);
       this.update();
     }
+  }
+
+  /** PIZARRA: la «hora» de un punto: la de ahora, o «viva» hasta soltar. */
+  private pizarraHora() {
+    return this.pizarraVivo ? PIZARRA_LASER_VIVO : performance.now();
   }
 
   endPath() {
     if (this.currentTrail) {
       this.currentTrail.close();
+      // PIZARRA: en modo «mientras», al soltar todos sus puntos pasan a la hora
+      // de ahora: la estela entera empieza a desvanecerse
+      if (this.pizarraVivo) {
+        const ahora = performance.now();
+        const puntos = this.currentTrail as unknown as {
+          originalPoints: number[][];
+          stablePoints: number[][];
+          tailPoints: number[][];
+        };
+        for (const lista of [
+          puntos.originalPoints,
+          puntos.stablePoints,
+          puntos.tailPoints,
+        ]) {
+          for (const punto of lista ?? []) {
+            punto[2] = ahora;
+          }
+        }
+        this.pizarraVivo = false;
+      }
       this.currentTrail.options.keepHead = false;
       this.pastTrails.push(this.currentTrail);
       this.currentTrail = undefined;

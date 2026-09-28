@@ -1,7 +1,15 @@
 "use client";
 
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { useCallback, useEffect, useState, type ComponentType, type PointerEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ComponentType,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { PanelAdjuntar } from "./adjuntar/PanelAdjuntar";
 import { PanelNotas } from "./notas/PanelNotas";
@@ -11,6 +19,9 @@ import { getFlechaElegida } from "./flechas/eleccion";
 import { flechaDeEstado, ponerFlecha } from "./flechas/herramienta";
 import { PanelFlechas } from "./flechas/PanelFlechas";
 import { PanelFormas } from "./formas/CuadriculaFormas";
+import { PanelLaser } from "./laser/PanelLaser";
+import { atajoLaserActivo, suscribirAtajoLaser } from "./laser/useAtajoLaser";
+import { PanelEstilo } from "./formas/PanelEstilo";
 import { getFormaElegida } from "./formas/eleccion";
 import { esHerramientaForma, HERRAMIENTA_FORMA, ponerForma } from "./formas/herramienta";
 import {
@@ -22,6 +33,7 @@ import {
   IconoFlecha,
   IconoFormas,
   IconoGrupo,
+  IconoLaser,
   IconoNotas,
   IconoSeleccion,
   IconoTexto,
@@ -80,6 +92,9 @@ type Boton = {
 
 const BOTONES: readonly Boton[] = [
   { nombre: "Selección", Icono: IconoSeleccion, tipos: ["selection"], herramienta: "selection" },
+  // el puntero láser (2026-09-28, opción 1 A: debajo de Selección); su panel,
+  // components/laser/PanelLaser.tsx
+  { nombre: "Láser", Icono: IconoLaser, tipos: ["laser"], herramienta: "laser" },
   { nombre: "Dibujo", Icono: IconoDibujo, tipos: ["freedraw"], herramienta: "freedraw" },
   // elegido: lo decide `esHerramientaForma` (también la herramienta propia)
   { nombre: "Formas", Icono: IconoFormas, tipos: [], herramienta: "formas" },
@@ -178,6 +193,9 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
     };
   }, []);
 
+  // Con el láser puesto por su atajo (mantener la L), sin su panel
+  const porAtajo = useSyncExternalStore(suscribirAtajoLaser, atajoLaserActivo, atajoLaserActivo);
+
   // Qué herramienta hay puesta, en cada cambio (también si se elige en la
   // barra de Excalidraw o con un atajo del teclado).
   useEffect(() => {
@@ -213,7 +231,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
     } else if (herramienta === "flechas") {
       if (estado.flecha) api.setActiveTool({ type: "selection" });
       else ponerFlecha(api, getFlechaElegida());
-    } else if (herramienta === "freedraw" && estado.tipo === "freedraw") {
+    } else if ((herramienta === "freedraw" || herramienta === "laser") && estado.tipo === herramienta) {
       api.setActiveTool({ type: "selection" });
     } else if (herramienta === "image" || herramienta === "notas") {
       // Su panel; el lápiz, las formas… se sueltan (el panel se cerraría solo)
@@ -319,7 +337,15 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       {estado.tipo === "freedraw" && barra && (
         <EstucheDibujo api={api} contenedor={sitio.contenedor} barra={barra} />
       )}
-      {estado.forma && barra && <PanelFormas api={api} contenedor={sitio.contenedor} barra={barra} />}
+      {estado.tipo === "laser" && !porAtajo && barra && (
+        <PanelLaser contenedor={sitio.contenedor} barra={barra} />
+      )}
+      {estado.forma && barra && (
+        <PanelFormas api={api} contenedor={sitio.contenedor} barra={barra}>
+          {/* los interruptores «Relleno» y «Borde» de las formas nuevas */}
+          <PanelEstilo api={api} />
+        </PanelFormas>
+      )}
       {estado.flecha && barra && (
         <PanelFlechas api={api} contenedor={sitio.contenedor} barra={barra} elegida={estado.flecha} />
       )}

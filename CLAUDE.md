@@ -24,7 +24,9 @@ aguantado medio segundo se vuelve una forma limpia) y **subrayado inteligente** 
 subrayador resalta las palabras de un texto) y **«Pasar a texto»** (lo escrito a mano se lee
 con Gemini y se vuelve texto). Y su botón «Formas» (Plan 6, como Miro): una **cuadrícula de 12
 formas** (empieza por el cuadrado; sin «Redondeado»: las esquinas, con «Borde» → Esquinas),
-un clic pone una de tamaño normal y se escribe dentro al momento, y una forma
+un clic pone una de tamaño normal y se escribe dentro al momento (con los interruptores
+**«Relleno» y «Borde»** del panel, sale ya rellena y con ese borde; sobre un relleno oscuro, la
+letra sale blanca), y una forma
 seleccionada lleva **encima una barra** (relleno, borde, texto…) y **4 «+» a los lados**: un
 clic crea otra unida con flecha, y **arrastrar un «+»** la une con otra forma (o, soltando en un
 hueco, abre un menú con «La misma forma» y las 12), como Miro y Canva (Plan 7). Las 8 formas de
@@ -45,9 +47,14 @@ barra encima que las Formas**, también mientras escribes. Y su botón «Grupo»
 como la «Sección» de Canva): una **zona con nombre y color que se lleva lo de dentro** (es el
 marco de Excalidraw): «Agrupar» encima de lo elegido y Ctrl+G, 9 colores claros, **crece
 solo**, se **pliega** en una barra, borrarlo borra lo de dentro, y una **lista de grupos**
-junto al zoom; plegado es una **carpeta** que se estira (doble clic la abre). Y en todo el
+junto al zoom; plegado es una **carpeta** que se estira (doble clic la abre). Y su botón
+«Láser», debajo de Selección: un **puntero láser** que deja una estela que se borra sola, con
+su panel (color, grosor, cuánto dura o «mientras mantengas pulsado») y el atajo de **mantener
+la L**. Y en todo el
 lienzo, **fondo de puntitos** como Canva y **rayas azules de alineación** como Miro al mover
-o estirar. El detalle y lo verificado, en
+o estirar, y el **zoom como Canva y AI Studio**: del 1 % al 500 %, la rueda multiplica y, con
+miles de cosas a la vista, lo diminuto se pinta en sencillo y se redibuja por turnos (sin
+parones). El detalle y lo verificado, en
 `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
 
@@ -522,6 +529,19 @@ components/
                       no cabe). Un clic en el texto lo sigue eligiendo; Ctrl+clic sigue
                       abriendo. Táctil: al tocar el enlace de un texto YA elegido. Qué
                       palabra y dónde: vendor `pizarraEnlaceEn`. Sus estilos, texto.css
+  laser/            ⭐ el botón «Láser» (2026-09-28, sobre maqueta: 1 A debajo de Selección;
+                    icono B dado la vuelta). La estela la pinta Excalidraw (vendor:
+                    laser-trails.ts, animated-trail.ts y pizarraLaser.ts). Aquí:
+    ajustesLaser.ts   color, grosor (px en pantalla, 2-40), duración (0,5-5 s) y
+                      «mientras»: `pizarra-laser` en localStorage y a Excalidraw con
+                      `setPizarraLaser`
+    PanelLaser.tsx    el panel (calcado del estuche: son sus piezas), a la altura de
+                      «Láser». Sale con el láser puesto (botón, K o «Más herramientas»),
+                      no con el atajo
+    useAtajoLaser.ts  (en Pizarra.tsx) MANTENER la L + ratón = láser y, al soltar, la de
+                      antes (si el ratón sigue pulsado, al levantarlo). Un TOQUE de L sin
+                      ratón = la Línea de siempre (se le manda a Excalidraw una L propia, a
+                      donde llegó la de verdad). Al montarse pasa los ajustes a Excalidraw
   grupos/           ⭐ el botón «Grupo» (Plan 8, 2026-09-28, sobre maqueta: icono B carpeta
                     con «+», 1 A «Agrupar» encima, 3 B Ctrl+G, 4 A 9 colores; extras A-E).
                     Un grupo es el MARCO (frame) de Excalidraw con fondo, nombre «Grupo»,
@@ -596,6 +616,12 @@ components/
     ListasTexto.tsx   las listas Letra y Tamaño del panel (las comparte el estuche)
     escribirDentro.ts empezar a escribir dentro de una forma recién puesta (la herramienta
                       y el «+»)
+    estiloNuevas.ts   los interruptores «Relleno» (color y opacidad) y «Borde» (color y
+                      grosor) de las formas NUEVAS (`pizarra-formas-estilo` en localStorage)
+                      y `estiloDeLaNueva`, lo que lleva una forma recién puesta
+    PanelEstilo.tsx   los dos interruptores, debajo de la cuadrícula del panel (el panel
+                      pasa a 226 px, como el estuche): el `Interruptor` del estuche y los
+                      colores, la barra y la casilla de la barra de encima de la forma
     UnirFormas.tsx    ⭐ unir formas arrastrando un «+» (Plan 7, como Miro y Canva). SIEMPRE
                       montado en Pizarra.tsx (la barra se esconde mientras dura). Escucha
                       en `window`, en captura y solo durante el gesto: < 4 px = clic; la
@@ -640,6 +666,10 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
                     su contador y sus medidas
   packages/excalidraw/element/pizarraTexto.ts  el tamaño de un texto suelto NUEVO (lo
                     calcula la Pizarra: components/texto/tamano.ts)
+  packages/excalidraw/pizarraLaser.ts  los ajustes del láser que pone la Pizarra (sin
+                    tocar, los de Excalidraw: rojo, 4 px, 1 s) y el modo «mientras»
+  packages/excalidraw/element/pizarraTinta.ts  la letra BLANCA al empezar a escribir en una
+                    forma de relleno oscuro (luz < 0,3; `startTextEditing` en App.tsx)
   packages/excalidraw/element/pizarraNota.ts  qué es una nota, su margen y su letra más
                     grande; la letra que CABE, en `pizarraLetraDeNota` (textElement.ts)
   packages/excalidraw/element/pizarraFormaCerradaGeometria.ts  su caja de verdad y su
@@ -650,6 +680,10 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
                     flecha (Plan 7, PURO)
   packages/excalidraw/actions/actionPizarraFormas.ts  relleno, color del borde y color
                     del texto POR SEPARADO (la barra de las formas)
+  packages/excalidraw/scene/pizarraZoom.ts   el zoom como Canva y AI Studio: cuánto
+                    multiplica un giro de la rueda y un botón (los topes, en constants.ts)
+  packages/excalidraw/renderer/pizarraDiminuto.ts  lo diminuto en sencillo (≤ 8 px en
+                    pantalla, calibrado contra la exportación) y rehacer por turnos de 12 ms
   packages/excalidraw/dist/  COMPILADO y en el repo. No se edita a mano
 types/global.d.ts   declara window.EXCALIDRAW_ASSET_PATH, __pizarra y __pizarraHerramientas
 public/fonts/       GENERADO por el script. No se edita a mano
@@ -692,6 +726,17 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    de abajo («Cómo se prueba»), no solo que «se mueve»
 "Qué hace la rueda"             → components/useRuedaRaton.ts (+ el selector, en
                                    components/MenuPrincipal.tsx)
+"El zoom: hasta dónde llega,
+ cuánto avanza la rueda o un
+ botón, «ajustar a la pantalla»" → vendor/…/constants.ts (MIN_ZOOM 0,01, MAX_ZOOM 5),
+                                   scene/pizarraZoom.ts (la cuenta), components/App.tsx
+                                   (`handleWheel`) y actions/actionCanvas.tsx (botones y
+                                   `zoomToFitBounds`). Pruebas ZO-…
+"Va a tirones o se para al
+ alejar con muchas cosas; lo
+ lejano se ve distinto"         → vendor/…/renderer/pizarraDiminuto.ts (lo diminuto y los
+                                   turnos) y `generateElementWithCanvas` en renderElement.ts.
+                                   Medir con una pizarra de pruebas CARGADA (ZO-5…ZO-7)
 "Añadir/quitar algo del menú"   → components/MenuPrincipal.tsx. Una fila nueva se CALCA a
                                    sus vecinas midiendo (margen 1, borde 1, relleno 8, icono
                                    16×16 con trazo 1): ver sus reglas en app/globals.css
@@ -722,6 +767,11 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    «Barra de herramientas a la IZQUIERDA». Solo CSS sobre
                                    nombres internos de Excalidraw (congelado). Repetir las
                                    pruebas B-… de abajo
+"El puntero láser: su panel, la
+ estela, el atajo de la L"      → components/laser/ (panel, ajustes, atajo) y vendor:
+                                   laser-trails.ts (grosor y duración de cada estela),
+                                   animated-trail.ts (el modo «mientras»), cursor.ts (su
+                                   cursor) y pizarraLaser.ts. Pruebas LA-…
 "La barra NUEVA (la de abajo):
  un botón, un icono, el nombre" → components/BarraHerramientas.tsx (qué hace cada botón),
                                    components/iconosBarra.tsx (iconos: nada copiado de
@@ -751,6 +801,12 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    clic), poligonos.ts (el contorno de las de dibujo:
                                    `npm run probar:poligonos`) y HerramientaForma.tsx (poner
                                    una: clic, arrastrar, escribir al momento). Pruebas FO-…
+"Los interruptores «Relleno» y
+ «Borde» de las formas nuevas;
+ la letra blanca sobre oscuro"  → components/formas/estiloNuevas.ts (qué se guarda y qué
+                                   lleva la nueva), PanelEstilo.tsx (cómo se ven) y
+                                   HerramientaForma.tsx (se aplica al nacer). La letra:
+                                   vendor/…/element/pizarraTinta.ts. Pruebas FO-9…FO-13
 "La barra de encima de una forma,
  una ventanita, un color"       → components/formas/BarraForma.tsx (+ Colores.tsx, que
                                    comparte el estuche: repetir E-5). Los colores por
@@ -1012,7 +1068,7 @@ valen para los dos tamaños (con 36 sobra más sitio).
 
 | # | Qué | Tiene que pasar |
 |---|---|---|
-| N-1 | Colocación (1710 × 1229) | 48 × 457 en x 16, y 646→1103 (con «Grupo» el último, medido el 2026-09-28; sin «Línea» ni «Grupo» eran 413): 8 px bajo la de Excalidraw (80→638) y 70 por encima del zoom (1173). Botones de 40, de 44 en 44 y 57 del candado a Selección, como en la de Excalidraw |
+| N-1 | Colocación (1710 × 1229) | 48 × 501 en x 16, y 646→1147 (con «Láser» bajo Selección, medido el 2026-09-28; con «Grupo» sin «Láser» eran 457, y sin «Línea» ni «Grupo», 413): 8 px bajo la de Excalidraw (80→638) y 26 por encima del zoom (1173). Botones de 40, de 44 en 44 y 57 del candado a Selección, como en la de Excalidraw |
 | N-2 | Cada botón | Selección, Dibujo, Formas (rectángulo), Flecha, Texto, Borrador y Grupo (el marco) ponen su herramienta, y la barra de Excalidraw marca la misma; Notas abre su panel (pruebas NT-). Sin «Línea» desde el 2026-09-27 (está dentro de «Flecha»): 9 botones y el candado |
 | N-3 | Al revés | Elegir rombo o elipse en la de Excalidraw, o pulsar R, marca «Formas» en la nueva |
 | N-4 | Bloquear | Candado cerrado y marcado en las dos; al soltarlo, vuelve a Selección |
@@ -1147,6 +1203,11 @@ los `pizarra*` de la API en `App.tsx`, se repiten:
 | FO-5 | Deshacer | Un Ctrl+Z quita la forma entera (también las de dibujo); «Cambiar forma» ×3 → 3 Ctrl+Z vuelven de triángulo a rectángulo, estrella, hexágono; rehacer las devuelve |
 | FO-6 | Las de dibujo | Cerradas (último punto = primero) y con `customData.pizarraForma`; seleccionadas SIN editar puntos (`selectedLinearElement` vacío), 4 asas que estiran la forma entera; sin el aviso «editar puntos»; al recargar siguen igual |
 | FO-7 | Escape | Con la herramienta propia, vuelve a Selección; a media forma, la cancela |
+| FO-9 | Interruptores (2026-09-28) | Panel de «Formas» de 226 px con «Relleno» y «Borde» debajo, apagados de fábrica; encendidos, sus colores (15 del relleno en 8 + 7), «Otro color…», «Ya usados», opacidad del relleno (10-100) y grosor del borde (4 botones, barra y casilla, 1-20). Recordados al recargar (`pizarra-formas-estilo`) |
+| FO-10 | Salen con su estilo | Relleno `#c6dcff` y borde `#1971c2` de 4: un clic con el cuadrado → 120 × 120 con ese relleno liso y ese borde; arrastrando un círculo, ya así MIENTRAS se arrastra; un triángulo y una estrella (de dibujo), igual; opacidad 50 → `#c6dcff80`. Los `currentItem*` de Excalidraw no cambian |
+| FO-11 | Apagados, como antes | Relleno `transparent`, borde `#1e1e1e` de 2 |
+| FO-12 | La letra | Al empezar a escribir: sobre negro (`#1b1b1f`) y azul (`#5b8def`), BLANCA (`#ffffff`, también en el editor); sobre azul claro al 50 % y rojo claro (`#ff6464`), la de siempre. «Hola» en la negra sigue blanco al recargar |
+| FO-13 | Deshacer y lo de antes | UN Ctrl+Z quita la forma nueva (con su estilo) y rehacer la devuelve igual; en el clic derecho siguen «Copiar estilos» y «Pegar estilos» |
 | FO-8 | El cuadrado (2026-09-28) | La cuadrícula empieza por Cuadrado, Rectángulo, Círculo, sin «Redondeado»; un clic → 120 × 120 centrado y escribiendo; «Cambiar forma» cuadrado → rectángulo → cuadrado: 120 → 120 × 75 → 120, mismo centro, con su texto; la cuadrícula marca la que es; con esquinas redondeadas, las conserva y UN Ctrl+Z lo devuelve; el «+» de un cuadrado crea otro igual |
 | BF-1 | Sale y se coloca | Centrada 48 px encima (desde el Plan 7: por encima del «+» de arriba; antes 40); se mueve con el tablero y el zoom; se esconde al arrastrar, estirar y girar, y al arrastrar un «+» |
 | BF-2 | Dónde no sale | Selección mezclada (forma + flecha, forma + texto…) → el panel de Excalidraw a la vista y encima SOLO «Agrupar» (Plan 8); móvil (375, en `<iframe>`): ni barra ni «+» |
@@ -1415,6 +1476,52 @@ fabricados). Si se toca `pizarraPintarPuntos`, `renderSnaps.ts`, `snapping.ts` o
 | GU-2 | Huecos iguales | Entre dos formas separadas 300, la del medio a 47 y 53 → se engancha a 50 y 50 y arriba (550, 300), con 2 rayas `gap` (segmento + patillas) |
 | GU-3 | Ctrl | Ctrl pulsado a mitad del arrastre → suelta, sin imán ni rayas (547, 301). ⚠️ Ctrl pulsado AL EMPEZAR es otro gesto de Excalidraw (no mueve la forma) |
 | GU-4 | Estirar | Lado izquierdo arrastrado hasta 7 px del borde de otra → 400 exacto y las rayas estables en cada movimiento mientras sigue enganchada (antes parpadeaban); también por abajo |
+| PU-5 | Del 1 % al 500 % | A 0,01 · 0,013 · 0,037 · 0,3 · 1 · 2,7 · 4,7 · 5 (desplazamiento no redondo): 0 puntos deformes y 0 píxeles de otro color |
+
+**Las pruebas del puntero láser** (2026-09-28, pestaña oculta y gestos fabricados). Si se toca
+`components/laser/*`, su botón en `BarraHerramientas.tsx` o, en vendor, `laser-trails.ts`,
+`animated-trail.ts`, `pizarraLaser.ts` o el láser de `cursor.ts`, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| LA-1 | Botón y panel | «Láser» el 3.º de la barra nueva (bajo Selección); pulsado → herramienta `laser`, marcado, y el panel a su altura (226 × 364): Color (6 + «Otro color…», sin «Ya usados»), Grosor (4 botones, barra y casilla 2-40), «Cuánto dura la estela» (barra 0,5-5 s, casilla «1,5 s»), «Mientras mantengas pulsado» y «Atajo: mantén la L y pulsa el ratón» |
+| LA-2 | La estela | De fábrica: `#e03131`, 8 px de alto, y al soltar se borra a los 1,4 s; grosor 22, azul y 4 s → 22 px, `#1971c2` y se borra a los 3,9 s. Con zoom 2, el mismo ancho en pantalla. 0 elementos en la pizarra |
+| LA-3 | «Mientras» | La barra de la duración, apagada; con el ratón pulsado 3 s la estela sigue entera (22 × 315); al soltar, se borra en 0,5 s |
+| LA-4 | Atajo | Rectángulo puesto; L pulsada → `laser` SIN panel; pintar → estela; soltar L → `rectangle`. Soltar la L con el ratón aún pulsado → sigue el láser hasta levantarlo, y luego la de antes. Un toque de L sin ratón → `line` (y el panel de Flecha). En una casilla, la L se escribe (no se coge) |
+| LA-5 | Recordado y cursor | Al recargar, el panel con lo elegido (`pizarra-laser`); el cursor, el icono del botón con la punta en el punto (`url("…") 6 6`: sin comillas el navegador lo descarta, el dibujo lleva paréntesis) |
+
+⚠️ **Para medir la estela en una pestaña OCULTA:** su `AnimationFrameHandler` no pide otro
+fotograma mientras tiene uno pendiente, y uno pedido con el `requestAnimationFrame` de verdad
+se queda congelado para siempre. Cambiar `requestAnimationFrame` y `cancelAnimationFrame` por
+`MessageChannel` ANTES de tocar el láser (o borrar su id pendiente: `app.animationFrameHandler
+.rafIds.delete(app.laserTrails.localTrail)`, con `app` sacado de React), y esperar con vueltas
+de `MessageChannel`, no con `setTimeout` (en oculta va de segundo en segundo).
+
+**Las pruebas del zoom** (2026-09-28, como Canva y AI Studio; pestaña oculta, rueda y teclas
+fabricadas, y una pizarra de pruebas con 2.150 cosas: 600 cajas con texto, 300 óvalos, 200
+flechas, 150 textos y 300 trazos, en 12.000 × 6.400). Si se toca `constants.ts` (MIN/MAX_ZOOM),
+`pizarraZoom.ts`, `handleWheel`, `actionCanvas.tsx`, `pizarraDiminuto.ts`,
+`generateElementWithCanvas` o los puntitos, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| ZO-1 | La rueda | Ctrl + un giro (deltaY 100) → × 0,870551; el de vuelta → 1 (1,000001); el punto bajo el ratón NO se mueve (900, 500 antes y después); 34 giros del 100 % al 1 % y 45 del 1 % al 500 %; en los topes, un giro más no cambia nada |
+| ZO-2 | Botones y teclas | − × 3 → 0,8 · 0,64 · 0,512; + × 3 → vuelve a 1; Ctrl − → 0,8, Ctrl + → 1; 21 clics hasta el 1 % (− se apaga, dice «1%») y 28 hasta el 500 % (+ se apaga) |
+| ZO-3 | Ajustar a la pantalla | Mayús+1 con algo a 60.000 de distancia → 0,027 y todo dentro (1.628 de 1.709 de ancho). Antes: 0,1 y no cabía |
+| ZO-4 | Lo de antes | Rueda sin Ctrl en «Desplazar»: se mueve 100 y el zoom igual (R-1); Mayús + rueda: en horizontal (R-4); en «Zoom» del menú, un giro sin Ctrl → × 0,870551 anclado (R-2). Al acabar, la rueda en «Desplazar» |
+| ZO-5 | Sin tirones (2.150 cosas, versión final) | Por paso de rueda: 100→25 % 15 ms, 3→1 % 32 ms (media). Con 338 cosas: 7-13 ms, y como mucho 22 |
+| ZO-6 | Sin parones al parar | 2.150 cosas: la tarea más larga al parar la rueda, 28-162 ms (antes 540-680) y todo nítido en 0,3-2 s; con 338, 29 ms |
+| ZO-7 | Lo diminuto se ve igual | En pantalla frente a la exportación (que se pinta entera), celdas de 600 × 600 de pizarra: como mucho 4,7 niveles de 255 de diferencia de media del 1 al 4 % (con los puntitos), menos de 1 al 5 y al 10 % |
+| ZO-8 | Carga y vista | La pizarra de 2.150 guardada al 1,37 % abre en 2,1 s (como al 100 %) y vuelve a 0,0137 exacto (`vista` en la BD: 4 cifras, antes 3 decimales) |
+| ZO-9 | Nítido al 100 % | Cajas, texto, óvalos, flechas y trazos como siempre (captura); 0 errores en consola recorriendo del 1 % al 500 % |
+
+⚠️ **Medir el zoom en una pestaña OCULTA**: los turnos se repiten con `requestAnimationFrame`
+(congelado): cambiarlo por `MessageChannel` mientras se mide (y devolverlo). Lo que tarda cada
+paso se mide como el tiempo entre dos vueltas de `MessageChannel` (la tarea más larga = el
+parón). En `npm run dev` React va más lento: para las cifras de verdad, `npm run build` y
+`npx next start -p 3300` (la carpeta del build es otra que la del dev: pueden ir a la vez),
+con la API sacada de React (`__reactFiber` de `.excalidraw` → el que tiene `onChangeEmitter`),
+porque en producción `window.__pizarra` no existe.
 
 **Las pruebas del texto con formato** (todas pasadas el 2026-09-27). Si se toca algo del
 texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:

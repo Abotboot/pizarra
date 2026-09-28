@@ -80,7 +80,7 @@ import {
   TOUCH_CTX_MENU_TIMEOUT,
   VERTICAL_ALIGN,
   YOUTUBE_STATES,
-  ZOOM_STEP,
+  isDarwin,
   POINTER_EVENTS,
   TOOL_TYPE,
   isIOS,
@@ -92,6 +92,7 @@ import {
   isSafari,
   type EXPORT_IMAGE_TYPES,
 } from "../constants";
+import { pizarraFactorRueda } from "../scene/pizarraZoom";
 import type { ExportedElements } from "../data";
 import { exportCanvas, loadFromBlob } from "../data";
 import Library, { distributeLibraryItemsOnSquareGrid } from "../data/library";
@@ -209,6 +210,10 @@ import {
   pizarraLetraMaximaDeNota,
   PIZARRA_NOTA_TINTA,
 } from "../element/pizarraNota";
+import {
+  PIZARRA_TINTA_CLARA,
+  pizarraFondoOscuro,
+} from "../element/pizarraTinta";
 // PIZARRA: los lápices del estuche de Dibujo
 import {
   getPizarraLapiz,
@@ -6592,6 +6597,17 @@ class App extends React.Component<AppProps, AppState> {
       !existingTextElement && !(shouldBindToContainer && container)
         ? getPizarraTamanoTextoNuevo()
         : null;
+    // PIZARRA (2026-09-28): sobre un relleno oscuro, la letra blanca, para que
+    // se lea (element/pizarraTinta.ts)
+    const pizarraOscura =
+      !!container &&
+      !isArrowElement(container) &&
+      pizarraFondoOscuro(container);
+    const pizarraTinta = esNota
+      ? PIZARRA_NOTA_TINTA
+      : pizarraOscura
+      ? PIZARRA_TINTA_CLARA
+      : this.state.currentItemStrokeColor;
     const fontSize =
       esNota && container
         ? pizarraLetraMaximaDeNota(container)
@@ -6644,9 +6660,7 @@ class App extends React.Component<AppProps, AppState> {
           y: parentCenterPosition
             ? parentCenterPosition.elementCenterY
             : sceneY,
-          strokeColor: esNota
-            ? PIZARRA_NOTA_TINTA
-            : this.state.currentItemStrokeColor,
+          strokeColor: pizarraTinta,
           backgroundColor: this.state.currentItemBackgroundColor,
           fillStyle: this.state.currentItemFillStyle,
           strokeWidth: this.state.currentItemStrokeWidth,
@@ -12638,21 +12652,10 @@ class App extends React.Component<AppProps, AppState> {
       const { deltaX, deltaY } = event;
       // note that event.ctrlKey is necessary to handle pinch zooming
       if (event.metaKey || event.ctrlKey) {
-        const sign = Math.sign(deltaY);
-        const MAX_STEP = ZOOM_STEP * 100;
-        const absDelta = Math.abs(deltaY);
-        let delta = deltaY;
-        if (absDelta > MAX_STEP) {
-          delta = MAX_STEP * sign;
-        }
-
-        let newZoom = this.state.zoom.value - delta / 100;
-        // increase zoom steps the more zoomed-in we are (applies to >100% only)
-        newZoom +=
-          Math.log10(Math.max(1, this.state.zoom.value)) *
-          -sign *
-          // reduced amplification for small deltas (small movements on a trackpad)
-          Math.min(1, absDelta / 20);
+        // PIZARRA (2026-09-28): la rueda MULTIPLICA el zoom, como Canva y AI
+        // Studio (antes restaba 0,1 por giro). Anclado al ratón, como antes
+        const newZoom =
+          this.state.zoom.value * pizarraFactorRueda(event, isDarwin);
 
         this.translateCanvas((state) => ({
           ...getStateForZoom(

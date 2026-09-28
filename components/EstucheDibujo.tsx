@@ -179,7 +179,7 @@ function IconoLapiz({ tipo, color }: { tipo: PizarraTipoLapiz; color: string }) 
  * Lo que va DENTRO (`children`, p. ej. las opciones de «Pasar a texto») queda en
  * la misma tarjeta pero fuera de la parte que se pulsa: tocarlo no lo apaga.
  */
-function Interruptor({
+export function Interruptor({
   nombre,
   ayuda,
   encendido,

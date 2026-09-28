@@ -266,8 +266,10 @@ export const TITLE_TIMEOUT = 10000;
 export const VERSION_TIMEOUT = 30000;
 export const SCROLL_TIMEOUT = 100;
 export const ZOOM_STEP = 0.1;
-export const MIN_ZOOM = 0.1;
-export const MAX_ZOOM = 30;
+// PIZARRA (2026-09-28): del 1 % al 500 %, como Canva y AI Studio (antes, del
+// 10 % al 3000 %). La rueda y los botones, en scene/pizarraZoom.ts
+export const MIN_ZOOM = 0.01;
+export const MAX_ZOOM = 5;
 export const HYPERLINK_TOOLTIP_DELAY = 300;
 
 // Report a user inactive after IDLE_THRESHOLD milliseconds

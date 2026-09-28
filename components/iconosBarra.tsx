@@ -84,6 +84,27 @@ export function IconoSeleccion() {
   );
 }
 
+/**
+ * «Láser» (2026-09-28, opción B de la maqueta, dada la vuelta a petición de
+ * Alejandro para que apunte como la flecha de Selección): un puntero de mano
+ * con su rayo y el punto de luz, dibujado aquí. Es también su cursor (vendor:
+ * cursor.ts).
+ */
+export function IconoLaser() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...TABLER} strokeWidth="1.5">
+      <g transform="translate(24 0) scale(-1 1)">
+        <g transform="rotate(-45 9 15)">
+          <rect x="2.5" y="13" width="11" height="4" rx="2" />
+          <path d="M6 15h1.5" />
+        </g>
+        <path d="M13.6 10.4l2.6-2.6" strokeDasharray="1.2 2.2" />
+        <circle cx="18.6" cy="5.4" r="1.9" fill="currentColor" stroke="none" />
+      </g>
+    </svg>
+  );
+}
+
 export function IconoDibujo() {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true" {...TABLER}>
