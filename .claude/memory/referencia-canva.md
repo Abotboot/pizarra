@@ -74,3 +74,21 @@ al acabar: Seleccionar, clic en vacío, Ctrl+A, Supr.
   acabar: clic en el título de cada sección y Supr.
 - En Excalidraw lo más parecido es el **Marco** (frame): recuadro con nombre que se lleva lo de
   dentro y recorta lo que sobresale; sin color de fondo.
+
+## Las «Páginas» de una pizarra de Canva (vistas el 2026-09-28, en «Texto - Pizarra online»)
+
+- Botón **«Páginas»** abajo a la derecha: enseña u oculta una **tira de miniaturas** abajo en el
+  centro (1, 2, 3…, «Página 2» al pasar el ratón) con **«+»** (página nueva) y una **flechita**
+  que abre la página nueva **de OTRO tipo**: Presentación, Redes sociales, Vídeo, Impresión,
+  Canva Doc, Pizarra online, Hoja de cálculo, Sitio web, Más. Al lado, «1 de 3» y la vista en
+  cuadrícula.
+- **Cada página guarda su propio zoom y su sitio** (la 1 a 4 %, la 2 a 100 %).
+- **Clic derecho en una miniatura**: Añade un título a la página (lápiz), su tipo, Copiar,
+  Pegar, Duplicar, Eliminar 1 página, Añadir una página (Ctrl+Intro), Ocultar esta página,
+  Descargar página, Copiar el enlace a esta página, Notas, Redimensionar la página (de pago).
+- Su ayuda: hasta 350 páginas; reordenar arrastrando; y las recomienda cuando una pizarra da
+  «Demasiados elementos».
+- ⚠️ **Cómo entrar**: una pestaña propia en canva.com/projects y clic en el diseño (se abre en
+  OTRA pestaña del grupo). Si sale la ventana «¿A qué centro educativo vas…?» no tiene cierre:
+  no rellenarla (datos suyos); Alejandro la quitó él el 2026-09-28. La dirección de un diseño no
+  se puede leer con la herramienta (la bloquea como «token»).

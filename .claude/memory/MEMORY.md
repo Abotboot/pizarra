@@ -15,11 +15,13 @@ explícitamente («hazlo», «decidido», «anótalo»). Ante la duda, preguntar
 - [Por qué Excalidraw y no las otras](base-excalidraw.md) — sfmap es nativo de macOS (26k líneas Swift, no se convierte); tldraw cuesta 6.000 $/año; la colocación de diagramas ya la resuelven dos paquetes oficiales
 - [«Adjuntar» como Poppy](decision-adjuntar.md) — 2026-09-27, subido (028777b): imágenes, vídeos, audios y documentos; panel A y ficha D elegidos sobre maqueta; fichas-imagen y no embebidos (por la miniatura); subida por trozos de 6 MB
 - [«Grupo» (Plan 8)](decision-grupo.md) — 2026-09-28, subido (4344d94) con la carpeta del Plan 9: el Marco de Excalidraw con color, nombre, plegar, crecer solo y lista junto al zoom; icono B, «Agrupar» encima (1 A), Ctrl+G (3 B), 9 colores (4 A), borrar = todo; clic en hueco elige, arrastrar mueve el tablero
+- [«Texto» como Miro](decision-texto.md) — 2026-09-28, hecho en el worktree SIN commit: 1 A clic donde quieras (ya lo hacía Excalidraw), 2 A la barra de las Formas encima de un texto (también escribiendo), 3 B un texto nuevo igual de grande en pantalla (24 ÷ zoom, redondeado a la lista; setter en vendor, cuenta fuera); «Insertar enlace» a la vista en las 3 barras (B) y letrerito «Abrir» al pasar por un enlace (A)
 - [«Notas» adhesivas](decision-notas.md) — 2026-09-28, subido y juntado con el Plan 7: panel B (12 colores, nota y a escribir), la letra se encoge (D), Tab y «+», Tamaño con «Auto» como tope (A + E); una nota = rectángulo con `customData.pizarraNota`; hecho por DENTRO de Excalidraw; al juntar ramas, el dist se RECOMPILA, nunca se mezcla a mano
 
 ## Feedback (preferencias del usuario y correcciones)
 *(Las preferencias generales de Alejandro viven en `Proyectos/CLAUDE.md`, que se hereda
 solo. Aquí solo va el feedback que sea ESPECÍFICO de Pizarra.)*
+- [Nada solo con atajos](feedback-sin-atajos.md) — toda función necesita un camino A LA VISTA (botón, letrerito); el atajo, solo como extra («¿todo el mundo va a recordar los atajos?», 2026-09-28)
 - [Pestañas del grupo de Claude](pestanas-grupo-claude.md) — su pizarra, Miro, Canva («el Canvas») y Poppy viven en el grupo del plugin; NO se cierran sin su permiso
 
 ## Reference (dónde encontrar qué)

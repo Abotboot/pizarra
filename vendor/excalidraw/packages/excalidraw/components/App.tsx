@@ -198,7 +198,7 @@ import type {
 } from "../element/types";
 // PIZARRA: texto con formato
 import {
-  getRichTextLinkAt,
+  getRichTextLinkSegmentAt,
   hasRichText,
   setRichTextFontLoadedListener,
 } from "../element/richText";
@@ -214,6 +214,8 @@ import {
   getPizarraLapiz,
   PIZARRA_ANCHO_POR_STROKE_WIDTH,
 } from "../element/pizarraLapiz";
+// PIZARRA: el tamaño de un texto suelto nuevo (botón «Texto», opción 3 B)
+import { getPizarraTamanoTextoNuevo } from "../element/pizarraTexto";
 import { getCenter, getDistance } from "../gesture";
 import {
   editGroupForSelectedElement,
@@ -883,6 +885,8 @@ class App extends React.Component<AppProps, AppState> {
         pizarraConectar: this.pizarraConectar,
         pizarraSustituirForma: this.pizarraSustituirForma,
         pizarraPuntoDeLado: this.pizarraPuntoDeLado,
+        // PIZARRA (botón «Texto»): el letrerito del enlace al pasar el ratón
+        pizarraEnlaceEn: this.pizarraEnlaceEn,
       } as const;
       if (typeof excalidrawAPI === "function") {
         excalidrawAPI(api);
@@ -3731,7 +3735,11 @@ class App extends React.Component<AppProps, AppState> {
       roughness: this.state.currentItemRoughness,
       opacity: this.state.currentItemOpacity,
       text,
-      fontSize: this.state.currentItemFontSize,
+      // PIZARRA: el texto pegado es un texto nuevo: el tamaño que diga la
+      // Pizarra (el mismo en pantalla con cualquier zoom)
+      fontSize:
+        getPizarraTamanoTextoNuevo()?.(this.state.zoom.value) ??
+        this.state.currentItemFontSize,
       fontFamily: this.state.currentItemFontFamily,
       textAlign: DEFAULT_TEXT_ALIGN,
       verticalAlign: DEFAULT_VERTICAL_ALIGN,
@@ -6578,9 +6586,17 @@ class App extends React.Component<AppProps, AppState> {
     // PIZARRA: en una nota, la letra grande (luego se ajusta al texto), negra y
     // opaca, y la nota no se agranda
     const esNota = !!container && esPizarraNota(container);
+    // PIZARRA: un texto SUELTO nuevo (clic con «Texto», doble clic en vacío),
+    // con el tamaño que diga la Pizarra: el mismo en pantalla con cualquier zoom
+    const tamanoSuelto =
+      !existingTextElement && !(shouldBindToContainer && container)
+        ? getPizarraTamanoTextoNuevo()
+        : null;
     const fontSize =
       esNota && container
         ? pizarraLetraMaximaDeNota(container)
+        : tamanoSuelto
+        ? tamanoSuelto(this.state.zoom.value)
         : this.state.currentItemFontSize;
 
     if (
@@ -7733,10 +7749,33 @@ class App extends React.Component<AppProps, AppState> {
    */
   private openRichTextLinkAt = (event: React.PointerEvent<HTMLElement>) => {
     const { x, y } = viewportCoordsToSceneCoords(event, this.state);
-    const elements = this.scene.getNonDeletedElements();
+    const hallado = this.pizarraEnlaceEnEscena(x, y);
+    if (hallado) {
+      window.open(hallado.trozo.link, "_blank", "noopener,noreferrer");
+      return true;
+    }
+    return false;
+  };
+
+  /**
+   * PIZARRA: la palabra con enlace que hay en un punto de la pizarra (de un
+   * texto con formato; lo de encima primero, sin lo escondido en un grupo
+   * plegado ni el texto que se está escribiendo), con su caja en coordenadas
+   * del texto sin girar. La usan Ctrl + clic y `pizarraEnlaceEn`.
+   */
+  private pizarraEnlaceEnEscena = (x: number, y: number) => {
+    const elements = pizarraSinEscondidos(
+      this.scene.getNonDeletedElements(),
+      this.scene.getNonDeletedElementsMap(),
+    );
+    const editando = this.state.editingTextElement?.id;
     for (let index = elements.length - 1; index >= 0; index--) {
       const element = elements[index];
-      if (!isTextElement(element) || !hasRichText(element)) {
+      if (
+        !isTextElement(element) ||
+        !hasRichText(element) ||
+        element.id === editando
+      ) {
         continue;
       }
       // PIZARRA (Plan 7): el texto de una flecha, donde se pinta (su x/y
@@ -7757,13 +7796,58 @@ class App extends React.Component<AppProps, AppState> {
       ) {
         continue;
       }
-      const link = getRichTextLinkAt(element, localX, localY);
-      if (link) {
-        window.open(link, "_blank", "noopener,noreferrer");
-        return true;
+      const trozo = getRichTextLinkSegmentAt(element, localX, localY);
+      if (trozo) {
+        return { element, sitio, trozo };
       }
     }
-    return false;
+    return null;
+  };
+
+  /**
+   * PIZARRA (botón «Texto», opción A): la palabra con enlace que hay bajo el
+   * ratón (coordenadas de la ventana), para el letrerito con «Abrir» que sale
+   * al pasar por encima: su enlace, el punto más alto y el más bajo de la
+   * palabra en la ventana (con el texto girado, de su caja girada; los dos en
+   * el medio a lo ancho) y de qué texto es (`id`). `null` si no hay ninguna.
+   */
+  public pizarraEnlaceEn = (clientX: number, clientY: number) => {
+    const { x, y } = viewportCoordsToSceneCoords(
+      { clientX, clientY },
+      this.state,
+    );
+    const hallado = this.pizarraEnlaceEnEscena(x, y);
+    if (!hallado) {
+      return null;
+    }
+    const { element, sitio, trozo } = hallado;
+    const cx = sitio.x + element.width / 2;
+    const cy = sitio.y + element.height / 2;
+    const cos = Math.cos(element.angle);
+    const sin = Math.sin(element.angle);
+    const enVentana = (localX: number, localY: number) => {
+      const dx = localX - element.width / 2;
+      const dy = localY - element.height / 2;
+      return sceneCoordsToViewportCoords(
+        { sceneX: cx + cos * dx - sin * dy, sceneY: cy + sin * dx + cos * dy },
+        this.state,
+      );
+    };
+    const esquinas = [
+      enVentana(trozo.x, trozo.y),
+      enVentana(trozo.x + trozo.width, trozo.y),
+      enVentana(trozo.x, trozo.y + trozo.height),
+      enVentana(trozo.x + trozo.width, trozo.y + trozo.height),
+    ];
+    const xs = esquinas.map((punto) => punto.x);
+    const ys = esquinas.map((punto) => punto.y);
+    const medio = (Math.min(...xs) + Math.max(...xs)) / 2;
+    return {
+      id: element.id,
+      link: trozo.link,
+      arriba: { x: medio, y: Math.min(...ys) },
+      abajo: { x: medio, y: Math.max(...ys) },
+    };
   };
 
   private handleCanvasPointerDown = (

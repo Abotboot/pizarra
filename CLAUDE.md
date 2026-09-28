@@ -38,7 +38,10 @@ sin botón «Línea»: la línea es una flecha sin puntas. Y su botón «Adjunta
 o se abren ahí mismo, y se suben por trozos a Supabase. Y su botón «Notas»: **12 colores**, uno
 pone una nota en el centro ya escribiendo; la nota **no crece, la letra se encoge** (en «Auto»
 o hasta el **tamaño elegido** en su barra, que es un tope); **Tab**
-pone la siguiente al lado y los **«+»**, otra unida con flecha. Y su botón «Grupo» (Plan 8,
+pone la siguiente al lado y los **«+»**, otra unida con flecha. Y su botón «Texto», como
+Miro: clic donde quieras y a escribir (arrastrando, una caja de ese ancho), un texto nuevo **se
+ve igual de grande con cualquier zoom** (24 en pantalla) y un texto elegido lleva **la misma
+barra encima que las Formas**, también mientras escribes. Y su botón «Grupo» (Plan 8,
 como la «Sección» de Canva): una **zona con nombre y color que se lleva lo de dentro** (es el
 marco de Excalidraw): «Agrupar» encima de lo elegido y Ctrl+G, 9 colores claros, **crece
 solo**, se **pliega** en una barra, borrarlo borra lo de dentro, y una **lista de grupos**
@@ -499,6 +502,26 @@ components/
                     un TOPE: si no cabe, la letra baja; sin Cambiar forma ni Borde). El
                     tamaño se guarda en la NOTA (`customData.pizarraNota.tamano`) y lo
                     pone la acción `pizarraTamanoNota` de vendor/
+  texto/            el botón «Texto», como Miro (2026-09-28, sobre maqueta: 1 A clic donde
+                    quieras, 2 A la barra de las Formas, 3 B igual de grande en pantalla).
+                    Clic y arrastrar ya los hacía Excalidraw (arrastrar > 36 px = ancho
+                    fijo). La barra de encima de un texto SUELTO es la de
+                    formas/BarraForma.tsx (rama `textos`: Letra, Tamaño, Formato, Alinear
+                    sin «Vertical», Insertar enlace, Color del texto, candado y «⋯»;
+                    también escribiendo)
+    tamano.ts         PURO (`npm run probar:texto`): 24 en pantalla ÷ zoom, redondeado al
+                      tamaño de la lista más cercano (en proporción). Pizarra.tsx se lo da
+                      a Excalidraw (`setPizarraTamanoTextoNuevo`, vendor
+                      element/pizarraTexto.ts): vale al hacer clic con «Texto», con doble
+                      clic en vacío y al pegar texto; NO en formas, flechas ni notas.
+                      Con «Texto» elegido, el panel de Excalidraw se esconde (su tamaño ya
+                      no manda): `data-herramienta` en la barra nueva + globals.css
+    EnlaceAlPasar.tsx (en Pizarra.tsx) el LETRERITO de un enlace (opción A): al pasar el
+                      ratón por una palabra con enlace, encima su dirección y «Abrir»
+                      (se va 300 ms después de salir, para poder llegar a él; debajo si
+                      no cabe). Un clic en el texto lo sigue eligiendo; Ctrl+clic sigue
+                      abriendo. Táctil: al tocar el enlace de un texto YA elegido. Qué
+                      palabra y dónde: vendor `pizarraEnlaceEn`. Sus estilos, texto.css
   grupos/           ⭐ el botón «Grupo» (Plan 8, 2026-09-28, sobre maqueta: icono B carpeta
                     con «+», 1 A «Agrupar» encima, 3 B Ctrl+G, 4 A 9 colores; extras A-E).
                     Un grupo es el MARCO (frame) de Excalidraw con fondo, nombre «Grupo»,
@@ -550,7 +573,8 @@ components/
                       del «+» de arriba; si no cabe, 64 debajo, por debajo del asa de girar;
                       girada casi del revés, 12 más) y sus ventanitas: Cambiar forma, Relleno (con
                       opacidad SOLO del relleno, `#rrggbbaa`), Borde, Letra, Tamaño,
-                      Formato (B I U S, listas, enlace/Ctrl+K), Alinear, Color del texto
+                      Formato (B I U S, listas), Alinear, Insertar enlace (a la vista,
+                      como Miro, desde el 2026-09-28; y Ctrl+K), Color del texto
                       (+ resaltado), Bloquear, «⋯». Y los 4 «+» (`BotonesMas`, en las 12):
                       al pasar, la forma nueva en gris donde saldrá y el letrero «Clic:
                       nueva · Arrastra: unir»; al pulsar, el gesto (`gestoUnir.ts`: el
@@ -597,6 +621,8 @@ scripts/
   probar-unir.mjs   las de components/formas/geometriaUnir.ts (`npm run probar:unir`)
   probar-recorrido.mjs  las del recorrido de una flecha (vendor pizarraRecorrido.ts,
                     `npm run probar:recorrido`): por dónde se desliza su texto
+  probar-texto.mjs  las del tamaño de un texto nuevo (components/texto/tamano.ts,
+                    `npm run probar:texto`): 24 en pantalla con cualquier zoom
   copiar-fuentes.mjs  copia las fuentes a public/ (privacidad). predev + prebuild
   copiar-pdfjs.mjs  copia pdf.js a public/pdfjs (privacidad). predev + prebuild
   usar-excalidraw-propio.mjs  pone el dist/ de vendor/excalidraw encima del paquete
@@ -612,6 +638,8 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
   packages/excalidraw/element/pizarraFormaCerrada.ts  qué es una forma de dibujo
   packages/excalidraw/element/pizarraGrupo.ts   el Grupo (Plan 8): qué esconde uno plegado,
                     su contador y sus medidas
+  packages/excalidraw/element/pizarraTexto.ts  el tamaño de un texto suelto NUEVO (lo
+                    calcula la Pizarra: components/texto/tamano.ts)
   packages/excalidraw/element/pizarraNota.ts  qué es una nota, su margen y su letra más
                     grande; la letra que CABE, en `pizarraLetraDeNota` (textElement.ts)
   packages/excalidraw/element/pizarraFormaCerradaGeometria.ts  su caja de verdad y su
@@ -792,6 +820,17 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
  el panel, Tab, los «+»"        → components/notas/ (catalogo.ts: colores y tamaños;
                                    PanelNotas.tsx; useNotas.ts: Tab y Ctrl + flecha) y la
                                    rama `notas` de formas/BarraForma.tsx. Pruebas NT-…
+"El texto: el botón «Texto», su
+ barra encima, de qué tamaño
+ sale un texto nuevo"           → la rama `textos` de components/formas/BarraForma.tsx (la
+                                   barra) y components/texto/tamano.ts (el tamaño; en vendor,
+                                   element/pizarraTexto.ts y sus 2 enganches en App.tsx).
+                                   Clic, arrastrar y estirar son de Excalidraw. Pruebas TX-…
+"El enlace de un texto: el
+ letrerito «Abrir», no se abre" → components/texto/EnlaceAlPasar.tsx (cuándo sale y dónde)
+                                   y vendor `pizarraEnlaceEn` / `pizarraEnlaceEnEscena`
+                                   (App.tsx) + `getRichTextLinkSegmentAt` (richText.ts).
+                                   Pruebas TX-12
 "La letra de una nota no cabe,
  va a saltos o la nota crece"   → vendor/…/element/pizarraNota.ts (márgenes y límites) y
                                    `pizarraLetraDeNota` en textElement.ts; los «si es nota,
@@ -1284,6 +1323,34 @@ onda y su duración salen de descodificarlo, que sí va oculto). Y pdf.js pinta 
 ⚠️ **Sin probar desde aquí: con el ratón y el teclado de VERDAD** (Tab y teclas se fabricaron
 como `KeyboardEvent`). La prueba buena es la de Alejandro.
 
+**Las pruebas de «Texto»** (todas pasadas el 2026-09-28, en una pizarra de pruebas en el 3200,
+con la pestaña A LA VISTA: clics, arrastres y teclas de verdad). Si se toca la rama `textos` de
+`BarraForma.tsx`, `components/texto/*`, `element/pizarraTexto.ts` o sus enganches en `App.tsx`,
+se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| TX-1 | Clic con «Texto» | Texto en el punto, escribiendo, herramienta en Selección; la barra 48 px encima y centrada (864 = 864) con Letra, Tamaño, Formato, Alinear, Color del texto, Bloquear y Más; sin «+»; panel de Excalidraw escondido, también con «Texto» elegido antes del clic |
+| TX-2 | Arrastrar | Caja del ancho arrastrado (399 = 399), `autoResize` falso, el texto salta de línea |
+| TX-3 | Tamaño nuevo | Zoom 1 → 24; 0,5 → 48 (clic, doble clic en vacío y en móvil); 0,25 → 80 (clic y pegar); 2 → 12. Dentro de una forma, el último elegido, como antes; en una nota, 24 |
+| TX-4 | Barra escribiendo | Con «mundo» elegida: negrita y color solo a «mundo» y el editor sigue abierto; Tamaño (36) a todo el texto y al editor; Escape cierra primero la ventanita |
+| TX-5 | Barra sin escribir | Cursiva a todo; Alinear solo Izquierda/Centro/Derecha (en una forma, también Vertical); Letra (Inter = 17); Ctrl+K abre el enlace; los 6 del «⋯» (Duplicar: 2 textos) |
+| TX-12 | El letrerito del enlace | Al pasar por «web»: 6 px encima (394 = 400 − 6), centrado (741 ≈ 740,6), «miro.com» + «Abrir» (`_blank`, `noopener noreferrer`); se va al salir (300 ms; 950 con la pestaña oculta: Chrome frena los relojes) y NO si se entra en él; clic en el texto → elegido, 0 aperturas; Ctrl+clic → 1; escribiendo → no sale; girado 90° → encima de toda la palabra (347 < 353); pegado arriba → debajo (40 = 34 + 6); táctil: con el texto ya elegido sale y se queda, sin elegir no, tocar fuera lo quita |
+| TX-11 | «Insertar enlace» a la vista | En las barras de textos, formas y notas, entre Alinear y Color del texto; ya no dentro de «Formato». Escribiendo con «web» elegida → enlace solo en «web» y el editor sigue abierto; sin escribir → a todo el texto, y UN Ctrl+Z lo quita. La casilla: «www.google.com» → `https://www.google.com` (antes el navegador lo rechazaba); «hola mundo» → «Eso no parece una dirección…» y no cambia nada |
+| TX-6 | Varios | Dos textos → su barra con «Agrupar» y el tamaño cambia en los dos; texto + forma → solo «Agrupar» y el panel de Excalidraw, como antes |
+| TX-7 | Deshacer | Cada cambio de la barra, un Ctrl+Z (derecha → izquierda → sin cursiva); rehacer los devuelve |
+| TX-8 | Candado de la herramienta | Sigue en «Texto» escribiendo, la barra sale; dos textos con dos clics |
+| TX-9 | Móvil (375, en `<iframe>`) | Sin barra, nada se sale (375); el texto nuevo a 48 con zoom 0,5 |
+| TX-10 | Candado del texto | Bloqueado → solo «Desbloquear»; al soltarlo, la barra entera y sigue elegido |
+
+- ⚠️ **Letra y alineación elegidas en la barra se recuerdan** para lo siguiente (como en las
+  Formas: `accion` cambia el `currentItem*`); el TAMAÑO de un texto suelto nuevo, no (manda el
+  zoom).
+- ⚠️ **Al probar, no cambiar el zoom ni la herramienta desde la consola justo antes de un
+  clic**: el primer clic puede quedarse a medias y deja un texto vacío (sin abrir el editor)
+  que no se borra hasta recargar. Con clics de verdad no pasa; y al recargar, Excalidraw lo
+  quita. Y un clic con «Texto» ENCIMA de un texto lo edita (no crea otro).
+
 **Las pruebas de los grupos** (Plan 8, todas pasadas el 2026-09-28, en una pizarra de pruebas
 con la pestaña OCULTA y gestos fabricados). Si se toca `components/grupos/*`, la rama `grupo`
 o el «Agrupar» de `BarraForma.tsx`, `useClicBloqueado.ts` o lo de los grupos en `vendor/`
@@ -1428,6 +1495,7 @@ npm run probar:poligonos  # pruebas de las 8 formas de dibujo del botón «Forma
 npm run probar:enganche   # el contorno de las formas de dibujo (enganchar flechas)
 npm run probar:unir       # los lados y los sitios del «+» que une formas
 npm run probar:recorrido  # por dónde se desliza el texto de una flecha
+npm run probar:texto      # el tamaño de un texto nuevo con cada zoom (botón «Texto»)
 npm run probar:adjuntos   # pruebas de lib/adjuntos.ts (formatos, nombres, límites)
 npm run excalidraw:construir  # compila vendor/excalidraw y lo pone en node_modules.
                               # ANTES, parar `npm run dev` (por el puerto: ver arriba);

@@ -16,6 +16,7 @@
     "probar:enganche": "node --experimental-strip-types --no-warnings --test scripts/probar-enganche.mjs",
     "probar:unir": "node --experimental-strip-types --no-warnings --test scripts/probar-unir.mjs",
     "probar:recorrido": "node --experimental-strip-types --no-warnings --test scripts/probar-recorrido.mjs",
+    "probar:texto": "node --experimental-strip-types --no-warnings --test scripts/probar-texto.mjs",
     "fuentes": "node scripts/copiar-fuentes.mjs",
     "excalidraw:construir": "npm --prefix vendor/excalidraw run construir && node scripts/usar-excalidraw-propio.mjs"
   },

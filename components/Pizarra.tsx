@@ -5,7 +5,9 @@ import {
   Excalidraw,
   exportToBlob,
   exportToSvg,
+  PIZARRA_FONT_SIZES,
   serializeAsJSON,
+  setPizarraTamanoTextoNuevo,
 } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import type {
@@ -32,6 +34,8 @@ import { useClicBloqueado } from "./useClicBloqueado";
 import { leerCopiaLocal, useGuardado } from "./useGuardado";
 import { useMoverTablero } from "./useMoverTablero";
 import { useRuedaRaton } from "./useRuedaRaton";
+import { EnlaceAlPasar } from "./texto/EnlaceAlPasar";
+import { tamanoTextoNuevo } from "./texto/tamano";
 
 /**
  * El lienzo de UNA pizarra.
@@ -91,6 +95,14 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
 
   // Grupos (Plan 8): Ctrl+G agrupa lo elegido; Ctrl+Mayús+G desagrupa
   useGrupos(api);
+
+  // Un texto suelto nuevo (clic con «Texto», doble clic, pegar) se ve igual de
+  // grande en pantalla con cualquier zoom (opción 3 B): 24 ÷ zoom, redondeado a
+  // la lista. Lo pide Excalidraw al crearlo (vendor element/pizarraTexto.ts)
+  useEffect(() => {
+    setPizarraTamanoTextoNuevo((zoom) => tamanoTextoNuevo(zoom, PIZARRA_FONT_SIZES));
+    return () => setPizarraTamanoTextoNuevo(null);
+  }, []);
 
   // Qué hace la rueda del ratón: desplazar (por defecto) o zoom. Se elige en
   // el menú de las tres rayas.
@@ -167,6 +179,8 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
           dibujo) y la barra que sale encima de una forma seleccionada. */}
       <HerramientaForma api={api} />
       <BarraForma api={api} />
+      {/* botón «Texto» (opción A): al pasar por un enlace, su dirección y «Abrir» */}
+      <EnlaceAlPasar api={api} />
       {/* siempre montado: la barra se esconde mientras se arrastra un «+» */}
       <UnirFormas api={api} />
       {/* Plan 8: la lista de los grupos, junto al zoom */}

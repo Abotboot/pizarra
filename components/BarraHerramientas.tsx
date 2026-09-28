@@ -288,6 +288,8 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
         role="toolbar"
         aria-label="Herramientas"
         aria-orientation="vertical"
+        // la herramienta puesta, para el CSS (con «Texto», sin el panel de Excalidraw)
+        data-herramienta={estado.tipo}
         style={{ left: sitio.left, top: sitio.top }}
       >
         {boton(

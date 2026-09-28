@@ -76,8 +76,13 @@ import { CapaUnir, Silueta } from "./VistaUnir";
  *
  * - Sale con una o varias formas seleccionadas (las 12 de la cuadrícula, con
  *   su texto) y también mientras se escribe dentro, para dar formato a las
- *   palabras elegidas. Con algo más (una flecha, un texto suelto…), sale el
- *   panel de Excalidraw, como siempre.
+ *   palabras elegidas. Con una mezcla (forma + texto…), sale el panel de
+ *   Excalidraw, como siempre.
+ * - Con TEXTOS SUELTOS (botón «Texto», 2026-09-28, maqueta 2 A), la misma barra
+ *   sin lo de la forma: Letra, Tamaño, Formato, Alinear (sin «Vertical», que en
+ *   un texto suelto no hace nada), Insertar enlace, Color del texto, candado y
+ *   «⋯»; sin «+».
+ *   También escribiendo (y con el candado de la herramienta puesto).
  * - Cada botón abre su ventanita (una a la vez; Escape o un clic fuera la
  *   cierran) y lanza la acción de Excalidraw que toca, con toda su lógica
  *   (`pizarraEjecutarAccion`, de nuestra copia): deshacer, texto de dentro,
@@ -185,6 +190,8 @@ type Info = {
   puedeAgrupar: boolean;
   /** Una mezcla sin barra propia: solo «Agrupar», y el panel de Excalidraw a la vista. */
   soloAgrupar: boolean;
+  /** Textos SUELTOS (no los de dentro de una forma): su barra, también escribiendo. */
+  textos: boolean;
 };
 
 const esNativa = (e: ExcalidrawElement) => !!FORMA_POR_ID.get(formaDe(e) as IdForma)?.nativa;
@@ -192,6 +199,10 @@ const esNativa = (e: ExcalidrawElement) => !!FORMA_POR_ID.get(formaDe(e) as IdFo
 /** Una flecha o una línea de verdad (las formas de dibujo también son líneas). */
 const esFlecha = (e: ExcalidrawElement): e is ExcalidrawLinearElement =>
   (e.type === "arrow" || e.type === "line") && !formaDe(e);
+
+/** Un texto suelto: no el de dentro de una forma ni el de una flecha. */
+const esTextoSuelto = (e: ExcalidrawElement): e is ExcalidrawTextElement =>
+  e.type === "text" && !(e as ExcalidrawTextElement).containerId;
 
 function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
   const contenedor = document.querySelector<HTMLElement>(".excalidraw");
@@ -208,7 +219,8 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
     s.editingLinearElement ||
     // arrastrando un punto de una flecha
     s.selectedLinearElement?.isDragging ||
-    s.activeTool.type !== "selection"
+    // con el candado de la herramienta, «Texto» sigue elegido mientras se escribe
+    (s.activeTool.type !== "selection" && !(s.activeTool.type === "text" && s.editingTextElement))
   ) {
     return null;
   }
@@ -216,7 +228,10 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
   const porId = new Map<string, ExcalidrawElement>(elementos.map((e) => [e.id, e]));
   const ids = new Set(Object.keys(s.selectedElementIds).filter((id) => s.selectedElementIds[id]));
   const editando = s.editingTextElement as ExcalidrawTextElement | null;
+  // escribiendo, Excalidraw deja la selección vacía: cuenta lo que se escribe (o
+  // su forma). Ojo: `editingTextElement` es una foto vieja; el de verdad, `porId`
   if (editando?.containerId) ids.add(editando.containerId);
+  else if (editando) ids.add(editando.id);
   const contenedorDe = (e: ExcalidrawElement) => (e.type === "text" ? (e as ExcalidrawTextElement).containerId : null);
   const elegidos = [...ids].map((id) => porId.get(id)).filter((e): e is ExcalidrawElement => !!e);
   // el texto de dentro de una forma elegida no cuenta aparte
@@ -238,6 +253,7 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
     plegado: false,
     puedeAgrupar: false,
     soloAgrupar: false,
+    textos: false,
   };
   // Algo BLOQUEADO, sea lo que sea (forma, texto, dibujo, flecha, imagen): la
   // barra enseña solo el candado. Se elige con un clic (useClicBloqueado).
@@ -256,6 +272,19 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
   if (formas.every(esFlecha)) {
     if (editando) return null;
     return { ...base, formas, flechas: true, puedeAgrupar };
+  }
+  // Textos sueltos (el botón «Texto», como Miro; maqueta 2 A): la barra de las
+  // formas sin lo de la forma. Lo que se lee (letra, tamaño…), del primero
+  if (formas.every(esTextoSuelto)) {
+    return {
+      ...base,
+      formas,
+      texto: formas[0] as ExcalidrawTextElement,
+      editando: !!editando,
+      bloqueadas: formas.every((e) => e.locked),
+      textos: true,
+      puedeAgrupar,
+    };
   }
   if (!formas.every((e) => formaDe(e))) {
     return puedeAgrupar ? { ...base, formas, puedeAgrupar, soloAgrupar: true } : null;
@@ -367,7 +396,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
         setVentana(null);
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k" && info.nativas) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k" && (info.nativas || info.textos)) {
         setVentana({ de: primeraId, cual: "enlace" });
       }
     };
@@ -380,7 +409,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
       document.removeEventListener("keydown", alTecla, true);
       document.removeEventListener("pointerdown", alPulsar, true);
     };
-  }, [abierta, info.nativas, primeraId]);
+  }, [abierta, info.nativas, info.textos, primeraId]);
 
   // Mientras se arrastra un «+» (o está su menú), la barra no estorba
   const claveGesto = useSyncExternalStore(suscribirGestoUnir, claveGestoUnir, () => "");
@@ -425,6 +454,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
     info.plegado,
     info.puedeAgrupar,
     info.soloAgrupar,
+    info.textos,
   ]);
   const sitio =
     pos && !escondida
@@ -842,16 +872,6 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
             >
               <IconListNumbers />
             </button>
-            <button
-              type="button"
-              className="pizarra-estuche__grosor"
-              aria-label="Enlace (Ctrl+K)"
-              data-nombre="Enlace (Ctrl+K)"
-              onMouseDown={sinFoco}
-              onClick={() => setAbierta("enlace")}
-            >
-              <IconLink />
-            </button>
           </div>
         );
       case "alinear":
@@ -880,29 +900,34 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
                 </button>
               ))}
             </div>
-            <div className="pizarra-estuche__titulo">Vertical</div>
-            <div className="pizarra-barra-forma__opciones">
-              {(
-                [
-                  ["top", "Arriba", <IconLayoutAlignTop key="t" />],
-                  ["middle", "En medio", <IconLayoutAlignMiddle key="m" />],
-                  ["bottom", "Abajo", <IconLayoutAlignBottom key="b" />],
-                ] as const
-              ).map(([valor, etiqueta, icono]) => (
-                <button
-                  key={valor}
-                  type="button"
-                  className="pizarra-estuche__grosor"
-                  aria-label={etiqueta}
-                  data-nombre={etiqueta}
-                  aria-pressed={(texto?.verticalAlign ?? "middle") === valor}
-                  onMouseDown={sinFoco}
-                  onClick={() => accion("changeVerticalAlign", valor)}
-                >
-                  {icono}
-                </button>
-              ))}
-            </div>
+            {/* en un texto suelto, «arriba/abajo» no hace nada */}
+            {!info.textos && (
+              <>
+                <div className="pizarra-estuche__titulo">Vertical</div>
+                <div className="pizarra-barra-forma__opciones">
+                  {(
+                    [
+                      ["top", "Arriba", <IconLayoutAlignTop key="t" />],
+                      ["middle", "En medio", <IconLayoutAlignMiddle key="m" />],
+                      ["bottom", "Abajo", <IconLayoutAlignBottom key="b" />],
+                    ] as const
+                  ).map(([valor, etiqueta, icono]) => (
+                    <button
+                      key={valor}
+                      type="button"
+                      className="pizarra-estuche__grosor"
+                      aria-label={etiqueta}
+                      data-nombre={etiqueta}
+                      aria-pressed={(texto?.verticalAlign ?? "middle") === valor}
+                      onMouseDown={sinFoco}
+                      onClick={() => accion("changeVerticalAlign", valor)}
+                    >
+                      {icono}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </>
         );
       case "colorTexto":
@@ -1163,11 +1188,12 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
         ref={barra}
         className="pizarra-barra-forma pizarra-mantener-edicion"
         role="toolbar"
-        aria-label="Forma"
+        aria-label={info.textos ? "Texto" : "Forma"}
         data-debajo={pos && !pos.encima ? true : undefined}
         style={sitio}
       >
         {!info.algunaNota &&
+          !info.textos &&
           boton(
             "Cambiar forma",
             <>
@@ -1177,16 +1203,18 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
             abrir("forma"),
             { ventanita: "forma", ancho: true },
           )}
-        {boton(
-          info.notas ? "Color de la nota" : "Relleno (color de dentro)",
-          <span
-            className={`pizarra-barra-forma__muestra${!relleno || relleno === "transparent" ? " pizarra-barra-forma__muestra--sin" : ""}`}
-            style={{ "--pizarra-color": relleno ?? "transparent" } as CSSProperties}
-          />,
-          abrir("relleno"),
-          { ventanita: "relleno" },
-        )}
+        {!info.textos &&
+          boton(
+            info.notas ? "Color de la nota" : "Relleno (color de dentro)",
+            <span
+              className={`pizarra-barra-forma__muestra${!relleno || relleno === "transparent" ? " pizarra-barra-forma__muestra--sin" : ""}`}
+              style={{ "--pizarra-color": relleno ?? "transparent" } as CSSProperties}
+            />,
+            abrir("relleno"),
+            { ventanita: "relleno" },
+          )}
         {!info.notas &&
+          !info.textos &&
           boton(
             "Borde (color de la raya)",
             <span
@@ -1196,9 +1224,9 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
             abrir("borde"),
             { ventanita: "borde" },
           )}
-        {info.nativas && (
+        {(info.nativas || info.textos) && (
           <>
-            <div className="pizarra-barra-forma__separador" />
+            {!info.textos && <div className="pizarra-barra-forma__separador" />}
             <select
               className="pizarra-barra-forma__lista pizarra-barra-forma__lista--letra"
               aria-label="Letra"
@@ -1240,6 +1268,9 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
               abrir("alinear"),
               { ventanita: "alinear" },
             )}
+            {/* a la vista, como en Miro (2026-09-28, opción B: en las barras de
+                textos, formas y notas; antes iba dentro de «Formato»). Ctrl+K también */}
+            {boton("Insertar enlace", <IconLink />, abrir("enlace"), { ventanita: "enlace" })}
             {boton(
               "Color del texto",
               <span className="pizarra-barra-forma__letra" style={{ "--pizarra-color": colorTexto } as CSSProperties}>
@@ -1259,7 +1290,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
         {nombreEncima}
       </div>
       {/* con una ventanita abierta, no: quedarían encima de ella */}
-      {!info.editando && !abierta && formas.length === 1 && (
+      {!info.editando && !abierta && !info.textos && formas.length === 1 && (
         <BotonesMas api={api} forma={formas[0]} barra={barra} />
       )}
     </>
@@ -1610,27 +1641,66 @@ function IconoEsquina({ redonda }: { redonda: boolean }) {
 }
 
 /** El enlace del texto (o de las palabras elegidas si se está escribiendo). */
+/**
+ * ¿Parece una dirección? «google.com», «www.google.com» o «https://…» (sin
+ * «https://», se lo pone Excalidraw al guardarla: `cleanRichTextLink`), o un
+ * correo. «hola mundo», no. La casilla NO es `type="url"`: el navegador
+ * rechazaba «www.google.com» con su «Introduce una URL» (pasó el 2026-09-28).
+ */
+const pareceEnlace = (texto: string) => {
+  let enlace = texto.trim();
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(enlace)) {
+    enlace = enlace.includes("@") && !enlace.includes("/") ? `mailto:${enlace}` : `https://${enlace}`;
+  }
+  try {
+    const url = new URL(enlace);
+    if (url.protocol === "mailto:") return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(url.pathname);
+    return /^https?:$/.test(url.protocol) && (url.hostname.includes(".") || url.hostname === "localhost");
+  } catch {
+    return false;
+  }
+};
+
 function PanelEnlace({ alGuardar }: { alGuardar: (link: string | null) => void }) {
   const [valor, setValor] = useState("");
+  const [error, setError] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
   useEffect(() => campo.current?.focus(), []);
   return (
     <form
       className="pizarra-barra-forma__enlace"
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
+        if (valor.trim() && !pareceEnlace(valor)) {
+          setError(true);
+          campo.current?.focus();
+          return;
+        }
         alGuardar(valor.trim() || null);
       }}
     >
       <div className="pizarra-estuche__titulo">Enlace</div>
       <input
         ref={campo}
-        type="url"
+        type="text"
+        inputMode="url"
+        autoComplete="off"
+        spellCheck={false}
         className="pizarra-estuche__lista"
-        placeholder="https://…"
+        placeholder="google.com"
+        aria-invalid={error || undefined}
         value={valor}
-        onChange={(e) => setValor(e.target.value)}
+        onChange={(e) => {
+          setValor(e.target.value);
+          setError(false);
+        }}
       />
+      {error && (
+        <div className="pizarra-barra-forma__error" role="alert">
+          Eso no parece una dirección. Prueba con algo como google.com
+        </div>
+      )}
       <div className="pizarra-barra-forma__opciones">
         <button type="submit" className="pizarra-estuche__grosor" onMouseDown={sinFoco}>
           Poner

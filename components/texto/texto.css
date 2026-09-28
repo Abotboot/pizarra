@@ -1,0 +1,57 @@
+/* ── El letrerito de un ENLACE (components/texto/EnlaceAlPasar.tsx) ───────────
+   Maqueta aprobada: opción A. Sale encima de la palabra con enlace al pasar el
+   ratón: la dirección y «Abrir». Calcado de la barra de encima de las formas
+   (globals.css, `.pizarra-barra-forma`): isla, sombra, radio y letra de
+   Excalidraw (cambian con el tema); el «Abrir», en negro como en la maqueta. */
+
+.pizarra-enlace {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 320px;
+  padding: 4px 4px 4px 10px;
+  transform: translate(-50%, -100%);
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  border-radius: var(--border-radius-lg);
+  color: var(--icon-fill-color);
+  font-family: var(--ui-font);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.pizarra-enlace[data-debajo] {
+  transform: translate(-50%, 0);
+}
+/* la dirección, del azul de los enlaces del lienzo (RICH_TEXT_LINK_COLOR) y
+   con su filtro: en oscuro se ve como en el lienzo */
+.pizarra-enlace__direccion {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #1971c2;
+  filter: var(--theme-filter);
+}
+body .excalidraw .pizarra-enlace__abrir {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px 0 7px;
+  border-radius: 6px;
+  background-color: var(--color-primary);
+  color: var(--island-bg-color);
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+body .excalidraw .pizarra-enlace__abrir:hover {
+  background-color: var(--color-primary-hover);
+}
+.pizarra-enlace__abrir svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}

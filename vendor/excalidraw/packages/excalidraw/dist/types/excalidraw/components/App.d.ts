@@ -1122,6 +1122,32 @@ declare class App extends React.Component<AppProps, AppState> {
      * formato), la abre en una pestaña nueva y devuelve `true`.
      */
     private openRichTextLinkAt;
+    /**
+     * PIZARRA: la palabra con enlace que hay en un punto de la pizarra (de un
+     * texto con formato; lo de encima primero, sin lo escondido en un grupo
+     * plegado ni el texto que se está escribiendo), con su caja en coordenadas
+     * del texto sin girar. La usan Ctrl + clic y `pizarraEnlaceEn`.
+     */
+    private pizarraEnlaceEnEscena;
+    /**
+     * PIZARRA (botón «Texto», opción A): la palabra con enlace que hay bajo el
+     * ratón (coordenadas de la ventana), para el letrerito con «Abrir» que sale
+     * al pasar por encima: su enlace, el punto más alto y el más bajo de la
+     * palabra en la ventana (con el texto girado, de su caja girada; los dos en
+     * el medio a lo ancho) y de qué texto es (`id`). `null` si no hay ninguna.
+     */
+    pizarraEnlaceEn: (clientX: number, clientY: number) => {
+        id: string;
+        link: string;
+        arriba: {
+            x: number;
+            y: number;
+        };
+        abajo: {
+            x: number;
+            y: number;
+        };
+    } | null;
     private handleCanvasPointerDown;
     private handleCanvasPointerUp;
     private maybeOpenContextMenuAfterPointerDownOnTouchDevices;

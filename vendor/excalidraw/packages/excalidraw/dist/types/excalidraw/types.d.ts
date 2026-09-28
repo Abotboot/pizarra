@@ -634,6 +634,8 @@ export interface ExcalidrawImperativeAPI {
     pizarraConectar: InstanceType<typeof App>["pizarraConectar"];
     pizarraSustituirForma: InstanceType<typeof App>["pizarraSustituirForma"];
     pizarraPuntoDeLado: InstanceType<typeof App>["pizarraPuntoDeLado"];
+    /** PIZARRA (botón «Texto»): la palabra con enlace bajo el ratón (letrerito «Abrir»). */
+    pizarraEnlaceEn: InstanceType<typeof App>["pizarraEnlaceEn"];
     updateLibrary: InstanceType<typeof Library>["updateLibrary"];
     resetScene: InstanceType<typeof App>["resetScene"];
     getSceneElementsIncludingDeleted: InstanceType<typeof App>["getSceneElementsIncludingDeleted"];

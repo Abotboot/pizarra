@@ -565,7 +565,11 @@ body .excalidraw .pizarra-estuche__lista {
    islas, sus botones (40 en la cuadrícula; 32 en la barra de encima, que es más
    densa) y el blanco y negro. Mientras salen, el panel de Excalidraw sobra. */
 body .excalidraw:has(.pizarra-formas) .App-menu__left,
-body .excalidraw:has(.pizarra-barra-forma:not(.pizarra-barra-agrupar)) .App-menu__left {
+body .excalidraw:has(.pizarra-barra-forma:not(.pizarra-barra-agrupar)) .App-menu__left,
+/* con «Texto» elegido, tampoco (2026-09-28, opción 3 B): su tamaño ya no manda
+   (un texto nuevo sale del mismo tamaño en pantalla con cualquier zoom) y la
+   letra y el color se eligen en la barra de encima, que sale al hacer clic */
+body .excalidraw:has(.pizarra-barra[data-herramienta="text"]) .App-menu__left {
   display: none;
 }
 .pizarra-formas {
@@ -902,6 +906,13 @@ body .excalidraw .pizarra-tamano__lista button[aria-selected="true"] {
 }
 .pizarra-barra-forma__enlace .pizarra-barra-forma__opciones {
   margin-top: 8px;
+}
+/* «Eso no parece una dirección» (la casilla ya no la comprueba el navegador) */
+.pizarra-barra-forma__error {
+  margin-top: 6px;
+  color: var(--color-danger);
+  font-size: 12px;
+  line-height: 1.35;
 }
 .pizarra-barra-forma__menu {
   display: flex;

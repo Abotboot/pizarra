@@ -883,25 +883,59 @@ export const renderRichTextToSvg = (
 };
 
 /**
- * El enlace de la palabra que hay en un punto (en coordenadas de la caja, sin
- * girar), o `null`. Para abrirlo con Ctrl + clic.
+ * La palabra con enlace que hay en un punto (en coordenadas de la caja, sin
+ * girar): su enlace y su caja, o `null`. Para abrirlo con Ctrl + clic y para
+ * el letrerito con «Abrir» que sale al pasar el ratón (botón «Texto»).
  */
-export const getRichTextLinkAt = (
+export const getRichTextLinkSegmentAt = (
   element: LayoutProps,
   x: number,
   y: number,
-): string | null => {
+): {
+  link: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+} | null => {
+  if (
+    !hasRichText(element) ||
+    !element.richText.paragraphs.some((paragraph) =>
+      paragraph.runs.some((run) => run.link),
+    )
+  ) {
+    return null;
+  }
   const lines = layoutRichText(element);
   if (!lines) {
     return null;
   }
   const lineHeightPx = getLineHeightInPx(element.fontSize, element.lineHeight);
-  const line = lines[Math.floor(y / lineHeightPx)];
-  const segment = line?.segments.find(
+  const index = Math.floor(y / lineHeightPx);
+  const segment = lines[index]?.segments.find(
     (piece) => x >= piece.x && x < piece.x + piece.width,
   );
-  return segment?.marks.link ?? null;
+  const link = segment?.marks.link;
+  return segment && link
+    ? {
+        link,
+        x: segment.x,
+        y: index * lineHeightPx,
+        width: segment.width,
+        height: lineHeightPx,
+      }
+    : null;
 };
+
+/**
+ * El enlace de la palabra que hay en un punto (en coordenadas de la caja, sin
+ * girar), o `null`.
+ */
+export const getRichTextLinkAt = (
+  element: LayoutProps,
+  x: number,
+  y: number,
+): string | null => getRichTextLinkSegmentAt(element, x, y)?.link ?? null;
 
 /**
  * Los estilos de letra que usa un texto con formato además del normal, con

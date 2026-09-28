@@ -265,6 +265,9 @@ export type {
   PizarraLapiz,
   PizarraTipoLapiz,
 } from "./element/pizarraLapiz";
+// PIZARRA: el tamaño de un texto suelto nuevo (botón «Texto», opción 3 B)
+export { setPizarraTamanoTextoNuevo } from "./element/pizarraTexto";
+export type { PizarraTamanoTextoNuevo } from "./element/pizarraTexto";
 export { mergeLibraryItems, getLibraryItemsHash } from "./data/library";
 export { isLinearElement } from "./element/typeChecks";
 

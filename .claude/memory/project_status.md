@@ -1,8 +1,16 @@
 # Project Status
 
-**Última actualización:** 2026-09-28 (Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-28 (botón «Texto» como Miro HECHO en el worktree `adjuntar-button-changes-54d33d`, sin commit: ver abajo; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
+
+**HECHO el 2026-09-28 en el worktree, SIN commit (lo pedirá él): el botón «Texto»** (plan en
+`~/.claude/plans/jiggly-tinkering-stroustrup.md`, aprobado; elegido sobre maqueta 1 A, 2 A,
+3 B, ver [[decision-texto]]). Una barra encima de los textos sueltos (la de las Formas, también
+escribiendo) y un texto nuevo del mismo tamaño en pantalla con cualquier zoom (setter nuevo en
+vendor, Excalidraw recompilado en el worktree). Pruebas TX-1…TX-10 pasadas con clics de verdad
+y la pestaña a la vista; node (7 scripts), tipos, lint y build en verde. **Al juntar con main:**
+recompilar el dist encima (nunca mezclarlo a mano) y reiniciar el 3000 por el puerto.
 
 **Plan 8 HECHO y subido (4344d94, 2026-09-28): el botón «Grupo»** (como la «Sección» de Canva;
 plan en `~/.claude/plans/peaceful-puzzling-leaf.md`, aprobado). Es el Marco de Excalidraw con

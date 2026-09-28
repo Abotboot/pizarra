@@ -104,8 +104,20 @@ export declare const drawRichText: (context: CanvasRenderingContext2D, element: 
  */
 export declare const renderRichTextToSvg: (document: Document, element: LayoutProps, verticalOffset: number) => SVGElement[] | null;
 /**
+ * La palabra con enlace que hay en un punto (en coordenadas de la caja, sin
+ * girar): su enlace y su caja, o `null`. Para abrirlo con Ctrl + clic y para
+ * el letrerito con «Abrir» que sale al pasar el ratón (botón «Texto»).
+ */
+export declare const getRichTextLinkSegmentAt: (element: LayoutProps, x: number, y: number) => {
+    link: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+} | null;
+/**
  * El enlace de la palabra que hay en un punto (en coordenadas de la caja, sin
- * girar), o `null`. Para abrirlo con Ctrl + clic.
+ * girar), o `null`.
  */
 export declare const getRichTextLinkAt: (element: LayoutProps, x: number, y: number) => string | null;
 /**

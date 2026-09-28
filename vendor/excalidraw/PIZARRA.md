@@ -256,6 +256,21 @@ abre**. `customData.pizarraGrupo.carpeta = { ancho, alto }` recuerda su tamaño.
 
 El «ajustar a objetos» se enciende POR FUERA: `objectsSnapModeEnabled: true` en el `initialData` de `components/Pizarra.tsx` (no se guarda con la pizarra; Alt+S lo apaga en la sesión; con Ctrl pulsado a mitad del arrastre se mueve suelto).
 
+## Qué hemos cambiado (2026-09-28: el botón «Texto», opción 3 B)
+
+Un texto SUELTO nuevo se ve igual de grande en pantalla con cualquier zoom (24 en pantalla,
+redondeado a la lista de tamaños). La cuenta está FUERA (`components/texto/tamano.ts`, puro);
+aquí solo se pregunta. Lo demás del botón (clic, arrastrar = ancho fijo, la barra de encima)
+ya lo hacía Excalidraw o es código de la Pizarra.
+
+| Archivo | Por qué |
+|---|---|
+| `element/pizarraTexto.ts` (nuevo, sin imports) | `setPizarraTamanoTextoNuevo(fn)` / `getPizarraTamanoTextoNuevo()`: la Pizarra dice cómo sale el tamaño con el zoom (como `setPizarraLapiz`). Sin nada puesto, como el original |
+| `components/App.tsx` | `startTextEditing`: un texto SUELTO nuevo (ni uno que ya existe ni el de una forma o flecha) toma el tamaño de ahí con el zoom actual; vale para el clic con «Texto» y el doble clic en vacío. Las notas y las formas, como antes. `addTextFromPaste`: el texto pegado, igual |
+| `index.tsx` | Exporta `setPizarraTamanoTextoNuevo` y su tipo |
+| `element/richText.ts` | `getRichTextLinkSegmentAt`: la palabra con enlace en un punto con su CAJA (no solo el enlace), sin medir si el texto no tiene enlaces. `getRichTextLinkAt` la usa |
+| `components/App.tsx`, `types.ts` | `pizarraEnlaceEnEscena` (la palabra con enlace en un punto: lo de encima primero, sin lo escondido en un grupo plegado ni el texto que se escribe), que usan el Ctrl+clic y la API nueva `pizarraEnlaceEn(clientX, clientY)` → `{ id, link, arriba, abajo }` en la ventana (arriba/abajo: el punto más alto y más bajo de la palabra, también girada). Para el letrerito «Abrir» que la Pizarra enseña al pasar el ratón (opción A) |
+
 ## Lo que no se puede romper
 
 - **Un texto SIN formato va por el código original, entero.** Medido el 2026-09-27: la misma

@@ -381,7 +381,7 @@ import {
   getResizeArrowDirection,
   getResizeOffsetXY,
   getRichTextFromPlainText,
-  getRichTextLinkAt,
+  getRichTextLinkSegmentAt,
   getRichTextListEverywhere,
   getRichTextPlainText,
   getRootElements,
@@ -673,16 +673,16 @@ import {
   wrapText,
   youtubeIcon,
   zoomAreaIcon
-} from "./chunk-27KN77EN.js";
+} from "./chunk-N2MDFFES.js";
 import {
   define_import_meta_env_default
 } from "./chunk-XVLJCLW2.js";
 import {
   en_default
-} from "./chunk-LMHBUWQS.js";
+} from "./chunk-ZQBAWYBX.js";
 import {
   percentages_default
-} from "./chunk-MFAYKRVR.js";
+} from "./chunk-XZLJCNFM.js";
 import {
   __export,
   __glob,
@@ -705,61 +705,61 @@ var editorJotaiStore = createStore();
 
 // import("./locales/**/*.json") in i18n.ts
 var globImport_locales_json = __glob({
-  "./locales/ar-SA.json": () => import("./locales/ar-SA-XORAP2EK.js"),
-  "./locales/az-AZ.json": () => import("./locales/az-AZ-NAUU3Z4Y.js"),
-  "./locales/bg-BG.json": () => import("./locales/bg-BG-AAABLFCY.js"),
-  "./locales/bn-BD.json": () => import("./locales/bn-BD-PM4AC5WG.js"),
-  "./locales/ca-ES.json": () => import("./locales/ca-ES-YNNMFRQX.js"),
-  "./locales/cs-CZ.json": () => import("./locales/cs-CZ-DGZA5IKG.js"),
-  "./locales/da-DK.json": () => import("./locales/da-DK-N76F4QAJ.js"),
-  "./locales/de-DE.json": () => import("./locales/de-DE-DMRXZ2SZ.js"),
-  "./locales/el-GR.json": () => import("./locales/el-GR-HIKPLEXI.js"),
-  "./locales/en.json": () => import("./locales/en-OZCJJ2HN.js"),
-  "./locales/es-ES.json": () => import("./locales/es-ES-C4Q4UAKP.js"),
-  "./locales/eu-ES.json": () => import("./locales/eu-ES-3TOEU5DE.js"),
-  "./locales/fa-IR.json": () => import("./locales/fa-IR-527GAKUP.js"),
-  "./locales/fi-FI.json": () => import("./locales/fi-FI-M3WLVDFP.js"),
-  "./locales/fr-FR.json": () => import("./locales/fr-FR-YE4VDJFI.js"),
-  "./locales/gl-ES.json": () => import("./locales/gl-ES-KMXUYGUN.js"),
-  "./locales/he-IL.json": () => import("./locales/he-IL-4MU5N22B.js"),
-  "./locales/hi-IN.json": () => import("./locales/hi-IN-ZHZNZWFC.js"),
-  "./locales/hu-HU.json": () => import("./locales/hu-HU-VIYZI3X4.js"),
-  "./locales/id-ID.json": () => import("./locales/id-ID-22TWZNLA.js"),
-  "./locales/it-IT.json": () => import("./locales/it-IT-MDEQ2SG3.js"),
-  "./locales/ja-JP.json": () => import("./locales/ja-JP-K2DI4W6B.js"),
-  "./locales/kaa.json": () => import("./locales/kaa-6BPSNM3R.js"),
-  "./locales/kab-KAB.json": () => import("./locales/kab-KAB-2S7ZURK7.js"),
-  "./locales/kk-KZ.json": () => import("./locales/kk-KZ-UJPYGRQQ.js"),
-  "./locales/km-KH.json": () => import("./locales/km-KH-M5T5JKUE.js"),
-  "./locales/ko-KR.json": () => import("./locales/ko-KR-RQX37SNF.js"),
-  "./locales/ku-TR.json": () => import("./locales/ku-TR-5XJDIERL.js"),
-  "./locales/lt-LT.json": () => import("./locales/lt-LT-MGUBX6CA.js"),
-  "./locales/lv-LV.json": () => import("./locales/lv-LV-MD7N5VHD.js"),
-  "./locales/mr-IN.json": () => import("./locales/mr-IN-4XWMNGQC.js"),
-  "./locales/my-MM.json": () => import("./locales/my-MM-O4Z74GN5.js"),
-  "./locales/nb-NO.json": () => import("./locales/nb-NO-BMB73KRH.js"),
-  "./locales/nl-NL.json": () => import("./locales/nl-NL-F2257BLQ.js"),
-  "./locales/nn-NO.json": () => import("./locales/nn-NO-NCORG7TS.js"),
-  "./locales/oc-FR.json": () => import("./locales/oc-FR-ATFBDMF6.js"),
-  "./locales/pa-IN.json": () => import("./locales/pa-IN-D2I375G4.js"),
-  "./locales/percentages.json": () => import("./locales/percentages-YKFLWNK2.js"),
-  "./locales/pl-PL.json": () => import("./locales/pl-PL-YJHOWAAW.js"),
-  "./locales/pt-BR.json": () => import("./locales/pt-BR-APOPYZJ7.js"),
-  "./locales/pt-PT.json": () => import("./locales/pt-PT-W56WCN7P.js"),
-  "./locales/ro-RO.json": () => import("./locales/ro-RO-L575VRQA.js"),
-  "./locales/ru-RU.json": () => import("./locales/ru-RU-BLG6HZG5.js"),
-  "./locales/si-LK.json": () => import("./locales/si-LK-KT7GGO6D.js"),
-  "./locales/sk-SK.json": () => import("./locales/sk-SK-DY6IPO5U.js"),
-  "./locales/sl-SI.json": () => import("./locales/sl-SI-5DZSRA47.js"),
-  "./locales/sv-SE.json": () => import("./locales/sv-SE-V32YHALQ.js"),
-  "./locales/ta-IN.json": () => import("./locales/ta-IN-5JRAGQAO.js"),
-  "./locales/th-TH.json": () => import("./locales/th-TH-55ACRHDJ.js"),
-  "./locales/tr-TR.json": () => import("./locales/tr-TR-7QYBXDBO.js"),
-  "./locales/uk-UA.json": () => import("./locales/uk-UA-TJS2TMRH.js"),
-  "./locales/vi-VN.json": () => import("./locales/vi-VN-Y5CQ2EKQ.js"),
-  "./locales/zh-CN.json": () => import("./locales/zh-CN-4MXUOFTH.js"),
-  "./locales/zh-HK.json": () => import("./locales/zh-HK-RBTGIU3U.js"),
-  "./locales/zh-TW.json": () => import("./locales/zh-TW-U5VF4CCU.js")
+  "./locales/ar-SA.json": () => import("./locales/ar-SA-EPILAVH6.js"),
+  "./locales/az-AZ.json": () => import("./locales/az-AZ-H2UYBMRT.js"),
+  "./locales/bg-BG.json": () => import("./locales/bg-BG-VJKMCOJ6.js"),
+  "./locales/bn-BD.json": () => import("./locales/bn-BD-ED2ZZG7P.js"),
+  "./locales/ca-ES.json": () => import("./locales/ca-ES-A77AQG32.js"),
+  "./locales/cs-CZ.json": () => import("./locales/cs-CZ-JX3EPDTN.js"),
+  "./locales/da-DK.json": () => import("./locales/da-DK-OALUYV2B.js"),
+  "./locales/de-DE.json": () => import("./locales/de-DE-VRMGVA23.js"),
+  "./locales/el-GR.json": () => import("./locales/el-GR-DAGHBRUB.js"),
+  "./locales/en.json": () => import("./locales/en-SINWHAZ7.js"),
+  "./locales/es-ES.json": () => import("./locales/es-ES-VCTALBQT.js"),
+  "./locales/eu-ES.json": () => import("./locales/eu-ES-ZO5GFVW5.js"),
+  "./locales/fa-IR.json": () => import("./locales/fa-IR-ZS5QQO6D.js"),
+  "./locales/fi-FI.json": () => import("./locales/fi-FI-GZZQJZWS.js"),
+  "./locales/fr-FR.json": () => import("./locales/fr-FR-2BYILJ2M.js"),
+  "./locales/gl-ES.json": () => import("./locales/gl-ES-LLJSNT67.js"),
+  "./locales/he-IL.json": () => import("./locales/he-IL-6CRICBHN.js"),
+  "./locales/hi-IN.json": () => import("./locales/hi-IN-F2XAXUBN.js"),
+  "./locales/hu-HU.json": () => import("./locales/hu-HU-T4R2KDFI.js"),
+  "./locales/id-ID.json": () => import("./locales/id-ID-UEJS7C4R.js"),
+  "./locales/it-IT.json": () => import("./locales/it-IT-4QY2JJNQ.js"),
+  "./locales/ja-JP.json": () => import("./locales/ja-JP-EHJEVBQF.js"),
+  "./locales/kaa.json": () => import("./locales/kaa-NKRHARKW.js"),
+  "./locales/kab-KAB.json": () => import("./locales/kab-KAB-I6PDP25J.js"),
+  "./locales/kk-KZ.json": () => import("./locales/kk-KZ-OHPNML67.js"),
+  "./locales/km-KH.json": () => import("./locales/km-KH-X3QS4YMB.js"),
+  "./locales/ko-KR.json": () => import("./locales/ko-KR-J26OZBIK.js"),
+  "./locales/ku-TR.json": () => import("./locales/ku-TR-5T7M5LFI.js"),
+  "./locales/lt-LT.json": () => import("./locales/lt-LT-LLFE4M46.js"),
+  "./locales/lv-LV.json": () => import("./locales/lv-LV-6JRG37O6.js"),
+  "./locales/mr-IN.json": () => import("./locales/mr-IN-X44XHJXW.js"),
+  "./locales/my-MM.json": () => import("./locales/my-MM-QDFOWCEH.js"),
+  "./locales/nb-NO.json": () => import("./locales/nb-NO-B4OQ36N4.js"),
+  "./locales/nl-NL.json": () => import("./locales/nl-NL-4Z4PKB6F.js"),
+  "./locales/nn-NO.json": () => import("./locales/nn-NO-2PN6CA74.js"),
+  "./locales/oc-FR.json": () => import("./locales/oc-FR-GHHOOU7P.js"),
+  "./locales/pa-IN.json": () => import("./locales/pa-IN-QIK5JR3V.js"),
+  "./locales/percentages.json": () => import("./locales/percentages-4I77B3XE.js"),
+  "./locales/pl-PL.json": () => import("./locales/pl-PL-XZVZH2AZ.js"),
+  "./locales/pt-BR.json": () => import("./locales/pt-BR-UA5STUIN.js"),
+  "./locales/pt-PT.json": () => import("./locales/pt-PT-VP6VSPG2.js"),
+  "./locales/ro-RO.json": () => import("./locales/ro-RO-GQ7GKRWA.js"),
+  "./locales/ru-RU.json": () => import("./locales/ru-RU-KLOHNLFT.js"),
+  "./locales/si-LK.json": () => import("./locales/si-LK-WLCR6MVB.js"),
+  "./locales/sk-SK.json": () => import("./locales/sk-SK-U6LDYAS5.js"),
+  "./locales/sl-SI.json": () => import("./locales/sl-SI-D54WQA5Y.js"),
+  "./locales/sv-SE.json": () => import("./locales/sv-SE-UGEWBUF2.js"),
+  "./locales/ta-IN.json": () => import("./locales/ta-IN-PK6BCFZO.js"),
+  "./locales/th-TH.json": () => import("./locales/th-TH-LY2RTEUN.js"),
+  "./locales/tr-TR.json": () => import("./locales/tr-TR-U3NRXKJK.js"),
+  "./locales/uk-UA.json": () => import("./locales/uk-UA-P5FE2UDW.js"),
+  "./locales/vi-VN.json": () => import("./locales/vi-VN-PDZDRVZE.js"),
+  "./locales/zh-CN.json": () => import("./locales/zh-CN-TLHF2PCG.js"),
+  "./locales/zh-HK.json": () => import("./locales/zh-HK-ITUVMQAA.js"),
+  "./locales/zh-TW.json": () => import("./locales/zh-TW-7AKG677F.js")
 });
 
 // i18n.ts
@@ -7696,7 +7696,7 @@ var exportCanvas = async (type, elements, appState, files, {
     let blob = canvasToBlob(tempCanvas);
     if (appState.exportEmbedScene) {
       blob = blob.then(
-        (blob2) => import("./data/image-IV5QDE5N.js").then(
+        (blob2) => import("./data/image-FA623RNW.js").then(
           ({ encodePngMetadata }) => encodePngMetadata({
             blob: blob2,
             metadata: serializeAsJSON(elements, appState, files, "local")
@@ -15197,6 +15197,13 @@ var ActionManager = class {
     this.updater(action.perform(elements, appState, value, this.app));
   }
 };
+
+// element/pizarraTexto.ts
+var tamanoNuevo = null;
+var setPizarraTamanoTextoNuevo = (calcular) => {
+  tamanoNuevo = calcular;
+};
+var getPizarraTamanoTextoNuevo = () => tamanoNuevo;
 
 // gesture.ts
 var getCenter = (pointers) => {
@@ -28985,7 +28992,8 @@ var App = class _App extends React43.Component {
       const fontFamily = existingTextElement?.fontFamily || this.state.currentItemFontFamily;
       const lineHeight = existingTextElement?.lineHeight || getLineHeight(fontFamily);
       const esNota = !!container && esPizarraNota(container);
-      const fontSize = esNota && container ? pizarraLetraMaximaDeNota(container) : this.state.currentItemFontSize;
+      const tamanoSuelto = !existingTextElement && !(shouldBindToContainer && container) ? getPizarraTamanoTextoNuevo() : null;
+      const fontSize = esNota && container ? pizarraLetraMaximaDeNota(container) : tamanoSuelto ? tamanoSuelto(this.state.zoom.value) : this.state.currentItemFontSize;
       if (!esNota && !existingTextElement && shouldBindToContainer && container && !isArrowElement(container)) {
         const fontString = {
           fontSize,
@@ -29755,10 +29763,28 @@ var App = class _App extends React43.Component {
      */
     __publicField(this, "openRichTextLinkAt", (event) => {
       const { x, y } = viewportCoordsToSceneCoords(event, this.state);
-      const elements = this.scene.getNonDeletedElements();
+      const hallado = this.pizarraEnlaceEnEscena(x, y);
+      if (hallado) {
+        window.open(hallado.trozo.link, "_blank", "noopener,noreferrer");
+        return true;
+      }
+      return false;
+    });
+    /**
+     * PIZARRA: la palabra con enlace que hay en un punto de la pizarra (de un
+     * texto con formato; lo de encima primero, sin lo escondido en un grupo
+     * plegado ni el texto que se está escribiendo), con su caja en coordenadas
+     * del texto sin girar. La usan Ctrl + clic y `pizarraEnlaceEn`.
+     */
+    __publicField(this, "pizarraEnlaceEnEscena", (x, y) => {
+      const elements = pizarraSinEscondidos(
+        this.scene.getNonDeletedElements(),
+        this.scene.getNonDeletedElementsMap()
+      );
+      const editando = this.state.editingTextElement?.id;
       for (let index = elements.length - 1; index >= 0; index--) {
         const element = elements[index];
-        if (!isTextElement(element) || !hasRichText(element)) {
+        if (!isTextElement(element) || !hasRichText(element) || element.id === editando) {
           continue;
         }
         const sitio = this.pizarraSitioTexto(element);
@@ -29771,13 +29797,57 @@ var App = class _App extends React43.Component {
         if (localX < 0 || localY < 0 || localX > element.width || localY > element.height) {
           continue;
         }
-        const link = getRichTextLinkAt(element, localX, localY);
-        if (link) {
-          window.open(link, "_blank", "noopener,noreferrer");
-          return true;
+        const trozo = getRichTextLinkSegmentAt(element, localX, localY);
+        if (trozo) {
+          return { element, sitio, trozo };
         }
       }
-      return false;
+      return null;
+    });
+    /**
+     * PIZARRA (botón «Texto», opción A): la palabra con enlace que hay bajo el
+     * ratón (coordenadas de la ventana), para el letrerito con «Abrir» que sale
+     * al pasar por encima: su enlace, el punto más alto y el más bajo de la
+     * palabra en la ventana (con el texto girado, de su caja girada; los dos en
+     * el medio a lo ancho) y de qué texto es (`id`). `null` si no hay ninguna.
+     */
+    __publicField(this, "pizarraEnlaceEn", (clientX, clientY) => {
+      const { x, y } = viewportCoordsToSceneCoords(
+        { clientX, clientY },
+        this.state
+      );
+      const hallado = this.pizarraEnlaceEnEscena(x, y);
+      if (!hallado) {
+        return null;
+      }
+      const { element, sitio, trozo } = hallado;
+      const cx = sitio.x + element.width / 2;
+      const cy = sitio.y + element.height / 2;
+      const cos = Math.cos(element.angle);
+      const sin = Math.sin(element.angle);
+      const enVentana = (localX, localY) => {
+        const dx = localX - element.width / 2;
+        const dy = localY - element.height / 2;
+        return sceneCoordsToViewportCoords(
+          { sceneX: cx + cos * dx - sin * dy, sceneY: cy + sin * dx + cos * dy },
+          this.state
+        );
+      };
+      const esquinas = [
+        enVentana(trozo.x, trozo.y),
+        enVentana(trozo.x + trozo.width, trozo.y),
+        enVentana(trozo.x, trozo.y + trozo.height),
+        enVentana(trozo.x + trozo.width, trozo.y + trozo.height)
+      ];
+      const xs = esquinas.map((punto) => punto.x);
+      const ys = esquinas.map((punto) => punto.y);
+      const medio = (Math.min(...xs) + Math.max(...xs)) / 2;
+      return {
+        id: element.id,
+        link: trozo.link,
+        arriba: { x: medio, y: Math.min(...ys) },
+        abajo: { x: medio, y: Math.max(...ys) }
+      };
     });
     __publicField(this, "handleCanvasPointerDown", (event) => {
       const target = event.target;
@@ -31931,7 +32001,9 @@ var App = class _App extends React43.Component {
         pizarraFormaParaUnir: this.pizarraFormaParaUnir,
         pizarraConectar: this.pizarraConectar,
         pizarraSustituirForma: this.pizarraSustituirForma,
-        pizarraPuntoDeLado: this.pizarraPuntoDeLado
+        pizarraPuntoDeLado: this.pizarraPuntoDeLado,
+        // PIZARRA (botón «Texto»): el letrerito del enlace al pasar el ratón
+        pizarraEnlaceEn: this.pizarraEnlaceEn
       };
       if (typeof excalidrawAPI === "function") {
         excalidrawAPI(api);
@@ -33113,7 +33185,9 @@ var App = class _App extends React43.Component {
       roughness: this.state.currentItemRoughness,
       opacity: this.state.currentItemOpacity,
       text,
-      fontSize: this.state.currentItemFontSize,
+      // PIZARRA: el texto pegado es un texto nuevo: el tamaño que diga la
+      // Pizarra (el mismo en pantalla con cualquier zoom)
+      fontSize: getPizarraTamanoTextoNuevo()?.(this.state.zoom.value) ?? this.state.currentItemFontSize,
       fontFamily: this.state.currentItemFontFamily,
       textAlign: DEFAULT_TEXT_ALIGN,
       verticalAlign: DEFAULT_VERTICAL_ALIGN,
@@ -35895,6 +35969,7 @@ export {
   serializeLibraryAsJSON,
   setCustomTextMetricsProvider,
   setPizarraLapiz,
+  setPizarraTamanoTextoNuevo,
   useDevice,
   useHandleLibrary,
   useI18n,
