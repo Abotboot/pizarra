@@ -42,3 +42,22 @@ export type PizarraInicial = {
   version: number;
   actualizadaEn: string;
 };
+
+/**
+ * Una PÁGINA de una pizarra (2026-09-28, como Canva): lo que se ve en la
+ * franja de abajo. El `orden` decide la posición (empate: el id); la versión,
+ * como la de la pizarra, es para no pisar otra pestaña.
+ */
+export type PaginaResumen = {
+  id: string;
+  orden: number;
+  titulo: string;
+  bloqueada: boolean;
+  version: number;
+};
+
+/** Una página entera: su dibujo y dónde se dejó (cada página, su zoom). */
+export type Pagina = PaginaResumen & { documento: Documento; vista: Vista | null };
+
+/** Lo que el lienzo recibe al abrir una pizarra: todas sus páginas, en orden. */
+export type PizarraConPaginas = { id: string; nombre: string; paginas: Pagina[] };

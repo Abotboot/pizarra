@@ -14846,6 +14846,27 @@ var History = class _History {
     this.redoStack.length = 0;
   }
   /**
+   * PIZARRA (páginas): saca el deshacer y el rehacer de la página que se deja
+   * (quedan vacíos) para guardarlos aparte, y los devuelve al volver a ella. Las
+   * entradas solo nombran ids: sin separarlas, un Ctrl+Z en otra página traería
+   * cosas de esta (App.tsx `pizarraCambiarPagina`).
+   */
+  pizarraSacarPilas() {
+    return { undo: this.undoStack.splice(0), redo: this.redoStack.splice(0) };
+  }
+  pizarraPonerPilas(pilas) {
+    this.undoStack.length = 0;
+    this.redoStack.length = 0;
+    this.undoStack.push(...pilas.undo);
+    this.redoStack.push(...pilas.redo);
+  }
+  /** PIZARRA (páginas): avisa de cómo quedan las pilas (los botones de la franja). */
+  pizarraAvisar() {
+    this.onHistoryChangedEmitter.trigger(
+      new HistoryChangedEvent(this.isUndoStackEmpty, this.isRedoStackEmpty)
+    );
+  }
+  /**
    * Record a local change which will go into the history
    */
   record(elementsChange, appStateChange) {
@@ -26207,7 +26228,15 @@ var PIZARRA_ACCIONES = /* @__PURE__ */ new Set([
   // PIZARRA (notas): el tamaño de la letra de una nota
   "pizarraTamanoNota",
   // PIZARRA (Plan 8): «Agrupar» encima de lo elegido y Ctrl+G
-  "wrapSelectionInFrame"
+  "wrapSelectionInFrame",
+  // PIZARRA (páginas): el zoom y el deshacer de la franja de abajo, y terminar
+  // una línea de varios puntos antes de cambiar de página
+  "undo",
+  "redo",
+  "zoomIn",
+  "zoomOut",
+  "resetZoom",
+  "finalize"
 ]);
 var PIZARRA_LARGO_CLIC = 160;
 var PIZARRA_ETIQUETAS = /* @__PURE__ */ new WeakMap();
@@ -28409,6 +28438,125 @@ var App = class _App extends React43.Component {
       this.setState({});
       return true;
     });
+    /**
+     * PIZARRA (páginas): el deshacer, la «memoria» del almacén (su foto, que
+     * nunca se modifica: se sustituye) y la huella de cada página que se ha
+     * dejado en esta sesión. Al volver, se le devuelven solo si su dibujo es
+     * EXACTAMENTE el que se dejó; si no, empieza con el deshacer vacío.
+     */
+    __publicField(this, "pizarraPaginas", /* @__PURE__ */ new Map());
+    /** PIZARRA (páginas): cada cambio de página, para no medir letras tarde. */
+    __publicField(this, "pizarraToquePagina", 0);
+    /**
+     * PIZARRA (páginas): cambia TODA la escena por la de otra página, sin paso
+     * de deshacer y sin dejar nada de la anterior (selección, escritura, menús).
+     * `dejar`: la página que se deja (su deshacer y su memoria se guardan aparte);
+     * `elementos`: los de la nueva, ya restaurados (los de una página visitada, tal
+     * cual se dejaron, borrados incluidos); `vista`: su zoom y su sitio (null =
+     * encuadrar lo que hay). Devuelve `false` a mitad de un gesto (arrastrando,
+     * dibujando, escribiendo, con una línea de varios puntos): quien llama termina
+     * el texto o la línea (`pizarraTerminarTexto`, acción `finalize`) y reintenta.
+     */
+    __publicField(this, "pizarraCambiarPagina", (opciones) => {
+      const s = this.state;
+      if (s.newElement || s.multiElement || s.selectionElement || s.editingTextElement || s.editingLinearElement || s.isResizing || s.isRotating || s.selectedElementsAreBeingDragged || s.cursorButton === "down") {
+        return false;
+      }
+      this.store.shouldUpdateSnapshot();
+      this.store.commit(this.scene.getElementsMapIncludingDeleted(), this.state);
+      this.pizarraPaginas.set(opciones.dejar, {
+        pilas: this.history.pizarraSacarPilas(),
+        snapshot: this.store.snapshot,
+        huella: hashElementsVersion(this.scene.getElementsIncludingDeleted())
+      });
+      const guardada = this.pizarraPaginas.get(opciones.poner);
+      this.pizarraPaginas.delete(opciones.poner);
+      const misma = !!guardada && guardada.huella === hashElementsVersion(opciones.elementos);
+      this.store.clear();
+      if (guardada && misma) {
+        this.store.snapshot = guardada.snapshot;
+      }
+      this.cancelInProgressAnimation?.();
+      this.flowChartCreator.clear();
+      this.scene.replaceAllElements(syncInvalidIndices(opciones.elementos));
+      const vista = opciones.vista;
+      const nuevo = {
+        ...opciones.appState,
+        ...vista ? {
+          scrollX: vista.scrollX,
+          scrollY: vista.scrollY,
+          zoom: { value: getNormalizedZoom(vista.zoom) }
+        } : {
+          scrollX: this.state.width / 2,
+          scrollY: this.state.height / 2,
+          zoom: { value: getNormalizedZoom(1) }
+        },
+        selectedElementIds: {},
+        previousSelectedElementIds: {},
+        selectedGroupIds: {},
+        editingGroupId: null,
+        hoveredElementIds: {},
+        selectedLinearElement: null,
+        editingLinearElement: null,
+        croppingElementId: null,
+        isCropping: false,
+        editingTextElement: null,
+        newElement: null,
+        multiElement: null,
+        resizingElement: null,
+        selectionElement: null,
+        startBoundElement: null,
+        suggestedBindings: [],
+        editingFrame: null,
+        frameToHighlight: null,
+        elementsToHighlight: null,
+        activeEmbeddable: null,
+        pendingImageElementId: null,
+        showHyperlinkPopup: false,
+        snapLines: [],
+        searchMatches: [],
+        contextMenu: null,
+        openMenu: null,
+        openPopup: null,
+        openDialog: null
+      };
+      this.store.updateSnapshot(this.scene.getElementsMapIncludingDeleted(), {
+        ...this.state,
+        ...nuevo
+      });
+      this.history.pizarraPonerPilas(
+        guardada && misma ? guardada.pilas : { undo: [], redo: [] }
+      );
+      this.history.pizarraAvisar();
+      const toque = ++this.pizarraToquePagina;
+      this.setState(nuevo, () => {
+        if (!vista) {
+          const visibles = this.scene.getNonDeletedElements();
+          if (visibles.length) {
+            this.scrollToContent(visibles, { animate: false });
+          }
+        }
+      });
+      void this.addNewImagesToImageCache();
+      this.fonts.loadSceneFonts().then((fontFaces) => {
+        if (toque === this.pizarraToquePagina && !this.unmounted) {
+          this.remeasureRichTexts();
+          this.fonts.onLoaded(fontFaces);
+        }
+      });
+      return true;
+    });
+    /** PIZARRA (páginas): olvida el deshacer guardado de una página (borrada). */
+    __publicField(this, "pizarraOlvidarPagina", (clave) => {
+      this.pizarraPaginas.delete(clave);
+    });
+    /** PIZARRA (páginas): si hay algo que deshacer y que rehacer (la franja). */
+    __publicField(this, "pizarraHistorial", () => ({
+      deshacer: !this.history.isUndoStackEmpty,
+      rehacer: !this.history.isRedoStackEmpty
+    }));
+    /** PIZARRA (páginas): avisa cuando cambian las pilas del deshacer. */
+    __publicField(this, "onPizarraHistorial", (cb) => this.history.onHistoryChangedEmitter.on(() => cb(this.pizarraHistorial())));
     /**
      * PIZARRA (Plan 7): donde sale (o llega) una flecha por ese lado de un
      * elemento, con la separación de las flechas del «+»: el medio del lado,
@@ -32103,7 +32251,12 @@ var App = class _App extends React43.Component {
         pizarraSustituirForma: this.pizarraSustituirForma,
         pizarraPuntoDeLado: this.pizarraPuntoDeLado,
         // PIZARRA (botón «Texto»): el letrerito del enlace al pasar el ratón
-        pizarraEnlaceEn: this.pizarraEnlaceEn
+        pizarraEnlaceEn: this.pizarraEnlaceEn,
+        // PIZARRA (páginas): cambiar de página y el deshacer de la franja
+        pizarraCambiarPagina: this.pizarraCambiarPagina,
+        pizarraOlvidarPagina: this.pizarraOlvidarPagina,
+        pizarraHistorial: this.pizarraHistorial,
+        onPizarraHistorial: this.onPizarraHistorial
       };
       if (typeof excalidrawAPI === "function") {
         excalidrawAPI(api);
@@ -36026,6 +36179,7 @@ export {
   bumpVersion,
   convertToExcalidrawElements,
   defaultLang,
+  duplicateElements,
   elementPartiallyOverlapsWithOrContainsBBox,
   elementsOverlappingBBox,
   exportToBlob,

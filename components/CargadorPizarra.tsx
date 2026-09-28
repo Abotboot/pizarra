@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { PizarraInicial } from "@/lib/tipos-pizarra";
+import type { PizarraAbierta } from "./Pizarra";
 
 const Pizarra = dynamic(
   async () => {
@@ -24,6 +24,6 @@ const Pizarra = dynamic(
 );
 
 /** Excalidraw solo puede montarse en el navegador: por eso este cargador. */
-export default function CargadorPizarra({ pizarra }: { pizarra: PizarraInicial }) {
+export default function CargadorPizarra({ pizarra }: { pizarra: PizarraAbierta }) {
   return <Pizarra pizarra={pizarra} />;
 }

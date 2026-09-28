@@ -1,8 +1,19 @@
 # Project Status
 
-**Última actualización:** 2026-09-28 (botón «Texto» como Miro HECHO en el worktree, commit 76c72bd sin subir; PÁGINAS como Canva EN CURSO (plan aprobado); puntero LÁSER HECHO, probado por él («está genial») y SUBIDO en 3c6171c; interruptores «Relleno» y «Borde» de las formas nuevas HECHOS, probados por él («se ve bien») y SUBIDOS en 73cc0fd; zoom como Canva y AI Studio HECHO, probado por él («funciona, me gusta») y SUBIDO en abf290b; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-28 (PÁGINAS como Canva HECHAS en el worktree, probadas (PG-1…PG-24) y revisadas por un agente aparte (19 hallazgos: 13 arreglados), SIN commit, pendiente de juntar con el Plan 10 de la otra sesión; botón «Texto» como Miro HECHO en el worktree, commit 76c72bd sin subir; puntero LÁSER HECHO, probado por él («está genial») y SUBIDO en 3c6171c; interruptores «Relleno» y «Borde» de las formas nuevas HECHOS, probados por él («se ve bien») y SUBIDOS en 73cc0fd; zoom como Canva y AI Studio HECHO, probado por él («funciona, me gusta») y SUBIDO en abf290b; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
+
+**HECHO el 2026-09-28 en el worktree, SIN commit: las PÁGINAS como Canva** (ver
+[[decision-paginas]]; plan aprobado, pruebas PG-1…PG-24 de `CLAUDE.md` pasadas; revisión del código en `docs/auditorias.md`, ficha 1). Pizarras de prueba eliminadas para siempre (0 filas, 0 archivos). Migración
+0004 aplicada (AI Studio idéntico antes y después). Excalidraw recompilado en el worktree
+(`pizarraCambiarPagina` y el deshacer por página). **Al juntar con main:** la otra sesión tiene
+el Plan 10 (Apuntes + `FilaPie`) sin subir y toca `Pizarra.tsx`, `page.tsx`, `globals.css`,
+`ListaGrupos.tsx`, `lib/pizarras.ts` y `tipos-pizarra.ts`: juntar a mano, meter la fila de
+Apuntes y Grupos en la fila 2 de la franja (prop `pie` de `FranjaPaginas`), sus `notas` en
+`obtenerNombrePizarra`, recompilar el dist (nunca mezclarlo) y reiniciar el 3000 por el puerto.
+⚠️ La pestaña de Alejandro en el 3200 tiene abierta su pizarra «Sin título» (35c9efc5, versión
+1051): al volver a ella, se abrirá ya con páginas (su página 1, por el espejo).
 
 **HECHO el 2026-09-28 en el worktree y guardado en git (`76c72bd`, SIN subir): el botón «Texto»** (plan en
 `~/.claude/plans/jiggly-tinkering-stroustrup.md`, aprobado; elegido sobre maqueta 1 A, 2 A,

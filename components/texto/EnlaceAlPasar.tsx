@@ -5,6 +5,7 @@ import { IconExternalLink } from "@tabler/icons-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import "./texto.css";
+import { alCambiarDePagina } from "../paginas/eventos";
 
 /**
  * El letrerito de un ENLACE (botón «Texto», 2026-09-28, opción A elegida por
@@ -187,7 +188,10 @@ export function EnlaceAlPasar({ api }: { api: ExcalidrawImperativeAPI | null }) 
     window.addEventListener("blur", alSalir);
     document.documentElement.addEventListener("pointerleave", alSalir);
     const dejarDeEscuchar = api.onChange(alCambiar);
+    // al cambiar de página, el enlace de la página que se deja no sigue a la vista
+    const dejarPaginas = alCambiarDePagina(quitar);
     return () => {
+      dejarPaginas();
       cancelar();
       window.removeEventListener("pointermove", alMover);
       window.removeEventListener("pointerdown", alPulsar, true);

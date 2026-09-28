@@ -27,6 +27,7 @@ import {
 import { getGestoUnir, setGestoUnir, suscribirGestoUnir, type GestoUnir } from "./gestoUnir";
 import { IconoForma } from "./IconoForma";
 import { aPantalla, CapaUnir, ContornoDestino, Guia, type Vista } from "./VistaUnir";
+import { alCambiarDePagina } from "../paginas/eventos";
 
 /**
  * Unir formas arrastrando un «+» (Plan 7, como Miro y Canva; maqueta aprobada
@@ -173,6 +174,9 @@ export function UnirFormas({ api }: { api: ExcalidrawImperativeAPI | null }) {
     if (!api || !activo) return;
     return api.onChange(() => setTic((t) => t + 1));
   }, [api, activo]);
+
+  // al cambiar de página, la forma de origen ya no está: se cancela
+  useEffect(() => alCambiarDePagina(() => setGestoUnir(null)), []);
 
   useEffect(() => {
     if (!api) return;

@@ -6,6 +6,9 @@ import type { AppState } from "./types";
 
 type HistoryStack = HistoryEntry[];
 
+/** PIZARRA (páginas): el deshacer y el rehacer de una página, guardados aparte. */
+export type PizarraPilas = { undo: HistoryEntry[]; redo: HistoryEntry[] };
+
 export class HistoryChangedEvent {
   constructor(
     public readonly isUndoStackEmpty: boolean = true,
@@ -32,6 +35,30 @@ export class History {
   public clear() {
     this.undoStack.length = 0;
     this.redoStack.length = 0;
+  }
+
+  /**
+   * PIZARRA (páginas): saca el deshacer y el rehacer de la página que se deja
+   * (quedan vacíos) para guardarlos aparte, y los devuelve al volver a ella. Las
+   * entradas solo nombran ids: sin separarlas, un Ctrl+Z en otra página traería
+   * cosas de esta (App.tsx `pizarraCambiarPagina`).
+   */
+  public pizarraSacarPilas(): PizarraPilas {
+    return { undo: this.undoStack.splice(0), redo: this.redoStack.splice(0) };
+  }
+
+  public pizarraPonerPilas(pilas: PizarraPilas) {
+    this.undoStack.length = 0;
+    this.redoStack.length = 0;
+    this.undoStack.push(...pilas.undo);
+    this.redoStack.push(...pilas.redo);
+  }
+
+  /** PIZARRA (páginas): avisa de cómo quedan las pilas (los botones de la franja). */
+  public pizarraAvisar() {
+    this.onHistoryChangedEmitter.trigger(
+      new HistoryChangedEvent(this.isUndoStackEmpty, this.isRedoStackEmpty),
+    );
   }
 
   /**

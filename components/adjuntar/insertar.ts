@@ -5,6 +5,7 @@ import { formatoDe, LIMITE_BYTES, nombreArchivo, type DatosAdjunto } from "@/lib
 import { dibujarFicha } from "./ficha";
 import { BARRAS_ONDA, leerArchivo } from "./leer";
 import { empezarSubida } from "./subidas";
+import { epocaPagina, paginaBloqueada } from "../paginas/eventos";
 
 /**
  * Mete en la pizarra las FICHAS de unos archivos (vídeos, audios y documentos)
@@ -86,6 +87,9 @@ export async function adjuntar(
   const { validos, rechazos } = separar(ficheros);
   avisarRechazos(api, rechazos);
   if (!validos.length) return;
+  // La página donde se pidió (2026-09-28): si se cambia mientras se preparan
+  // las fichas, no caen en otra
+  const epoca = epocaPagina();
 
   const hechas = await Promise.all(
     validos.map(async (fichero) => {
@@ -109,6 +113,14 @@ export async function adjuntar(
   );
 
   await cuandoLibre(api);
+  if (epocaPagina() !== epoca || paginaBloqueada()) {
+    api.setToast({
+      message: "Cambiaste de página mientras se preparaba: el archivo no se ha adjuntado. Vuelve a soltarlo donde lo quieras",
+      closable: true,
+      duration: 6000,
+    });
+    return;
+  }
   const s = api.getAppState();
   const zoom = s.zoom.value;
   const centro = donde ?? centroDeLaVista(s);

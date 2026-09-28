@@ -8,7 +8,7 @@ import { LinearElementEditor } from "../element/linearElementEditor";
 import type { ExcalidrawBindableElement, ExcalidrawElement, RichText, NonDeleted, InitializedExcalidrawImageElement, ExcalidrawImageElement, FileId, NonDeletedExcalidrawElement, ExcalidrawFrameLikeElement, ExcalidrawIframeElement, ExcalidrawEmbeddableElement, Ordered, MagicGenerationData } from "../element/types";
 import { History } from "../history";
 import Scene from "../scene/Scene";
-import type { AppClassProperties, AppProps, AppState, ExcalidrawImperativeAPI, BinaryFiles, LibraryItems, SceneData, Device, FrameNameBoundsCache, SidebarName, SidebarTabName, ToolType, OnUserFollowedPayload, GenerateDiagramToCode, NullableGridSize, Offsets } from "../types";
+import type { AppClassProperties, AppProps, AppState, ExcalidrawImperativeAPI, BinaryFiles, LibraryItems, SceneData, Device, FrameNameBoundsCache, SidebarName, SidebarTabName, ToolType, OnUserFollowedPayload, UnsubscribeCallback, GenerateDiagramToCode, NullableGridSize, Offsets } from "../types";
 import type { FileSystemHandle } from "../data/filesystem";
 import { Fonts } from "../fonts";
 import { Renderer } from "../scene/Renderer";
@@ -1048,6 +1048,48 @@ declare class App extends React.Component<AppProps, AppState> {
         viejoId: string;
         nuevo: ExcalidrawElement;
     }[]) => boolean;
+    /**
+     * PIZARRA (páginas): el deshacer, la «memoria» del almacén (su foto, que
+     * nunca se modifica: se sustituye) y la huella de cada página que se ha
+     * dejado en esta sesión. Al volver, se le devuelven solo si su dibujo es
+     * EXACTAMENTE el que se dejó; si no, empieza con el deshacer vacío.
+     */
+    private pizarraPaginas;
+    /** PIZARRA (páginas): cada cambio de página, para no medir letras tarde. */
+    private pizarraToquePagina;
+    /**
+     * PIZARRA (páginas): cambia TODA la escena por la de otra página, sin paso
+     * de deshacer y sin dejar nada de la anterior (selección, escritura, menús).
+     * `dejar`: la página que se deja (su deshacer y su memoria se guardan aparte);
+     * `elementos`: los de la nueva, ya restaurados (los de una página visitada, tal
+     * cual se dejaron, borrados incluidos); `vista`: su zoom y su sitio (null =
+     * encuadrar lo que hay). Devuelve `false` a mitad de un gesto (arrastrando,
+     * dibujando, escribiendo, con una línea de varios puntos): quien llama termina
+     * el texto o la línea (`pizarraTerminarTexto`, acción `finalize`) y reintenta.
+     */
+    pizarraCambiarPagina: (opciones: {
+        dejar: string;
+        poner: string;
+        elementos: readonly ExcalidrawElement[];
+        vista: {
+            scrollX: number;
+            scrollY: number;
+            zoom: number;
+        } | null;
+        appState?: Partial<Pick<AppState, "viewBackgroundColor" | "gridModeEnabled" | "gridSize" | "gridStep">>;
+    }) => boolean;
+    /** PIZARRA (páginas): olvida el deshacer guardado de una página (borrada). */
+    pizarraOlvidarPagina: (clave: string) => void;
+    /** PIZARRA (páginas): si hay algo que deshacer y que rehacer (la franja). */
+    pizarraHistorial: () => {
+        deshacer: boolean;
+        rehacer: boolean;
+    };
+    /** PIZARRA (páginas): avisa cuando cambian las pilas del deshacer. */
+    onPizarraHistorial: (cb: (estado: {
+        deshacer: boolean;
+        rehacer: boolean;
+    }) => void) => UnsubscribeCallback;
     /**
      * PIZARRA (Plan 7): donde sale (o llega) una flecha por ese lado de un
      * elemento, con la separación de las flechas del «+»: el medio del lado,

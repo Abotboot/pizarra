@@ -3,6 +3,11 @@ import type { SceneElementsMap } from "./element/types";
 import { Emitter } from "./emitter";
 import type { Snapshot } from "./store";
 import type { AppState } from "./types";
+/** PIZARRA (páginas): el deshacer y el rehacer de una página, guardados aparte. */
+export type PizarraPilas = {
+    undo: HistoryEntry[];
+    redo: HistoryEntry[];
+};
 export declare class HistoryChangedEvent {
     readonly isUndoStackEmpty: boolean;
     readonly isRedoStackEmpty: boolean;
@@ -15,6 +20,16 @@ export declare class History {
     get isUndoStackEmpty(): boolean;
     get isRedoStackEmpty(): boolean;
     clear(): void;
+    /**
+     * PIZARRA (páginas): saca el deshacer y el rehacer de la página que se deja
+     * (quedan vacíos) para guardarlos aparte, y los devuelve al volver a ella. Las
+     * entradas solo nombran ids: sin separarlas, un Ctrl+Z en otra página traería
+     * cosas de esta (App.tsx `pizarraCambiarPagina`).
+     */
+    pizarraSacarPilas(): PizarraPilas;
+    pizarraPonerPilas(pilas: PizarraPilas): void;
+    /** PIZARRA (páginas): avisa de cómo quedan las pilas (los botones de la franja). */
+    pizarraAvisar(): void;
     /**
      * Record a local change which will go into the history
      */

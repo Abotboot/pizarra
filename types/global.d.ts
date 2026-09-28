@@ -22,5 +22,8 @@ declare global {
      * CDN externo. Ver `scripts/copiar-fuentes.mjs`.
      */
     EXCALIDRAW_ASSET_PATH?: string;
+
+    /** Solo en desarrollo: las páginas de la pizarra abierta (lista, actual, irA…), para medir. */
+    __pizarraPaginas?: import("@/components/paginas/usePaginas").ControlPaginas;
   }
 }

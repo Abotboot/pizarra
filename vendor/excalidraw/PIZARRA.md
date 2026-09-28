@@ -286,7 +286,7 @@ Pedido por Alejandro: alejarse mucho más, como en Canva y AI Studio (los dos va
 
 Medido con 2.150 cosas a la vista (en desarrollo): al parar la rueda, el parón más largo pasó de 540-680 ms a 28-162 ms (se afina en 0,3-2 s sin bloquear); al 1 %, el lienzo de 25-40 ms a unos 15. Con 338 cosas, 7-13 ms por paso de rueda (versión final). Descartado: reaprovechar al alejar el dibujo de un zoom mayor (ahorraba más, pero el texto quedaba algo borroso).
 
-Por fuera, `components/useGuardado.ts` guarda el zoom de la vista con 4 cifras (con 3 decimales, al 1 % se redondeaba hasta un 5 %).
+Por fuera, `components/paginas/guardado.ts` (`vistaDe`; antes `components/useGuardado.ts`) guarda el zoom de la vista con 4 cifras (con 3 decimales, al 1 % se redondeaba hasta un 5 %).
 
 ## Qué hemos cambiado (2026-09-28: el puntero láser con su panel)
 
@@ -307,6 +307,23 @@ Con los interruptores «Relleno» y «Borde» del panel de «Formas» (por fuera
 |---|---|
 | `element/pizarraTinta.ts` (nuevo) | `pizarraFondoOscuro`: la luz (WCAG) del relleno, con su opacidad y la de la forma sobre el blanco de la pizarra, por debajo de 0,3 (blancos: el casi negro, el azul `#5b8def` y el violeta `#8f75ff`, como en la maqueta; negros: el rojo `#ff6464`, el verde y los claros). Con rayas no cuenta |
 | `components/App.tsx` | `startTextEditing`: el texto que NACE dentro de una forma (no una flecha) con el relleno oscuro, blanco (`PIZARRA_TINTA_CLARA`); las notas, con su tinta de siempre; lo demás, `currentItemStrokeColor`. Lo ya escrito no cambia solo |
+
+## Qué hemos cambiado (2026-09-28: las páginas, como Canva)
+
+Cada pizarra tiene páginas (por fuera: `components/paginas/`, tabla `wb_paginas`). Hay UN solo
+Excalidraw para todas: al cambiar de página se cambia la escena entera, sin volver a montarlo.
+Lo que no se puede por fuera es el DESHACER: el de Excalidraw es uno solo y recuerda todo lo
+que ha visto, así que sin separarlo un Ctrl+Z en la página 2 resucitaría cosas de la 1.
+
+| Archivo | Por qué |
+|---|---|
+| `history.ts` | `pizarraSacarPilas` / `pizarraPonerPilas`: saca y pone las pilas de deshacer y rehacer (las de cada página se guardan aparte); `pizarraAvisar` avisa a los botones |
+| `components/App.tsx` | `pizarraCambiarPagina({ dejar, poner, elementos, vista, appState })`: no deja cambiar a mitad de un gesto (devuelve `false`); asienta lo pendiente de la que se deja (`shouldUpdateSnapshot`: si había un paso por apuntar entra en SU deshacer; si no, NO se fuerza uno: forzarlo dejaba un paso «invisible», la selección, y hacían falta dos Ctrl+Z); guarda sus pilas, su foto del Store y la huella de sus elementos; pone la nueva (sin paso de deshacer), con su vista o centrada al 100 % y encuadrada; le devuelve su deshacer SOLO si sus elementos son exactamente los que se dejaron (misma huella); si no, empieza limpio. Recarga imágenes, letras y el texto con formato |
+| `components/App.tsx` | `pizarraOlvidarPagina` (una página eliminada), `pizarraHistorial` y `onPizarraHistorial` (los botones de deshacer y rehacer de la franja); `PIZARRA_ACCIONES` admite `undo`, `redo`, `zoomIn`, `zoomOut`, `resetZoom` y `finalize` (el zoom y el deshacer de la franja son las MISMAS acciones de Excalidraw) |
+| `index.tsx` | Exporta `duplicateElements`: duplicar y pegar una página crean elementos con ids NUEVOS |
+
+Su zoom y su deshacer de abajo a la izquierda siguen ahí, INVISIBLES (`visibility`, en
+`app/globals.css`): los paneles que se colocan «8 px por encima del zoom» lo miden.
 
 ## Lo que no se puede romper
 

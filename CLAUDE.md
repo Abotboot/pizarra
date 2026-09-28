@@ -54,7 +54,11 @@ la L**. Y en todo el
 lienzo, **fondo de puntitos** como Canva y **rayas azules de alineación** como Miro al mover
 o estirar, y el **zoom como Canva y AI Studio**: del 1 % al 500 %, la rueda multiplica y, con
 miles de cosas a la vista, lo diminuto se pinta en sencillo y se redibuja por turnos (sin
-parones). El detalle y lo verificado, en
+parones). Y cada pizarra tiene **páginas, como Canva**: una franja abajo del todo (opción B,
+dos filas) con las miniaturas, el «+», el zoom, deshacer y «1 de 3»; cada página con su dibujo,
+su zoom y su deshacer, guardada aparte en Supabase (`wb_paginas`), y su menú «⋯» (título,
+copiar y pegar también a otra pizarra, duplicar, eliminar con «Deshacer», bloquear, descargar
+y el enlace). El detalle y lo verificado, en
 `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
 
@@ -307,12 +311,20 @@ app/
     panel.css         TODO el aspecto del panel: tokens en blanco y negro (.panel)
   acciones.ts       Server Actions del panel (crear, renombrar, favorita, mover,
                     papelera, eliminar para siempre, carpetas). Validadas con Zod
-  p/[id]/page.tsx   una pizarra. La lee en el SERVIDOR y se la pasa al lienzo;
-                    el título de la pestaña es su nombre
+  p/[id]/page.tsx   una pizarra. El SERVIDOR solo mira que exista y su nombre (el
+                    título de la pestaña); sus páginas las pide el lienzo, sin caché
   p/[id]/not-found.tsx  «Esta pizarra no está» (no existe o está en la papelera)
   not-found.tsx     «Esta página no existe» (sin esto, Next la da en inglés)
   (panel)/carpetas/[id]/not-found.tsx  «Esta carpeta no está», dentro del panel
-  api/pizarras/[id]/route.ts                    PUT guardar (409 otra pestaña, 404 papelera)
+  api/pizarras/[id]/route.ts                    PUT guardar la de ANTES de las páginas (las
+                    pestañas viejas; entra por el espejo). 409 otra pestaña, 404 papelera
+  api/pizarras/[id]/paginas/route.ts            GET todas las páginas (con su dibujo; crea la
+                    página 1 de una pizarra de antes y trae lo del código viejo) · POST
+                    una nueva (vacía, duplicada o pegada; `copiarDe`: otra pizarra)
+  api/pizarras/[id]/paginas/[pagina]/route.ts   GET una · PUT guardar (409 otra pestaña, 410
+                    página borrada, 404 papelera; «ya lo tengo» = 200) · PATCH vista (sin
+                    subir la versión), título, bloquear, posición o restaurar · DELETE
+                    (borrado suave; la última no: 409). Origen y Zod (`esquemas.ts`)
   api/pizarras/[id]/imagenes/route.ts           POST subir una imagen
   api/pizarras/[id]/imagenes/[imagenId]/route.ts  GET leer una imagen
   api/pizarras/[id]/miniatura/route.ts          GET/POST/DELETE la miniatura de la tarjeta
@@ -341,6 +353,9 @@ lib/
                     500 MB, trozos de 6 MB, el nombre `adjunto-<uuid>.<ext>` y lo que
                     lleva cada ficha (`customData.pizarraAdjunto`, comprobado)
   origen.ts         ¿la petición viene de la propia Pizarra? (cabecera Origin)
+  paginas.ts        PURO (`npm run probar:paginas`): el orden entre dos páginas, mover,
+                    la vecina al quitar, ids repetibles (`uuidDe`, para «Recuperada»),
+                    qué imágenes y adjuntos usa una página y el nombre del PNG
   fechas.ts         «Editada hoy / ayer / hace 3 días» y buscar sin tildes
 components/
   panel/            las piezas del panel: BarraLateral, VistaPizarras (cabecera,
@@ -361,11 +376,25 @@ components/
                     y `window.__pizarraHerramientas` (exportToSvg, exportToBlob,
                     convertToExcalidrawElements, serializeAsJSON), para MEDIR
                     desde la consola; en producción no existen
-  useGuardado.ts    guardar solo: 1 s tras el último cambio, imágenes antes que el
-                    documento, versión para no pisar, copia en el navegador por si
-                    se cierra de golpe. Formato: serializeAsJSON(…, "database").
-                    También la miniatura (≤480 px, como mucho cada 20 s y al salir
-                    con «← Mis pizarras») en wb-archivos/<id>/_miniatura.png
+  paginas/          ⭐ LAS PÁGINAS (2026-09-28, como Canva; maqueta B). UN Excalidraw para
+                    todas: al cambiar se cambia la escena (vendor `pizarraCambiarPagina`,
+                    con el deshacer de cada una aparte); nunca se vuelve a montar
+    guardado.ts       guardar solo, POR PÁGINAS: 1 s tras el último cambio, una cola, cada
+                      página su versión; al dejar una, su FOTO en ese instante; imágenes
+                      antes que el documento; copia en el navegador por página
+                      (`pizarra:copia:<pizarra>:<página>`); al cerrar, `keepalive` (60 KB);
+                      la miniatura del panel, SIEMPRE de la primera página
+    usePaginas.ts     la lista, la actual (`?pagina=`), `irA` (termina lo que esté a medias,
+                      avisa, fotografía y cambia) y todo el menú «⋯»
+    FranjaPaginas.tsx la franja de abajo (dos filas; en el móvil, una): miniaturas, «+»,
+                      arrastrar para ordenar, zoom y deshacer (las acciones de Excalidraw),
+                      «1 de 3», «Páginas» (`pizarra-franja-paginas`) y los avisos
+    MenuPagina.tsx    el menú «⋯» (título ahí mismo; sin «Ocultar» ni «Notas»)
+    useMiniaturas.ts  cada página dibujada de verdad y en pequeño (`exportToCanvas`)
+    eventos.ts        el aviso de «cambio de página» y la época: lo que trabaja por detrás
+                      (pasar a texto, adjuntar, unir formas, el letrerito) suelta lo suyo
+    imagenes.ts       las imágenes de cada página, pedidas una vez al servidor
+    paginas.css       sus estilos, en claro y en oscuro (está FUERA de Excalidraw)
   IndicadorGuardado.tsx  el aviso «Guardado» de arriba a la derecha (data-estado)
   useMoverTablero.ts  mover el tablero con el ratón, los DOS gestos en un sitio:
                     izquierdo en vacío (como AI Studio; quién decide «vacío» es
@@ -685,10 +714,12 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
   packages/excalidraw/renderer/pizarraDiminuto.ts  lo diminuto en sencillo (≤ 8 px en
                     pantalla, calibrado contra la exportación) y rehacer por turnos de 12 ms
   packages/excalidraw/dist/  COMPILADO y en el repo. No se edita a mano
-types/global.d.ts   declara window.EXCALIDRAW_ASSET_PATH, __pizarra y __pizarraHerramientas
+types/global.d.ts   declara window.EXCALIDRAW_ASSET_PATH, __pizarra, __pizarraHerramientas y
+                    __pizarraPaginas (las páginas, solo en `npm run dev`)
 public/fonts/       GENERADO por el script. No se edita a mano
 public/pdfjs/       GENERADO por el script. No se edita a mano
-db/migrations/      0001_wb_guardado.sql y 0002_wb_adjuntos.sql (+ .deshacer.sql). Aplicadas
+db/migrations/      0001_wb_guardado.sql, 0002_wb_adjuntos.sql y 0004_wb_paginas.sql (+
+                    .deshacer.sql; el de la 0004 pierde las páginas 2 y siguientes). Aplicadas
                     vía MCP
 docs/               auto-blindaje.md (errores) · auditorias.md (qué se ha revisado)
                     · separar-de-ai-studio.md (la mudanza futura, paso a paso)
@@ -742,8 +773,14 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    16×16 con trazo 1): ver sus reglas en app/globals.css
 "El guardado / sale «Sin
  conexión» / «Cambiada en otra
- pestaña»"                      → components/useGuardado.ts (navegador) y lib/pizarras.ts
-                                   (servidor). Repetir las pruebas G-1…G-6 de abajo
+ pestaña»"                      → components/paginas/guardado.ts (navegador) y
+                                   lib/pizarras.ts, «Páginas» (servidor). Repetir G-1…G-6
+                                   y PG-3, PG-6, PG-7 de abajo
+"Las páginas: la franja, el menú
+ «⋯», cambiar, ordenar, copiar"  → components/paginas/ (FranjaPaginas.tsx lo que se ve,
+                                   usePaginas.ts lo que hace) y las rutas `paginas`. El
+                                   deshacer de cada página: vendor `pizarraCambiarPagina`.
+                                   Pruebas PG-…
 "Tocar la base de datos"        → migración nueva en db/migrations/ con su .deshacer.sql,
                                    foto de AI Studio antes y después, y SOLO con permiso.
                                    Nunca algo sin prefijo wb_ (regla #7)
@@ -1523,6 +1560,43 @@ parón). En `npm run dev` React va más lento: para las cifras de verdad, `npm r
 con la API sacada de React (`__reactFiber` de `.excalidraw` → el que tiene `onChangeEmitter`),
 porque en producción `window.__pizarra` no existe.
 
+**Las pruebas de las páginas** (2026-09-28, en pizarras de pruebas en el 3200, con la pestaña
+oculta: clics y arrastres de verdad en la franja, y la base de datos mirada con SQL). Si se toca
+`components/paginas/*`, el guardado, las rutas de `paginas` o `pizarraCambiarPagina` (vendor),
+se repiten. Lo marcado **(sin medir)** no se ha comprobado todavía:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| PG-1 | Pizarra de antes | Abre con 1 página (id = el de la pizarra, misma versión), el mismo dibujo y la misma vista (120/60/1,25); abrirla no guarda nada (versión igual) |
+| PG-2 | Crear y cambiar | «+» → página nueva vacía, a la vista, «2 de 2» y `?pagina=`; cada página con su dibujo y su zoom, también al recargar; la primera sin `?pagina=` |
+| PG-3 | Guardado por página | En la BD cada página lo suyo y su versión; moverse o hacer zoom sin dibujar guarda la vista SIN subir la versión; la primera, copiada en `wb_pizarras` (espejo) |
+| PG-4 | Cambiar a mitad | Dibujar y cambiar al instante → lo dibujado se guarda en SU página (medido en la BD); escribiendo en una forma → se termina el texto y se cambia. Una línea de varios puntos **(sin medir: el clic de la flecha ya pone una entera)** |
+| PG-5 | Deshacer por página | Ir y volver: cada página deshace SOLO lo suyo, rehacer también; tras ir y volver, UN Ctrl+Z quita el último dibujo (antes hacían falta dos: `docs/auto-blindaje.md`) |
+| PG-6 | Sin conexión | Guardados bloqueados, dibujar en dos páginas → «Sin conexión», una copia por página en el navegador; al recargar, las dos vuelven, se suben y las copias se borran. Recargar en el mismo instante de dibujar → llega (G-4) |
+| PG-7 | Dos pestañas | Misma página → la segunda «Cambiada en otra pestaña»; páginas distintas → las dos guardan; una página nueva en una → la otra la ve al guardar; guardar una página borrada en la otra → «Esta página se borró en otra pestaña · Recuperarla» → vuelve con lo de esa pestaña |
+| PG-8 | Convivencia con el código viejo | Simulado con SQL: escribe DESPUÉS → la página 1 se pone al día; escribe A LA VEZ → página «Recuperada» al final con lo suyo, y la página 1 con lo nuevo |
+| PG-9 | Menú «⋯» | Calcado a la maqueta (240 de ancho, hacia arriba); título (Enter lo pone; las letras no llegan a la pizarra), Duplicar (ids nuevos, mismo título, detrás), Eliminar + «Deshacer» (mismo id, sitio, título y dibujo; el aviso dura 8 s y espera con el ratón encima), «Pegar» apagado sin nada copiado, Añadir detrás, Bloquear (modo vista, sin barras, deshacer apagado, candado en la miniatura, «Página bloqueada · Desbloquear»; soltar un archivo → aviso y nada entra), Descargar (PNG «Pizarra - Título.png»), Copiar el enlace (`?pagina=`). En la única página, «Eliminar» apagado («Es la única página»); Escape cierra el menú y el teclado vuelve a la pizarra |
+| PG-10 | Copiar y pegar | En OTRA pizarra: ids nuevos, la imagen y el adjunto copiados a su `wb-archivos/<pizarra>/` (mismos bytes) y la ficha apuntando a ella |
+| PG-11 | Ordenar | Arrastrar la última a la primera (arrastre de verdad) → orden en la BD, espejo = la nueva primera, miniatura del panel rehecha |
+| PG-12 | Miniatura del panel | Siempre la primera página aunque se dibuje en otra (medida: la de la pizarra C es el rectángulo de su página 1) |
+| PG-13 | Lo de alrededor | Un adjunto soltado justo antes de cambiar cae en SU página. «Pasar a texto», unir formas y el letrerito del enlace al cambiar **(sin medir: hechos en el código)** |
+| PG-14 | Franja | 110 de alto (fila 1: 73 con su raya; fila 2: 36); miniaturas 96 × 54, «+» 54, botones 28; zoom y deshacer = los de Excalidraw; «Páginas» la deja en 37 y se recuerda al recargar; tema oscuro con el filtro del lienzo; 0 peticiones fuera de `localhost` (45) |
+| PG-15 | Tamaños | 1366 × 657 y 990 × 620: franja entera, nada se sale (la barra de herramientas pasa a horizontal: el lienzo mide 545 y 508); 375: una fila (65), el «⋯» a la vista en la actual, nada se sale |
+| PG-16 | Papelera | Eliminar para siempre → 0 filas en `wb_pizarras` y `wb_paginas`, 0 archivos |
+| PG-17 | «Atrás» | Dibujar, «← Mis pizarras» y volver con Atrás → el dibujo al día, «Guardado» |
+| PG-18 | Lo de siempre | `probar:*` (9 de 9 en `probar:paginas`), tipos, lint y build sin errores; compilación de Excalidraw |
+| PG-19 | El espejo no pisa | Código viejo escribe, y después se elimina la primera página con otra que tiene casualmente su misma versión → esa otra, intacta, y lo del código viejo en una «Recuperada» nueva (SQL + `DELETE`) |
+| PG-20 | Respuesta perdida | Un `PUT` que llega al servidor pero cuya respuesta se pierde: el reintento manda la MISMA foto («ya lo tengo») y después lo nuevo, sin 409. Y si se recarga sin red antes de reintentar, la copia (con `enviado`) se recupera y se sube |
+| PG-21 | Una página en conflicto | Conflicto en la página X → X no se guarda, las DEMÁS sí (medido en la BD); el aviso dice «Cambiada en otra pestaña» |
+| PG-22 | Borrada en otra pestaña | Al guardar: indicador «Página borrada», aviso SIN cerrar con «Recuperarla» y «Dejarla borrada»; «Dejarla borrada» → a la vecina y fuera de la franja |
+| PG-23 | Sin conexión | Eliminar con algo sin subir → «No se pudo eliminar…» y NO se elimina; al volver, la copia de esa página (que no está a la vista) se sube sola, sin dibujar |
+| PG-24 | Detalles | Duplicar una página que esta pestaña no había cargado → funciona; Escape en el título → no se guarda (0 `PATCH`); la miniatura de la página a la vista se rehace al dibujar; un clic derecho junto a la franja → el menú se recoloca por encima |
+
+- ⚠️ **`window.__pizarraPaginas` es la foto del ÚLTIMO pintado**: justo después de un `await`
+  que cambia la lista puede no estar al día. Medir en la franja (el DOM) o esperar un poco.
+- ⚠️ **En la pestaña oculta, antes de un arrastre de verdad, una captura de pantalla**: sin
+  ella, los arrastres del lienzo (dibujar) a veces no llegan; con ella, sí (medido 3 veces).
+
 **Las pruebas del texto con formato** (todas pasadas el 2026-09-27). Si se toca algo del
 texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:
 
@@ -1604,6 +1678,7 @@ npm run probar:unir       # los lados y los sitios del «+» que une formas
 npm run probar:recorrido  # por dónde se desliza el texto de una flecha
 npm run probar:texto      # el tamaño de un texto nuevo con cada zoom (botón «Texto»)
 npm run probar:adjuntos   # pruebas de lib/adjuntos.ts (formatos, nombres, límites)
+npm run probar:paginas    # lib/paginas.ts: orden, mover, ids repetibles, nombres
 npm run excalidraw:construir  # compila vendor/excalidraw y lo pone en node_modules.
                               # ANTES, parar `npm run dev` (por el puerto: ver arriba);
                               # con la Pizarra abierta puede subir un dibujo viejo.

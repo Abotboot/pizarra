@@ -27,6 +27,7 @@ export type { PizarraFontCategory } from "./fonts/Pizarra/familias";
 export { PIZARRA_FONT_SIZES, PIZARRA_FONT_SIZE_MIN, PIZARRA_FONT_SIZE_MAX, } from "./components/PizarraFontSize";
 export type { PizarraLapiz, PizarraTipoLapiz, } from "./element/pizarraLapiz";
 export { setPizarraTamanoTextoNuevo } from "./element/pizarraTexto";
+export { duplicateElements } from "./element/newElement";
 export type { PizarraTamanoTextoNuevo } from "./element/pizarraTexto";
 export { mergeLibraryItems, getLibraryItemsHash } from "./data/library";
 export { isLinearElement } from "./element/typeChecks";

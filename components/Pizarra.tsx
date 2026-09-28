@@ -10,13 +10,9 @@ import {
   setPizarraTamanoTextoNuevo,
 } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
-import type {
-  AppState,
-  ExcalidrawImperativeAPI,
-  ExcalidrawInitialDataState,
-} from "@excalidraw/excalidraw/types";
-import { useEffect, useState } from "react";
-import type { PizarraInicial } from "@/lib/tipos-pizarra";
+import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { useCallback, useEffect, useState } from "react";
+import type { PizarraConPaginas, PizarraInicial } from "@/lib/tipos-pizarra";
 import { CapaAdjuntos } from "./adjuntar/CapaAdjuntos";
 import { BarraHerramientas } from "./BarraHerramientas";
 import { BotonMisPizarras } from "./BotonMisPizarras";
@@ -32,55 +28,118 @@ import { useAtajoLaser } from "./laser/useAtajoLaser";
 import { AvisoLeyendo } from "./pasarATexto/AvisoLeyendo";
 import { usePasarATexto } from "./pasarATexto/usePasarATexto";
 import { useClicBloqueado } from "./useClicBloqueado";
-import { leerCopiaLocal, useGuardado } from "./useGuardado";
+import { FranjaPaginas } from "./paginas/FranjaPaginas";
+import { usePaginas } from "./paginas/usePaginas";
 import { useMoverTablero } from "./useMoverTablero";
 import { useRuedaRaton } from "./useRuedaRaton";
 import { EnlaceAlPasar } from "./texto/EnlaceAlPasar";
 import { tamanoTextoNuevo } from "./texto/tamano";
 
+/** Lo que el servidor pinta de una pizarra: solo su nombre (los dibujos, del navegador). */
+export type PizarraAbierta = Pick<PizarraInicial, "id" | "nombre">;
+
+type Carga =
+  | { tipo: "cargando" }
+  | { tipo: "lista"; datos: PizarraConPaginas }
+  | { tipo: "error" }
+  | { tipo: "papelera" };
+
 /**
- * El lienzo de UNA pizarra.
+ * Una pizarra: primero sus PÁGINAS (2026-09-28), pedidas al servidor de la
+ * Pizarra desde el navegador y SIN caché (siempre frescas, también al volver
+ * con «Atrás»); luego el lienzo.
  *
  * ⚠️ Este componente SOLO puede montarse en el navegador: Excalidraw toca
  * `window` al cargarse. Por eso `components/CargadorPizarra.tsx` lo trae con
  * `dynamic(..., { ssr: false })` y no con un import normal.
+ */
+export default function Pizarra({ pizarra }: { pizarra: PizarraAbierta }) {
+  const [carga, setCarga] = useState<Carga>({ tipo: "cargando" });
+  const [intento, setIntento] = useState(0);
+
+  useEffect(() => {
+    let cancelado = false;
+    void (async () => {
+      try {
+        const r = await fetch(`/api/pizarras/${pizarra.id}/paginas`, { cache: "no-store" });
+        if (cancelado) return;
+        if (r.status === 404) {
+          setCarga({ tipo: "papelera" });
+          return;
+        }
+        if (!r.ok) throw new Error(String(r.status));
+        const datos = (await r.json()) as PizarraConPaginas;
+        if (!cancelado) setCarga({ tipo: "lista", datos });
+      } catch (error) {
+        console.warn("[páginas] No se pudo abrir la pizarra", error);
+        if (!cancelado) setCarga({ tipo: "error" });
+      }
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [pizarra.id, intento]);
+
+  if (carga.tipo === "lista") return <Lienzo datos={carga.datos} />;
+  return (
+    <div className="grid h-dvh w-screen place-items-center text-sm">
+      {carga.tipo === "cargando" ? (
+        <span className="opacity-60">Cargando la pizarra…</span>
+      ) : carga.tipo === "papelera" ? (
+        <span className="opacity-60">Esta pizarra no está (¿en la papelera?)</span>
+      ) : (
+        <span className="flex items-center gap-3">
+          <span className="opacity-60">No se pudo abrir la pizarra (¿sin conexión?)</span>
+          <button
+            type="button"
+            className="rounded-md border px-3 py-1"
+            onClick={() => {
+              setCarga({ tipo: "cargando" });
+              setIntento((n) => n + 1);
+            }}
+          >
+            Reintentar
+          </button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * El lienzo de UNA pizarra, con sus páginas.
  *
  * 📌 AQUÍ se personaliza (Golden Rule #1: por fuera antes que por dentro).
  * Los ejemplos comentados de abajo son los ajustes que más se piden.
+ *
+ * ⚠️ Excalidraw no se vuelve a montar NUNCA al cambiar de página (su sitio en
+ * el árbol es fijo): la página se cambia dentro (`pizarraCambiarPagina`).
  */
-export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
-  // Lo que se abre: la pizarra del servidor o, si en este navegador quedó una
-  // copia sin subir que parte de la misma versión, esa copia (y se sube ya).
-  // Se decide UNA vez: Excalidraw solo lee `initialData` al montar.
-  const [inicio] = useState(() => {
-    const copia = leerCopiaLocal(pizarra.id, pizarra.version);
-    const documento = copia?.documento ?? pizarra.documento;
-    const vista = copia?.vista ?? pizarra.vista;
-    // El tema arranca siguiendo al del sistema, pero NO se pasa la prop `theme`:
-    // esa manda sobre todo y dejaría el botón de tema de Excalidraw sin efecto.
-    const tema: AppState["theme"] = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    // Excalidraw repara él solo lo que recibe aquí (llama a su `restore()` al
-    // montar): no se duplica esa reparación (Golden Rule #2).
-    const datos: ExcalidrawInitialDataState = {
-      elements: documento.elements as ExcalidrawInitialDataState["elements"],
-      appState: {
-        ...(documento.appState as Partial<AppState>),
-        theme: tema,
-        // Guías de alineación como Miro (2026-09-28): el «ajustar a objetos» de
-        // Excalidraw, encendido de salida (rayas al alinear bordes y centros,
-        // huecos iguales e imán). Con Ctrl se mueve suelto; Alt+S lo apaga. No se
-        // guarda con la pizarra: cada vez que se abre, encendido. Su dibujo, como
-        // el de Miro, en vendor (renderer/renderSnaps.ts)
-        objectsSnapModeEnabled: true,
-        ...(vista
-          ? { scrollX: vista.scrollX, scrollY: vista.scrollY, zoom: { value: vista.zoom as AppState["zoom"]["value"] } }
-          : {}),
-      },
-      // Sin vista guardada (pizarra nueva o antigua), se encuadra el contenido.
-      scrollToContent: !vista,
-    };
-    return { datos, documento, recuperada: copia !== null };
+function Lienzo({ datos }: { datos: PizarraConPaginas }) {
+  const pizarra = datos;
+  // Lo que se pide en la dirección: `?pagina=` y `?element=` (un enlace a un elemento)
+  const [pedido] = useState(() => {
+    const url = new URL(window.location.href);
+    return { pagina: url.searchParams.get("pagina"), elemento: url.searchParams.get("element") };
   });
+  // El tema arranca siguiendo al del sistema, pero NO se pasa la prop `theme`:
+  // esa manda sobre todo y dejaría el botón de tema de Excalidraw sin efecto.
+  const [tema] = useState<AppState["theme"]>(() =>
+    window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
+  );
+  const alPonerTema = useCallback(
+    (appState: Partial<AppState>): Partial<AppState> => ({
+      ...appState,
+      theme: tema,
+      // Guías de alineación como Miro (2026-09-28): el «ajustar a objetos» de
+      // Excalidraw, encendido de salida (rayas al alinear bordes y centros,
+      // huecos iguales e imán). Con Ctrl se mueve suelto; Alt+S lo apaga. No se
+      // guarda con la pizarra: cada vez que se abre, encendido. Su dibujo, como
+      // el de Miro, en vendor (renderer/renderSnaps.ts)
+      objectsSnapModeEnabled: true,
+    }),
+    [tema],
+  );
 
   // Mover el tablero sin pinchar la mano: izquierdo en un hueco (como el
   // Canvas de AI Studio) o derecho en cualquier sitio (como Miro).
@@ -111,14 +170,16 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
   // el menú de las tres rayas.
   const [rueda, setRueda] = useRuedaRaton();
 
-  // Guardar solo en Supabase, a través del servidor de la Pizarra.
-  const { estado, alCambiar, salir } = useGuardado({
+  // Las páginas (como Canva) y su guardado: solo en Supabase, a través del
+  // servidor de la Pizarra, cada página con su versión (components/paginas/).
+  const paginas = usePaginas({
     api,
-    pizarraId: pizarra.id,
-    versionInicial: pizarra.version,
-    documentoInicial: inicio.documento,
-    recuperada: inicio.recuperada,
+    datos,
+    paginaPedida: pedido.pagina,
+    elementoPedido: pedido.elemento,
+    alPonerTema,
   });
+  const { estado, alCambiar, salir } = paginas;
 
   // «Pasar a texto»: lo escrito a mano con el bolígrafo o el rotulador se lee
   // (Gemini, vía el servidor) y se vuelve texto. Aquí y no en el estuche: si
@@ -137,16 +198,30 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
       delete window.__pizarraHerramientas;
     };
   }, [api]);
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
+    window.__pizarraPaginas = paginas;
+    return () => {
+      delete window.__pizarraPaginas;
+    };
+  }, [paginas]);
 
   return (
-    <div className="h-dvh w-screen">
+    <div className="flex h-dvh w-screen flex-col">
+      {/* El lienzo se encoge para dejar sitio a la franja de las páginas (no la tapa) */}
+      <div className="pizarra-lienzo relative min-h-0 flex-1">
       <Excalidraw
         excalidrawAPI={setApi}
         onPointerDown={alPulsarEnLienzo}
         onChange={alCambiar}
         name={pizarra.nombre}
         langCode="es-ES"
-        initialData={inicio.datos}
+        // Excalidraw repara él solo lo que recibe aquí (llama a su `restore()` al
+        // montar): no se duplica esa reparación (Golden Rule #2). Una función: si
+        // se volviera a montar, arrancaría con la página ACTUAL
+        initialData={paginas.escenaInicial}
+        // «Bloquear la página» (menú «⋯»): solo mirar, el modo vista de Excalidraw
+        viewModeEnabled={paginas.bloqueada}
         // En el móvil, arriba solo caben las herramientas: el aviso ensanchaba
         // esa fila más que la pantalla (medido a 375 px: se cortaban «Selección»
         // y el propio aviso). Allí va abajo, junto a «← Mis pizarras».
@@ -173,6 +248,9 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
       >
         <MenuPrincipal rueda={rueda} alCambiarRueda={setRueda} />
       </Excalidraw>
+      </div>
+      {/* Las páginas, abajo del todo (opción B: dos filas, como Canva) */}
+      <FranjaPaginas api={api} paginas={paginas} />
       <BotonMisPizarras nombre={pizarra.nombre} estado={estado} alSalir={salir} />
       {/* Vídeos, audios y documentos: soltar, pegar, reproducir y subir. */}
       <CapaAdjuntos api={api} pizarraId={pizarra.id} />

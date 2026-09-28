@@ -13,6 +13,7 @@ import { estaEscondido, gruposPlegados } from "../grupos/catalogo";
 import { adjuntar, esImagen } from "./insertar";
 import { BARRAS_ONDA } from "./leer";
 import { estadoSubida, reintentarSubida, suscribirSubidas, urlLocal, versionSubidas } from "./subidas";
+import { paginaBloqueada } from "../paginas/eventos";
 
 /**
  * Todo lo que pasa ALREDEDOR de las fichas de adjuntos (components/adjuntar),
@@ -254,6 +255,13 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
       if (!c || !(e.target instanceof Node) || !c.contains(e.target)) return;
       const ficheros = [...(e.dataTransfer?.files ?? [])];
       if (!ficheros.length) return;
+      if (paginaBloqueada()) {
+        // página bloqueada (solo mirar): nada entra, tampoco las imágenes de Excalidraw
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        api.setToast({ message: "Esta página está bloqueada: desbloquéala para añadir cosas", closable: true, duration: 4000 });
+        return;
+      }
       const imagenes = ficheros.filter(esImagen);
       const escenas = ficheros.filter((f) => /\.(excalidraw|excalidrawlib|json)$/i.test(f.name));
       const resto = ficheros.filter((f) => !esImagen(f));
@@ -281,6 +289,14 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
     const alPegar = (e: ClipboardEvent) => {
       if (reenviados.has(e)) return;
       const ficheros = [...(e.clipboardData?.files ?? [])];
+      if (paginaBloqueada()) {
+        // página bloqueada (solo mirar): ningún archivo entra
+        if (ficheros.length) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+        return;
+      }
       const resto = ficheros.filter((f) => !esImagen(f));
       if (!resto.length) return; // nada nuestro: lo de siempre
       // Las mismas condiciones que Excalidraw: foco en la pizarra, ratón encima

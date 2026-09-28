@@ -41,8 +41,10 @@ body.pizarra-moviendo .excalidraw canvas {
    - Con menos de 720 px de alto pisaba el zoom de abajo: botones de 32 px.
    - Con menos de 620 px ni así cabe: la barra se queda arriba, en horizontal.
    - En el MÓVIL no se toca (`:not(.excalidraw--mobile)`): allí va su barra.
-   `body` delante para ganar a su CSS, que se carga después de este. */
-@media (min-height: 620px) {
+   `body` delante para ganar a su CSS, que se carga después de este.
+   Desde las páginas (2026-09-28) los altos son los del LIENZO, no los de la
+   pantalla (`@container lienzo`): la franja de abajo le quita sitio. */
+@container lienzo (min-height: 620px) {
   /* La barra, fuera de la fila de arriba: debajo del menú. */
   body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .shapes-section {
     position: absolute;
@@ -94,7 +96,7 @@ body.pizarra-moviendo .excalidraw canvas {
     left: 56px;
   }
 }
-@media (min-height: 620px) and (max-height: 719px) {
+@container lienzo (min-height: 620px) and (max-height: 719px) {
   body .excalidraw:not(.excalidraw--mobile) .App-toolbar-container .ToolIcon__icon,
   body .excalidraw:not(.excalidraw--mobile) .App-toolbar .App-toolbar__extra-tools-trigger {
     width: 2rem;
@@ -104,6 +106,21 @@ body.pizarra-moviendo .excalidraw canvas {
   body .excalidraw:not(.excalidraw--mobile) .App-menu__left {
     left: 48px;
   }
+}
+
+/* ── Las PÁGINAS (2026-09-28, components/paginas/) ────────────────────────────
+   El lienzo, encima de la franja de las páginas: es el contenedor de las reglas
+   de la barra de herramientas (`@container lienzo`, sus altos). Su zoom y su
+   deshacer se rehacen en la franja (fila 2): los de Excalidraw se esconden SIN
+   quitarlos (`visibility`), porque los paneles que se colocan «8 px por encima
+   del zoom» lo miden. En el móvil se quedan: allí la franja es una sola fila. */
+.pizarra-lienzo {
+  container: lienzo / size;
+}
+/* (sus botones se ponen `visibility: visible` ellos solos: de ahí el `*`) */
+body .excalidraw:not(.excalidraw--mobile) .layer-ui__wrapper__footer-left,
+body .excalidraw:not(.excalidraw--mobile) .layer-ui__wrapper__footer-left * {
+  visibility: hidden !important;
 }
 
 /* ── La barra NUEVA, en construcción (components/BarraHerramientas.tsx) ───────
@@ -165,7 +182,7 @@ body .excalidraw .pizarra-barra__boton svg {
 }
 /* Con la pantalla baja la de Excalidraw pasa a botones de 32 (bloque de
    arriba): esta, igual, para que no desentonen. */
-@media (min-height: 620px) and (max-height: 719px) {
+@container lienzo (min-height: 620px) and (max-height: 719px) {
   body .excalidraw .pizarra-barra__boton {
     width: 2rem;
     height: 2rem;

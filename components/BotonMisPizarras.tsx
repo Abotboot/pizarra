@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { IndicadorGuardado } from "./IndicadorGuardado";
-import type { EstadoGuardado } from "./useGuardado";
+import type { EstadoGuardado } from "./paginas/guardado";
 
 /**
  * «← Mis pizarras» y el nombre de la pizarra, arriba a la izquierda, justo a

@@ -270,6 +270,9 @@ export type {
 } from "./element/pizarraLapiz";
 // PIZARRA: el tamaño de un texto suelto nuevo (botón «Texto», opción 3 B)
 export { setPizarraTamanoTextoNuevo } from "./element/pizarraTexto";
+// PIZARRA (páginas): duplicar y pegar una página con ids nuevos (también los de
+// sus grupos, textos de dentro, flechas enganchadas y marcos)
+export { duplicateElements } from "./element/newElement";
 export type { PizarraTamanoTextoNuevo } from "./element/pizarraTexto";
 export { mergeLibraryItems, getLibraryItemsHash } from "./data/library";
 export { isLinearElement } from "./element/typeChecks";

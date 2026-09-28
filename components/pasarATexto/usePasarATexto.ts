@@ -15,6 +15,7 @@ import type {
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useState } from "react";
 import { getPasarATexto } from "./interruptor";
+import { alCambiarDePagina } from "../paginas/eventos";
 
 /**
  * «Pasar a texto» (fase 2 del Plan 5): lo que escribes a mano con el bolígrafo
@@ -356,8 +357,20 @@ export function usePasarATexto(api: ExcalidrawImperativeAPI | null, pizarraId: s
     window.addEventListener("pointerdown", alPulsar, true);
     window.addEventListener("pointerup", alSoltar, true);
     window.addEventListener("pointercancel", alSoltar, true);
+
+    // Al cambiar de página (2026-09-28), lo que se estaba leyendo se descarta:
+    // sus trazos se quedan a mano en SU página y «Leyendo…» se va
+    const dejarDeEscuchar = alCambiarDePagina(() => {
+      window.clearTimeout(temporizador);
+      for (const lectura of enLectura.values()) lectura.obsoleta = true;
+      enLectura.clear();
+      pendientes.clear();
+      enCurso = null;
+      actualizar();
+    });
     return () => {
       vivo = false;
+      dejarDeEscuchar();
       desuscribir();
       window.clearTimeout(temporizador);
       window.removeEventListener("pointerdown", alPulsar, true);

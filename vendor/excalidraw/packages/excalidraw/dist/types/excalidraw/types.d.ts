@@ -636,6 +636,11 @@ export interface ExcalidrawImperativeAPI {
     pizarraPuntoDeLado: InstanceType<typeof App>["pizarraPuntoDeLado"];
     /** PIZARRA (botón «Texto»): la palabra con enlace bajo el ratón (letrerito «Abrir»). */
     pizarraEnlaceEn: InstanceType<typeof App>["pizarraEnlaceEn"];
+    /** PIZARRA (páginas): cambiar de página (su deshacer, aparte) y la franja. */
+    pizarraCambiarPagina: InstanceType<typeof App>["pizarraCambiarPagina"];
+    pizarraOlvidarPagina: InstanceType<typeof App>["pizarraOlvidarPagina"];
+    pizarraHistorial: InstanceType<typeof App>["pizarraHistorial"];
+    onPizarraHistorial: InstanceType<typeof App>["onPizarraHistorial"];
     updateLibrary: InstanceType<typeof Library>["updateLibrary"];
     resetScene: InstanceType<typeof App>["resetScene"];
     getSceneElementsIncludingDeleted: InstanceType<typeof App>["getSceneElementsIncludingDeleted"];

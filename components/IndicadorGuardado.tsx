@@ -1,6 +1,6 @@
 "use client";
 
-import type { EstadoGuardado } from "./useGuardado";
+import type { EstadoGuardado } from "./paginas/guardado";
 
 /**
  * El aviso de arriba a la derecha: si lo que ves ya está guardado.
@@ -19,7 +19,12 @@ const TEXTOS: Record<EstadoGuardado, { texto: string; ayuda: string }> = {
   },
   conflicto: {
     texto: "Cambiada en otra pestaña",
-    ayuda: "Esta pizarra se guardó desde otra pestaña. Recarga para ver la última versión; aquí ya no se guarda nada",
+    ayuda:
+      "Una página de esta pizarra se guardó desde otra pestaña. Recarga para ver la última versión: lo de esa página ya no se guarda aquí (las demás, sí)",
+  },
+  borrada: {
+    texto: "Página borrada",
+    ayuda: "Esta página se borró en otra pestaña: lo que hagas aquí no se guarda. Abajo, «Recuperarla» para seguir con ella",
   },
   papelera: {
     texto: "En la papelera",

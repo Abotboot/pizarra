@@ -2,8 +2,18 @@ import "server-only";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { esArchivoAdjunto, formatoDe, LIMITE_BYTES, TROZO_BYTES } from "./adjuntos";
+import { adjuntosDe, hayQueRenumerar, imagenesDe, ordenAlMover, ordenarPaginas, ordenEntre, tituloLimpio, uuidDe } from "./paginas";
 import { env } from "./env";
-import type { Carpeta, Documento, Filtro, PizarraResumen, Vista } from "./tipos-pizarra";
+import type {
+  Carpeta,
+  Documento,
+  Filtro,
+  Pagina,
+  PaginaResumen,
+  PizarraConPaginas,
+  PizarraResumen,
+  Vista,
+} from "./tipos-pizarra";
 
 /**
  * EL ÚNICO ARCHIVO QUE HABLA CON SUPABASE (Golden Rule #7).
@@ -22,7 +32,7 @@ import type { Carpeta, Documento, Filtro, PizarraResumen, Vista } from "./tipos-
 
 // ── Guardias ────────────────────────────────────────────────────────────────
 
-const TABLAS = { pizarras: "wb_pizarras", carpetas: "wb_carpetas" } as const;
+const TABLAS = { pizarras: "wb_pizarras", carpetas: "wb_carpetas", paginas: "wb_paginas" } as const;
 const ESPACIO_ARCHIVOS = "wb-archivos";
 
 function tabla(nombre: string): string {
@@ -78,7 +88,7 @@ export type ResultadoGuardar =
   | { tipo: "conflicto"; versionActual: number }
   | { tipo: "no-existe" };
 
-export type { Carpeta, Filtro, PizarraResumen } from "./tipos-pizarra";
+export type { Carpeta, Filtro, Pagina, PaginaResumen, PizarraConPaginas, PizarraResumen } from "./tipos-pizarra";
 
 // ── Pizarras ────────────────────────────────────────────────────────────────
 
@@ -111,6 +121,18 @@ export async function pizarraActiva(id: string): Promise<boolean> {
   const { data, error } = await db("pizarras").select("id").eq("id", id).is("borrada_en", null).maybeSingle();
   if (error) throw new Error(`No se pudo comprobar la pizarra: ${error.message}`);
   return !!data;
+}
+
+/**
+ * Lo que la página /p/<id> pinta en el servidor: solo el nombre (título de la
+ * pestaña). Los dibujos los pide el navegador (`obtenerPizarraConPaginas`), sin
+ * caché. `null` si no existe o está en la papelera.
+ */
+export async function obtenerNombrePizarra(id: string): Promise<{ id: string; nombre: string } | null> {
+  if (!esIdPizarra(id)) return null;
+  const { data, error } = await db("pizarras").select("id, nombre").eq("id", id).is("borrada_en", null).maybeSingle();
+  if (error) throw new Error(`No se pudo leer la pizarra: ${error.message}`);
+  return data ? { id: data.id, nombre: data.nombre } : null;
 }
 
 /** Una pizarra nueva y vacía, dentro de una carpeta si se da. Devuelve su id. */
@@ -620,4 +642,599 @@ export async function leerAdjunto(
   await r.body?.cancel();
   if (r.status === 400 || r.status === 404) return null; // Supabase dice 400 «Object not found»
   throw new Error(`No se pudo leer el adjunto: ${r.status}`);
+}
+
+// ── Páginas (2026-09-28, como Canva) ────────────────────────────────────────
+// Cada pizarra tiene sus páginas en `wb_paginas` (migración 0004): su dibujo,
+// su vista, su título, su candado y su versión. Lo puro (el orden, los ids
+// repetibles, qué archivos usa una página) está en lib/paginas.ts.
+//
+// EL ESPEJO. La PRIMERA página se copia también en `wb_pizarras` (documento,
+// vista y versión + 1), y se apunta qué página y qué versiones se copiaron
+// (`pagina_espejo`, `version_espejo`, `version_pagina_espejo`). Así:
+//   · el código de antes, las pestañas viejas y la miniatura del panel ven
+//     siempre la página 1 al día;
+//   · si `wb_pizarras` cambia por otro lado (su versión ya no es la del
+//     espejo), al abrir se pone al día la página 1 (si no cambió desde el
+//     último espejo) o lo de fuera entra como una página «Recuperada». Nunca
+//     se pisa nada.
+// Sin transacciones (sin funciones en la base de datos, Golden Rule #7): cada
+// operación es UNA escritura en la página, y el espejo se RECALCULA (se puede
+// repetir sin daño) al guardar la primera página, al cambiar cuál es la
+// primera y al abrir. Los cambios en filas compartidas van con su versión
+// («solo si sigue en la N»).
+
+const COLUMNAS_PAGINA = "id, orden, titulo, bloqueada, version";
+const DOCUMENTO_VACIO: Documento = { type: "excalidraw", version: 2, elements: [], appState: {} };
+
+type FilaPagina = {
+  id: string;
+  orden: number | string;
+  titulo: string;
+  bloqueada: boolean;
+  version: number | string;
+  documento?: unknown;
+  vista?: unknown;
+};
+
+const aResumenPagina = (f: FilaPagina): PaginaResumen => ({
+  id: f.id,
+  orden: Number(f.orden),
+  titulo: f.titulo,
+  bloqueada: f.bloqueada,
+  version: Number(f.version),
+});
+
+const aPagina = (f: FilaPagina): Pagina => ({
+  ...aResumenPagina(f),
+  documento: (f.documento ?? DOCUMENTO_VACIO) as Documento,
+  vista: (f.vista ?? null) as Vista | null,
+});
+
+/** Lo que se contesta cuando la pizarra está en la papelera (o ya no existe). */
+export type SinPizarra = { tipo: "papelera" };
+/** Lo que se contesta cuando la PÁGINA ya no está (se borró en otra pestaña). */
+export type SinPagina = { tipo: "pagina-borrada" };
+
+/** ¿La pizarra existe y está viva? */
+async function pizarraViva(id: string): Promise<boolean> {
+  if (!esIdPizarra(id)) return false;
+  return pizarraActiva(id);
+}
+
+/** Las páginas vivas de una pizarra, en orden y sin su dibujo. */
+export async function listarPaginas(pizarraId: string): Promise<PaginaResumen[]> {
+  if (!esIdPizarra(pizarraId)) return [];
+  const { data, error } = await db("paginas")
+    .select(COLUMNAS_PAGINA)
+    .eq("pizarra_id", pizarraId)
+    .is("borrada_en", null);
+  if (error) throw new Error(`No se pudieron leer las páginas: ${error.message}`);
+  return ordenarPaginas((data as FilaPagina[]).map(aResumenPagina));
+}
+
+/** El dibujo, la vista y la versión de una página viva, o `null`. */
+async function leerDibujoPagina(
+  pizarraId: string,
+  paginaId: string,
+): Promise<{ documento: Documento; vista: Vista | null; version: number } | null> {
+  const { data, error } = await db("paginas")
+    .select("documento, vista, version")
+    .eq("id", paginaId)
+    .eq("pizarra_id", pizarraId)
+    .is("borrada_en", null)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo leer la página: ${error.message}`);
+  if (!data) return null;
+  return { documento: data.documento as Documento, vista: data.vista as Vista | null, version: Number(data.version) };
+}
+
+/** Una página viva entera (para pegarla o para ponerse al día), o `null`. */
+export async function obtenerPagina(pizarraId: string, paginaId: string): Promise<Pagina | null> {
+  if (!esIdPizarra(pizarraId) || !esIdPizarra(paginaId)) return null;
+  const { data, error } = await db("paginas")
+    .select(`${COLUMNAS_PAGINA}, documento, vista`)
+    .eq("id", paginaId)
+    .eq("pizarra_id", pizarraId)
+    .is("borrada_en", null)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo leer la página: ${error.message}`);
+  return data ? aPagina(data as FilaPagina) : null;
+}
+
+/** Guarda el dibujo SOLO si la página sigue en `versionBase`. La versión nueva o `null`. */
+async function escribirPaginaSiVersion(
+  pizarraId: string,
+  paginaId: string,
+  versionBase: number,
+  documento: Documento,
+  vista: Vista | null,
+): Promise<number | null> {
+  const { data, error } = await db("paginas")
+    .update({ documento, vista, version: versionBase + 1, actualizada_en: new Date().toISOString() })
+    .eq("id", paginaId)
+    .eq("pizarra_id", pizarraId)
+    .eq("version", versionBase)
+    .is("borrada_en", null)
+    .select("version");
+  if (error) throw new Error(`No se pudo guardar la página: ${error.message}`);
+  return data.length === 1 ? Number(data[0].version) : null;
+}
+
+/** Mete una página nueva. Si su id ya existe (dos a la vez), no pasa nada: ya estaba. */
+async function insertarPagina(fila: Record<string, unknown>): Promise<boolean> {
+  const { error } = await db("paginas").insert(fila);
+  if (!error) return true;
+  if (error.code === "23505") return false; // ese id ya existe: la otra apertura se adelantó
+  throw new Error(`No se pudo crear la página: ${error.message}`);
+}
+
+/** Cambia la fila de la pizarra SOLO si sigue en `versionBase` (y viva). */
+async function cambiarPizarraSiVersion(
+  pizarraId: string,
+  versionBase: number,
+  cambios: Record<string, unknown>,
+): Promise<boolean> {
+  const { data, error } = await db("pizarras")
+    .update(cambios)
+    .eq("id", pizarraId)
+    .eq("version", versionBase)
+    .is("borrada_en", null)
+    .select("id");
+  if (error) throw new Error(`No se pudo actualizar la pizarra: ${error.message}`);
+  return data.length === 1;
+}
+
+/** «Editada hoy» y «Recientes»: una página que no es la primera cambió de dibujo. */
+async function tocarPizarra(pizarraId: string): Promise<void> {
+  const { error } = await db("pizarras")
+    .update({ actualizada_en: new Date().toISOString() })
+    .eq("id", pizarraId)
+    .is("borrada_en", null);
+  if (error) throw new Error(`No se pudo actualizar la pizarra: ${error.message}`);
+}
+
+/** Si se borraron TODAS las páginas a la vez (dos pestañas), vuelve la última borrada. */
+async function recuperarUltimaBorrada(pizarraId: string): Promise<boolean> {
+  const { data, error } = await db("paginas")
+    .select("id")
+    .eq("pizarra_id", pizarraId)
+    .not("borrada_en", "is", null)
+    .order("borrada_en", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(`No se pudieron leer las páginas borradas: ${error.message}`);
+  if (!data.length) return false;
+  const { error: errorVolver } = await db("paginas").update({ borrada_en: null }).eq("id", data[0].id);
+  if (errorVolver) throw new Error(`No se pudo recuperar la página: ${errorVolver.message}`);
+  return true;
+}
+
+/** Vuelve a numerar el orden (0, 1, 2…) cuando dos se han quedado sin hueco entre ellas. */
+async function renumerar(pizarraId: string, paginas: readonly PaginaResumen[]): Promise<PaginaResumen[]> {
+  for (let i = 0; i < paginas.length; i++) {
+    if (paginas[i].orden === i) continue;
+    const { error } = await db("paginas").update({ orden: i }).eq("id", paginas[i].id).eq("pizarra_id", pizarraId);
+    if (error) throw new Error(`No se pudo ordenar las páginas: ${error.message}`);
+  }
+  return listarPaginas(pizarraId);
+}
+
+type FilaEspejo = {
+  documento: unknown;
+  vista: unknown;
+  version: number | string;
+  pagina_espejo: string | null;
+  version_espejo: number | string | null;
+  version_pagina_espejo: number | string | null;
+};
+
+/**
+ * Pone al día el ESPEJO (ver arriba) y, antes, lo que haga falta: crea la
+ * página 1 de una pizarra de antes y recoge lo que otro escribió en la
+ * pizarra. Se puede repetir sin daño; si otra petición se cruza, da otra
+ * vuelta. `escrita`: la página que se acaba de guardar (así no se relee).
+ */
+async function sincronizarEspejo(
+  pizarraId: string,
+  escrita?: { id: string; version: number; documento: Documento; vista: Vista | null },
+): Promise<void> {
+  for (let vuelta = 0; vuelta < 4; vuelta++) {
+    const { data: t, error } = await db("pizarras")
+      .select("documento, vista, version, pagina_espejo, version_espejo, version_pagina_espejo")
+      .eq("id", pizarraId)
+      .is("borrada_en", null)
+      .maybeSingle();
+    if (error) throw new Error(`No se pudo leer la pizarra: ${error.message}`);
+    if (!t) return; // en la papelera o ya no existe: nada que copiar
+    const tablero = t as FilaEspejo;
+    const version = Number(tablero.version);
+    let paginas = await listarPaginas(pizarraId);
+
+    if (paginas.length === 0) {
+      // ¿Se borraron todas a la vez en dos pestañas? Vuelve la última borrada.
+      if (await recuperarUltimaBorrada(pizarraId)) continue;
+      // Una pizarra de antes: su página 1 ES la pizarra (mismo id, misma
+      // versión: la copia del navegador de antes le sigue valiendo).
+      await insertarPagina({
+        id: pizarraId,
+        pizarra_id: pizarraId,
+        orden: 0,
+        documento: tablero.documento,
+        vista: tablero.vista,
+        version,
+      });
+      await cambiarPizarraSiVersion(pizarraId, version, {
+        pagina_espejo: pizarraId,
+        version_espejo: version,
+        version_pagina_espejo: version,
+      });
+      continue; // otra vuelta: comprueba que quedó al día (o que otra apertura se adelantó)
+    }
+
+    const ajena = tablero.version_espejo === null || Number(tablero.version_espejo) !== version;
+    if (ajena) {
+      // Alguien escribió en la pizarra desde el último espejo (el código de
+      // antes, una pestaña vieja): se recoge sin pisar nada. Solo se «pone al
+      // día» la MISMA página de la que salió el espejo, y solo si no ha cambiado
+      // desde entonces; si esa página ya no está (se eliminó), lo de fuera entra
+      // como página nueva: nunca encima de otra.
+      const espejo = paginas.find((p) => p.id === tablero.pagina_espejo);
+      const referencia = espejo ?? paginas[0];
+      const suya = await leerDibujoPagina(pizarraId, referencia.id);
+      if (!suya) continue; // se eliminó justo ahora: otra vuelta
+      if (!mismoDibujo(suya.documento, tablero.documento as Documento)) {
+        const intacta =
+          !!espejo &&
+          tablero.version_pagina_espejo !== null &&
+          Number(tablero.version_pagina_espejo) === suya.version;
+        if (intacta) {
+          // La página no ha cambiado desde el último espejo: se pone al día.
+          const hecho = await escribirPaginaSiVersion(
+            pizarraId,
+            referencia.id,
+            suya.version,
+            tablero.documento as Documento,
+            (tablero.vista as Vista | null) ?? suya.vista,
+          );
+          if (hecho === null) continue; // alguien la guardó a la vez: otra vuelta
+        } else {
+          // Cambiaron las dos: lo de fuera entra como página nueva, al final.
+          await insertarPagina({
+            id: uuidDe(`${pizarraId}:${version}`),
+            pizarra_id: pizarraId,
+            orden: paginas[paginas.length - 1].orden + 1,
+            titulo: "Recuperada",
+            documento: tablero.documento,
+            vista: tablero.vista,
+            version: 0,
+          });
+        }
+        paginas = await listarPaginas(pizarraId);
+      }
+    } else if (
+      tablero.pagina_espejo === paginas[0].id &&
+      tablero.version_pagina_espejo !== null &&
+      Number(tablero.version_pagina_espejo) === paginas[0].version
+    ) {
+      return; // al día
+    }
+
+    // Copiar la primera página en la pizarra.
+    const primera = paginas[0];
+    const dibujo =
+      escrita && escrita.id === primera.id && escrita.version === primera.version
+        ? escrita
+        : await leerDibujoPagina(pizarraId, primera.id);
+    if (!dibujo) continue;
+    const siguiente = version + 1;
+    const copiado = await cambiarPizarraSiVersion(pizarraId, version, {
+      documento: dibujo.documento,
+      vista: dibujo.vista,
+      version: siguiente,
+      version_espejo: siguiente,
+      pagina_espejo: primera.id,
+      version_pagina_espejo: dibujo.version,
+      actualizada_en: new Date().toISOString(),
+    });
+    if (copiado) return;
+  }
+  // Solo se llega aquí si otras peticiones se cruzan una y otra vez: el
+  // espejo se vuelve a poner al día en el próximo guardado o apertura.
+  console.warn(`[páginas] el espejo de ${pizarraId} se deja para la próxima vez`);
+}
+
+/**
+ * Abre una pizarra con TODAS sus páginas (con su dibujo), ya al día: su
+ * página 1 creada si es de antes y lo escrito por fuera recogido (el espejo).
+ * `null` si no existe o está en la papelera.
+ */
+export async function obtenerPizarraConPaginas(id: string): Promise<PizarraConPaginas | null> {
+  if (!esIdPizarra(id)) return null;
+  const { data: fila, error } = await db("pizarras")
+    .select("id, nombre")
+    .eq("id", id)
+    .is("borrada_en", null)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo leer la pizarra: ${error.message}`);
+  if (!fila) return null;
+  await sincronizarEspejo(id);
+  const { data, error: errorPaginas } = await db("paginas")
+    .select(`${COLUMNAS_PAGINA}, documento, vista`)
+    .eq("pizarra_id", id)
+    .is("borrada_en", null);
+  if (errorPaginas) throw new Error(`No se pudieron leer las páginas: ${errorPaginas.message}`);
+  const paginas = ordenarPaginas((data as FilaPagina[]).map(aPagina));
+  return { id: fila.id, nombre: fila.nombre, paginas };
+}
+
+export type ResultadoGuardarPagina =
+  | { tipo: "guardado"; version: number; paginas: PaginaResumen[]; esPrimera: boolean }
+  | { tipo: "conflicto"; versionActual: number }
+  | SinPagina
+  | SinPizarra;
+
+/**
+ * Guarda el dibujo de una página SOLO si nadie la guardó desde `versionBase`
+ * (como `guardarPizarra`, con el mismo «ya lo tengo» para la carrera del
+ * cierre). Si es la primera, pone al día el espejo; si no, solo «Editada».
+ */
+export async function guardarPagina(
+  pizarraId: string,
+  paginaId: string,
+  versionBase: number,
+  documento: Documento,
+  vista: Vista | null,
+): Promise<ResultadoGuardarPagina> {
+  if (!esIdPizarra(paginaId)) return { tipo: "pagina-borrada" };
+  if (!(await pizarraViva(pizarraId))) return { tipo: "papelera" };
+
+  let version = await escribirPaginaSiVersion(pizarraId, paginaId, versionBase, documento, vista);
+  let yaEstaba = false;
+  if (version === null) {
+    const { data: actual, error } = await db("paginas")
+      .select("version, documento, vista, borrada_en")
+      .eq("id", paginaId)
+      .eq("pizarra_id", pizarraId)
+      .maybeSingle();
+    if (error) throw new Error(`No se pudo comprobar la página: ${error.message}`);
+    if (!actual || actual.borrada_en) return { tipo: "pagina-borrada" };
+    const versionActual = Number(actual.version);
+    if (!mismoDibujo(actual.documento as Documento, documento)) return { tipo: "conflicto", versionActual };
+    // Ya estaba este mismo dibujo (el último intento al cerrar, o una respuesta
+    // que se perdió por la red): no hay nada que pisar.
+    version = versionActual;
+    yaEstaba = true;
+    if (!mismaVista(actual.vista as Vista | null, vista)) await guardarVistaPagina(pizarraId, paginaId, vista);
+  }
+
+  // El dibujo YA está guardado: lo de después (el espejo, «Editada», la lista)
+  // no puede convertir eso en un error. Si falla, se contesta «guardado» igual
+  // (el espejo se pone al día en el próximo guardado o apertura) y sin lista:
+  // si no, el navegador reintentaría con la versión vieja y daría un falso 409.
+  let paginas: PaginaResumen[] = [];
+  let esPrimera = false;
+  try {
+    paginas = await listarPaginas(pizarraId);
+    esPrimera = paginas[0]?.id === paginaId;
+    if (esPrimera) {
+      await sincronizarEspejo(pizarraId, { id: paginaId, version, documento, vista });
+      // el espejo pudo recoger algo de fuera (una página «Recuperada»): la lista, después
+      paginas = await listarPaginas(pizarraId);
+    } else if (!yaEstaba) await tocarPizarra(pizarraId);
+  } catch (error) {
+    console.warn(`[páginas] guardada la ${paginaId} (versión ${version}), pero falló lo de después`, error);
+    paginas = [];
+  }
+  return { tipo: "guardado", version, paginas, esPrimera };
+}
+
+/**
+ * Guarda SOLO dónde se dejó la vista (zoom y sitio), sin subir la versión:
+ * moverse en una pestaña no da «Cambiada en otra pestaña» en la otra.
+ */
+export async function guardarVistaPagina(
+  pizarraId: string,
+  paginaId: string,
+  vista: Vista | null,
+): Promise<{ tipo: "guardado" } | SinPagina | SinPizarra> {
+  if (!esIdPizarra(paginaId)) return { tipo: "pagina-borrada" };
+  if (!(await pizarraViva(pizarraId))) return { tipo: "papelera" };
+  const { data, error } = await db("paginas")
+    .update({ vista })
+    .eq("id", paginaId)
+    .eq("pizarra_id", pizarraId)
+    .is("borrada_en", null)
+    .select("id");
+  if (error) throw new Error(`No se pudo guardar la vista: ${error.message}`);
+  return data.length === 1 ? { tipo: "guardado" } : { tipo: "pagina-borrada" };
+}
+
+/**
+ * Copia en `destino` los archivos que usa un documento de otra pizarra: sus
+ * imágenes (`<origen>/<fileId>`) y sus adjuntos (vídeo, audio, documento, donde
+ * estén), y hace que sus fichas apunten a `destino`. Así, si la de origen se
+ * elimina para siempre, la página pegada no se rompe. Un archivo que no se
+ * puede copiar se deja apuntando a donde estaba.
+ */
+async function copiarArchivosDe(origen: string, destino: string, documento: Documento): Promise<Documento> {
+  const copiar = async (desde: string, hasta: string) => {
+    const { error } = await archivos().copy(desde, hasta);
+    if (!error || /exists|already/i.test(error.message)) return true;
+    if (/not found|does not exist/i.test(error.message)) return false;
+    throw new Error(`No se pudo copiar un archivo: ${error.message}`);
+  };
+  for (const imagen of imagenesDe(documento)) {
+    await copiar(ruta(origen, imagen), ruta(destino, imagen));
+  }
+  const copiados = new Set<string>();
+  for (const { pizarra, archivo } of adjuntosDe(documento)) {
+    if (pizarra === destino || !esIdPizarra(pizarra) || !esArchivoAdjunto(archivo)) continue;
+    if (await copiar(`${pizarra}/${archivo}`, `${destino}/${archivo}`)) copiados.add(`${pizarra}/${archivo}`);
+  }
+  if (!copiados.size) return documento;
+  return {
+    ...documento,
+    elements: documento.elements.map((e) => {
+      const datos = (e as { customData?: { pizarraAdjunto?: { pizarra?: string; archivo?: string } } }).customData
+        ?.pizarraAdjunto;
+      if (!datos || !copiados.has(`${datos.pizarra}/${datos.archivo}`)) return e;
+      const elemento = e as Record<string, unknown> & { customData: Record<string, unknown> };
+      return {
+        ...elemento,
+        customData: { ...elemento.customData, pizarraAdjunto: { ...datos, pizarra: destino } },
+      };
+    }),
+  };
+}
+
+export type NuevaPagina = {
+  /** El id, si lo pone el navegador (repetir la petición no crea dos). */
+  id?: string;
+  /** Detrás de cuál va (si no, al final). */
+  despuesDe?: string | null;
+  titulo?: string;
+  documento?: Documento;
+  vista?: Vista | null;
+  /** La pizarra de donde viene el dibujo (pegar desde otra): se copian sus archivos. */
+  copiarDe?: string | null;
+};
+
+/** Una página nueva (vacía, duplicada o pegada), detrás de `despuesDe` o al final. */
+export async function crearPagina(
+  pizarraId: string,
+  nueva: NuevaPagina,
+): Promise<{ tipo: "creada"; pagina: Pagina; paginas: PaginaResumen[] } | SinPizarra> {
+  if (!(await pizarraViva(pizarraId))) return { tipo: "papelera" };
+  if (nueva.id !== undefined && !esIdPizarra(nueva.id)) throw new Error("Identificador no válido");
+  let paginas = await listarPaginas(pizarraId);
+  if (!paginas.length) {
+    await sincronizarEspejo(pizarraId); // una pizarra de antes que aún no se abrió
+    paginas = await listarPaginas(pizarraId);
+  }
+  const indice = nueva.despuesDe ? paginas.findIndex((p) => p.id === nueva.despuesDe) : -1;
+  const tras = indice >= 0 ? indice : paginas.length - 1;
+  const ordenTras = (lista: readonly PaginaResumen[]) =>
+    ordenEntre(lista[tras]?.orden ?? null, lista[tras + 1]?.orden ?? null);
+  let orden = ordenTras(paginas);
+  if (hayQueRenumerar([...paginas.map((p) => p.orden), orden])) {
+    paginas = await renumerar(pizarraId, paginas);
+    orden = ordenTras(paginas);
+  }
+  let documento = nueva.documento ?? DOCUMENTO_VACIO;
+  if (nueva.copiarDe && nueva.copiarDe !== pizarraId) {
+    if (!esIdPizarra(nueva.copiarDe)) throw new Error("Pizarra de origen no válida");
+    documento = await copiarArchivosDe(nueva.copiarDe, pizarraId, documento);
+  }
+  const fila = {
+    ...(nueva.id ? { id: nueva.id } : {}),
+    pizarra_id: pizarraId,
+    orden,
+    titulo: tituloLimpio(nueva.titulo),
+    documento,
+    vista: nueva.vista ?? null,
+    version: 0,
+  };
+  const { data, error } = await db("paginas").insert(fila).select(`${COLUMNAS_PAGINA}, documento, vista`).single();
+  let pagina: Pagina;
+  if (error) {
+    if (error.code !== "23505" || !nueva.id) throw new Error(`No se pudo crear la página: ${error.message}`);
+    // La misma petición llegó dos veces: se devuelve la que ya se creó.
+    const ya = await obtenerPagina(pizarraId, nueva.id);
+    if (!ya) throw new Error("Ese id de página ya se usa en otra pizarra");
+    pagina = ya;
+  } else {
+    pagina = aPagina(data as FilaPagina);
+  }
+  paginas = await listarPaginas(pizarraId);
+  if (paginas[0]?.id === pagina.id) {
+    await sincronizarEspejo(pizarraId);
+    paginas = await listarPaginas(pizarraId);
+  }
+  return { tipo: "creada", pagina, paginas };
+}
+
+export type CambioPagina = {
+  titulo?: string;
+  bloqueada?: boolean;
+  /** Llevarla a esta posición (0 = la primera). */
+  posicion?: number;
+};
+
+/** Título, candado o posición de una página. Devuelve las páginas al día. */
+export async function cambiarPagina(
+  pizarraId: string,
+  paginaId: string,
+  cambio: CambioPagina,
+): Promise<{ tipo: "hecho"; paginas: PaginaResumen[] } | SinPagina | SinPizarra> {
+  if (!esIdPizarra(paginaId)) return { tipo: "pagina-borrada" };
+  if (!(await pizarraViva(pizarraId))) return { tipo: "papelera" };
+  const campos: Record<string, unknown> = {};
+  if (cambio.titulo !== undefined) campos.titulo = tituloLimpio(cambio.titulo);
+  if (cambio.bloqueada !== undefined) campos.bloqueada = cambio.bloqueada;
+  if (cambio.posicion !== undefined) {
+    let paginas = await listarPaginas(pizarraId);
+    if (!paginas.some((p) => p.id === paginaId)) return { tipo: "pagina-borrada" };
+    let orden = ordenAlMover(paginas, paginaId, cambio.posicion);
+    if (hayQueRenumerar([...paginas.filter((p) => p.id !== paginaId).map((p) => p.orden), orden])) {
+      paginas = await renumerar(pizarraId, paginas);
+      orden = ordenAlMover(paginas, paginaId, cambio.posicion);
+    }
+    campos.orden = orden;
+  }
+  if (Object.keys(campos).length) {
+    const { data, error } = await db("paginas")
+      .update(campos)
+      .eq("id", paginaId)
+      .eq("pizarra_id", pizarraId)
+      .is("borrada_en", null)
+      .select("id");
+    if (error) throw new Error(`No se pudo cambiar la página: ${error.message}`);
+    if (data.length !== 1) return { tipo: "pagina-borrada" };
+  }
+  if (cambio.posicion !== undefined) await sincronizarEspejo(pizarraId); // quizá cambió la primera
+  return { tipo: "hecho", paginas: await listarPaginas(pizarraId) };
+}
+
+/**
+ * «Eliminar la página»: se ESCONDE (`borrada_en`), para que «Deshacer» la
+ * recupere tal cual. La última página viva no se puede eliminar.
+ */
+export async function eliminarPagina(
+  pizarraId: string,
+  paginaId: string,
+): Promise<{ tipo: "hecho"; paginas: PaginaResumen[] } | { tipo: "ultima" } | SinPagina | SinPizarra> {
+  if (!esIdPizarra(paginaId)) return { tipo: "pagina-borrada" };
+  if (!(await pizarraViva(pizarraId))) return { tipo: "papelera" };
+  const paginas = await listarPaginas(pizarraId);
+  if (!paginas.some((p) => p.id === paginaId)) return { tipo: "pagina-borrada" };
+  if (paginas.length === 1) return { tipo: "ultima" };
+  const { data, error } = await db("paginas")
+    .update({ borrada_en: new Date().toISOString() })
+    .eq("id", paginaId)
+    .eq("pizarra_id", pizarraId)
+    .is("borrada_en", null)
+    .select("id");
+  if (error) throw new Error(`No se pudo eliminar la página: ${error.message}`);
+  if (data.length !== 1) return { tipo: "pagina-borrada" };
+  if (paginas[0].id === paginaId) await sincronizarEspejo(pizarraId); // era la primera
+  return { tipo: "hecho", paginas: await listarPaginas(pizarraId) };
+}
+
+/** «Deshacer» de «Eliminar la página»: vuelve tal cual (misma versión, mismo sitio). */
+export async function restaurarPagina(
+  pizarraId: string,
+  paginaId: string,
+): Promise<{ tipo: "hecho"; pagina: Pagina; paginas: PaginaResumen[] } | SinPagina | SinPizarra> {
+  if (!esIdPizarra(paginaId)) return { tipo: "pagina-borrada" };
+  if (!(await pizarraViva(pizarraId))) return { tipo: "papelera" };
+  const { error } = await db("paginas").update({ borrada_en: null }).eq("id", paginaId).eq("pizarra_id", pizarraId);
+  if (error) throw new Error(`No se pudo recuperar la página: ${error.message}`);
+  const pagina = await obtenerPagina(pizarraId, paginaId);
+  if (!pagina) return { tipo: "pagina-borrada" };
+  let paginas = await listarPaginas(pizarraId);
+  if (paginas[0]?.id === paginaId) {
+    await sincronizarEspejo(pizarraId);
+    paginas = await listarPaginas(pizarraId);
+  }
+  return { tipo: "hecho", pagina, paginas };
 }

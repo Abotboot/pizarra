@@ -1,0 +1,489 @@
+/* La franja de las páginas (FranjaPaginas.tsx), abajo del todo, calcada de la
+   maqueta B (Canva): fila 1 las miniaturas, fila 2 zoom/deshacer y «Páginas».
+   Está FUERA de Excalidraw: sus colores no pueden ser sus variables; van aquí,
+   en claro y en oscuro (data-tema, el de Excalidraw). Blanco y negro, como la
+   pizarra. Aparte de globals.css, como adjuntar.css y notas.css. */
+
+.pizarra-franja {
+  --f-fondo: #f3f3f6;
+  --f-raya: #e2e2e8;
+  --f-boton: #e6e6ec;
+  --f-boton-encima: #dcdce3;
+  --f-tinta: #1b1b1f;
+  --f-suave: #5c5c66;
+  --f-apagado: #b4b4bc;
+  --f-isla: #ffffff;
+  --f-borde-mini: #d4d4da;
+  --f-sombra: 0 1px 3px rgba(0, 0, 0, 0.12), 0 6px 20px rgba(0, 0, 0, 0.12);
+  --f-filtro: none;
+
+  position: relative;
+  z-index: 4;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--f-fondo);
+  border-top: 1px solid var(--f-raya);
+  color: var(--f-tinta);
+  font-family: Assistant, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.2;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pizarra-franja[data-tema="dark"] {
+  --f-fondo: #1b1b1f;
+  --f-raya: #2c2c33;
+  --f-boton: #2c2c33;
+  --f-boton-encima: #37373f;
+  --f-tinta: #e3e3e8;
+  --f-suave: #a4a4ae;
+  --f-apagado: #55555e;
+  --f-isla: #232329;
+  --f-borde-mini: #3a3a42;
+  --f-sombra: 0 1px 3px rgba(0, 0, 0, 0.5), 0 6px 20px rgba(0, 0, 0, 0.45);
+  /* el dibujo, con el mismo filtro que el lienzo en oscuro */
+  --f-filtro: invert(93%) hue-rotate(180deg);
+}
+
+.pizarra-franja button {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}
+
+/* ── Fila 1: las miniaturas ──────────────────────────────────────────────── */
+.pizarra-franja__fila1 {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-bottom: 1px solid var(--f-raya);
+}
+.pizarra-franja__paginas {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.pizarra-franja__carril {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  margin: 0 auto;
+  padding: 9px 16px;
+}
+.pizarra-franja__pagina {
+  position: relative;
+  flex: none;
+  width: 96px;
+  height: 54px;
+  border-radius: 6px;
+}
+.pizarra-franja__boton-pagina {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-x;
+}
+.pizarra-franja__dibujo {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--f-borde-mini);
+  border-radius: 6px;
+  background-color: #ffffff;
+  box-sizing: border-box;
+}
+.pizarra-franja__dibujo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.pizarra-franja[data-tema="dark"] .pizarra-franja__dibujo {
+  filter: var(--f-filtro);
+}
+/* La página a la vista: el borde de rayas (fuera de la miniatura) */
+.pizarra-franja__pagina[data-actual] .pizarra-franja__boton-pagina {
+  outline: 1.5px dashed var(--f-tinta);
+  outline-offset: 3px;
+}
+.pizarra-franja__boton-pagina:hover .pizarra-franja__dibujo {
+  border-color: var(--f-suave);
+}
+.pizarra-franja__boton-pagina:focus-visible {
+  outline: 2px solid var(--f-tinta);
+  outline-offset: 3px;
+}
+/* Número y título, abajo a la izquierda (en su pastilla, sobre el dibujo) */
+.pizarra-franja__numero {
+  position: absolute;
+  left: 4px;
+  bottom: 3px;
+  max-width: calc(100% - 26px);
+  padding: 1px 5px;
+  overflow: hidden;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.88);
+  color: #1b1b1f;
+  font-size: 11px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pizarra-franja__candado {
+  position: absolute;
+  right: 4px;
+  bottom: 3px;
+  display: flex;
+  padding: 1px;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.88);
+  color: #1b1b1f;
+}
+.pizarra-franja__candado svg {
+  width: 12px;
+  height: 12px;
+}
+/* «⋯»: al pasar el ratón por la página (y mientras su menú está abierto) */
+.pizarra-franja__puntos {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 9px;
+  background-color: #1b1b1f;
+  color: #ffffff !important;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+.pizarra-franja__puntos svg {
+  width: 16px;
+  height: 16px;
+}
+.pizarra-franja__pagina:hover .pizarra-franja__puntos,
+.pizarra-franja__pagina[data-menu] .pizarra-franja__puntos,
+.pizarra-franja__puntos:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* Arrastrando: el hueco de rayas donde caería */
+.pizarra-franja__pagina--hueco {
+  border: 1.5px dashed var(--f-suave);
+  box-sizing: border-box;
+}
+.pizarra-franja__fantasma {
+  position: fixed;
+  z-index: 10;
+  width: 96px;
+  height: 54px;
+  border-radius: 6px;
+  box-shadow: var(--f-sombra);
+  opacity: 0.92;
+  pointer-events: none;
+  cursor: grabbing;
+}
+.pizarra-franja__mas {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background-color: var(--f-boton);
+  cursor: pointer;
+}
+.pizarra-franja__mas:hover {
+  background-color: var(--f-boton-encima);
+}
+.pizarra-franja__mas svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ── Fila 2: zoom, deshacer, «1 de 3» y «Páginas» ────────────────────────── */
+.pizarra-franja__fila2 {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+}
+.pizarra-franja__lado {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.pizarra-franja__lado--derecha {
+  justify-content: flex-end;
+  gap: 10px;
+}
+.pizarra-franja__centro {
+  display: flex;
+  justify-content: center;
+}
+.pizarra-franja__icono,
+.pizarra-franja__zoom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.pizarra-franja__icono {
+  width: 28px;
+}
+.pizarra-franja__icono svg {
+  width: 18px;
+  height: 18px;
+}
+.pizarra-franja__zoom {
+  min-width: 52px;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+.pizarra-franja__icono:hover:not(:disabled),
+.pizarra-franja__zoom:hover {
+  background-color: var(--f-boton);
+}
+.pizarra-franja__icono:disabled {
+  color: var(--f-apagado);
+  cursor: default;
+}
+.pizarra-franja__raya {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background-color: var(--f-raya);
+}
+.pizarra-franja__contador {
+  color: var(--f-suave);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pizarra-franja__ver {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px 0 7px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pizarra-franja__ver svg {
+  width: 17px;
+  height: 17px;
+}
+.pizarra-franja__ver[aria-pressed="true"],
+.pizarra-franja__ver:hover {
+  background-color: var(--f-boton);
+}
+.pizarra-franja__bloqueada {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--f-suave);
+  white-space: nowrap;
+}
+.pizarra-franja__bloqueada svg {
+  width: 15px;
+  height: 15px;
+}
+.pizarra-franja__bloqueada button {
+  height: 24px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background-color: var(--f-boton);
+  color: var(--f-tinta);
+  cursor: pointer;
+}
+.pizarra-franja__bloqueada button:hover {
+  background-color: var(--f-boton-encima);
+}
+
+/* ── El aviso (Página eliminada · Deshacer) ─────────────────────────────── */
+.pizarra-franja__aviso {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 14px;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background-color: var(--f-tinta);
+  color: var(--f-isla);
+  box-shadow: var(--f-sombra);
+  white-space: nowrap;
+}
+.pizarra-franja__aviso button {
+  height: 26px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.pizarra-franja__aviso .pizarra-franja__cerrar-aviso {
+  display: flex;
+  align-items: center;
+  width: 26px;
+  padding: 0;
+  justify-content: center;
+}
+.pizarra-franja__cerrar-aviso svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ── La etiqueta negra del nombre (NombreAlPasar), con los colores de aquí ── */
+.pizarra-franja .pizarra-nombre-flotante {
+  z-index: 11;
+  background-color: var(--f-tinta);
+  color: var(--f-isla);
+  font-family: inherit;
+}
+
+/* ── El menú «⋯» (MenuPagina.tsx): hacia arriba, sobre la franja ────────── */
+.pizarra-pagina-menu {
+  position: fixed;
+  z-index: 12;
+  box-sizing: border-box;
+  padding: 6px;
+  border: 1px solid var(--f-raya);
+  border-radius: 10px;
+  background-color: var(--f-isla);
+  box-shadow: var(--f-sombra);
+}
+.pizarra-pagina-menu__titulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 0 8px;
+  border: 1.5px solid var(--f-tinta);
+  border-radius: 6px;
+}
+.pizarra-pagina-menu__titulo input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--f-tinta);
+  font: inherit;
+  font-weight: 600;
+}
+.pizarra-pagina-menu__titulo input::placeholder {
+  color: var(--f-suave);
+  font-weight: 600;
+}
+.pizarra-pagina-menu__titulo svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--f-suave);
+}
+.pizarra-pagina-menu__grupo + .pizarra-pagina-menu__grupo {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--f-raya);
+}
+.pizarra-pagina-menu__fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.pizarra-pagina-menu__fila:hover:not(:disabled) {
+  background-color: var(--f-boton);
+}
+.pizarra-pagina-menu__fila:disabled {
+  color: var(--f-apagado);
+  cursor: default;
+}
+.pizarra-pagina-menu__fila svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+/* ── Móvil: una sola fila (miniaturas, «+» y «1 de 3») ───────────────────── */
+.pizarra-franja[data-movil] .pizarra-franja__fila1 {
+  border-bottom: none;
+  padding-right: 12px;
+}
+.pizarra-franja[data-movil] .pizarra-franja__carril {
+  gap: 8px;
+  margin: 0;
+  padding: 7px 12px;
+}
+.pizarra-franja[data-movil] .pizarra-franja__pagina,
+.pizarra-franja[data-movil] .pizarra-franja__mas {
+  height: 40px;
+}
+.pizarra-franja[data-movil] .pizarra-franja__pagina {
+  width: 71px;
+}
+.pizarra-franja[data-movil] .pizarra-franja__mas {
+  width: 40px;
+}
+/* sin ratón encima: el «⋯» siempre a la vista en la página actual */
+.pizarra-franja[data-movil] .pizarra-franja__pagina[data-actual] .pizarra-franja__puntos {
+  opacity: 1;
+  pointer-events: auto;
+}
+.pizarra-franja[data-movil] .pizarra-franja__puntos {
+  top: 3px;
+  right: 3px;
+}
+.pizarra-franja[data-movil] .pizarra-franja__numero {
+  bottom: 2px;
+  font-size: 10px;
+}
