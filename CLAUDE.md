@@ -418,12 +418,15 @@ components/
     imagenes.ts       las imágenes de cada página, pedidas una vez al servidor
     paginas.css       sus estilos, en claro y en oscuro (está FUERA de Excalidraw)
   IndicadorGuardado.tsx  el aviso «Guardado» de arriba a la derecha (data-estado)
-  useMoverTablero.ts  mover el tablero con el ratón, los DOS gestos en un sitio:
-                    izquierdo en vacío (como AI Studio; quién decide «vacío» es
-                    Excalidraw, su `onPointerDown` trae `hit`) y derecho en
-                    cualquier sitio y con cualquier herramienta (como Miro).
-                    Izquierdo encima de algo BLOQUEADO: nada (para Excalidraw ahí
-                    está «vacío»; se pregunta a `pizarraBloqueadoEn`)
+  useMoverTablero.ts  la MANO con el ratón, como Miro y Canva (2026-09-28; antes,
+                    como AI Studio, el izquierdo en vacío movía el tablero): el
+                    izquierdo en un hueco es el RECUADRO de Excalidraw; mueven el
+                    tablero el derecho (cualquier herramienta) y Control +
+                    izquierdo (con la flecha), pinches donde pinches, y la rueda
+                    pulsada (de Excalidraw). Control + clic sin mover sigue siendo
+                    de Excalidraw; en una palabra con enlace lo abre este archivo,
+                    al soltar. Izquierdo encima de algo BLOQUEADO: nada (para
+                    Excalidraw ahí está «vacío»; se pregunta a `pizarraBloqueadoEn`)
   useRuedaRaton.ts  qué hace la rueda: «desplazar» (defecto) o «zoom» (como
                     Miro, relanzando el giro con Ctrl). Guardado en localStorage
   useClicBloqueado.ts  un CLIC (menos de 4 px) en algo bloqueado lo elige, para
@@ -1097,19 +1100,23 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
   - **Leer una página con `fetch` y devolver su HTML entero** lo bloquea el plugin («Cookie/
     query string data»): devolver solo booleanos y números.
 
-**Las pruebas de mover el tablero y de la rueda** (todas pasadas el 2026-09-26). Si se toca
+**Las pruebas de mover el tablero y de la rueda** (todas pasadas el 2026-09-26; las I- y las
+de Control, rehechas el 2026-09-28 al pasar a lo de Miro y Canva). Si se toca
 `useMoverTablero.ts` o `useRuedaRaton.ts`, se repiten todas:
 
 | # | Gesto | Tiene que pasar |
 |---|---|---|
-| I-1 | Izquierdo en vacío con algo seleccionado | Se mueve el tablero lo mismo que el ratón; la selección se ve DURANTE y queda al soltar |
+| I-1 | Izquierdo en vacío arrastrando | Recuadro de selección (se ve mientras) y quedan elegidas las cosas de dentro (rectángulo y óvalo, también con el ratón de verdad); el tablero, quieto |
 | I-2 | Izquierdo encima de un elemento | Se mueve el elemento; el tablero, quieto |
 | I-3 | Clic simple en vacío | Deselecciona (el que se rompió: ver `docs/auto-blindaje.md`) |
-| I-4 | Izquierdo en vacío sin selección | Se mueve el tablero; sigue sin selección |
-| I-5 | Mayúsculas + izquierdo en vacío | Recuadro de selección; el tablero, quieto |
+| I-4 | Control + izquierdo arrastrando, en un hueco o encima de una forma | Se mueve el tablero lo mismo que el ratón (100, 50 · 80, 40); la forma, quieta; la selección, la de antes |
+| I-5 | Control + clic sin mover | En una forma: lo de Excalidraw (la elige), el tablero quieto. En una palabra con enlace: se abre UNA vez; Control + arrastrar desde ella mueve el tablero y NO lo abre |
 | I-6 | Izquierdo con otra herramienta (rectángulo…) | Dibuja, como siempre |
 | I-7 | Ctrl+Z después de mover el tablero | Deshace el último dibujo, no el movimiento |
-| I-8 | Izquierdo encima de algo BLOQUEADO | Nada: ni ello, ni el tablero, ni recuadro (lo que pase por encima no queda elegido) |
+| I-8 | Izquierdo encima de algo BLOQUEADO | Nada: ni ello, ni el tablero, ni recuadro (el de Excalidraw se queda en 0 × 0; lo que pase por encima no queda elegido) |
+| I-9 | Rueda pulsada arrastrando | Se mueve el tablero (Excalidraw, de fábrica) |
+| I-10 | Control + izquierdo con otra herramienta (rectángulo…) | No es la mano: lo de Excalidraw (dibuja); el tablero, quieto |
+| I-11 | Página bloqueada | Izquierdo y Control + izquierdo mueven el tablero lo justo (100, 50), no el doble |
 | D-1 | Derecho en vacío | Se mueve el tablero; al soltar NO sale el menú |
 | D-2 | Derecho empezando encima de un elemento | Se mueve el tablero, no el elemento; sin menú |
 | D-3 | Derecho con el rectángulo elegido | Se mueve el tablero, no dibuja, la herramienta sigue siendo rectángulo |
@@ -1468,7 +1475,7 @@ mano (texto de objetos y su `xref`) y `.txt`, `.md` y `.docx` de relleno. Se met
 | A-12 | Guardar y volver | Tras recargar: las mismas fichas (ids, `customData`, `fileId`) con su dibujo; la miniatura del panel las enseña |
 | A-15 | Privacidad | 0 peticiones fuera de `localhost` de 110; pdf.js solo desde `/pdfjs` |
 | A-16 | Móvil (375 px) | Sin barra nueva ni panel, nada se sale (`scrollWidth` = 375) y tocar el ▶ del audio saca sus controles |
-| A-17 | Lo de siempre | I-3 (clic en vacío deselecciona), I-1 (arrastrar en vacío mueve el tablero y la selección se queda); `probar:adjuntos`, `probar:formas` y `probar:poligonos` en verde; tipos, lint y `npm run build` con 0 errores |
+| A-17 | Lo de siempre | I-3 (clic en vacío deselecciona), I-1 (hasta el 2026-09-28 arrastrar en vacío movía el tablero; ahora, recuadro); `probar:adjuntos`, `probar:formas` y `probar:poligonos` en verde; tipos, lint y `npm run build` con 0 errores |
 | A-18 | Con la pestaña A LA VISTA | Fotograma de verdad y duración (3 s) en un vídeo horizontal (320 × 212) y en uno vertical (180 × 352); el vídeo del servidor avanza 1 s por segundo y salta (206); el recién adjuntado se reproduce desde el ordenador mientras sube; el audio avanza, la onda se oscurece (11 barras en 1 s de 4) y un clic al 75 % salta ahí; Escape lo para. ⚠️ Con clics FABRICADOS el vídeo no arranca solo (Chrome pide un clic de verdad para reproducir con sonido): se prueba con `muted` + `play()` |
 | A-14 | Eliminar para siempre | La pizarra de pruebas, desde la papelera del panel: 0 filas y 0 archivos (también el de 200 MB y los adjuntos sueltos); en la papelera, POST → 404 y GET → 206 (las copias siguen leyendo) |
 
@@ -1555,7 +1562,7 @@ o el «Agrupar» de `BarraForma.tsx`, `useClicBloqueado.ts` o lo de los grupos e
 | GR-3 | Agrupar | Dos formas → «Agrupar lo elegido (Ctrl+G)» en su barra. Forma + elipse + texto → barrita SOLO con «Agrupar» (85 × 32) y el panel de Excalidraw a la vista (`display: block`); al pulsar, grupo a 24 de ellas (376, 576, 386 × 108) con las 3 dentro, elegido y el último de la lista; UN Ctrl+Z lo quita; Ctrl+G igual y sin grupos invisibles (`groupIds` vacíos) |
 | GR-4 | Nombre | El lápiz abre la casilla (`editingFrame`); «Ideas» → «Ideas · 2 cosas»; a zoom 0,25, 1 y 2 mide 14 px y 18 de alto EN PANTALLA, peso 500, `#1b1b1f`; ancho máximo 200 / 360 / 720 px (el del grupo en pantalla, mínimo 200) |
 | GR-5 | Color | La barra: Cambiar el nombre, Color del grupo, Plegar, Desagrupar, candado, «⋯»; 48 px encima y centrada. Los 9 en UNA fila con su nombre («Azul muy claro»…) → `#e6f1fb` sólido, pintado DEBAJO de lo de dentro y de lo de al lado; UN Ctrl+Z → `#ffffff`, rehacer → azul |
-| GR-6 | Elegir | Clic en un hueco → el grupo elegido; arrastrar desde un hueco (sin nada elegido) → el tablero se mueve (60, 40) y el grupo no; arrastrar desde el nombre 50/50 → grupo y lo de dentro +50/+50 |
+| GR-6 | Elegir | Clic en un hueco → el grupo elegido; arrastrar desde un hueco (sin nada elegido) → el tablero se mueve (60, 40) y el grupo no (desde el 2026-09-28, como Miro: el recuadro de selección); arrastrar desde el nombre 50/50 → grupo y lo de dentro +50/+50 |
 | GR-7 | Meter y sacar | Soltar una forma dentro → entra («3 cosas»); sacarla arrastrando → fuera («2 cosas») y el grupo no encoge |
 | GR-8 | Crece solo | Forma soltada que sobresale (690→770, 370→430) → el grupo pasa de 360 × 140 a 406 × 166 (hasta 16 px más allá); UN Ctrl+Z deshace el arrastre Y el crecer; rehacer, las dos |
 | GR-9 | Borrar | Supr con el grupo elegido → fuera el grupo y lo de dentro (0 de 2 vivos); Ctrl+Z → vuelve todo, dentro del grupo |
@@ -1784,7 +1791,10 @@ texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:
 - ⚠️ **Una pestaña de pruebas OCULTA puede no recibir los cambios del código** (Fast Refresh):
   medido el 2026-09-27, compilado y la pestaña seguía con el código viejo. Antes de probar
   un cambio, comprobar que llegó (p. ej. `el[claveReactProps].onClick.toString()`) o
-  recargar la pestaña de pruebas.
+  recargar la pestaña de pruebas. **Y la de Alejandro tampoco, aunque esté a la vista:** el
+  2026-09-28 probó Control + arrastrar en su pestaña del 3200 abierta desde antes del cambio
+  de `useMoverTablero.ts` y «no funcionaba»; al recargar, sí (medido con un espía: sus dos
+  arrastres movieron el tablero). Al darle algo para probar, decirle que RECARGUE.
 - ⚠️ **Un servidor que escucha en el 3000 no es un servidor sano.** Si lo arrancó una sesión
   de Claude que ya terminó, cada página da 500 («Jest worker encountered 2 child process
   exceptions»): pasó el 2026-09-27. Al empezar a probar, abrir una página y mirar el

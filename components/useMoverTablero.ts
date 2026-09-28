@@ -11,36 +11,45 @@ import { useCallback, useEffect, useRef } from "react";
 /**
  * MOVER EL TABLERO CON EL RATÓN — sin tener que ir a pinchar la mano.
  *
- * Dos gestos, en un solo sitio para que nunca se pisen:
- *
- *   BOTÓN IZQUIERDO (como el Canvas de AI Studio), con la flecha elegida:
- *     · arrastrar en un hueco vacío      → se mueve el tablero
- *     · arrastrar encima de algo         → Excalidraw hace lo de siempre (moverlo)
- *     · arrastrar encima de algo BLOQUEADO → nada: ni ello ni el tablero. Para
- *       Excalidraw ahí «no hay nada», y mover el tablero parecía moverlo a él
- *       (Alejandro, 2026-09-27: eligió «que no pase nada»)
- *     · Mayúsculas + arrastrar en vacío  → recuadro de selección, como siempre
+ * Desde el 2026-09-28, como Miro y Canva (lo pidió Alejandro): el IZQUIERDO en
+ * un hueco hace el RECUADRO de selección (lo de Excalidraw, ya sin Mayúsculas).
+ * Antes, como el Canvas de AI Studio, movía el tablero. Los gestos de la mano,
+ * en un solo sitio para que nunca se pisen:
  *
  *   BOTÓN DERECHO (como Miro), con CUALQUIER herramienta:
  *     · arrastrar                        → se mueve el tablero, pinches donde pinches
  *     · clic sin mover                   → el menú contextual de siempre
- *     Sirve justo donde el izquierdo no: con el lápiz o el rectángulo elegidos
- *     (el izquierdo dibuja) y en un tablero lleno (el izquierdo coge lo de debajo).
+ *
+ *   CONTROL + IZQUIERDO (Cmd en Mac), con la flecha elegida:
+ *     · arrastrar                        → se mueve el tablero, pinches donde pinches
+ *     · clic sin mover                   → lo de Excalidraw (elegir dentro de un
+ *       grupo…) o, encima de una palabra con enlace, abrirlo. Excalidraw lo abría
+ *       al PULSAR: ahí la pulsación no le llega y el enlace se abre aquí, al
+ *       soltar, solo si no hubo arrastre
+ *     Con otras herramientas, Control sigue siendo lo de Excalidraw (ahí, el
+ *     derecho); en una página bloqueada, el izquierdo ya mueve el tablero solo.
+ *
+ *   BOTÓN DE LA RUEDA (pulsado) arrastrando: lo hace Excalidraw, de fábrica.
+ *
+ *   Y el IZQUIERDO encima de algo BLOQUEADO → nada: ni ello, ni el tablero, ni
+ *   recuadro. Para Excalidraw ahí «no hay nada» (Alejandro, 2026-09-27: eligió
+ *   «que no pase nada»).
  *
  * Sin tocar el paquete. Cómo:
  *
- * 1. QUIÉN decide si el izquierdo cayó en vacío: Excalidraw, no nosotros. Su
- *    prop `onPointerDown` llega con `pointerDownState.hit` ya calculado por su
- *    propia detección, así que «vacío» significa aquí lo mismo que para él.
- *    El derecho no necesita decisión: Excalidraw ignora ese botón al pulsar.
+ * 1. QUIÉN decide si el izquierdo cayó encima de algo bloqueado: Excalidraw
+ *    dice si está «en vacío» (su prop `onPointerDown` llega con
+ *    `pointerDownState.hit` ya calculado) y `pizarraBloqueadoEn`, si debajo
+ *    hay algo bloqueado. El derecho y Control + izquierdo no necesitan decisión:
+ *    son la mano pinches donde pinches.
  *
  * 2. CÓMO se le quita el gesto: Excalidraw escucha el arrastre en `window`
  *    (fase de burbuja). Nuestro listener va en `window` en fase de CAPTURA, que
  *    corre antes; con `stopImmediatePropagation` el movimiento no le llega. El
  *    `pointerup` SÍ le llega: es lo que limpia su estado interno del gesto.
  *
- * 3. La SELECCIÓN se conserva al mover con el izquierdo: Excalidraw la quita al
- *    PULSAR en vacío (aún no sabe que será un arrastre). Se guarda al pulsar y
+ * 3. La SELECCIÓN se conserva al mover con Control + izquierdo: Excalidraw la
+ *    cambia al PULSAR (aún no sabe que será un arrastre). Se guarda al pulsar y
  *    se devuelve en cuanto el movimiento pasa el umbral — y otra vez al soltar,
  *    por si él la tocara al cerrar el gesto.
  *
@@ -62,7 +71,7 @@ type Pulsacion = {
 };
 
 type Gesto = {
-  boton: "izquierdo" | "derecho";
+  boton: "izquierdo" | "derecho" | "control";
   inicioX: number;
   inicioY: number;
   x: number;
@@ -74,6 +83,8 @@ type Gesto = {
   seleccion: Seleccion | null;
   /** Empezó encima de algo bloqueado: el arrastre se come y no mueve nada. */
   quieto: boolean;
+  /** Control + izquierdo encima de una palabra con enlace: se abre si no se arrastra. */
+  enlace?: string | null;
 };
 
 const CLASE_MOVIENDO = "pizarra-moviendo";
@@ -126,6 +137,36 @@ export function useMoverTablero(api: ExcalidrawImperativeAPI | null) {
         return;
       }
 
+      // CONTROL + IZQUIERDO (Cmd en Mac), con la flecha: la mano, arranca aquí
+      // mismo. La pulsación le sigue llegando a Excalidraw (un clic sin mover es
+      // suyo), salvo encima de un enlace: él lo abriría ya, al pulsar.
+      if (e.button === 0 && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+        if (gesto.current || !esLienzo(e.target)) return;
+        const s = api.getAppState();
+        if (s.activeTool.type !== "selection" || s.viewModeEnabled) return;
+        const enlace = api.pizarraEnlaceEn(e.clientX, e.clientY)?.link ?? null;
+        if (enlace) e.stopImmediatePropagation();
+        gesto.current = {
+          boton: "control",
+          inicioX: e.clientX,
+          inicioY: e.clientY,
+          x: e.clientX,
+          y: e.clientY,
+          pendienteX: 0,
+          pendienteY: 0,
+          frame: null,
+          seMovio: false,
+          seleccion: {
+            selectedElementIds: s.selectedElementIds,
+            selectedGroupIds: s.selectedGroupIds,
+            editingGroupId: s.editingGroupId,
+          },
+          quieto: false,
+          enlace,
+        };
+        return;
+      }
+
       // IZQUIERDO: se apunta lo que Excalidraw no nos cuenta en su
       // `onPointerDown` (teclas, posición en pantalla) y la selección, que
       // luego él ya habrá tocado. La DECISIÓN se toma en `alPulsarEnLienzo`.
@@ -173,9 +214,9 @@ export function useMoverTablero(api: ExcalidrawImperativeAPI | null) {
         if (distancia < UMBRAL_ARRASTRE) return; // todavía es un clic
         g.seMovio = true;
         if (!g.quieto) document.body.classList.add(CLASE_MOVIENDO);
-        // Excalidraw ya deseleccionó al PULSAR en vacío. En cuanto se sabe que
-        // es un arrastre, la selección vuelve: así no desaparece mientras te
-        // mueves (como en AI Studio). Al soltar se repite, por si acaso.
+        // Excalidraw ya tocó la selección al PULSAR. En cuanto se sabe que es
+        // un arrastre, la de antes vuelve: así no cambia mientras te mueves. Al
+        // soltar se repite, por si acaso.
         if (g.seleccion) {
           api.updateScene({ appState: g.seleccion, captureUpdate: CaptureUpdateAction.NEVER });
         }
@@ -207,7 +248,11 @@ export function useMoverTablero(api: ExcalidrawImperativeAPI | null) {
       }
       gesto.current = null;
       document.body.classList.remove(CLASE_MOVIENDO);
-      if (!g.seMovio) return;
+      if (!g.seMovio) {
+        // Control + clic en una palabra con enlace (sin arrastrar): se abre
+        if (g.enlace) window.open(g.enlace, "_blank", "noopener,noreferrer");
+        return;
+      }
       if (g.boton === "derecho") {
         anularMenuHasta.current = performance.now() + VENTANA_ANULAR_MENU_MS;
       }
@@ -251,6 +296,8 @@ export function useMoverTablero(api: ExcalidrawImperativeAPI | null) {
   }, [api]);
 
   // Aquí se DECIDE el izquierdo: Excalidraw ya sabe si el clic cayó sobre algo.
+  // En un hueco de verdad, su recuadro de selección (como Miro y Canva); encima
+  // de algo bloqueado, nada.
   const alPulsarEnLienzo = useCallback<NonNullable<ExcalidrawProps["onPointerDown"]>>(
     (herramienta, estado) => {
       const p = pulsacion.current;
@@ -265,6 +312,7 @@ export function useMoverTablero(api: ExcalidrawImperativeAPI | null) {
       if (!enVacio) return;
       // ¿«Vacío» porque debajo solo hay algo bloqueado? (Excalidraw no lo cuenta)
       const quieto = !!api?.pizarraBloqueadoEn(estado.origin.x, estado.origin.y);
+      if (!quieto) return; // el recuadro de Excalidraw
       gesto.current = {
         boton: "izquierdo",
         // En píxeles de pantalla, del `pointerdown` real (el `origin` de
