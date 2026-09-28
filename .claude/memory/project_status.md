@@ -4,6 +4,17 @@
 
 ## Dónde estamos
 
+**HECHO el 2026-09-28, probado por él («me gusta, está bien hecho») y SUBIDO: UNA SOLA BARRA
+(Plan 12, [[decision-barra]]).** La de Excalidraw ya no se ve (CSS); la nuestra, centrada a la
+izquierda como Miro, compacta o deslizando en portátiles pequeños, y en el móvil abajo
+deslizando, con hojas que se pliegan y la fila del menú arriba («←» y el punto del guardado).
+De paso: en el móvil, «← Mis pizarras» estaba TAPADO por la fila de Excalidraw desde siempre
+(`docs/auto-blindaje.md`). Antes, el mismo día, los iconos de la barra a 24 (opción C). Vendor
+(`pizarraMargenes`) recompilado y el 3000 reiniciado. Pruebas BH-1…BH-10 en `CLAUDE.md`.
+Lo que no se ha podido medir desde aquí: un dedo de verdad y el corte de 573 px con botones
+de 36 (su pantalla da 40). En las pruebas se gastó UNA lectura de Gemini (0,00034 $: su estuche
+tiene «Pasar a texto» encendido); se le dijo y quedó anotado en `CLAUDE.md` cómo evitarlo.
+
 **HECHO el 2026-09-28, probado por él («funciona perfecto») y SUBIDO: las rayas azules de alinear, SIEMPRE encendidas** (orden
 suya: «siempre tienen que estar encendidas»). No las veía y creyó que no se habían guardado: el
 código estaba (desde `4344d94`) y funcionaba, pero SU pestaña las tenía apagadas (Alt+S, el clic

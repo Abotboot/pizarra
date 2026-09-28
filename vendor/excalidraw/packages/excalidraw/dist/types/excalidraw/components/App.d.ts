@@ -1115,13 +1115,16 @@ declare class App extends React.Component<AppProps, AppState> {
     /**
      * PIZARRA (2026-09-28): lo que tapa la interfaz por cada lado, para encajar
      * (Mayús+1, Mayús+2, el botón «Encajar todo»…) donde se ve de verdad:
-     * - arriba: lo más bajo de la fila de arriba (el menú, «Guardado») y la
-     *   barra de herramientas si está en horizontal (pantallas bajas, móvil);
-     * - a la izquierda: la barra de herramientas si está en vertical, el panel
-     *   de estilo y lo que la Pizarra marca con `data-pizarra-izquierda` (su
-     *   barra nueva y los «Apuntes»);
+     * - arriba: lo más bajo de la fila de arriba (el menú, «Guardado»);
+     * - a la izquierda: el panel de estilo y lo que la Pizarra marca con
+     *   `data-pizarra-izquierda` (su barra de herramientas y los «Apuntes»);
+     * - abajo: lo que la Pizarra marca con `data-pizarra-abajo` (su barra en
+     *   el móvil, en horizontal);
      * - a la derecha: la barra lateral (la biblioteca), si está abierta.
      * Y 16 px de aire, como Excalidraw. Medido desde el lienzo, no la ventana.
+     * La barra de herramientas de Excalidraw (`.App-toolbar`) YA NO se mide
+     * (Plan 12): la Pizarra la esconde con `visibility` (sigue midiendo) y en
+     * el móvil hay otra `.App-toolbar`, la fila del menú.
      */
     pizarraMargenes: () => Offsets;
     /**

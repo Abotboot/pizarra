@@ -4,7 +4,9 @@ import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/t
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { APUNTES_MAX_CARACTERES, type DocApuntes, type Notas } from "@/lib/apuntes";
+import { useVersionBarra } from "../barraSitio";
 import { IconoApuntes } from "../iconosBarra";
+import { limiteAbajo, limiteArriba } from "../panelesIzquierda";
 import { setApuntesAbiertos, setBordeApuntes, useApuntesAbiertos } from "./abierto";
 import { EditorApuntes } from "./EditorApuntes";
 import { copiaApuntes, crearGuardadoApuntes, type EstadoApuntes } from "./guardarApuntes";
@@ -90,8 +92,10 @@ export function Apuntes({
     return api.onChange((_, s) => leer(s));
   }, [api]);
 
-  // Dónde va: junto a la barra nueva, desde arriba de la barra de Excalidraw
-  // hasta encima del pie
+  // Dónde va: junto a la barra, desde debajo del menú ☰ hasta 16 px del final
+  // (lo mismo que la barra, components/panelesIzquierda.ts). Hasta el Plan 12
+  // empezaba donde la barra de Excalidraw, que ya no se ve.
+  const versionBarra = useVersionBarra();
   useLayoutEffect(() => {
     if (!montado) return;
     const colocar = () => {
@@ -103,11 +107,9 @@ export function Apuntes({
       }
       const c = contenedor.getBoundingClientRect();
       const barra = contenedor.querySelector<HTMLElement>(".pizarra-barra")?.getBoundingClientRect();
-      const arriba = contenedor.querySelector<HTMLElement>(".App-toolbar")?.getBoundingClientRect();
-      const pie = contenedor.querySelector<HTMLElement>(".layer-ui__wrapper__footer-left")?.getBoundingClientRect();
       const left = Math.round((barra ? barra.right : c.left + 8) - c.left + HUECO);
-      const top = Math.round((arriba ? arriba.top : c.top + 80) - c.top);
-      const abajo = (pie ? pie.top : c.bottom) - c.top - HUECO;
+      const top = Math.round(limiteArriba(contenedor) - c.top);
+      const abajo = limiteAbajo(contenedor) - c.top;
       const nuevo = { contenedor, left, top, alto: Math.max(200, Math.round(abajo - top)) };
       setSitio((antes) =>
         antes &&
@@ -123,12 +125,15 @@ export function Apuntes({
     const contenedor = document.querySelector<HTMLElement>(".excalidraw");
     const observador = new ResizeObserver(colocar);
     if (contenedor) observador.observe(contenedor);
+    // la barra: con botones de 32 mide 40 de ancho en vez de 48
+    const barra = contenedor?.querySelector<HTMLElement>(".pizarra-barra");
+    if (barra) observador.observe(barra);
     window.addEventListener("resize", colocar);
     return () => {
       observador.disconnect();
       window.removeEventListener("resize", colocar);
     };
-  }, [montado, abierto]);
+  }, [montado, abierto, versionBarra]);
 
   // Lo que se hace dentro del panel no sale de él: ni teclas (atajos de la
   // pizarra) ni copiar/cortar/pegar (Excalidraw copiaría sus formas)

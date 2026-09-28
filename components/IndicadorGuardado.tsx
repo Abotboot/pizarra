@@ -37,7 +37,8 @@ export function IndicadorGuardado({ estado }: { estado: EstadoGuardado }) {
   return (
     <div className="pizarra-guardado" data-estado={estado} role="status" aria-live="polite" title={ayuda}>
       <span className="pizarra-guardado__punto" aria-hidden="true" />
-      {texto}
+      {/* en el móvil, solo el punto; el texto, si algo va mal (Plan 12) */}
+      <span className="pizarra-guardado__texto">{texto}</span>
     </div>
   );
 }

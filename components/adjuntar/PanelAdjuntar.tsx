@@ -3,12 +3,11 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { IconDragDrop, IconFileText, IconMovie, IconMusic, IconPhoto } from "@tabler/icons-react";
 import { useParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, type ComponentType } from "react";
 import { aceptarPara, formatosDe, type TipoAdjunto } from "@/lib/adjuntos";
 import "./adjuntar.css";
 import { adjuntar } from "./insertar";
-import { useBordeApuntes } from "../apuntes/abierto";
-import { bordePaneles } from "../panelesIzquierda";
+import { useSitioPanel } from "../panelesIzquierda";
 
 /**
  * El panel de «Adjuntar» (maqueta aprobada: opción A, «como el estuche»): sale
@@ -40,8 +39,6 @@ const corto = (formatos: string) => {
   return lista.length > 2 ? `${lista.slice(0, 2).join(", ")}…` : formatos;
 };
 
-const HUECO = 8;
-
 export function PanelAdjuntar({
   api,
   contenedor,
@@ -54,43 +51,21 @@ export function PanelAdjuntar({
   alCerrar: () => void;
 }) {
   const { id: pizarraId } = useParams<{ id: string }>();
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const caja = useRef<HTMLDivElement>(null);
   const selector = useRef<HTMLInputElement>(null);
 
-  // Dónde va: como el panel de Formas (components/formas/CuadriculaFormas.tsx)
-  // con los «Apuntes» abiertos, a su derecha (Plan 10)
-  const apuntes = useBordeApuntes();
-  useLayoutEffect(() => {
-    const colocar = () => {
-      const boton = barra.querySelector<HTMLElement>('[aria-label="Adjuntar"]');
-      if (!caja.current || !boton) return;
-      const c = contenedor.getBoundingClientRect();
-      const b = barra.getBoundingClientRect();
-      const f = boton.getBoundingClientRect();
-      const pie = contenedor.querySelector<HTMLElement>(".layer-ui__wrapper__footer-left");
-      const limite = (pie ? pie.getBoundingClientRect().top : c.bottom) - c.top - HUECO;
-      const top = Math.round(Math.max(HUECO, Math.min(f.top - c.top, limite - caja.current.offsetHeight)));
-      const left = Math.round(bordePaneles(contenedor, b) - c.left + HUECO);
-      setPos((antes) => (antes && antes.left === left && antes.top === top ? antes : { left, top }));
-    };
-    colocar();
-    const observador = new ResizeObserver(colocar);
-    observador.observe(contenedor);
-    if (caja.current) observador.observe(caja.current);
-    return () => observador.disconnect();
-  }, [barra, contenedor, apuntes]);
+  // Dónde va: como todos (components/panelesIzquierda.ts); en el móvil, una hoja
+  const { estilo, hoja } = useSitioPanel(contenedor, barra, "Adjuntar", caja);
 
-  // Se cierra con Escape, pinchando fuera (el botón «Adjuntar» lo cierra él) y
-  // al elegir otra herramienta (una tecla, la barra de Excalidraw…)
+  // Se cierra con Escape, pinchando fuera (la barra lo cierra ella: deslizarla
+  // en el móvil no lo cierra) y al elegir otra herramienta (una tecla…)
   useEffect(() => {
     const alTeclear = (e: KeyboardEvent) => {
       if (e.key === "Escape") alCerrar();
     };
     const alPulsar = (e: PointerEvent) => {
       const t = e.target as Node | null;
-      if (!t || caja.current?.contains(t)) return;
-      if (barra.querySelector('[aria-label="Adjuntar"]')?.contains(t)) return;
+      if (!t || caja.current?.contains(t) || barra.contains(t)) return;
       alCerrar();
     };
     const dejar = api.onChange((_, s) => {
@@ -126,7 +101,8 @@ export function PanelAdjuntar({
       className="pizarra-adjuntar"
       role="group"
       aria-label="Adjuntar"
-      style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden" }}
+      data-hoja={hoja || undefined}
+      style={estilo}
     >
       <div className="pizarra-adjuntar__titulo">Adjuntar</div>
       {FILAS.map((fila) => (

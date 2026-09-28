@@ -16,9 +16,13 @@
 **Estado:** corre en local. Panel «Mis pizarras» (Inicio, Favoritos, Carpetas, Papelera),
 cada pizarra se guarda sola en Supabase, y el texto se escribe como en Miro (26 fuentes,
 tamaños de Miro, negrita, color, resaltado, listas y enlaces también por palabra) gracias a
-una copia propia de Excalidraw en `vendor/excalidraw/`. **En construcción:** una barra de
-herramientas nueva debajo de la de Excalidraw, que Alejandro va definiendo botón a botón
-(`components/BarraHerramientas.tsx`); cuando esté a su gusto, se quita la de Excalidraw.
+una copia propia de Excalidraw en `vendor/excalidraw/`. **Una sola barra de herramientas,
+la nuestra** (`components/BarraHerramientas.tsx`, Plan 12): la de Excalidraw ya no se ve; la
+nuestra va a la izquierda y **centrada en vertical como Miro** (idéntica a la suya: 48 de ancho,
+botones de 40, iconos de 24), **se ajusta sola** en un portátil pequeño (botones de 32 y, si
+ni así, se desliza) y en el **móvil va abajo**, en horizontal y deslizando con el dedo, con sus
+paneles como hojas que suben desde abajo y se pliegan al tocar la pizarra (arriba, el ☰, «←»
+y el punto del guardado). Alejandro la fue definiendo botón a botón.
 Su botón «Dibujo» ya está: estuche con 3 lápices, **formas perfectas** (un garabato
 aguantado medio segundo se vuelve una forma limpia) y **subrayado inteligente** (el
 subrayador resalta las palabras de un texto) y **«Pasar a texto»** (lo escrito a mano se lee
@@ -410,8 +414,10 @@ components/
                     (tarjetas/lista y orden, en localStorage)
   BotonMisPizarras.tsx  «← Mis pizarras» + nombre, junto al menú de Excalidraw.
                     Posición y alto MEDIDOS en el botón del menú (con setTimeout,
-                    no rAF). En el móvil el menú está abajo: ahí va, y en vez del
-                    nombre lleva el aviso de guardado (arriba no cabe)
+                    no rAF). En el móvil (Plan 12) la fila del menú sube ARRIBA
+                    (globals.css): allí solo «←» y el punto del guardado (su texto,
+                    debajo de la fila, si algo va mal), y la fila le deja su hueco
+                    (`--pizarra-volver-ancho`). Mira la CLASE `excalidraw--mobile`
   CargadorPizarra.tsx  trae el lienzo con dynamic(ssr:false) y pone
                     EXCALIDRAW_ASSET_PATH antes — Excalidraw NO renderiza en servidor
   Pizarra.tsx       ⭐ EL SITIO DONDE SE PERSONALIZA. Envuelve <Excalidraw/>;
@@ -464,12 +470,16 @@ components/
                     Excalidraw (copiadas, un <MainMenu> propio las sustituye),
                     SIN sus enlaces a Excalidraw (GitHub, redes, Discord) +
                     el selector «Rueda del ratón», calcado a sus filas
-  BarraHerramientas.tsx  ⭐ LA BARRA NUEVA, EN CONSTRUCCIÓN: debajo de la de Excalidraw
-                    (medida, 8 px por debajo), para compararlas. Cambia de herramienta
-                    con su `setActiveTool` y marca la elegida leyendo `activeTool`: las
-                    dos barras marcan siempre lo mismo. Sin números; el nombre sale
-                    al pasar el ratón. Solo en el ordenador y con la barra de
-                    Excalidraw en vertical. «Dibujo» abre el estuche,
+  BarraHerramientas.tsx  ⭐ LA BARRA DE HERRAMIENTAS, la única desde el Plan 12 (la de
+                    Excalidraw se esconde con CSS). Cambia de herramienta con su
+                    `setActiveTool` y marca la elegida leyendo `activeTool` (también con
+                    los atajos). Sin números; el nombre sale al pasar el RATÓN. Dónde va
+                    lo pone el CSS (bloque «La barra de herramientas» de globals.css):
+                    centrada a la izquierda, compacta o deslizando si no cabe; el JS solo
+                    mira si es móvil (clase `excalidraw--mobile`) y entonces va ABAJO en
+                    horizontal (`data-orientacion`), con «Bloquear» el último, y pliega el
+                    panel de la herramienta al tocar la pizarra (`data-plegada`). Avisa a
+                    Apuntes y minimapa (`barraSitio.ts`). «Dibujo» abre el estuche,
                     «Formas», la cuadrícula (components/formas/), «Flecha», su panel
                     (components/flechas/), «Adjuntar», el suyo (components/adjuntar/) y
                     «Notas», el de los colores (components/notas/). Adjuntar y Notas
@@ -651,9 +661,13 @@ components/
                     «Encajar todo» es vendor `pizarraEncajarTodo` (Mayús+1, animado 200 ms);
                     los márgenes de la interfaz, `pizarraMargenes` (la barra nueva y los
                     Apuntes llevan `data-pizarra-izquierda` para que los aparte)
-  panelesIzquierda.ts  `bordePaneles`: dónde empiezan los paneles de las herramientas
-                    (estuche, formas, flechas, adjuntar, notas, láser): junto a la barra o,
-                    con «Apuntes» abierto, a su derecha (no se tapan)
+  panelesIzquierda.ts  ⭐ DÓNDE VAN los 7 paneles de las herramientas (Plan 12,
+                    `useSitioPanel`): junto a la barra a la altura de su botón (o a la
+                    derecha de los «Apuntes»: `bordePaneles`) y, en el móvil, una HOJA a
+                    todo el ancho encima de la barra (`data-hoja`). Y `limiteAbajo` (16 px
+                    antes del final) y `limiteArriba` (debajo del ☰), que usan también la
+                    barra, los Apuntes y el minimapa
+  barraSitio.ts     aviso de que la barra ha aparecido o cambiado (Apuntes, minimapa)
   publicaciones/    ⭐ «Redes sociales» (Plan 11, 2026-09-28, sobre maqueta: botón propio
                     como Poppy, icono A de 4 logos, panel A junto a la barra, ficha B «como
                     en su red»). Por fuera de Excalidraw, como «Adjuntar»:
@@ -934,20 +948,25 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    negro también en oscuro, porque ahí el lienzo se invierte)
 "El botón «← Mis pizarras»"     → components/BotonMisPizarras.tsx + sus reglas en
                                    globals.css, calcadas al botón del menú (medido)
-"La barra de herramientas"      → app/globals.css, bloques «Sin el botón de la MANO» y
-                                   «Barra de herramientas a la IZQUIERDA». Solo CSS sobre
-                                   nombres internos de Excalidraw (congelado). Repetir las
-                                   pruebas B-… de abajo
+"La barra de herramientas: dónde
+ va, centrada, compacta, en el
+ móvil, la de Excalidraw"       → el bloque «La barra de herramientas» de app/globals.css
+                                   (sitio, compacta, deslizando, móvil) y
+                                   components/BarraHerramientas.tsx (móvil, plegar). La de
+                                   Excalidraw se esconde en «SIN la barra de herramientas de
+                                   Excalidraw»; la fila del menú del móvil, en «MÓVIL: la fila
+                                   del menú, ARRIBA». Los paneles: components/panelesIzquierda.ts.
+                                   Repetir las pruebas BH-… de abajo
 "El puntero láser: su panel, la
  estela, el atajo de la L"      → components/laser/ (panel, ajustes, atajo) y vendor:
                                    laser-trails.ts (grosor y duración de cada estela),
                                    animated-trail.ts (el modo «mientras»), cursor.ts (su
                                    cursor) y pizarraLaser.ts. Pruebas LA-…
-"La barra NUEVA (la de abajo):
- un botón, un icono, el nombre" → components/BarraHerramientas.tsx (qué hace cada botón),
+"La barra: un botón, un icono,
+ el nombre"                     → components/BarraHerramientas.tsx (qué hace cada botón),
                                    components/iconosBarra.tsx (iconos: nada copiado de
-                                   Canva ni de Miro) y el bloque «La barra NUEVA» de
-                                   globals.css. Repetir las pruebas N-… de abajo
+                                   Canva ni de Miro) y el bloque «La barra de herramientas»
+                                   de globals.css. Repetir las pruebas N-… y BH-… de abajo
 "El estuche de Dibujo, los
  lápices, el subrayador"        → components/EstucheDibujo.tsx (lo que se ve y se elige) y
                                    vendor/…/element/pizarraLapiz.ts (cómo dibuja cada
@@ -1133,8 +1152,10 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    por cada lado. Algo NUEVO fijo a la izquierda, con
                                    `data-pizarra-izquierda`. Pruebas MM-7 y MM-8
 "Se ve mal en el móvil"         → panel: el bloque «Móvil» al final de panel.css (≤720 px).
-                                   Pizarra: lo que va en renderTopRightUI (Pizarra.tsx) y
-                                   BotonMisPizarras.tsx. Medir con las pruebas M-… de abajo
+                                   Pizarra: la fila de arriba (bloque «MÓVIL: la fila del
+                                   menú, ARRIBA» de globals.css y BotonMisPizarras.tsx), la
+                                   barra de abajo y las hojas (BarraHerramientas.tsx,
+                                   panelesIzquierda.ts). Medir con las pruebas M-… y BH-6…BH-9
 ```
 
 ### Cómo se prueba desde aquí (comprobado, no volver a descubrirlo)
@@ -1266,40 +1287,59 @@ Detalle en `docs/auto-blindaje.md`.
 | P-11 | Tirada a la papelera con la pizarra abierta en otra pestaña | La abierta dice «En la papelera» y NO vuelve a mandar `PUT` |
 | P-12 | Privacidad | 0 peticiones a dominios de fuera, en el panel y en la pizarra |
 | M-1 | Panel a 375 px | Nada se sale (`scrollWidth` = `clientWidth`); barra lateral escondida; las tres rayas la abren (0→280 px, por encima del fondo oscuro); Escape, tocar el fondo o un enlace la cierran; tarjeta y menú «⋯» dentro de la pantalla |
-| M-2 | Pizarra a 375 px | Las herramientas de arriba caben (antes se cortaban); el aviso de guardado sale ABAJO, junto a «← Mis pizarras», y ese botón mide lo que el menú (36 px) |
+| M-2 | Pizarra a 375 px | (Desde el Plan 12: BH-6 y BH-7.) La fila del menú, ARRIBA; «←» cuadrado y mide lo que el menú (36 px), con el punto del guardado a su lado; nuestra barra, abajo |
 | M-3 | Direcciones que no existen | Carpeta que no existe → «Esta carpeta no está» dentro del panel; cualquier otra → «Esta página no existe». Nada en inglés |
 
-**Las pruebas de la barra de herramientas vertical** (todas pasadas el 2026-09-26). Si se toca
-su bloque de `globals.css`, se repiten:
+**Las pruebas de la barra ÚNICA** (Plan 12, pasadas el 2026-09-28 en una pizarra de pruebas en
+el 3000, en `<iframe>` de cada tamaño dentro de una pestaña oculta; sustituyen a las B- de la
+barra de Excalidraw en vertical, que ya no se ve). Si se toca `BarraHerramientas.tsx`,
+`panelesIzquierda.ts`, `BotonMisPizarras.tsx`, sus bloques de `globals.css` o `pizarraMargenes`
+(vendor), se repiten:
 
 | # | Qué | Tiene que pasar |
 |---|---|---|
-| B-1 | Colocación (1710 × 1229) | Barra 48 × 558 en x 16→64, y 80→638; panel de colores x 72→272; «Guardado/Biblioteca» a la derecha (sin `grid-column: 3` se iban al centro); aviso de ayuda arriba en el centro |
-| B-2 | Calco | Los 12 botones del mismo tamaño y en una sola columna |
-| B-3 | Portátil (1366 × 657, 1280 × 640) | Botones de 32, barra de 40 de ancho, panel a 8 px de ella, sin pisar el zoom (hueco ≥ 40 px) |
-| B-4 | Pantalla baja (1280 × 600) | Barra horizontal arriba, como antes |
-| B-5 | Móvil (375 × 812) | Su barra de siempre; la mano sigue en su columna |
-| B-6 | «Más herramientas» | Se abre a la derecha de la barra, junto a su botón, y por encima del panel de colores |
-| B-7 | Herramientas | Clic en las 10 cambia la herramienta; atajos 1-8 y 0; el candado |
-| B-8 | Lo de antes | Modo zen, tema oscuro, dibujar y guardar, izquierdo en vacío, derecho, rueda |
+| BH-1 | Márgenes de «Encajar todo» | `pizarraMargenes` en el ordenador: 80 a la izquierda (barra 64 + 16), 72 arriba, 16 abajo; en el móvil, abajo 72 (la barra, `data-pizarra-abajo`: 757 − 701 + 16) y arriba 76. Y encajando de verdad (3 cosas lejos): lo dibujado en x 83 → 1690 e y 96 → 1176 de 1709 × 1192, al 22 %; Mayús+1 deja la MISMA vista |
+| BH-2 | Paneles | Los 7 en x 72 (barra 64 + 8) y a la altura de su botón; los altos, subidos hasta 16 px del final (Dibujo con «A mi gusto»: 310 → 1176 en 1192). Deslizar o pulsar la barra no cierra Adjuntar, Notas ni Redes; otro botón (Texto, Bloquear) o tocar la pizarra, sí |
+| BH-3 | Ordenador (1709 × 1229) | Barra 48 × 545 en x 16, CENTRADA: y 323,5 con la franja plegada (lienzo 1192) y 287 con ella abierta (1119). Botones de 40 e iconos de 24. La de Excalidraw, `visibility: hidden` y 0 de sus botones alcanzables; el aviso de ayuda, centrado arriba (y 72). Panel de colores en x 72, Apuntes en (72, 64) hasta 16 px del final, minimapa en x 72 con su borde de abajo a 16 del final. Atajos R, O, D, A, P, X, T, E, K, 1-8, 0 marcan la barra y Q el candado. Zen y solo lectura: no sale; al salir, sí. Los 11 botones ponen su herramienta, la marcan y devuelven el foco al lienzo. El nombre al pasar el RATÓN: 8 px a la derecha de la barra (72) y centrado en el botón; con el dedo o el lápiz, no sale. «Adjuntar → Imagen» llama a `setActiveTool({ type: "image", insertOnCanvasDirectly: true })` (espía). Con los Apuntes abiertos, paneles y minimapa en x 440 (432 + 8). Tema oscuro: barra, botones y estuche con el fondo de las islas (35, 35, 41), iconos claros, el elegido (58, 58, 64). 68 peticiones, 0 fuera de localhost; 0 errores en la consola |
+| BH-4 | Portátil | 1366 × 657, franja abierta (lienzo 547): compacta 40 × 449 en y 60 → 509 (con 36) e iconos de 19,2. 1280 × 609 (lienzo 499): se desliza, 40 × 423 (60 → 483), sin barra de lado, `data-mas` «fin» y, al final, «inicio»; «Grupo» se alcanza; la rueda encima no mueve la pizarra |
+| BH-5 | Tablet | 768 × 954: vertical 44 × 497, centrada; 1024 × 700: vertical, cabe |
+| BH-6 | Móvil, barra | 375 × 812: 359 × 48 en x 8, 8 px encima del final del lienzo (701 → 749 de 757); botones de 40 e iconos de 24; el orden acaba en «Grupo, Bloquear» y sin raya; fila deslizable (524 de 351), `data-mas` «fin» y difuminado; `scrollWidth` 375. Sin la barra ni el candado de Excalidraw; biblioteca y mano, sí. De 375 a 740 de ancho: vertical 48 × 545 con «Mis pizarras»; a 700: abajo, centrada (532), sin recargar |
+| BH-7 | Móvil, arriba | Fila de Excalidraw en y 16 (347 × 52): ☰ (22, 24), «←» cuadrado 36 en x 66 (en su centro, él mismo), el punto del guardado, y deshacer/rehacer a la derecha. Con algo elegido: «←» 66 → 124 y la paleta desde 132 (no se pisan). La paleta abre sus propiedades DEBAJO de la fila (68 → 679) sin tapar la barra (701). El ☰ abre hacia abajo (80 → 525). «Sin conexión»: su texto debajo de la fila (y 72). Aviso de ayuda con Flecha en y 80. «Volver al contenido» en 617 → 663 (encima de la barra) y funciona. La biblioteca, abierta, tapa a «←». Página bloqueada: la barra se va y en la fila solo el ☰ (con «←» y el punto al lado); al desbloquear, vuelve. Tema oscuro: barra y fila (35, 35, 41) |
+| BH-8 | Móvil, hojas | Las 7: x 8, 359 de ancho, 8 px encima de la barra, alto máximo el 60 % (454) con desplazamiento dentro; nada se sale. Formas y Notas en 6 × 2. Con Dibujo: tocar la pizarra la PLIEGA (`display: none`), el trazo sale con su lápiz (`customData.pizarraLapiz`) y sigue el lápiz; tocar Dibujo la abre y otra vez la pliega. 844 × 390 (hoja de 828 × 195) y 375 × 667, caben |
+| BH-9 | Móvil, herramientas | Cuadrado de un toque: 120 × 120, `roughness 0` y escribiendo dentro. Estrella arrastrada: 120 × 96 con `customData.pizarraForma`. Un segundo dedo a media forma: 0 formas. Nota: 200 × 200 en el centro, escribiendo, y la hoja se cierra. Flecha de un toque: 160 de largo con punta. Láser: hoja, se pliega al tocar y 0 cosas en la pizarra. Forma perfecta con el dedo quieto: rectángulo limpio de 181 × 121 (`roughness 0`) |
+| BH-10 | Lo de siempre | Las 11 de node, tipos, lint y `npm run build` sin errores |
 
 ⚠️ **Excalidraw hace los botones de 40 px solo si la PANTALLA física mide más de 1920 px**
-(`min-device-width: 1921px`, como la de Alejandro); en el resto, de 36. Un `<iframe>` pequeño
-NO simula eso: mide con los 40 de la pantalla de verdad. Los cortes de 720 y 620 px de alto
-valen para los dos tamaños (con 36 sobra más sitio).
+(`min-device-width: 1921px`, como la de Alejandro); en el resto, de 36. Un `<iframe>` NO simula
+eso: mide con los 40 de la pantalla de verdad. Se fuerza `--lg-button-size: 2.25rem` y
+`--lg-icon-size: 1rem` en el `.excalidraw` del `<iframe>`, pero el corte de la barra COMPACTA de
+las pantallas grandes (625) sigue mandando: con 36 de verdad el corte es 573, y ese no se puede
+medir desde aquí (calculado).
+⚠️ **En la pestaña oculta, los `ResizeObserver` no avisan** hasta que se pinta: un panel medido
+justo después de abrirlo puede estar donde iba ANTES. Una captura de pantalla lo pone al día.
+Y Excalidraw no cambia a móvil al cambiar el ancho de un `<iframe>` hasta la siguiente captura.
+⚠️ **Un trazo simulado: los `pointermove` sobre el LIENZO (`canvas.interactive`), no sobre
+`window`** (en `window` el dibujo sale con 1 punto). Y **tus lápices tienen «Pasar a texto»
+ENCENDIDO** (`pizarra-lapices`): un trazo de prueba con el bolígrafo o el rotulador manda una
+LECTURA DE PAGO a Gemini (pasó el 2026-09-28: una, 0,00034 $). Antes de dibujar, simular su
+respuesta cambiando `fetch` en esa ventana solo para `/escritura`, y contar en el registro del
+servidor que no llegó ninguna.
+⚠️ **El nombre al pasar (`onPointerEnter` de React) se simula con un `pointerout` en el lienzo**
+cuyo `relatedTarget` es el botón; un `pointerover` sobre el botón viniendo de dentro de la
+página no lo lanza.
 
 **Las pruebas de la barra NUEVA** (todas pasadas el 2026-09-27). Si se toca
 `BarraHerramientas.tsx`, `iconosBarra.tsx` o su bloque de `globals.css`, se repiten:
 
 | # | Qué | Tiene que pasar |
 |---|---|---|
-| N-1 | Colocación (1710 × 1229) | 48 × 545 en x 16, y 646→1191 (con «Redes sociales» bajo Adjuntar, Plan 11, medido el 2026-09-28; con «Láser» y sin ella, 501 (646→1147); con «Grupo» sin «Láser» eran 457, y sin «Línea» ni «Grupo», 413): 8 px bajo la de Excalidraw (80→638) y 26 por encima del zoom (1173). Botones de 40, de 44 en 44 y 57 del candado a Selección, como en la de Excalidraw |
+| N-1 | Colocación (1709 × 1229) | (Desde el Plan 12, centrada: BH-3.) 48 × 545 en x 16, y 323,5 con la franja plegada. Botones de 40, de 44 en 44 y 57 del candado a Selección. Iconos de 24 (opción C de Alejandro, 2026-09-28: un 20 % más que los 20 de Excalidraw; ~19 en un portátil; compacta, 19,2 en botones de 32) sin cambiar ni un píxel la barra: 48 × 545 antes y después. Antes del Plan 12 iba 8 px bajo la de Excalidraw (646 → 1191) |
 | N-2 | Cada botón | Selección, Dibujo, Formas (rectángulo), Flecha, Texto, Borrador y Grupo (el marco) ponen su herramienta, y la barra de Excalidraw marca la misma; Notas abre su panel (pruebas NT-). Sin «Línea» desde el 2026-09-27 (está dentro de «Flecha»): 9 botones y el candado |
 | N-3 | Al revés | Elegir rombo o elipse en la de Excalidraw, o pulsar R, marca «Formas» en la nueva |
 | N-4 | Bloquear | Candado cerrado y marcado en las dos; al soltarlo, vuelve a Selección |
 | N-5 | Adjuntar | Abre y cierra su panel (pruebas A-… de abajo). Su fila «Imagen» llama a `setActiveTool({ type: "image", insertOnCanvasDirectly: true })` (se prueba con un espía: con un clic de verdad se abriría la ventana de elegir archivo en la pantalla de Alejandro) |
 | N-6 | El nombre | Al pasar el ratón: el nombre exacto, 8 px a la derecha de la barra y centrado en el botón; el foco NO se queda en el botón (la barra espaciadora lo volvería a pulsar) |
-| N-7 | Dónde no sale | Móvil (375), pantalla baja (1280 × 600, la de Excalidraw en horizontal), modo zen y solo lectura. En tema oscuro, mismos colores que la de Excalidraw |
+| N-7 | Dónde no sale | Modo zen y solo lectura (desde el Plan 12, en el móvil y en pantallas bajas SÍ: BH-4, BH-6). En tema oscuro, los colores de las islas de Excalidraw |
 
 **Las pruebas del estuche de Dibujo** (todas pasadas el 2026-09-27). Si se toca
 `EstucheDibujo.tsx`, `element/pizarraLapiz.ts` o lo del lápiz en `renderElement.ts`:
@@ -1315,7 +1355,7 @@ valen para los dos tamaños (con 36 sobra más sitio).
 | E-7 | Teclas | Escape vuelve a Selección; tras pulsar cualquier botón de la barra nueva, P funciona (el foco vuelve al lienzo) |
 | E-8 | Círculo | Sigue al ratón por el lienzo, del tamaño grosor × zoom |
 | E-9 | Tema oscuro | Colores, Muestra y puntos con el mismo filtro que el lienzo |
-| E-10 | Móvil | Ni barra nueva ni estuche; el lápiz dibuja como en Excalidraw (sin `customData`) |
+| E-10 | Móvil | (Desde el Plan 12.) El estuche es una hoja abajo (BH-8) y el trazo lleva su lápiz (`customData.pizarraLapiz`); tocar la pizarra la pliega |
 | E-11 | Mientras pintas | El estuche se esconde (`data-pintando`) al empezar el trazo y vuelve al soltar |
 
 **Las pruebas de las formas perfectas y del subrayado inteligente** (Plan 5, todas pasadas
@@ -1410,10 +1450,6 @@ deshizo (se le volvió a poner). Si una clave ha cambiado sin que la prueba la t
 - ⚠️ **Con `requestAnimationFrame` cambiado, el cursor al pasar (`style.cursor`) no se pone
   al día**: para encontrar un asa por su cursor, buscarla ANTES de cambiarlo. El asa de girar
   está 48 px debajo de lo elegido (a zoom 1), también con varias cosas elegidas.
-
-⚠️ **En un portátil (1366 × 657, 1280 × 720) NO cabe**: se sale por abajo (medido). Ni
-subiendo la de Excalidraw ni llevando el zoom al centro cabría. Aceptado mientras sea
-temporal: al quitar la de Excalidraw, la nueva sube a su sitio.
 
 **Cómo se prueba el móvil sin tocar la ventana de Alejandro:** un `<iframe>` de 375×812
 dentro de la pestaña de pruebas (`document.body.innerHTML = ''` y se añade), y se mide dentro
@@ -1574,7 +1610,7 @@ mano (texto de objetos y su `xref`) y `.txt`, `.md` y `.docx` de relleno. Se met
 | A-11 | Soltar y pegar | Vídeo + dos imágenes a la vez → la ficha y LAS DOS imágenes (antes, solo la primera); un `.zip` → aviso «no se puede adjuntar» y nada más; Ctrl+V de un audio → ficha donde está el ratón |
 | A-12 | Guardar y volver | Tras recargar: las mismas fichas (ids, `customData`, `fileId`) con su dibujo; la miniatura del panel las enseña |
 | A-15 | Privacidad | 0 peticiones fuera de `localhost` de 110; pdf.js solo desde `/pdfjs` |
-| A-16 | Móvil (375 px) | Sin barra nueva ni panel, nada se sale (`scrollWidth` = 375) y tocar el ▶ del audio saca sus controles |
+| A-16 | Móvil (375 px) | Nada se sale (`scrollWidth` = 375) y tocar el ▶ del audio saca sus controles. Desde el Plan 12, con barra abajo y el panel como hoja (BH-8) |
 | A-17 | Lo de siempre | I-3 (clic en vacío deselecciona), I-1 (hasta el 2026-09-28 arrastrar en vacío movía el tablero; ahora, recuadro); `probar:adjuntos`, `probar:formas` y `probar:poligonos` en verde; tipos, lint y `npm run build` con 0 errores |
 | A-18 | Con la pestaña A LA VISTA | Fotograma de verdad y duración (3 s) en un vídeo horizontal (320 × 212) y en uno vertical (180 × 352); el vídeo del servidor avanza 1 s por segundo y salta (206); el recién adjuntado se reproduce desde el ordenador mientras sube; el audio avanza, la onda se oscurece (11 barras en 1 s de 4) y un clic al 75 % salta ahí; Escape lo para. ⚠️ Con clics FABRICADOS el vídeo no arranca solo (Chrome pide un clic de verdad para reproducir con sonido): se prueba con `muted` + `play()` |
 | A-14 | Eliminar para siempre | La pizarra de pruebas, desde la papelera del panel: 0 filas y 0 archivos (también el de 200 MB y los adjuntos sueltos); en la papelera, POST → 404 y GET → 206 (las copias siguen leyendo) |
@@ -1616,7 +1652,7 @@ onda y su duración salen de descodificarlo, que sí va oculto). Y pdf.js pinta 
 | NT-6 | Barra encima | «Color de la nota» (12 colores con su nombre; cambia el relleno y se deshace), Letra, Tamaño, Formato, Alinear, Color del texto, Bloquear y «⋯»; sin Cambiar forma ni Borde. Cambiar la letra o poner negrita (en Inter: 12 → 13 líneas) reajusta y cabe. Ctrl+Mayús+&lt;/&gt; no cambia nada ni deja paso de deshacer |
 | NT-10 | Tamaño (A + E) | El botón dice «Auto»; su lista: «Auto» marcado, una raya y los 12 de Miro. 48 → `customData.pizarraNota.tamano` 48 y «Hook» a 48; escribiendo más, la letra baja (40,5 → 27,5 → 18) y la nota sigue 200 × 200. «Auto» quita `tamano`; Ctrl+Z / rehacer, paso a paso (10 ↔ Auto ↔ 48). Doble clic → casilla con el número (64 → 20). Cambiarlo escribiendo → el editor pasa a esa letra y se sigue escribiendo. Tab y «+» → la nueva hereda el tope y nace con esa letra. Estirar a 400 con tope 64 → 64 (no más). Borrar el texto y volver a escribir → la elegida. **Nunca corta una palabra** si bajando la letra cabe entera («Segunda idea» a 64 → 43 px en dos líneas; «Supercalifragilisticoexpialidoso» → 11,5 en una). Una caja normal: su Tamaño sin «Auto» y crece como siempre (36 → 505 de alto) |
 | NT-7 | Guardar y exportar | En la base de datos, las notas con su `customData` y su letra (21, 24…); el SVG lleva esas mismas letras; PNG y miniatura existen |
-| NT-8 | Móvil (375) | Sin barra nueva ni panel; nada se sale; las notas llegan con la misma letra |
+| NT-8 | Móvil (375) | Nada se sale; las notas llegan con la misma letra. Desde el Plan 12, con barra abajo y los 12 colores en una hoja de 6 × 2 (BH-8) |
 | NT-9 | Lo de siempre | Una forma normal: el texto la hace crecer (100 → 185) y Ctrl+Mayús+&gt; cambia la letra (20 → 22) y se deshace (T-2); `probar:formas`, `probar:poligonos`, `probar:adjuntos`; tipos, lint y `npm run build` sin errores |
 
 ⚠️ **Sin probar desde aquí: con el ratón y el teclado de VERDAD** (Tab y teclas se fabricaron
@@ -1639,7 +1675,7 @@ se repiten:
 | TX-6 | Varios | Dos textos → su barra con «Agrupar» y el tamaño cambia en los dos; texto + forma → solo «Agrupar» y el panel de Excalidraw, como antes |
 | TX-7 | Deshacer | Cada cambio de la barra, un Ctrl+Z (derecha → izquierda → sin cursiva); rehacer los devuelve |
 | TX-8 | Candado de la herramienta | Sigue en «Texto» escribiendo, la barra sale; dos textos con dos clics |
-| TX-9 | Móvil (375, en `<iframe>`) | Sin barra, nada se sale (375); el texto nuevo a 48 con zoom 0,5 |
+| TX-9 | Móvil (375, en `<iframe>`) | Nada se sale (375); el texto nuevo a 48 con zoom 0,5 (desde el Plan 12, con la barra abajo) |
 | TX-10 | Candado del texto | Bloqueado → solo «Desbloquear»; al soltarlo, la barra entera y sigue elegido |
 
 - ⚠️ **Letra y alineación elegidas en la barra se recuerdan** para lo siguiente (como en las
@@ -1812,7 +1848,7 @@ repiten:
 | # | Qué | Tiene que pasar |
 |---|---|---|
 | MM-1 | Botones | En la fila 2: −, %, +, Minimapa, Encajar todo, deshacer, rehacer, Apuntes. Minimapa: «Mostrar minimapa» / «Ocultar minimapa» y, encendido, el fondo de «Páginas» (230, 230, 236). Encajar todo, apagado con la página vacía |
-| MM-2 | Sitio | 200 × 140 en x 72 (barra 64 + 8) y su borde de abajo 8 px encima del pie escondido (1182 = 1190 − 8); con los Apuntes abiertos, a su derecha (440 = 432 + 8) y con el mismo borde de abajo (1047); se recoloca al cambiar el tamaño de la ventana; el panel de Adjuntar lo tapa (es el de encima) |
+| MM-2 | Sitio | 200 × 140 en x 72 (barra 64 + 8) y su borde de abajo a 16 px del final del lienzo (desde el Plan 12: 1103 en 1119; antes, 8 encima del pie escondido); con los Apuntes abiertos, a su derecha (440 = 432 + 8) y con el mismo borde de abajo; se recoloca al cambiar el tamaño de la ventana; el panel de Adjuntar lo tapa (es el de encima) |
 | MM-3 | Pinchar | Fuera del recuadro: el centro de la vista va a ese punto exacto (1985, 669 = lo calculado); dentro, no salta |
 | MM-4 | Arrastrar | El recuadro sigue al ratón paso a paso (4 y 2 px), sin cambiar de escala mientras (143,3 fijo); al soltar, la escala se pone al día; el centro final = lo calculado. Con el ratón de verdad: salta, se mueve y NO elige nada en la pizarra |
 | MM-5 | Rueda y derecho | Un giro encima → × 0,8706 y el centro quieto; el de vuelta, al zoom de antes. El derecho arrastrando encima: el tablero quieto y sin menú |
@@ -1834,7 +1870,7 @@ pruebas con la pestaña OCULTA y gestos fabricados, 1288 × 926). Si se toca
 | # | Qué | Tiene que pasar |
 |---|---|---|
 | AP-1 | Botón | (Desde las páginas, 2026-09-28, a 1687 × 1180.) «Apuntes» (icono y texto) en la fila 2 de la franja, tras deshacer/rehacer y una raya (x 216), 28 de alto como sus vecinos; con grupos, «Grupos» detrás (x 304) y su lista se abre ENCIMA (por encima de la franja y del lienzo); un clic en un grupo lo elige y cierra la lista |
-| AP-2 | Panel | Botón y X lo abren y cierran; en (72, 80), 360 × 926 (hasta 8 px encima del zoom escondido de Excalidraw: no pisa la franja). Con él abierto, estuche, formas, flechas, adjuntar, notas y láser salen a su derecha (su borde + 8), también el que ya estaba abierto cuando se abren POR PRIMERA VEZ; cerrados, a 72 (barra 64 + 8). En zen se esconde (y su botón). **Con una página BLOQUEADA** (modo vista) sigue a la vista y se escribe; y es el mismo en todas las páginas |
+| AP-2 | Panel | Botón y X lo abren y cierran; en (72, 64) desde el Plan 12 (debajo del ☰; antes, 80, donde empezaba la barra de Excalidraw) hasta 16 px del final del lienzo (1103 en 1119). Con él abierto, estuche, formas, flechas, adjuntar, notas y láser salen a su derecha (su borde + 8), también el que ya estaba abierto cuando se abren POR PRIMERA VEZ; cerrados, a 72 (barra 64 + 8). En zen se esconde (y su botón). **Con una página BLOQUEADA** (modo vista) sigue a la vista y se escribe; y es el mismo en todas las páginas |
 | AP-3 | Formato | Cada botón (Texto/Título/Subtítulo, B I U S, color y «Color de siempre», las 3 listas) y «- », «1. », «[] »; marcar una tarea la tacha y la pone gris (153) |
 | AP-4 | Límite | Contador exacto; a 5.000 no se escribe más; pegar 6.000 deja 5.000 |
 | AP-5 | Guardar | 1 s después, PUT 200 y `notas` en la BD (1.250 bytes) con la versión del dibujo y `actualizada_en` sin tocar; sin red → «Sin conexión: se guardará al volver» y llega ~6 s después de volver; recargar al escribir → llega (`keepalive`) y la página nueva abre con la copia, la sube y la borra |
@@ -1866,7 +1902,7 @@ marcado **(sin medir)** no se ha podido comprobar desde aquí:
 | RS-7 | Guardar y volver | Al recargar, 10 de 10 fichas con su dibujo; en Supabase, WebP de 56 KB de media (89 como mucho); la miniatura del panel y el PNG exportado las enseñan |
 | RS-8 | La ruta | Sin origen u otro sitio 403; id malo 404; pizarra que no existe 404; JSON roto 400; > 4 KB 413; Facebook 400 «otra-red»; «hola» 400; publicación que no existe (Instagram, YouTube, X, TikTok) 404 «no-disponible»; la 21.ª en un minuto 429 |
 | RS-9 | Privacidad | Pizarra con 10 fichas recargada: 54 peticiones, 0 fuera de `localhost` |
-| RS-10 | Lo de siempre | Página bloqueada: la barra se esconde y las fichas se reproducen igual; móvil (375, en `<iframe>`): sin barra ni botón, `scrollWidth` 375, tocar ▶ abre el reproductor; las 9 de node, tipos, lint y `npm run build` |
+| RS-10 | Lo de siempre | Página bloqueada: la barra se esconde y las fichas se reproducen igual; móvil (375, en `<iframe>`): `scrollWidth` 375 (desde el Plan 12, con la barra abajo y «Redes sociales» en ella), tocar ▶ abre el reproductor; las 9 de node, tipos, lint y `npm run build` |
 
 ⚠️ **Probar la ruta con `curl` es lo más rápido** (cabecera `Origin: http://localhost:3000`):
 así se ven los datos y la portada de cada red sin tocar la pizarra.

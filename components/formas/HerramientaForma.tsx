@@ -41,14 +41,13 @@ import { esHerramientaDibujo, formaDeHerramienta } from "./herramienta";
  * dibujo de fábrica, hecho mientras se arrastraba) hasta recargar. Pasó el
  * 2026-09-28 (`docs/auto-blindaje.md`).
  *
- * Solo en el ordenador: en el móvil, las formas siguen como en Excalidraw.
+ * También en el móvil desde el Plan 12 (la barra sale allí): un toque pone la
+ * forma de un clic y se escribe dentro, como en el ordenador.
  */
 
 const MIN_ARRASTRE = 3; // px de pantalla: menos es un clic
 
 type Gesto = { pointerId: number; forma: Forma; origen: [number, number]; inicio: [number, number]; caja: Caja | null };
-
-const esMovil = () => !!document.querySelector(".excalidraw.excalidraw--mobile");
 
 /** La caja de un clic: el tamaño de la forma, dividido por el zoom, centrada. */
 const cajaDeClic = (forma: Forma, [x, y]: readonly [number, number], zoom: number): Caja => {
@@ -70,7 +69,6 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
   useEffect(() => {
     if (!api) return;
     return api.onPointerUp((tool, pointerDownState) => {
-      if (esMovil()) return;
       const s = api.getAppState();
       const nueva = s.newElement;
       if (!nueva || nueva.type !== tool.type || !["rectangle", "ellipse", "diamond"].includes(nueva.type)) {
@@ -112,7 +110,7 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
       if (!nueva || hechas.has(nueva) || !["rectangle", "ellipse", "diamond"].includes(nueva.type)) return;
       const id = formaDeHerramienta(s.activeTool);
       const forma = id ? FORMA_POR_ID.get(id) : null;
-      if (!forma?.nativa || esMovil()) return;
+      if (!forma?.nativa) return;
       hechas.add(nueva);
       mutateElement(nueva, {
         roughness: 0,
@@ -158,6 +156,7 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
       window.removeEventListener("pointermove", alMover);
       window.removeEventListener("pointerup", alSoltar);
       window.removeEventListener("pointercancel", alCancelar);
+      window.removeEventListener("pointerdown", alOtroDedo, true);
       gesto = null;
       setVista(null);
     };
@@ -180,6 +179,12 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
     };
 
     const alCancelar = () => quitar();
+
+    // En el móvil (Plan 12): un segundo dedo a media forma es un pellizco (zoom)
+    // o mover la pizarra, no la forma: se cancela.
+    const alOtroDedo = (e: PointerEvent) => {
+      if (gesto && e.pointerId !== gesto.pointerId) quitar();
+    };
 
     const poner = (forma: Forma, caja: Caja) => {
       if (forma.nativa) return;
@@ -238,6 +243,7 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
       window.addEventListener("pointermove", alMover);
       window.addEventListener("pointerup", alSoltar);
       window.addEventListener("pointercancel", alCancelar);
+      window.addEventListener("pointerdown", alOtroDedo, true);
     });
 
     // Escape: a media forma, la cancela; si no, vuelve a Selección (Excalidraw

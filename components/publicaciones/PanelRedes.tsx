@@ -12,10 +12,9 @@ import {
   IconLoader2,
 } from "@tabler/icons-react";
 import { useParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MENSAJES, queEs, reconocerEnlace } from "@/lib/publicaciones";
-import { useBordeApuntes } from "../apuntes/abierto";
-import { bordePaneles } from "../panelesIzquierda";
+import { useSitioPanel } from "../panelesIzquierda";
 import { insertarPublicacion } from "./insertar";
 import "./redes.css";
 
@@ -33,7 +32,6 @@ import "./redes.css";
  * Se cierra con Escape, pinchando fuera, al elegir otra herramienta y al añadir.
  */
 
-const HUECO = 8;
 const NOMBRE_BOTON = "Redes sociales";
 
 export function PanelRedes({
@@ -48,50 +46,29 @@ export function PanelRedes({
   alCerrar: () => void;
 }) {
   const { id: pizarraId } = useParams<{ id: string }>();
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [enlace, setEnlace] = useState("");
   const [buscando, setBuscando] = useState(false);
   const [problema, setProblema] = useState<string | null>(null);
   const caja = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLInputElement>(null);
 
-  // Dónde va: como el panel de «Adjuntar» (con los «Apuntes» abiertos, a su derecha)
-  const apuntes = useBordeApuntes();
-  useLayoutEffect(() => {
-    const colocar = () => {
-      const boton = barra.querySelector<HTMLElement>(`[aria-label="${NOMBRE_BOTON}"]`);
-      if (!caja.current || !boton) return;
-      const c = contenedor.getBoundingClientRect();
-      const b = barra.getBoundingClientRect();
-      const f = boton.getBoundingClientRect();
-      const pie = contenedor.querySelector<HTMLElement>(".layer-ui__wrapper__footer-left");
-      const limite = (pie ? pie.getBoundingClientRect().top : c.bottom) - c.top - HUECO;
-      const top = Math.round(Math.max(HUECO, Math.min(f.top - c.top, limite - caja.current.offsetHeight)));
-      const left = Math.round(bordePaneles(contenedor, b) - c.left + HUECO);
-      setPos((antes) => (antes && antes.left === left && antes.top === top ? antes : { left, top }));
-    };
-    colocar();
-    const observador = new ResizeObserver(colocar);
-    observador.observe(contenedor);
-    if (caja.current) observador.observe(caja.current);
-    return () => observador.disconnect();
-  }, [barra, contenedor, apuntes]);
+  // Dónde va: como todos (components/panelesIzquierda.ts); en el móvil, una hoja
+  const { estilo, hoja } = useSitioPanel(contenedor, barra, NOMBRE_BOTON, caja);
 
   // La casilla, lista para pegar
   useEffect(() => {
     campo.current?.focus({ preventScroll: true });
   }, []);
 
-  // Se cierra con Escape, pinchando fuera (el botón lo cierra él) y al elegir
-  // otra herramienta (una tecla, la barra de Excalidraw…)
+  // Se cierra con Escape, pinchando fuera (la barra lo cierra ella: deslizarla
+  // en el móvil no lo cierra) y al elegir otra herramienta (una tecla…)
   useEffect(() => {
     const alTeclear = (e: KeyboardEvent) => {
       if (e.key === "Escape") alCerrar();
     };
     const alPulsar = (e: PointerEvent) => {
       const t = e.target as Node | null;
-      if (!t || caja.current?.contains(t)) return;
-      if (barra.querySelector(`[aria-label="${NOMBRE_BOTON}"]`)?.contains(t)) return;
+      if (!t || caja.current?.contains(t) || barra.contains(t)) return;
       alCerrar();
     };
     const dejar = api.onChange((_, s) => {
@@ -139,7 +116,8 @@ export function PanelRedes({
       className="pizarra-redes"
       role="group"
       aria-label="Publicación de una red"
-      style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden" }}
+      data-hoja={hoja || undefined}
+      style={estilo}
     >
       <div className="pizarra-redes__titulo">Publicación de una red</div>
       <div className="pizarra-redes__logos" aria-hidden="true">

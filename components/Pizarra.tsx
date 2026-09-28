@@ -272,7 +272,7 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
       {/* Vídeos, audios y documentos: soltar, pegar, reproducir y subir. */}
       <CapaAdjuntos api={api} pizarraId={pizarra.id} />
       <CapaPublicaciones api={api} pizarraId={pizarra.id} />
-      {/* La barra nueva, en construcción, debajo de la de Excalidraw. */}
+      {/* La barra de herramientas (la de Excalidraw se esconde: Plan 12). */}
       <BarraHerramientas api={api} />
       {/* Las formas (Plan 6): poner una (clic, escribir al momento, las de
           dibujo) y la barra que sale encima de una forma seleccionada. */}

@@ -1,13 +1,12 @@
 "use client";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { FORMAS, type IdForma } from "./catalogo";
 import { getFormaElegida, suscribirFormaElegida } from "./eleccion";
 import { formaDeHerramienta, ponerForma } from "./herramienta";
 import { IconoForma } from "./IconoForma";
-import { useBordeApuntes } from "../apuntes/abierto";
-import { bordePaneles } from "../panelesIzquierda";
+import { useSitioPanel } from "../panelesIzquierda";
 
 /**
  * La cuadrícula de las 12 formas (Plan 6, maqueta aprobada: opción B), sin
@@ -41,6 +40,8 @@ export function CuadriculaFormas({
             aria-disabled={motivo ? true : undefined}
             onMouseDown={(e) => e.preventDefault()}
             onPointerEnter={(e) => {
+              // con el dedo, no (se quedaría puesto: Plan 12)
+              if (e.pointerType !== "mouse") return;
               const c = caja.current?.getBoundingClientRect();
               const b = e.currentTarget.getBoundingClientRect();
               if (!c) return;
@@ -68,11 +69,9 @@ export function CuadriculaFormas({
   );
 }
 
-const HUECO = 8;
-
 /**
  * La cuadrícula junto a la barra nueva, mientras la herramienta puesta sea una
- * forma (se elija en esta barra, en la de Excalidraw o con R, O o D). Como el
+ * forma (se elija en esta barra o con R, O o D). Como el
  * estuche de Dibujo: a la derecha de la barra, a la altura de «Formas», y sin
  * bajar hasta el zoom. Debajo, lo que se le pase (`children`: los
  * interruptores «Relleno» y «Borde», `PanelEstilo.tsx`); con ellos el panel
@@ -89,39 +88,20 @@ export function PanelFormas({
   barra: HTMLElement;
   children?: ReactNode;
 }) {
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const caja = useRef<HTMLDivElement>(null);
   // se vuelve a pintar al elegir otra (también desde fuera)
   useSyncExternalStore(suscribirFormaElegida, getFormaElegida, getFormaElegida);
   const elegida = formaDeHerramienta(api.getAppState().activeTool);
 
-  // con los «Apuntes» abiertos, a su derecha (Plan 10)
-  const apuntes = useBordeApuntes();
-  useLayoutEffect(() => {
-    const colocar = () => {
-      const boton = barra.querySelector<HTMLElement>('[aria-label="Formas"]');
-      if (!caja.current || !boton) return;
-      const c = contenedor.getBoundingClientRect();
-      const b = barra.getBoundingClientRect();
-      const f = boton.getBoundingClientRect();
-      const pie = contenedor.querySelector<HTMLElement>(".layer-ui__wrapper__footer-left");
-      const limite = (pie ? pie.getBoundingClientRect().top : c.bottom) - c.top - HUECO;
-      const top = Math.round(Math.max(HUECO, Math.min(f.top - c.top, limite - caja.current.offsetHeight)));
-      const left = Math.round(bordePaneles(contenedor, b) - c.left + HUECO);
-      setPos((antes) => (antes && antes.left === left && antes.top === top ? antes : { left, top }));
-    };
-    colocar();
-    const observador = new ResizeObserver(colocar);
-    observador.observe(contenedor);
-    if (caja.current) observador.observe(caja.current);
-    return () => observador.disconnect();
-  }, [barra, contenedor, apuntes]);
+  // Como todos (components/panelesIzquierda.ts); en el móvil, una hoja
+  const { estilo, hoja } = useSitioPanel(contenedor, barra, "Formas", caja);
 
   return (
     <div
       ref={caja}
       className={children ? "pizarra-formas pizarra-formas--con-estilo" : "pizarra-formas"}
-      style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden" }}
+      data-hoja={hoja || undefined}
+      style={estilo}
     >
       <CuadriculaFormas
         elegida={elegida}

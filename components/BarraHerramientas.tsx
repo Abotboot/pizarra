@@ -4,6 +4,7 @@ import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/t
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useState,
   useSyncExternalStore,
   type ComponentType,
@@ -12,6 +13,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { PanelAdjuntar } from "./adjuntar/PanelAdjuntar";
+import { avisarBarra } from "./barraSitio";
 import { PanelNotas } from "./notas/PanelNotas";
 import { PanelRedes } from "./publicaciones/PanelRedes";
 import { EstucheDibujo } from "./EstucheDibujo";
@@ -42,44 +44,39 @@ import {
 } from "./iconosBarra";
 
 /**
- * La barra de herramientas NUEVA, EN CONSTRUCCIÓN (pedida por Alejandro el
- * 2026-09-27): va justo DEBAJO de la barra de Excalidraw para compararlas.
- * Él irá diciendo, botón a botón, cómo quiere cada uno (lo mejor de Miro y de
- * Canva). Cuando esté como quiere, se quita la de Excalidraw.
+ * LA barra de herramientas de la Pizarra (nació el 2026-09-27 debajo de la de
+ * Excalidraw, para compararlas; desde el Plan 12, 2026-09-28, es la ÚNICA: la
+ * de Excalidraw se esconde con CSS, app/globals.css).
  *
  * Por fuera de Excalidraw (Golden Rule #1): se mete DENTRO de su contenedor
  * (portal, como `BotonMisPizarras`) para heredar sus colores y su tema, y cambia
- * de herramienta con su API pública, `setActiveTool`, la misma función que usa
- * su barra. Qué botón está elegido se lee de `activeTool` en cada cambio: las
- * dos barras marcan siempre lo mismo.
+ * de herramienta con su API pública, `setActiveTool`. Qué botón está elegido se
+ * lee de `activeTool` en cada cambio: marca lo mismo que los atajos del teclado.
  *
- * - Sin números de atajo, y al pasar el ratón sale el NOMBRE EXACTO a la
- *   derecha (como en la maqueta aprobada, opción B «todo en negro»).
- * - Solo en el ORDENADOR y con la barra de Excalidraw en vertical: se coloca
- *   midiendo esa barra (no se supone), 8 px por debajo. En el móvil, en
- *   pantallas bajas (barra en horizontal), en modo zen y en solo lectura, no
- *   sale. En pantallas de poco alto puede pisar el zoom: aceptado mientras sea
- *   temporal (se arregla al quitar la de Excalidraw).
- * - «Notas» abre su panel de 12 colores (components/notas/PanelNotas.tsx): un
- *   color = una nota en el centro, ya escribiendo. Pulsado otra vez, lo cierra.
- * - «Dibujo» abre su estuche (components/EstucheDibujo.tsx), «Formas», la
- *   cuadrícula de las 12 formas (components/formas/, Plan 6), y «Flecha», el
- *   panel con Línea, Recta, Curva y En codo (components/flechas/), con la última
- *   elegida puesta. Pulsados otra vez, vuelven a Selección.
- * - Sin botón «Línea» (2026-09-27, opción A de Alejandro): la línea es una
- *   flecha sin puntas, la primera opción del panel de «Flecha».
- * - «Adjuntar» abre su panel (components/adjuntar/PanelAdjuntar.tsx: imagen,
- *   vídeo, audio y documento) y, pulsado otra vez, lo cierra.
- * - «Redes sociales» (Plan 11), debajo, el suyo (components/publicaciones/
- *   PanelRedes.tsx: pegar el enlace de una publicación). Adjuntar, Notas y
- *   Redes sociales nunca están abiertos a la vez.
+ * Dónde va (Plan 12, elegido por Alejandro sobre maqueta):
+ * - Ordenador, portátil y tablet: a la izquierda y CENTRADA en vertical, como
+ *   Miro. La coloca el CSS (bloque «La barra de herramientas» de globals.css),
+ *   con el alto de la pizarra: así cambia en el mismo cálculo que ella y los
+ *   paneles que la miden no llegan antes. Si no cabe, botones de 32 y, si ni
+ *   así, se desliza con la rueda.
+ * - Móvil (lo que Excalidraw llama móvil: la clase `excalidraw--mobile`): ABAJO,
+ *   en horizontal, con los 12 en fila y deslizando con el dedo (B + C);
+ *   «Bloquear», el último. Los paneles suben desde abajo como una hoja
+ *   (components/panelesIzquierda.ts) y los de Dibujo, Formas, Flecha y Láser se
+ *   PLIEGAN al tocar la pizarra; vuelven tocando otra vez su botón.
+ * - No sale en modo zen ni en solo lectura.
  *
- * ⚠️ Se mide con `setTimeout`, NO con `requestAnimationFrame` (Chrome congela
- * rAF en las pestañas ocultas): ver `BotonMisPizarras`.
+ * Los botones: sin números de atajo; al pasar el RATÓN sale el nombre exacto
+ * (con el dedo no: se quedaría puesto). «Dibujo», «Formas», «Flecha» y
+ * «Láser» abren su panel mientras son la herramienta puesta; «Adjuntar»,
+ * «Notas» y «Redes sociales», el suyo (nunca dos a la vez), y cualquier otro
+ * botón lo cierra. Sin botón «Línea» (opción A de Alejandro): la línea es una
+ * flecha sin puntas, dentro de «Flecha».
  */
 
 type Tipo = AppState["activeTool"]["type"];
 type Herramienta = Exclude<Tipo, "custom">;
+type Accion = Herramienta | "formas" | "flechas" | "notas" | "redes";
 
 type Boton = {
   nombre: string;
@@ -87,12 +84,11 @@ type Boton = {
   /** Con cuál de estas herramientas puestas sale el botón como elegido. */
   tipos: readonly Tipo[];
   /**
-   * La que pone al pulsarlo (`null`: todavía no hace nada). «formas»: la
-   * última forma elegida en la cuadrícula (una de las 4 herramientas de
-   * Excalidraw o la propia de las formas de dibujo). «flechas»: la flecha,
-   * como la última elegida en su panel.
+   * La que pone al pulsarlo. «formas»: la última forma elegida en la
+   * cuadrícula (una de las 4 herramientas de Excalidraw o la propia de las
+   * formas de dibujo). «flechas»: la flecha, como la última elegida en su panel.
    */
-  herramienta: Herramienta | "formas" | "flechas" | "notas" | "redes" | null;
+  herramienta: Accion;
 };
 
 const BOTONES: readonly Boton[] = [
@@ -115,16 +111,15 @@ const BOTONES: readonly Boton[] = [
   { nombre: "Grupo", Icono: IconoGrupo, tipos: ["frame"], herramienta: "frame" },
 ];
 
-const CADA_MS = 50;
-const MAX_INTENTOS = 60; // ~3 s buscando la barra de Excalidraw
-const HUECO = 8; // px entre las dos barras, y entre la barra y el nombre
+const HUECO = 8; // px entre la barra y el nombre
 
-type Sitio = { contenedor: HTMLElement; left: number; top: number };
 type Estado = { tipo: Tipo; forma: boolean; flecha: IdFlecha | null; bloqueada: boolean; oculta: boolean };
-type Nombre = { texto: string; left: number; top: number };
+type Nombre = { texto: string; left: number; top: number; arriba: boolean };
 
 export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null }) {
-  const [sitio, setSitio] = useState<Sitio | null>(null);
+  const [contenedor, setContenedor] = useState<HTMLElement | null>(null);
+  // En el móvil, abajo y en horizontal (lo decide Excalidraw: `excalidraw--mobile`)
+  const [horizontal, setHorizontal] = useState(false);
   const [estado, setEstado] = useState<Estado>({
     tipo: "selection",
     forma: false,
@@ -133,78 +128,50 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
     oculta: false,
   });
   const [nombre, setNombre] = useState<Nombre | null>(null);
-  // La barra en sí: el estuche de Dibujo se coloca midiéndola.
+  // La barra en sí (los paneles se colocan midiéndola) y la fila que se desliza
   const [barra, setBarra] = useState<HTMLDivElement | null>(null);
+  const [fila, setFila] = useState<HTMLDivElement | null>(null);
   // Los paneles de «Adjuntar», «Notas» y «Redes sociales» (nunca dos a la vez)
   const [panel, setPanel] = useState<"adjuntar" | "notas" | "redes" | null>(null);
   const cerrarPanel = useCallback(() => setPanel(null), []);
   const adjuntando = panel === "adjuntar";
   const anotando = panel === "notas";
+  // En el móvil, el panel de Dibujo, Formas, Flecha o Láser, plegado (decisión A):
+  // se apunta CON QUÉ herramienta, y al cambiar de herramienta sale abierto.
+  const [plegadaCon, setPlegadaCon] = useState<string | null>(null);
+  // Deslizando: por qué lado de la fila hay más botones (el difuminado)
+  const [mas, setMas] = useState<"inicio" | "fin" | "ambos" | null>(null);
 
-  // Dónde va: debajo de la barra de Excalidraw, midiéndola.
+  // El contenedor de Excalidraw, y si es móvil (su clase cambia al cambiar el
+  // tamaño, en un render suyo posterior: se mira la CLASE, no el tamaño).
   useEffect(() => {
+    if (!api) return;
     let temporizador = 0;
     let intentos = 0;
-    let contenedorObservado: HTMLElement | null = null;
-    let observada: HTMLElement | null = null;
-    // Ventana, barra lateral de Excalidraw… y la propia barra, que cambia de
-    // tamaño con el alto de la pantalla (botones de 40, 36 o 32 px).
-    const observador = new ResizeObserver(() => {
-      window.clearTimeout(temporizador);
-      intentos = 0;
-      temporizador = window.setTimeout(medir, 0);
-    });
-    function medir() {
-      const contenedor = document.querySelector<HTMLElement>(".excalidraw");
-      if (contenedor && contenedorObservado !== contenedor) {
-        if (contenedorObservado) observador.unobserve(contenedorObservado);
-        observador.observe(contenedor);
-        contenedorObservado = contenedor;
-      }
-      if (contenedor?.classList.contains("excalidraw--mobile")) {
-        setSitio(null);
-        return; // el observador del contenedor avisa si vuelve a ser de escritorio
-      }
-      const barra = contenedor?.querySelector<HTMLElement>(".App-toolbar");
-      if (!contenedor || !barra) {
-        if (++intentos < MAX_INTENTOS) temporizador = window.setTimeout(medir, CADA_MS);
-        else setSitio(null);
+    let clase: MutationObserver | null = null;
+    const buscar = () => {
+      const c = document.querySelector<HTMLElement>(".excalidraw");
+      if (!c) {
+        if (++intentos < 60) temporizador = window.setTimeout(buscar, 50);
         return;
       }
-      if (observada !== barra) {
-        if (observada) observador.unobserve(observada);
-        observador.observe(barra);
-        observada = barra;
-      }
-      const c = contenedor.getBoundingClientRect();
-      const b = barra.getBoundingClientRect();
-      if (b.height <= b.width) {
-        setSitio(null); // en horizontal (pantalla baja): aquí no cabe
-        return;
-      }
-      const nuevo: Sitio = {
-        contenedor,
-        left: Math.round(b.left - c.left),
-        top: Math.round(b.bottom - c.top + HUECO),
-      };
-      setSitio((antes) =>
-        antes && antes.contenedor === nuevo.contenedor && antes.left === nuevo.left && antes.top === nuevo.top
-          ? antes
-          : nuevo,
-      );
-    }
-    temporizador = window.setTimeout(medir, 0);
+      const leer = () => setHorizontal(c.classList.contains("excalidraw--mobile"));
+      leer();
+      setContenedor(c);
+      clase = new MutationObserver(leer);
+      clase.observe(c, { attributes: true, attributeFilter: ["class"] });
+    };
+    buscar();
     return () => {
       window.clearTimeout(temporizador);
-      observador.disconnect();
+      clase?.disconnect();
     };
-  }, []);
+  }, [api]);
 
   // Con el láser puesto por su atajo (mantener la L), sin su panel
   const porAtajo = useSyncExternalStore(suscribirAtajoLaser, atajoLaserActivo, atajoLaserActivo);
 
-  // Qué herramienta hay puesta, en cada cambio (también si se elige en la
-  // barra de Excalidraw o con un atajo del teclado).
+  // Qué herramienta hay puesta, en cada cambio (también con un atajo del teclado)
   useEffect(() => {
     if (!api) return;
     const leer = (s: AppState) => {
@@ -229,9 +196,76 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
     return api.onChange((_, s) => leer(s));
   }, [api]);
 
-  if (!sitio || !api || estado.oculta) return null;
+  // En el móvil, tocar la pizarra pliega el panel de la herramienta puesta
+  const clave = `${estado.tipo}|${estado.forma}|${estado.flecha}`;
+  const plegada = plegadaCon === clave;
+  useEffect(() => {
+    if (!api || !horizontal) return;
+    return api.onPointerDown(() => setPlegadaCon(clave));
+  }, [api, horizontal, clave]);
 
-  const elegir = (herramienta: Herramienta | "formas" | "flechas" | "notas" | "redes") => {
+  // Los que se colocan a su lado sin ser hijos suyos (Apuntes, minimapa)
+  useLayoutEffect(() => {
+    if (barra) avisarBarra();
+  }, [barra, horizontal]);
+
+  // Deslizando: por qué lado hay más (el difuminado, `data-mas`); en el móvil,
+  // la rueda vertical del ratón la desliza en horizontal; el nombre se quita.
+  useEffect(() => {
+    if (!fila) return;
+    const bordes = () => {
+      const antes = horizontal ? fila.scrollLeft : fila.scrollTop;
+      const visto = horizontal ? fila.clientWidth : fila.clientHeight;
+      const total = horizontal ? fila.scrollWidth : fila.scrollHeight;
+      const inicio = antes > 1;
+      const fin = antes + visto < total - 1;
+      setMas(inicio && fin ? "ambos" : inicio ? "inicio" : fin ? "fin" : null);
+    };
+    const alDeslizar = () => {
+      bordes();
+      setNombre(null);
+    };
+    const rueda = (e: WheelEvent) => {
+      if (!horizontal || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      e.preventDefault();
+      fila.scrollLeft += e.deltaY;
+    };
+    // (el observador avisa también nada más empezar a observar)
+    fila.addEventListener("scroll", alDeslizar, { passive: true });
+    fila.addEventListener("wheel", rueda, { passive: false });
+    const tamano = new ResizeObserver(bordes);
+    tamano.observe(fila);
+    return () => {
+      fila.removeEventListener("scroll", alDeslizar);
+      fila.removeEventListener("wheel", rueda);
+      tamano.disconnect();
+    };
+  }, [fila, horizontal]);
+
+  if (!contenedor || !api || estado.oculta) return null;
+
+  // ¿Es la herramienta que ya está puesta y tiene panel (Dibujo, Formas…)?
+  const conPanelPuesta = (herramienta: Accion) =>
+    (herramienta === "formas" && estado.forma) ||
+    (herramienta === "flechas" && estado.flecha !== null) ||
+    ((herramienta === "freedraw" || herramienta === "laser") && estado.tipo === herramienta);
+
+  const elegir = (herramienta: Accion) => {
+    // En el móvil, tocar la herramienta puesta pliega o abre su panel
+    if (horizontal && conPanelPuesta(herramienta)) {
+      setPlegadaCon(plegada ? null : clave);
+      return;
+    }
+    if (herramienta === "image" || herramienta === "notas" || herramienta === "redes") {
+      // Su panel; el lápiz, las formas… se sueltan (el panel se cerraría solo)
+      const cual = herramienta === "image" ? "adjuntar" : herramienta;
+      const abierto = panel === cual;
+      if (!abierto && api.getAppState().activeTool.type !== "selection") api.setActiveTool({ type: "selection" });
+      setPanel(abierto ? null : cual);
+      return;
+    }
+    // cualquier otro botón cierra el panel de Adjuntar, Notas o Redes
+    setPanel(null);
     if (herramienta === "formas") {
       if (estado.forma) api.setActiveTool({ type: "selection" });
       else ponerForma(api, getFormaElegida());
@@ -240,12 +274,6 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       else ponerFlecha(api, getFlechaElegida());
     } else if ((herramienta === "freedraw" || herramienta === "laser") && estado.tipo === herramienta) {
       api.setActiveTool({ type: "selection" });
-    } else if (herramienta === "image" || herramienta === "notas" || herramienta === "redes") {
-      // Su panel; el lápiz, las formas… se sueltan (el panel se cerraría solo)
-      const cual = herramienta === "image" ? "adjuntar" : herramienta;
-      const abierto = panel === cual;
-      if (!abierto && api.getAppState().activeTool.type !== "selection") api.setActiveTool({ type: "selection" });
-      setPanel(abierto ? null : cual);
     } else {
       api.setActiveTool({ type: herramienta });
     }
@@ -255,6 +283,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
   // Adjuntar se cambia por Selección al bloquear: volver a ponerla abriría otra
   // vez la ventana de elegir archivo.
   const alternarBloqueo = () => {
+    setPanel(null);
     const { activeTool } = api.getAppState();
     if (activeTool.locked) {
       api.setActiveTool({ type: "selection", locked: false });
@@ -269,23 +298,31 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
     api.setActiveTool({ type: tipo, locked: true });
   };
 
+  // El nombre: solo con RATÓN (con el dedo se quedaría puesto). En vertical, a
+  // la derecha de la barra; en horizontal, encima del botón.
   const mostrarNombre = (e: PointerEvent<HTMLButtonElement>, texto: string) => {
-    const c = sitio.contenedor.getBoundingClientRect();
+    if (e.pointerType !== "mouse" || !barra) return;
+    const c = contenedor.getBoundingClientRect();
     const b = e.currentTarget.getBoundingClientRect();
-    const barra = e.currentTarget.parentElement?.getBoundingClientRect() ?? b;
-    setNombre({ texto, left: Math.round(barra.right - c.left + HUECO), top: Math.round(b.top + b.height / 2 - c.top) });
+    const r = barra.getBoundingClientRect();
+    setNombre(
+      horizontal
+        ? { texto, left: Math.round(b.left + b.width / 2 - c.left), top: Math.round(r.top - c.top - HUECO), arriba: true }
+        : { texto, left: Math.round(r.right - c.left + HUECO), top: Math.round(b.top + b.height / 2 - c.top), arriba: false },
+    );
   };
 
   const boton = (
     texto: string,
     elegido: boolean,
-    alPulsar: (() => void) | null,
+    alPulsar: () => void,
     icono: ReactNode,
+    clase = "",
   ) => (
     <button
       key={texto}
       type="button"
-      className="pizarra-barra__boton"
+      className={`pizarra-barra__boton${clase}`}
       aria-label={texto}
       aria-pressed={elegido}
       // Sin quitarle el foco al lienzo: con el foco en el botón, la barra
@@ -294,11 +331,11 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       onPointerEnter={(e) => mostrarNombre(e, texto)}
       onPointerLeave={() => setNombre(null)}
       onClick={() => {
-        alPulsar?.();
-        // Como su barra (`App.focusContainer`): el foco, al lienzo, para que
-        // los atajos (P, Escape…) funcionen justo después. Sin esto, con la
+        alPulsar();
+        // Como hacía su barra (`App.focusContainer`): el foco, al lienzo, para
+        // que los atajos (P, Escape…) funcionen justo después. Sin esto, con la
         // página recién abierta, no llegaban a Excalidraw (medido).
-        sitio.contenedor.focus({ preventScroll: true });
+        contenedor.focus({ preventScroll: true });
       }}
     >
       {icono}
@@ -310,69 +347,78 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       <div
         ref={setBarra}
         className="pizarra-barra"
+        data-orientacion={horizontal ? "horizontal" : "vertical"}
         // Excalidraw la aparta al encajar (vendor `pizarraMargenes`)
-        data-pizarra-izquierda=""
+        data-pizarra-izquierda={horizontal ? undefined : ""}
+        data-pizarra-abajo={horizontal ? "" : undefined}
+        // en el móvil, el panel de la herramienta, plegado (lo esconde el CSS)
+        data-plegada={horizontal && plegada ? "" : undefined}
+        // por qué lado hay más botones al deslizarla (el difuminado)
+        data-mas={mas ?? undefined}
         role="toolbar"
         aria-label="Herramientas"
-        aria-orientation="vertical"
+        aria-orientation={horizontal ? "horizontal" : "vertical"}
         // la herramienta puesta, para el CSS (con «Texto», sin el panel de Excalidraw)
         data-herramienta={estado.tipo}
-        style={{ left: sitio.left, top: sitio.top }}
       >
-        {boton(
-          "Bloquear",
-          estado.bloqueada,
-          alternarBloqueo,
-          estado.bloqueada ? <IconoCandadoCerrado /> : <IconoCandadoAbierto />,
-        )}
-        <div className="pizarra-barra__separador" />
-        {BOTONES.map(({ nombre: texto, Icono, tipos, herramienta }) =>
-          boton(
-            texto,
-            herramienta === "formas"
-              ? estado.forma
-              : herramienta === "flechas"
-                ? estado.flecha !== null
-                : herramienta === "image"
-                  ? adjuntando || tipos.includes(estado.tipo)
-                  : herramienta === "notas"
-                    ? anotando
-                    : herramienta === "redes"
-                      ? panel === "redes"
-                      : tipos.includes(estado.tipo),
-            herramienta ? () => elegir(herramienta) : null,
-            <Icono />,
-          ),
-        )}
+        <div ref={setFila} className="pizarra-barra__fila">
+          {boton(
+            "Bloquear",
+            estado.bloqueada,
+            alternarBloqueo,
+            estado.bloqueada ? <IconoCandadoCerrado /> : <IconoCandadoAbierto />,
+            " pizarra-barra__boton--candado",
+          )}
+          <div className="pizarra-barra__separador" />
+          {BOTONES.map(({ nombre: texto, Icono, tipos, herramienta }) =>
+            boton(
+              texto,
+              herramienta === "formas"
+                ? estado.forma
+                : herramienta === "flechas"
+                  ? estado.flecha !== null
+                  : herramienta === "image"
+                    ? adjuntando || tipos.includes(estado.tipo)
+                    : herramienta === "notas"
+                      ? anotando
+                      : herramienta === "redes"
+                        ? panel === "redes"
+                        : tipos.includes(estado.tipo),
+              () => elegir(herramienta),
+              <Icono />,
+            ),
+          )}
+        </div>
       </div>
-      {estado.tipo === "freedraw" && barra && (
-        <EstucheDibujo api={api} contenedor={sitio.contenedor} barra={barra} />
-      )}
-      {estado.tipo === "laser" && !porAtajo && barra && (
-        <PanelLaser contenedor={sitio.contenedor} barra={barra} />
-      )}
+      {estado.tipo === "freedraw" && barra && <EstucheDibujo api={api} contenedor={contenedor} barra={barra} />}
+      {estado.tipo === "laser" && !porAtajo && barra && <PanelLaser contenedor={contenedor} barra={barra} />}
       {estado.forma && barra && (
-        <PanelFormas api={api} contenedor={sitio.contenedor} barra={barra}>
+        <PanelFormas api={api} contenedor={contenedor} barra={barra}>
           {/* los interruptores «Relleno» y «Borde» de las formas nuevas */}
           <PanelEstilo api={api} />
         </PanelFormas>
       )}
       {estado.flecha && barra && (
-        <PanelFlechas api={api} contenedor={sitio.contenedor} barra={barra} elegida={estado.flecha} />
+        <PanelFlechas api={api} contenedor={contenedor} barra={barra} elegida={estado.flecha} />
       )}
       {adjuntando && barra && (
-        <PanelAdjuntar api={api} contenedor={sitio.contenedor} barra={barra} alCerrar={cerrarPanel} />
+        <PanelAdjuntar api={api} contenedor={contenedor} barra={barra} alCerrar={cerrarPanel} />
       )}
-      {anotando && barra && <PanelNotas api={api} contenedor={sitio.contenedor} barra={barra} alCerrar={cerrarPanel} />}
+      {anotando && barra && <PanelNotas api={api} contenedor={contenedor} barra={barra} alCerrar={cerrarPanel} />}
       {panel === "redes" && barra && (
-        <PanelRedes api={api} contenedor={sitio.contenedor} barra={barra} alCerrar={cerrarPanel} />
+        <PanelRedes api={api} contenedor={contenedor} barra={barra} alCerrar={cerrarPanel} />
       )}
       {nombre && (
-        <span className="pizarra-barra__nombre" style={{ left: nombre.left, top: nombre.top }} aria-hidden="true">
+        <span
+          className="pizarra-barra__nombre"
+          data-arriba={nombre.arriba || undefined}
+          style={{ left: nombre.left, top: nombre.top }}
+          aria-hidden="true"
+        >
           {nombre.texto}
         </span>
       )}
     </>,
-    sitio.contenedor,
+    contenedor,
   );
 }

@@ -338,6 +338,15 @@ la franja de arriba entera (medido: con Mayús+1, lo dibujado entre los 656 y lo
 | `components/App.tsx` | `pizarraMargenes`: lo que tapa la interfaz por cada lado, medido de verdad (arriba, el menú y «Guardado», o la barra si está en horizontal; a la izquierda, la barra si está en vertical, el panel de estilo y lo que la Pizarra marca con `data-pizarra-izquierda`, que son su barra nueva y los «Apuntes»; a la derecha, la biblioteca abierta). `getEditorUIOffsets` lo usa de izquierda a derecha. Vale para Mayús+1, Mayús+2, insertar con encuadre y el «¿se ve la forma nueva?» del «+» y de Ctrl + flecha (que antes daba «no» en la mitad de arriba y movía la vista sin hacer falta) |
 | `components/App.tsx` + `types.ts` | `pizarraEncajarTodo()`: `scrollToContent` de todo lo de la página con `fitToContent` (sin pasar del 100 % y sin lo escondido en un grupo plegado, como `zoomToFit`), con esos márgenes y animado 200 ms, como en AI Studio. `false` con la página vacía |
 
+## Qué hemos cambiado (2026-09-28: una sola barra, Plan 12)
+
+La Pizarra esconde la barra de herramientas de Excalidraw (con CSS, `app/globals.css`) y deja
+solo la suya: a la izquierda y centrada en el ordenador, abajo en horizontal en el móvil.
+
+| Archivo | Por qué |
+|---|---|
+| `components/App.tsx` | `pizarraMargenes` ya NO mide `.App-toolbar`: escondida con `visibility` sigue midiendo, y en el móvil la primera `.App-toolbar` sería la fila del menú. Nuevo `[data-pizarra-abajo]`: el margen de abajo empieza donde empieza eso (la barra de la Pizarra en el móvil); antes, abajo siempre 16 |
+
 ## Qué hemos cambiado (2026-09-28: girar con imán, como Canva)
 
 Alejandro: «si lo muevo y le cambio el ángulo no sé cómo volver a ponerlo recto». Elegido sobre

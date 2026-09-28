@@ -5536,13 +5536,16 @@ class App extends React.Component<AppProps, AppState> {
   /**
    * PIZARRA (2026-09-28): lo que tapa la interfaz por cada lado, para encajar
    * (Mayús+1, Mayús+2, el botón «Encajar todo»…) donde se ve de verdad:
-   * - arriba: lo más bajo de la fila de arriba (el menú, «Guardado») y la
-   *   barra de herramientas si está en horizontal (pantallas bajas, móvil);
-   * - a la izquierda: la barra de herramientas si está en vertical, el panel
-   *   de estilo y lo que la Pizarra marca con `data-pizarra-izquierda` (su
-   *   barra nueva y los «Apuntes»);
+   * - arriba: lo más bajo de la fila de arriba (el menú, «Guardado»);
+   * - a la izquierda: el panel de estilo y lo que la Pizarra marca con
+   *   `data-pizarra-izquierda` (su barra de herramientas y los «Apuntes»);
+   * - abajo: lo que la Pizarra marca con `data-pizarra-abajo` (su barra en
+   *   el móvil, en horizontal);
    * - a la derecha: la barra lateral (la biblioteca), si está abierta.
    * Y 16 px de aire, como Excalidraw. Medido desde el lienzo, no la ventana.
+   * La barra de herramientas de Excalidraw (`.App-toolbar`) YA NO se mide
+   * (Plan 12): la Pizarra la esconde con `visibility` (sigue midiendo) y en
+   * el móvil hay otra `.App-toolbar`, la fila del menú.
    */
   public pizarraMargenes = (): Offsets => {
     const PADDING = 16;
@@ -5557,12 +5560,7 @@ class App extends React.Component<AppProps, AppState> {
     };
     let arriba = caja.top;
     let izquierda = caja.left;
-    const barra = medir(contenedor.querySelector(".App-toolbar"));
-    if (barra && barra.height > barra.width) {
-      izquierda = Math.max(izquierda, barra.right);
-    } else if (barra) {
-      arriba = Math.max(arriba, barra.bottom);
-    }
+    let abajo = caja.bottom;
     for (const el of contenedor.querySelectorAll(
       ".main-menu-trigger, .layer-ui__wrapper__top-right",
     )) {
@@ -5583,11 +5581,19 @@ class App extends React.Component<AppProps, AppState> {
         izquierda = Math.max(izquierda, r.right);
       }
     }
+    for (const el of contenedor.querySelectorAll<HTMLElement>(
+      "[data-pizarra-abajo]",
+    )) {
+      const r = el.hidden ? null : medir(el);
+      if (r) {
+        abajo = Math.min(abajo, r.top);
+      }
+    }
     const lateral = medir(contenedor.querySelector(".sidebar"));
     return {
       top: arriba - caja.top + PADDING,
       right: (lateral ? caja.right - lateral.left : 0) + PADDING,
-      bottom: PADDING,
+      bottom: caja.bottom - abajo + PADDING,
       left: izquierda - caja.left + PADDING,
     };
   };

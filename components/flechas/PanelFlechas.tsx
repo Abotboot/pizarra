@@ -1,12 +1,11 @@
 "use client";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { FLECHAS, type IdFlecha } from "./catalogo";
 import { ponerFlecha } from "./herramienta";
 import { IconoTipoFlecha } from "./IconosFlecha";
-import { useBordeApuntes } from "../apuntes/abierto";
-import { bordePaneles } from "../panelesIzquierda";
+import { useSitioPanel } from "../panelesIzquierda";
 
 /**
  * El panel de «Flecha» (opción 1 B): Línea, Recta, Curva y En codo, cada una con
@@ -15,8 +14,6 @@ import { bordePaneles } from "../panelesIzquierda";
  * Excalidraw o con A o L), a la altura del botón y sin bajar hasta el zoom,
  * como la cuadrícula de Formas.
  */
-
-const HUECO = 8;
 
 /** La lista de opciones: la usa el panel (poner) y la barra de encima (cambiar). */
 export function ListaFlechas({
@@ -68,37 +65,18 @@ export function PanelFlechas({
   barra: HTMLElement;
   elegida: IdFlecha | null;
 }) {
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const caja = useRef<HTMLDivElement>(null);
 
-  // con los «Apuntes» abiertos, a su derecha (Plan 10)
-  const apuntes = useBordeApuntes();
-  useLayoutEffect(() => {
-    const colocar = () => {
-      const boton = barra.querySelector<HTMLElement>('[aria-label="Flecha"]');
-      if (!caja.current || !boton) return;
-      const c = contenedor.getBoundingClientRect();
-      const b = barra.getBoundingClientRect();
-      const f = boton.getBoundingClientRect();
-      const pie = contenedor.querySelector<HTMLElement>(".layer-ui__wrapper__footer-left");
-      const limite = (pie ? pie.getBoundingClientRect().top : c.bottom) - c.top - HUECO;
-      const top = Math.round(Math.max(HUECO, Math.min(f.top - c.top, limite - caja.current.offsetHeight)));
-      const left = Math.round(bordePaneles(contenedor, b) - c.left + HUECO);
-      setPos((antes) => (antes && antes.left === left && antes.top === top ? antes : { left, top }));
-    };
-    colocar();
-    const observador = new ResizeObserver(colocar);
-    observador.observe(contenedor);
-    if (caja.current) observador.observe(caja.current);
-    return () => observador.disconnect();
-  }, [barra, contenedor, apuntes]);
+  // Como todos (components/panelesIzquierda.ts); en el móvil, una hoja
+  const { estilo, hoja } = useSitioPanel(contenedor, barra, "Flecha", caja);
 
   return (
     <div
       ref={caja}
       // `pizarra-formas`: la misma isla (y esconde el panel de Excalidraw)
       className="pizarra-formas pizarra-flechas"
-      style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden" }}
+      data-hoja={hoja || undefined}
+      style={estilo}
     >
       <ListaFlechas
         opciones={FLECHAS}

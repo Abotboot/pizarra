@@ -31,81 +31,96 @@ body.pizarra-moviendo .excalidraw canvas {
   display: none;
 }
 
-/* ── Barra de herramientas a la IZQUIERDA, en vertical, como Miro ─────────────
-   Decisión de Alejandro (2026-09-26, maqueta, opción A): la barra arriba a la
-   izquierda, debajo del menú, y el panel de colores pegado a su derecha.
-   Solo CSS, sin tocar Excalidraw (Golden Rule #1); usa sus nombres internos,
-   que no cambian porque está congelado (Golden Rule #6). Medido:
-   - La barra mide 48 × 558 con botones de 40 px (pantallas de más de 1920 px,
-     como la de Alejandro); con 36 (el resto de pantallas), algo menos.
-   - Con menos de 720 px de alto pisaba el zoom de abajo: botones de 32 px.
-   - Con menos de 620 px ni así cabe: la barra se queda arriba, en horizontal.
-   - En el MÓVIL no se toca (`:not(.excalidraw--mobile)`): allí va su barra.
-   `body` delante para ganar a su CSS, que se carga después de este.
-   Desde las páginas (2026-09-28) los altos son los del LIENZO, no los de la
-   pantalla (`@container lienzo`): la franja de abajo le quita sitio. */
-@container lienzo (min-height: 620px) {
-  /* La barra, fuera de la fila de arriba: debajo del menú. */
-  body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .shapes-section {
-    position: absolute;
-    left: 0;
-    top: 64px;
-  }
-  /* Sin esto, al quedarse vacía la columna del centro, «Guardado» y
-     «Biblioteca» se iban al centro de la pantalla (medido). */
-  body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .layer-ui__wrapper__top-right {
-    grid-column: 3;
-  }
-  body .excalidraw:not(.excalidraw--mobile) .App-toolbar {
-    width: auto;
-  }
-  body .excalidraw:not(.excalidraw--mobile) .App-toolbar .Stack_horizontal {
-    grid-auto-flow: row;
-    grid-template-rows: none;
-    grid-template-columns: auto;
-    grid-auto-columns: auto;
-    grid-auto-rows: min-content;
-  }
-  body .excalidraw:not(.excalidraw--mobile) .App-toolbar__divider {
-    width: 1.5rem;
-    height: 1px;
-    margin: 0.25rem 0;
-    justify-self: center;
-  }
-  /* «Más herramientas»: a la derecha de la barra, a la altura de su botón. */
-  body .excalidraw:not(.excalidraw--mobile) .App-toolbar__extra-tools-dropdown {
-    top: auto;
-    bottom: 0;
-    left: calc(100% + 0.75rem);
-    right: auto;
-    margin-top: 0;
-  }
-  /* Los avisos de ayuda («Haz clic para…»), arriba en el centro, donde antes
-     iba la barra (debajo de una barra de 48 px de ancho no caben). */
-  body .excalidraw:not(.excalidraw--mobile) .App-toolbar .HintViewer {
-    position: fixed;
-    top: 1rem;
-    left: 50%;
-    transform: translateX(-50%);
-    width: max-content;
-    max-width: 40vw;
-    margin: 0;
-  }
-  /* El panel de colores, pegado a la derecha de la barra (48 + 8 px). */
-  body .excalidraw:not(.excalidraw--mobile) .App-menu__left {
-    left: 56px;
-  }
+/* ── SIN la barra de herramientas de Excalidraw (Plan 12, 2026-09-28) ────────
+   Alejandro se queda solo con la de la Pizarra (components/BarraHerramientas.tsx,
+   bloque «La barra de herramientas» de abajo). La de Excalidraw no se puede
+   quitar con una opción (no la tiene la 0.18.1): se esconde con CSS, sin tocar
+   el paquete (Golden Rule #1).
+   - Ordenador: con `visibility`, que la saca de los clics y de la tabulación
+     sin sacarla de su sitio, y deja a la vista SOLO los avisos de ayuda
+     («Haz clic para…»), que viven dentro de ella: se quedan en su sitio,
+     centrados debajo de la fila de arriba. Todos sus atajos siguen (viven en
+     Excalidraw, no en su barra).
+   - Móvil: su fila de herramientas de arriba, fuera; y el candado de su columna
+     de la derecha, porque el nuestro ya va en la barra (la biblioteca y la
+     mano se quedan).
+   Se pierden sus «Más herramientas» (Insertar web, Mermaid): aceptado.
+   `body` delante para ganar a su CSS, que se carga después de este. */
+body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .shapes-section {
+  visibility: hidden;
 }
-@container lienzo (min-height: 620px) and (max-height: 719px) {
-  body .excalidraw:not(.excalidraw--mobile) .App-toolbar-container .ToolIcon__icon,
-  body .excalidraw:not(.excalidraw--mobile) .App-toolbar .App-toolbar__extra-tools-trigger {
-    width: 2rem;
-    height: 2rem;
-  }
-  /* La barra mide entonces 40 de ancho: el panel, a los mismos 8 px de ella. */
-  body .excalidraw:not(.excalidraw--mobile) .App-menu__left {
-    left: 48px;
-  }
+body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .shapes-section .HintViewer {
+  visibility: visible;
+}
+/* «Guardado» y «Biblioteca», a la derecha (sin esto, con la columna del centro
+   vacía se iban al centro de la pantalla: medido el 2026-09-26). */
+body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .layer-ui__wrapper__top-right {
+  grid-column: 3;
+}
+/* El panel de colores de Excalidraw, 8 px a la derecha de nuestra barra (que
+   empieza en 16 y mide el botón + 8). */
+body .excalidraw:not(.excalidraw--mobile) .App-menu__left {
+  left: calc(var(--lg-button-size) + 16px);
+}
+body .excalidraw.excalidraw--mobile .App-toolbar--mobile,
+body .excalidraw.excalidraw--mobile .mobile-misc-tools-container .ToolIcon__lock {
+  display: none;
+}
+
+/* ── MÓVIL: la fila del menú, ARRIBA (Plan 12) ─────────────────────────────────
+   Abajo va nuestra barra, así que la fila de Excalidraw (☰, la paleta,
+   duplicar, borrar, deshacer y rehacer) sube al hueco que deja su barra de
+   herramientas. Solo CSS sobre su `MobileMenu`:
+   - La capa de abajo (`.App-bottom-bar`, a pantalla completa) pone su isla
+     ARRIBA, y la hoja de propiedades de la paleta sale DEBAJO de la fila
+     (`column-reverse`), sin bajar hasta nuestra barra (`padding-bottom`).
+   - La isla deja de ser el sitio de referencia (`static`): así «Volver al
+     contenido» sigue a 80 px del fondo, encima de nuestra barra.
+   - El menú ☰ se abre hacia ABAJO.
+   - En la fila: ☰, el hueco de «←» y el punto del guardado
+     (components/BotonMisPizarras.tsx pone `--pizarra-volver-ancho`), lo de
+     Excalidraw y, a la derecha, deshacer y rehacer (decisión A de Alejandro).
+   - Los avisos de ayuda, debajo de la fila; los de «Copiado»…, encima de la barra. */
+body .excalidraw.excalidraw--mobile .App-bottom-bar {
+  align-items: flex-start;
+  padding-bottom: 64px;
+}
+body .excalidraw.excalidraw--mobile .App-bottom-bar > .Island {
+  position: static;
+  flex-direction: column-reverse;
+}
+body .excalidraw.excalidraw--mobile .App-mobile-menu {
+  margin: 0;
+  border-top: 1px solid var(--default-border-color);
+}
+body .excalidraw.excalidraw--mobile .App-toolbar-content {
+  position: relative;
+  justify-content: flex-start;
+  gap: 4px;
+}
+body .excalidraw.excalidraw--mobile .App-toolbar-content > :first-child {
+  margin-inline-end: calc(var(--pizarra-volver-ancho, 0px) + 12px);
+}
+body .excalidraw.excalidraw--mobile .App-toolbar-content > div:last-child:not(:first-child) {
+  display: flex;
+  margin-inline-start: auto;
+}
+body .excalidraw.excalidraw--mobile .App-toolbar-content .dropdown-menu--mobile {
+  top: calc(100% + 4px);
+  bottom: auto;
+  max-height: calc(100dvh - 220px);
+  overflow-y: auto;
+}
+body .excalidraw.excalidraw--mobile .App-top-bar .HintViewer {
+  margin-top: 64px;
+}
+body .excalidraw.excalidraw--mobile .Toast {
+  bottom: 72px;
+}
+/* Con una hoja de nuestras herramientas abierta, la de propiedades de
+   Excalidraw sobra (serían dos hojas para lo mismo). */
+body .excalidraw.excalidraw--mobile:has([data-hoja]) .App-mobile-menu {
+  display: none;
 }
 
 /* ── Las PÁGINAS (2026-09-28, components/paginas/) ────────────────────────────
@@ -123,35 +138,89 @@ body .excalidraw:not(.excalidraw--mobile) .layer-ui__wrapper__footer-left * {
   visibility: hidden !important;
 }
 
-/* ── La barra NUEVA, en construcción (components/BarraHerramientas.tsx) ───────
-   Pedida por Alejandro el 2026-09-27: debajo de la de Excalidraw, para
-   compararlas; cuando esté a su gusto, se quita la de Excalidraw.
-   CALCADA a la de Excalidraw con SUS variables (fondo, sombra, radio, colores
-   de icono, pasar el ratón y elegido), así que cambia sola con el tema.
-   Medidas de su barra (2026-09-27, pantalla de Alejandro): relleno 4, botones
-   de 40 (`--lg-button-size`) separados 4, iconos de 20 (`--lg-icon-size`), y
-   la raya de 1,5rem con 4 px arriba y abajo (57 px de botón a botón).
+/* ── La barra de herramientas (components/BarraHerramientas.tsx) ───────────────
+   Nació el 2026-09-27 debajo de la de Excalidraw, para compararlas; desde el
+   Plan 12 (2026-09-28) es la única. CALCADA a la de Excalidraw con SUS
+   variables (fondo, sombra, radio, colores de icono, pasar el ratón y
+   elegido), así que cambia sola con el tema: relleno 4, botones de
+   `--lg-button-size` (40 en pantallas de más de 1920 px, 36 en el resto)
+   separados 4, y la raya de 1,5rem con 4 px arriba y abajo. Es IDÉNTICA a la
+   de Miro (medido: 48 de ancho, botones de 40, iconos de 24).
    `--pizarra-fondo` es el fondo del botón: los «huecos» de algunos iconos
-   (components/iconosBarra.tsx) se pintan con él. */
+   (components/iconosBarra.tsx) se pintan con él.
+
+   Dónde va (elegido por Alejandro sobre maqueta), TODO con CSS para que se
+   mueva en el mismo cálculo que la pizarra (los paneles que la miden no llegan
+   antes que ella):
+   - A la izquierda y CENTRADA en vertical, como Miro, sin subir por encima del
+     menú ☰ (16 + su botón + 8) ni bajar a menos de 16 px del final.
+   - Si no cabe: botones de 32 con los mismos iconos (bloque de abajo) y, si ni
+     así, se desliza con la rueda (`max-height`), con un difuminado por el lado
+     donde hay más (`data-mas`, lo pone la barra al deslizarse).
+   - En el móvil (`data-orientacion="horizontal"`): abajo, en horizontal, los 12
+     en fila deslizando con el dedo y «Bloquear» el último. */
 .pizarra-barra {
+  --pb-boton: var(--lg-button-size);
+  /* un 20 % más grandes que los de Excalidraw (opción C de Alejandro): 24 en su
+     pantalla, ~19 en un portátil; el botón mide lo mismo */
+  --pb-icono: calc(var(--lg-icon-size) * 1.2);
+  --pb-arriba: calc(var(--lg-button-size) + 24px);
+  /* 12 botones, 12 huecos de 4, el relleno (8) y la raya (1 + 8): 545 con 40 */
+  --pb-alto: calc(var(--pb-boton) * 12 + 65px);
+  --pb-difuminado: 24px;
   position: absolute;
   z-index: 3; /* como «← Mis pizarras»: los menús de Excalidraw (4) por encima */
+  left: 16px;
+  top: clamp(var(--pb-arriba), (100% - var(--pb-alto)) / 2, 100% - 16px - var(--pb-alto));
+  max-height: calc(100% - var(--pb-arriba) - 16px);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 4px;
   padding: 4px;
   background-color: var(--island-bg-color);
   box-shadow: var(--shadow-island);
   border-radius: var(--border-radius-lg);
 }
+/* La fila de botones: lo que se desliza (la barra de desplazamiento, escondida:
+   avisa el difuminado) */
+.pizarra-barra__fila {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-y;
+}
+.pizarra-barra__fila::-webkit-scrollbar {
+  display: none;
+}
+.pizarra-barra[data-mas="fin"] .pizarra-barra__fila {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--pb-difuminado)), transparent);
+}
+.pizarra-barra[data-mas="inicio"] .pizarra-barra__fila {
+  mask-image: linear-gradient(to top, #000 calc(100% - var(--pb-difuminado)), transparent);
+}
+.pizarra-barra[data-mas="ambos"] .pizarra-barra__fila {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--pb-difuminado),
+    #000 calc(100% - var(--pb-difuminado)),
+    transparent
+  );
+}
 body .excalidraw .pizarra-barra__boton {
   --pizarra-fondo: var(--island-bg-color);
   box-sizing: border-box;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--lg-button-size);
-  height: var(--lg-button-size);
+  width: var(--pb-boton);
+  height: var(--pb-boton);
   margin: 0;
   padding: 0;
   border: none;
@@ -160,9 +229,14 @@ body .excalidraw .pizarra-barra__boton {
   color: var(--icon-fill-color);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
 }
-body .excalidraw .pizarra-barra__boton:hover {
-  --pizarra-fondo: var(--button-hover-bg);
+/* Con el dedo, el «pasar por encima» se quedaría pegado */
+@media (hover: hover) {
+  body .excalidraw .pizarra-barra__boton:hover {
+    --pizarra-fondo: var(--button-hover-bg);
+  }
 }
 body .excalidraw .pizarra-barra__boton:active {
   --pizarra-fondo: var(--button-hover-bg);
@@ -177,22 +251,107 @@ body .excalidraw .pizarra-barra__boton:focus-visible {
   box-shadow: 0 0 0 2px var(--focus-highlight-color);
 }
 body .excalidraw .pizarra-barra__boton svg {
-  width: var(--lg-icon-size);
-  height: var(--lg-icon-size);
-}
-/* Con la pantalla baja la de Excalidraw pasa a botones de 32 (bloque de
-   arriba): esta, igual, para que no desentonen. */
-@container lienzo (min-height: 620px) and (max-height: 719px) {
-  body .excalidraw .pizarra-barra__boton {
-    width: 2rem;
-    height: 2rem;
-  }
+  width: var(--pb-icono);
+  height: var(--pb-icono);
 }
 .pizarra-barra__separador {
+  flex-shrink: 0;
   width: 1.5rem;
   height: 1px;
   margin: 4px auto;
   background-color: var(--default-border-color);
+}
+/* Si no cabe: botones de 32 con los mismos iconos (19,2), y el panel de colores
+   de Excalidraw a 8 px de la barra (40 de ancho). Los cortes son los del LIENZO
+   (`@container lienzo`: la franja de las páginas le quita sitio): la barra
+   entera + lo de arriba + 16 (573 con botones de 36, 625 con los de 40). */
+@container lienzo (max-height: 572.98px) {
+  body .excalidraw:not(.excalidraw--mobile) .pizarra-barra {
+    --pb-boton: 2rem;
+    --pb-icono: 1.2rem;
+  }
+  body .excalidraw:not(.excalidraw--mobile) .App-menu__left {
+    left: 48px;
+  }
+}
+@media (min-device-width: 1921px) {
+  @container lienzo (max-height: 624.98px) {
+    body .excalidraw:not(.excalidraw--mobile) .pizarra-barra {
+      --pb-boton: 2rem;
+      --pb-icono: 1.2rem;
+    }
+    body .excalidraw:not(.excalidraw--mobile) .App-menu__left {
+      left: 48px;
+    }
+  }
+}
+/* En el MÓVIL: abajo y en horizontal, centrada y sin pasar del ancho (con 8 px
+   a cada lado), botones de 40 e iconos de 24 para el dedo. */
+.pizarra-barra[data-orientacion="horizontal"] {
+  --pb-boton: 40px;
+  --pb-icono: 24px;
+  top: auto;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 16px);
+  max-height: none;
+}
+.pizarra-barra[data-orientacion="horizontal"] .pizarra-barra__fila {
+  flex-direction: row;
+  overflow-x: auto;
+  overflow-y: hidden;
+  touch-action: pan-x;
+}
+.pizarra-barra[data-orientacion="horizontal"][data-mas="fin"] .pizarra-barra__fila {
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--pb-difuminado)), transparent);
+}
+.pizarra-barra[data-orientacion="horizontal"][data-mas="inicio"] .pizarra-barra__fila {
+  mask-image: linear-gradient(to left, #000 calc(100% - var(--pb-difuminado)), transparent);
+}
+.pizarra-barra[data-orientacion="horizontal"][data-mas="ambos"] .pizarra-barra__fila {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--pb-difuminado),
+    #000 calc(100% - var(--pb-difuminado)),
+    transparent
+  );
+}
+/* «Bloquear», el último (como en la maqueta C), y sin la raya */
+.pizarra-barra[data-orientacion="horizontal"] .pizarra-barra__boton--candado {
+  order: 1;
+}
+.pizarra-barra[data-orientacion="horizontal"] .pizarra-barra__separador {
+  display: none;
+}
+/* Plegado (decisión A del móvil): al tocar la pizarra, el panel de Dibujo,
+   Formas, Flecha o Láser se esconde, SIN desmontarse (el lápiz sigue puesto);
+   vuelve tocando otra vez su botón. */
+.pizarra-barra[data-plegada] ~ .pizarra-estuche,
+.pizarra-barra[data-plegada] ~ .pizarra-formas {
+  display: none;
+}
+/* Los paneles, en el móvil, son HOJAS a todo el ancho (`data-hoja`, lo pone
+   components/panelesIzquierda.ts con su sitio y su alto máximo): sin su ancho
+   fijo de ordenador, con desplazamiento por dentro, y lo de dentro centrado sin
+   pasar de 360 px. Formas: sus 12 en 6 × 2; Notas: los 12 colores en 6 × 2. */
+body .excalidraw.excalidraw [data-hoja] {
+  width: auto;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+body .excalidraw.excalidraw [data-hoja] > * {
+  max-width: 360px;
+  margin-inline: auto;
+}
+body .excalidraw.excalidraw [data-hoja] .pizarra-formas__cuadricula {
+  grid-template-columns: repeat(6, var(--lg-button-size));
+  justify-content: center;
+}
+body .excalidraw.excalidraw [data-hoja] .pizarra-notas__colores {
+  grid-template-columns: repeat(6, 1fr);
 }
 /* ── El ESTUCHE de Dibujo (components/EstucheDibujo.tsx) ──────────────────────
    Aprobado por Alejandro el 2026-09-27 sobre una maqueta interactiva: Muestra,
@@ -1225,6 +1384,11 @@ body .excalidraw .pizarra-unir__misma:hover {
   white-space: nowrap;
   pointer-events: none;
 }
+/* Con la barra en horizontal (el móvil, o una ventana estrecha con ratón),
+   8 px encima de ella y centrado en el botón. */
+.pizarra-barra__nombre[data-arriba] {
+  transform: translate(-50%, -100%);
+}
 
 /* Selector «Rueda del ratón» del menú (components/MenuPrincipal.tsx). Reusa el
    RadioGroup del selector de tema de Excalidraw, pero con TEXTO: sus opciones
@@ -1478,11 +1642,42 @@ body .excalidraw .pizarra-volver__boton svg {
   text-overflow: ellipsis;
   user-select: none;
 }
-/* En el móvil el aviso de guardado va aquí abajo (no arriba): mide lo que el
-   botón del menú de al lado, no sus 40 px de escritorio. */
+/* En el móvil el aviso de guardado va aquí, en la fila del menú: mide lo que
+   el botón del menú de al lado, no sus 40 px de escritorio. */
 .excalidraw .pizarra-volver .pizarra-guardado {
   height: 100%;
   padding: 0 0.25rem;
+}
+/* MÓVIL (Plan 12, decisión A): encima de la fila del menú de Excalidraw (va
+   después en la página: con el mismo 4 gana; la biblioteca, 5, lo tapa), la
+   flecha sola y cuadrada, y el aviso solo con su punto. Si algo va mal («Sin
+   conexión», «Cambiada en otra pestaña»…), su texto, debajo de la fila. */
+.excalidraw .pizarra-volver[data-movil] {
+  z-index: 4;
+  gap: 8px;
+}
+body .excalidraw .pizarra-volver[data-movil] .pizarra-volver__boton {
+  justify-content: center;
+  padding: 0;
+}
+.excalidraw .pizarra-volver[data-movil] .pizarra-guardado__texto {
+  display: none;
+}
+.excalidraw .pizarra-volver[data-movil] .pizarra-guardado:is(
+    [data-estado="sin-conexion"],
+    [data-estado="conflicto"],
+    [data-estado="borrada"],
+    [data-estado="papelera"]
+  )
+  .pizarra-guardado__texto {
+  display: block;
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 0;
+  padding: 6px 10px;
+  border-radius: var(--border-radius-lg);
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
 }
 /* En ventanas estrechas el nombre pisaría la barra de herramientas. */
 @media (max-width: 1000px) {

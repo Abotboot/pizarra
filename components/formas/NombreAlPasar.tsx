@@ -12,7 +12,8 @@ export function useNombreAlPasar() {
   const [nombre, setNombre] = useState<{ texto: string; left: number; top: number } | null>(null);
   const alPasar = (e: PointerEvent<HTMLElement>) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-nombre]");
-    if (!el || !e.currentTarget.contains(el)) {
+    // con el dedo, no: se quedaría puesto al levantarlo (Plan 12, el móvil)
+    if (!el || !e.currentTarget.contains(el) || e.pointerType !== "mouse") {
       setNombre(null);
       return;
     }

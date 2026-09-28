@@ -1,13 +1,12 @@
 "use client";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useNombreAlPasar } from "../formas/NombreAlPasar";
 import { COLORES_NOTA } from "./catalogo";
 import { colorRecordado, crearNotaEnElCentro, recordarColor } from "./crearNota";
 import "./notas.css";
-import { useBordeApuntes } from "../apuntes/abierto";
-import { bordePaneles } from "../panelesIzquierda";
+import { useSitioPanel } from "../panelesIzquierda";
 
 /**
  * El panel de «Notas» (maqueta aprobada: opción B, solo los 12 colores): sale a
@@ -21,7 +20,6 @@ import { bordePaneles } from "../panelesIzquierda";
  * pasar el ratón, en la etiqueta negra de la barra de las formas.
  */
 
-const HUECO = 8;
 const sinFoco = (e: { preventDefault: () => void }) => e.preventDefault();
 
 export function PanelNotas({
@@ -35,43 +33,22 @@ export function PanelNotas({
   barra: HTMLElement;
   alCerrar: () => void;
 }) {
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [ultimo] = useState(colorRecordado);
   const caja = useRef<HTMLDivElement>(null);
   const nombres = useNombreAlPasar();
 
-  // Dónde va: como el panel de Formas (components/formas/CuadriculaFormas.tsx)
-  // con los «Apuntes» abiertos, a su derecha (Plan 10)
-  const apuntes = useBordeApuntes();
-  useLayoutEffect(() => {
-    const colocar = () => {
-      const boton = barra.querySelector<HTMLElement>('[aria-label="Notas"]');
-      if (!caja.current || !boton) return;
-      const c = contenedor.getBoundingClientRect();
-      const b = barra.getBoundingClientRect();
-      const f = boton.getBoundingClientRect();
-      const pie = contenedor.querySelector<HTMLElement>(".layer-ui__wrapper__footer-left");
-      const limite = (pie ? pie.getBoundingClientRect().top : c.bottom) - c.top - HUECO;
-      const top = Math.round(Math.max(HUECO, Math.min(f.top - c.top, limite - caja.current.offsetHeight)));
-      const left = Math.round(bordePaneles(contenedor, b) - c.left + HUECO);
-      setPos((antes) => (antes && antes.left === left && antes.top === top ? antes : { left, top }));
-    };
-    colocar();
-    const observador = new ResizeObserver(colocar);
-    observador.observe(contenedor);
-    if (caja.current) observador.observe(caja.current);
-    return () => observador.disconnect();
-  }, [barra, contenedor, apuntes]);
+  // Dónde va: como todos (components/panelesIzquierda.ts); en el móvil, una hoja
+  const { estilo, hoja } = useSitioPanel(contenedor, barra, "Notas", caja);
 
-  // Escape, un clic fuera (el botón «Notas» lo cierra él) u otra herramienta
+  // Escape, un clic fuera (la barra lo cierra ella: deslizarla en el móvil no
+  // lo cierra) u otra herramienta
   useEffect(() => {
     const alTeclear = (e: KeyboardEvent) => {
       if (e.key === "Escape") alCerrar();
     };
     const alPulsar = (e: PointerEvent) => {
       const t = e.target as Node | null;
-      if (!t || caja.current?.contains(t)) return;
-      if (barra.querySelector('[aria-label="Notas"]')?.contains(t)) return;
+      if (!t || caja.current?.contains(t) || barra.contains(t)) return;
       alCerrar();
     };
     const dejar = api.onChange((_, s) => {
@@ -93,7 +70,8 @@ export function PanelNotas({
       className="pizarra-notas"
       role="group"
       aria-label="Notas"
-      style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden" }}
+      data-hoja={hoja || undefined}
+      style={estilo}
       {...nombres.props}
     >
       <div className="pizarra-notas__titulo">Notas</div>

@@ -6,8 +6,9 @@ import type { ExcalidrawImperativeAPI, NormalizedZoomValue } from "@excalidraw/e
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useBordeApuntes } from "../apuntes/abierto";
+import { useVersionBarra } from "../barraSitio";
 import { estaEscondido, gruposPlegados } from "../grupos/catalogo";
-import { bordePaneles } from "../panelesIzquierda";
+import { bordePaneles, limiteAbajo } from "../panelesIzquierda";
 import { dibujarSencillo } from "./dibujar";
 import { useMinimapaVisible } from "./estado";
 import {
@@ -96,9 +97,10 @@ export function Minimapa({ api }: { api: ExcalidrawImperativeAPI | null }) {
     return api.onChange(leer);
   }, [api]);
 
-  // Dónde va: abajo a la izquierda, junto a la barra nueva (o a la derecha de
-  // los Apuntes) y 8 px por encima del pie escondido de Excalidraw, como el
-  // borde de abajo de los Apuntes
+  // Dónde va: abajo a la izquierda, junto a la barra (o a la derecha de los
+  // Apuntes) y 16 px antes del final, como el borde de abajo de los Apuntes y de
+  // la barra (components/panelesIzquierda.ts)
+  const versionBarra = useVersionBarra();
   useLayoutEffect(() => {
     if (!activo) return;
     const colocar = () => {
@@ -110,8 +112,7 @@ export function Minimapa({ api }: { api: ExcalidrawImperativeAPI | null }) {
       const c = contenedor.getBoundingClientRect();
       const barra = contenedor.querySelector<HTMLElement>(".pizarra-barra")?.getBoundingClientRect();
       const borde = barra ? bordePaneles(contenedor, barra) : c.left + HUECO;
-      const pie = contenedor.querySelector<HTMLElement>(".layer-ui__wrapper__footer-left")?.getBoundingClientRect();
-      const abajo = (pie && pie.height > 0 ? pie.top : c.bottom) - c.top - HUECO;
+      const abajo = limiteAbajo(contenedor) - c.top;
       const nuevo = { contenedor, left: Math.round(borde - c.left + HUECO), top: Math.round(abajo - ALTO) };
       setSitio((antes) =>
         antes && antes.contenedor === nuevo.contenedor && antes.left === nuevo.left && antes.top === nuevo.top
@@ -123,12 +124,15 @@ export function Minimapa({ api }: { api: ExcalidrawImperativeAPI | null }) {
     const contenedor = document.querySelector<HTMLElement>(".excalidraw");
     const observador = new ResizeObserver(colocar);
     if (contenedor) observador.observe(contenedor);
+    // la barra: con botones de 32 mide 40 de ancho en vez de 48
+    const barra = contenedor?.querySelector<HTMLElement>(".pizarra-barra");
+    if (barra) observador.observe(barra);
     window.addEventListener("resize", colocar);
     return () => {
       observador.disconnect();
       window.removeEventListener("resize", colocar);
     };
-  }, [activo, bordeApuntes]);
+  }, [activo, bordeApuntes, versionBarra]);
 
   // Dibujar y seguir a la pizarra
   useEffect(() => {

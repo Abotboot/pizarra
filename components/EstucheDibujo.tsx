@@ -9,20 +9,19 @@ import {
   type PizarraTipoLapiz,
 } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Colores, useColoresUsados } from "./formas/Colores";
 import { LETRAS, OpcionesLetra, OpcionesTamano, TAMANOS } from "./formas/ListasTexto";
 import { useNombreAlPasar } from "./formas/NombreAlPasar";
 import { useFormasPerfectas, type VistaPrevia } from "./formasPerfectas/useFormasPerfectas";
 import { setPasarATexto, type ModoTexto } from "./pasarATexto/interruptor";
-import { useBordeApuntes } from "./apuntes/abierto";
-import { bordePaneles } from "./panelesIzquierda";
+import { useSitioPanel } from "./panelesIzquierda";
 
 /**
  * El ESTUCHE de Dibujo de la barra nueva (components/BarraHerramientas.tsx):
  * sale a la derecha de la barra, a la altura del botón, mientras la
  * herramienta puesta sea el lápiz de Excalidraw (`freedraw`), la elija quien
- * la elija (esta barra, la de Excalidraw o la tecla P).
+ * la elija (esta barra o la tecla P).
  *
  * Aprobado por Alejandro el 2026-09-27 sobre una maqueta interactiva. Es la
  * idea de Canva (3 lápices, cada uno con su color, grosor y opacidad) con cinco
@@ -89,7 +88,6 @@ const LAPICES: readonly {
 /** Tamaño de los puntos de los 4 grosores (px), de menor a mayor. */
 const PUNTOS_GROSOR = [5, 8, 11, 15];
 const CLAVE = "pizarra-lapices";
-const HUECO = 8;
 const COLOR = /^#[0-9a-f]{6}$/i;
 
 /** La onda de la «Muestra»: un trazo de izquierda a derecha. */
@@ -317,7 +315,6 @@ export function EstucheDibujo({
   const usados = useColoresUsados(api);
   // el nombre de cada color al pasar el ratón («Rojo», «Azul intenso»…)
   const nombres = useNombreAlPasar();
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const caja = useRef<HTMLDivElement>(null);
   const anillo = useRef<HTMLDivElement>(null);
   // mientras se pinta, el estuche se aparta (a prueba: Alejandro, Plan 5)
@@ -353,30 +350,11 @@ export function EstucheDibujo({
   useEffect(() => () => setPizarraLapiz(null), []);
 
   // Dónde va: a la derecha de la barra, a la altura de Dibujo, sin bajar
-  // hasta el zoom de abajo (se sube lo que haga falta).
-  // Se vuelve a colocar si cambia la ventana o su propio alto (un color propio
-  // o los usados pueden añadirle una fila).
-  // con los «Apuntes» abiertos, a su derecha (Plan 10)
-  const apuntes = useBordeApuntes();
-  useLayoutEffect(() => {
-    const colocar = () => {
-      const dibujo = barra.querySelector<HTMLElement>('[aria-label="Dibujo"]');
-      if (!caja.current || !dibujo) return;
-      const c = contenedor.getBoundingClientRect();
-      const b = barra.getBoundingClientRect();
-      const d = dibujo.getBoundingClientRect();
-      const pie = contenedor.querySelector<HTMLElement>(".layer-ui__wrapper__footer-left");
-      const limite = (pie ? pie.getBoundingClientRect().top : c.bottom) - c.top - HUECO;
-      const top = Math.round(Math.max(HUECO, Math.min(d.top - c.top, limite - caja.current.offsetHeight)));
-      const left = Math.round(bordePaneles(contenedor, b) - c.left + HUECO);
-      setPos((antes) => (antes && antes.left === left && antes.top === top ? antes : { left, top }));
-    };
-    colocar();
-    const observador = new ResizeObserver(colocar);
-    observador.observe(contenedor);
-    if (caja.current) observador.observe(caja.current);
-    return () => observador.disconnect();
-  }, [barra, contenedor, apuntes]);
+  // del final (se sube lo que haga falta), como todos
+  // (components/panelesIzquierda.ts); en el móvil, una hoja. Se vuelve a
+  // colocar si cambia su propio alto (un color propio o los usados pueden
+  // añadirle una fila).
+  const { estilo, hoja } = useSitioPanel(contenedor, barra, "Dibujo", caja);
 
   // Escape vuelve a Selección (en Excalidraw no hace nada con el lápiz).
   useEffect(() => {
@@ -446,7 +424,8 @@ export function EstucheDibujo({
         role="group"
         aria-label="Dibujo"
         data-pintando={pintando || undefined}
-        style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden" }}
+        data-hoja={hoja || undefined}
+        style={estilo}
         {...nombres.props}
       >
         <div className="pizarra-estuche__titulo">Muestra</div>
