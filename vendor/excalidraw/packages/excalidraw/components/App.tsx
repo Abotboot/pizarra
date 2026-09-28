@@ -891,6 +891,8 @@ class App extends React.Component<AppProps, AppState> {
         pizarraDesagrupar: this.pizarraDesagrupar,
         pizarraPlegarGrupo: this.pizarraPlegarGrupo,
         pizarraIrAGrupo: this.pizarraIrAGrupo,
+        // PIZARRA (2026-09-28): el botón «Encajar todo» de la franja
+        pizarraEncajarTodo: this.pizarraEncajarTodo,
         pizarraElegirGrupoEn: this.pizarraElegirGrupoEn,
         pizarraBloqueadoEn: this.pizarraBloqueadoEn,
         pizarraCrearNodoEnlazado: this.pizarraCrearNodoEnlazado,
@@ -5485,6 +5487,14 @@ class App extends React.Component<AppProps, AppState> {
   );
 
   public getEditorUIOffsets = (): Offsets => {
+    // PIZARRA (2026-09-28, «Encajar todo»): en el ordenador la barra de
+    // herramientas va a la IZQUIERDA (globals.css). Medida por abajo, como
+    // arriba, dejaba sin usar la franja de arriba entera (medido: con Mayús+1,
+    // lo dibujado entre los 656 y los 1.183 px de 1.201, al 31 % en vez del
+    // 65 %). Así, `pizarraMargenes`; el de Excalidraw, para derecha a izquierda.
+    if (!getLanguage().rtl) {
+      return this.pizarraMargenes();
+    }
     const toolbarBottom =
       this.excalidrawContainerRef?.current
         ?.querySelector(".App-toolbar")
@@ -5521,6 +5531,85 @@ class App extends React.Component<AppProps, AppState> {
           bottom: PADDING,
           left: Math.max(propertiesPanelRect?.right ?? 0, 0) + PADDING,
         };
+  };
+
+  /**
+   * PIZARRA (2026-09-28): lo que tapa la interfaz por cada lado, para encajar
+   * (Mayús+1, Mayús+2, el botón «Encajar todo»…) donde se ve de verdad:
+   * - arriba: lo más bajo de la fila de arriba (el menú, «Guardado») y la
+   *   barra de herramientas si está en horizontal (pantallas bajas, móvil);
+   * - a la izquierda: la barra de herramientas si está en vertical, el panel
+   *   de estilo y lo que la Pizarra marca con `data-pizarra-izquierda` (su
+   *   barra nueva y los «Apuntes»);
+   * - a la derecha: la barra lateral (la biblioteca), si está abierta.
+   * Y 16 px de aire, como Excalidraw. Medido desde el lienzo, no la ventana.
+   */
+  public pizarraMargenes = (): Offsets => {
+    const PADDING = 16;
+    const contenedor = this.excalidrawContainerRef?.current;
+    if (!contenedor) {
+      return { top: PADDING, right: PADDING, bottom: PADDING, left: PADDING };
+    }
+    const caja = contenedor.getBoundingClientRect();
+    const medir = (el: Element | null) => {
+      const r = el?.getBoundingClientRect();
+      return r && r.width > 0 && r.height > 0 ? r : null;
+    };
+    let arriba = caja.top;
+    let izquierda = caja.left;
+    const barra = medir(contenedor.querySelector(".App-toolbar"));
+    if (barra && barra.height > barra.width) {
+      izquierda = Math.max(izquierda, barra.right);
+    } else if (barra) {
+      arriba = Math.max(arriba, barra.bottom);
+    }
+    for (const el of contenedor.querySelectorAll(
+      ".main-menu-trigger, .layer-ui__wrapper__top-right",
+    )) {
+      const r = medir(el);
+      if (r) {
+        arriba = Math.max(arriba, r.bottom);
+      }
+    }
+    const panel = medir(contenedor.querySelector(".App-menu__left"));
+    if (panel) {
+      izquierda = Math.max(izquierda, panel.right);
+    }
+    for (const el of contenedor.querySelectorAll<HTMLElement>(
+      "[data-pizarra-izquierda]",
+    )) {
+      const r = el.hidden ? null : medir(el);
+      if (r) {
+        izquierda = Math.max(izquierda, r.right);
+      }
+    }
+    const lateral = medir(contenedor.querySelector(".sidebar"));
+    return {
+      top: arriba - caja.top + PADDING,
+      right: (lateral ? caja.right - lateral.left : 0) + PADDING,
+      bottom: PADDING,
+      left: izquierda - caja.left + PADDING,
+    };
+  };
+
+  /**
+   * PIZARRA (2026-09-28): el botón «Encajar todo» de la franja (traído de AI
+   * Studio): lo mismo que Mayús+1 (`zoomToFit`: todo lo de la página, sin
+   * pasar del 100 % y sin lo escondido en un grupo plegado), pero animado,
+   * como allí (200 ms). `false` si la página está vacía.
+   */
+  public pizarraEncajarTodo = () => {
+    const elementos = this.scene.getNonDeletedElements();
+    if (!elementos.length) {
+      return false;
+    }
+    this.scrollToContent(elementos, {
+      fitToContent: true,
+      animate: true,
+      duration: 200,
+      canvasOffsets: this.getEditorUIOffsets(),
+    });
+    return true;
   };
 
   // Input handling

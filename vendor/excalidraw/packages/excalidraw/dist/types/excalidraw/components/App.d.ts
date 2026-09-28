@@ -1112,6 +1112,25 @@ declare class App extends React.Component<AppProps, AppState> {
     }) => boolean;
     private updateCurrentCursorPosition;
     getEditorUIOffsets: () => Offsets;
+    /**
+     * PIZARRA (2026-09-28): lo que tapa la interfaz por cada lado, para encajar
+     * (Mayús+1, Mayús+2, el botón «Encajar todo»…) donde se ve de verdad:
+     * - arriba: lo más bajo de la fila de arriba (el menú, «Guardado») y la
+     *   barra de herramientas si está en horizontal (pantallas bajas, móvil);
+     * - a la izquierda: la barra de herramientas si está en vertical, el panel
+     *   de estilo y lo que la Pizarra marca con `data-pizarra-izquierda` (su
+     *   barra nueva y los «Apuntes»);
+     * - a la derecha: la barra lateral (la biblioteca), si está abierta.
+     * Y 16 px de aire, como Excalidraw. Medido desde el lienzo, no la ventana.
+     */
+    pizarraMargenes: () => Offsets;
+    /**
+     * PIZARRA (2026-09-28): el botón «Encajar todo» de la franja (traído de AI
+     * Studio): lo mismo que Mayús+1 (`zoomToFit`: todo lo de la página, sin
+     * pasar del 100 % y sin lo escondido en un grupo plegado), pero animado,
+     * como allí (200 ms). `false` si la página está vacía.
+     */
+    pizarraEncajarTodo: () => boolean;
     private onKeyDown;
     private onKeyUp;
     private isToolSupported;

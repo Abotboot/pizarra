@@ -303,6 +303,8 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       <div
         ref={setBarra}
         className="pizarra-barra"
+        // Excalidraw la aparta al encajar (vendor `pizarraMargenes`)
+        data-pizarra-izquierda=""
         role="toolbar"
         aria-label="Herramientas"
         aria-orientation="vertical"

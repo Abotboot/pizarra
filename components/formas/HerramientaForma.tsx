@@ -30,7 +30,16 @@ import { esHerramientaDibujo, formaDeHerramienta } from "./herramienta";
  *
  * Y las dos, con los interruptores «Relleno» y «Borde» del panel encendidos
  * (`estiloNuevas.ts`), salen con ese relleno y ese borde: las nativas desde que
- * nacen (también mientras se arrastran), las de dibujo al ponerlas.
+ * nacen (también mientras se arrastran), las de dibujo al ponerlas. Las
+ * nativas nacen también con la línea limpia y sus esquinas (rectas): arrastrando
+ * se ve ya como quedará.
+ *
+ * ⚠️ Al cambiar el ESTILO de una forma con `mutateElement` hay que pasarle
+ * también su tamaño (aunque sea el mismo): Excalidraw guarda el dibujo de cada
+ * forma y solo lo rehace si cambia el tamaño. Sin eso, arrastrando, la forma
+ * quedaba recta en los datos pero se seguía viendo redondeada y a mano (el
+ * dibujo de fábrica, hecho mientras se arrastraba) hasta recargar. Pasó el
+ * 2026-09-28 (`docs/auto-blindaje.md`).
  *
  * Solo en el ordenador: en el móvil, las formas siguen como en Excalidraw.
  */
@@ -74,6 +83,9 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
         roughness: 0,
         roundness: redondez(forma),
         ...estiloDeLaNueva(),
+        // el tamaño, aunque no cambie: que Excalidraw rehaga su dibujo (ver arriba)
+        width: nueva.width,
+        height: nueva.height,
       };
       if (nueva.width < 2 && nueva.height < 2) {
         const origen = pointerDownState.origin;
@@ -88,8 +100,10 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
     });
   }, [api]);
 
-  // Las nativas, con los interruptores «Relleno» y «Borde»: en cuanto Excalidraw
-  // la crea (al pulsar), para que se vea así también mientras se arrastra.
+  // Las nativas, en cuanto Excalidraw la crea (al pulsar): la línea limpia, sus
+  // esquinas (rectas) y los interruptores «Relleno» y «Borde», para que se vea
+  // así también mientras se arrastra (no con el estilo de fábrica de Excalidraw,
+  // redondeada y a mano, y al soltar de otra manera).
   useEffect(() => {
     if (!api) return;
     const hechas = new WeakSet<object>();
@@ -97,12 +111,17 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
       const nueva = s.newElement;
       if (!nueva || hechas.has(nueva) || !["rectangle", "ellipse", "diamond"].includes(nueva.type)) return;
       const id = formaDeHerramienta(s.activeTool);
-      if (!id || !FORMA_POR_ID.get(id)?.nativa || esMovil()) return;
+      const forma = id ? FORMA_POR_ID.get(id) : null;
+      if (!forma?.nativa || esMovil()) return;
       hechas.add(nueva);
-      const estilo = estiloDeLaNueva();
-      if (Object.keys(estilo).length) {
-        mutateElement(nueva, estilo as Parameters<typeof mutateElement>[1]);
-      }
+      mutateElement(nueva, {
+        roughness: 0,
+        roundness: redondez(forma),
+        ...estiloDeLaNueva(),
+        // el tamaño, aunque no cambie: que Excalidraw rehaga su dibujo (ver arriba)
+        width: nueva.width,
+        height: nueva.height,
+      } as Parameters<typeof mutateElement>[1]);
     });
   }, [api]);
 

@@ -6,6 +6,8 @@ import {
   IconDots,
   IconLayoutBottombar,
   IconLock,
+  IconMap,
+  IconMaximize,
   IconMinus,
   IconPlus,
   IconX,
@@ -22,6 +24,7 @@ import {
   type ReactNode,
 } from "react";
 import { useNombreAlPasar } from "@/components/formas/NombreAlPasar";
+import { setMinimapaVisible, useMinimapaVisible } from "@/components/minimapa/estado";
 import type { PaginaResumen } from "@/lib/tipos-pizarra";
 import { MenuPagina, type AccionPagina } from "./MenuPagina";
 import type { ControlPaginas } from "./usePaginas";
@@ -33,8 +36,9 @@ import "./paginas.css";
  * calcada de Canva), en dos filas:
  *   1) las miniaturas centradas (la de la vista con el borde de rayas, número y
  *      título abajo a la izquierda, «⋯» al pasar el ratón) y el «+»;
- *   2) a la izquierda el zoom (−, %, +), deshacer/rehacer y lo que se le pase
- *      (`pie`: la lista de grupos); en el centro «Página bloqueada»; a la
+ *   2) a la izquierda el zoom (−, %, +), el minimapa y «Encajar todo» (traídos
+ *      de AI Studio, en su mismo orden), deshacer/rehacer y lo que se le pase
+ *      (`pie`: los Apuntes y la lista de grupos); en el centro «Página bloqueada»; a la
  *      derecha «1 de 3» y «Páginas», que esconde la fila 1 (se recuerda).
  * Las miniaturas se ordenan arrastrándolas (un hueco de rayas marca dónde
  * caen). En el móvil, una sola fila y sin arrastrar. Está FUERA de Excalidraw
@@ -115,6 +119,13 @@ export function FranjaPaginas({
     () => !!api?.getAppState().multiElement && window.matchMedia("(any-pointer: coarse)").matches,
     () => false,
   );
+  // «Encajar todo», apagado con la página vacía (no hay nada que encajar)
+  const vacia = useSyncExternalStore(
+    useCallback((aviso: () => void) => (api ? api.onChange(aviso) : () => {}), [api]),
+    () => !api || api.getSceneElements().length === 0,
+    () => true,
+  );
+  const minimapa = useMinimapaVisible();
   const historial = useSyncExternalStore(
     useCallback((aviso: () => void) => (api ? api.onPizarraHistorial(aviso) : () => {}), [api]),
     () => {
@@ -457,6 +468,31 @@ export function FranjaPaginas({
               </button>
               <button type="button" className="pizarra-franja__icono" aria-label="Acercar" data-nombre="Acercar" onMouseDown={sinFoco} onClick={() => accion("zoomIn")}>
                 <IconPlus />
+              </button>
+              {/* El minimapa (un interruptor) y «Encajar todo», como en AI Studio.
+                  En modo zen el minimapa no sale, y su botón tampoco */}
+              <button
+                type="button"
+                className="pizarra-franja__icono"
+                aria-label="Minimapa"
+                aria-pressed={minimapa}
+                data-nombre={minimapa ? "Ocultar minimapa" : "Mostrar minimapa"}
+                hidden={zen}
+                onMouseDown={sinFoco}
+                onClick={() => setMinimapaVisible(!minimapa)}
+              >
+                <IconMap />
+              </button>
+              <button
+                type="button"
+                className="pizarra-franja__icono"
+                aria-label="Encajar todo"
+                data-nombre="Encajar todo"
+                disabled={vacia}
+                onMouseDown={sinFoco}
+                onClick={() => api?.pizarraEncajarTodo()}
+              >
+                <IconMaximize />
               </button>
               <span className="pizarra-franja__raya" aria-hidden="true" />
               <button

@@ -28611,6 +28611,9 @@ var App = class _App extends React43.Component {
       }
     ));
     __publicField(this, "getEditorUIOffsets", () => {
+      if (!getLanguage().rtl) {
+        return this.pizarraMargenes();
+      }
       const toolbarBottom = this.excalidrawContainerRef?.current?.querySelector(".App-toolbar")?.getBoundingClientRect()?.bottom ?? 0;
       const sidebarRect = this.excalidrawContainerRef?.current?.querySelector(".sidebar")?.getBoundingClientRect();
       const propertiesPanelRect = this.excalidrawContainerRef?.current?.querySelector(".App-menu__left")?.getBoundingClientRect();
@@ -28632,6 +28635,83 @@ var App = class _App extends React43.Component {
         bottom: PADDING,
         left: Math.max(propertiesPanelRect?.right ?? 0, 0) + PADDING
       };
+    });
+    /**
+     * PIZARRA (2026-09-28): lo que tapa la interfaz por cada lado, para encajar
+     * (Mayús+1, Mayús+2, el botón «Encajar todo»…) donde se ve de verdad:
+     * - arriba: lo más bajo de la fila de arriba (el menú, «Guardado») y la
+     *   barra de herramientas si está en horizontal (pantallas bajas, móvil);
+     * - a la izquierda: la barra de herramientas si está en vertical, el panel
+     *   de estilo y lo que la Pizarra marca con `data-pizarra-izquierda` (su
+     *   barra nueva y los «Apuntes»);
+     * - a la derecha: la barra lateral (la biblioteca), si está abierta.
+     * Y 16 px de aire, como Excalidraw. Medido desde el lienzo, no la ventana.
+     */
+    __publicField(this, "pizarraMargenes", () => {
+      const PADDING = 16;
+      const contenedor = this.excalidrawContainerRef?.current;
+      if (!contenedor) {
+        return { top: PADDING, right: PADDING, bottom: PADDING, left: PADDING };
+      }
+      const caja = contenedor.getBoundingClientRect();
+      const medir = (el) => {
+        const r = el?.getBoundingClientRect();
+        return r && r.width > 0 && r.height > 0 ? r : null;
+      };
+      let arriba = caja.top;
+      let izquierda = caja.left;
+      const barra = medir(contenedor.querySelector(".App-toolbar"));
+      if (barra && barra.height > barra.width) {
+        izquierda = Math.max(izquierda, barra.right);
+      } else if (barra) {
+        arriba = Math.max(arriba, barra.bottom);
+      }
+      for (const el of contenedor.querySelectorAll(
+        ".main-menu-trigger, .layer-ui__wrapper__top-right"
+      )) {
+        const r = medir(el);
+        if (r) {
+          arriba = Math.max(arriba, r.bottom);
+        }
+      }
+      const panel = medir(contenedor.querySelector(".App-menu__left"));
+      if (panel) {
+        izquierda = Math.max(izquierda, panel.right);
+      }
+      for (const el of contenedor.querySelectorAll(
+        "[data-pizarra-izquierda]"
+      )) {
+        const r = el.hidden ? null : medir(el);
+        if (r) {
+          izquierda = Math.max(izquierda, r.right);
+        }
+      }
+      const lateral = medir(contenedor.querySelector(".sidebar"));
+      return {
+        top: arriba - caja.top + PADDING,
+        right: (lateral ? caja.right - lateral.left : 0) + PADDING,
+        bottom: PADDING,
+        left: izquierda - caja.left + PADDING
+      };
+    });
+    /**
+     * PIZARRA (2026-09-28): el botón «Encajar todo» de la franja (traído de AI
+     * Studio): lo mismo que Mayús+1 (`zoomToFit`: todo lo de la página, sin
+     * pasar del 100 % y sin lo escondido en un grupo plegado), pero animado,
+     * como allí (200 ms). `false` si la página está vacía.
+     */
+    __publicField(this, "pizarraEncajarTodo", () => {
+      const elementos = this.scene.getNonDeletedElements();
+      if (!elementos.length) {
+        return false;
+      }
+      this.scrollToContent(elementos, {
+        fitToContent: true,
+        animate: true,
+        duration: 200,
+        canvasOffsets: this.getEditorUIOffsets()
+      });
+      return true;
     });
     // Input handling
     __publicField(this, "onKeyDown", withBatchedUpdates(
@@ -32238,6 +32318,8 @@ var App = class _App extends React43.Component {
         pizarraDesagrupar: this.pizarraDesagrupar,
         pizarraPlegarGrupo: this.pizarraPlegarGrupo,
         pizarraIrAGrupo: this.pizarraIrAGrupo,
+        // PIZARRA (2026-09-28): el botón «Encajar todo» de la franja
+        pizarraEncajarTodo: this.pizarraEncajarTodo,
         pizarraElegirGrupoEn: this.pizarraElegirGrupoEn,
         pizarraBloqueadoEn: this.pizarraBloqueadoEn,
         pizarraCrearNodoEnlazado: this.pizarraCrearNodoEnlazado,
