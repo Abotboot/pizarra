@@ -1,10 +1,10 @@
 # Project Status
 
-**Última actualización:** 2026-09-28 («Apuntes» (Plan 10) HECHOS, probados por él («me gustan»), SIN commit, migración 0003 aplicada; puntero LÁSER HECHO, probado por él («está genial») y SUBIDO en 3c6171c; interruptores «Relleno» y «Borde» de las formas nuevas HECHOS, probados por él («se ve bien») y SUBIDOS en 73cc0fd; zoom como Canva y AI Studio HECHO, probado por él («funciona, me gusta») y SUBIDO en abf290b; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-28 («Apuntes» (Plan 10) HECHOS, probados por él («me gustan») y SUBIDOS en 68f64e1, migración 0003 aplicada; puntero LÁSER HECHO, probado por él («está genial») y SUBIDO en 3c6171c; interruptores «Relleno» y «Borde» de las formas nuevas HECHOS, probados por él («se ve bien») y SUBIDOS en 73cc0fd; zoom como Canva y AI Studio HECHO, probado por él («funciona, me gusta») y SUBIDO en abf290b; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; todo en `main` y las dos carpetas al día; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
 
-**HECHO el 2026-09-28, SIN commit (espera su orden): los «Apuntes» (Plan 10)** — las notas de la
+**HECHO el 2026-09-28 y SUBIDO (`68f64e1`): los «Apuntes» (Plan 10)** — las notas de la
 pizarra como las «Notas» de Canva ([[decision-apuntes]]; pruebas AP-1…AP-8 de `CLAUDE.md`).
 Botón abajo junto al zoom (icono A), panel a la izquierda de 360 px con barra de formato fija
 arriba (A), tareas que se tachan, 5.000 caracteres, guardados aparte en `wb_pizarras.notas`
@@ -14,7 +14,10 @@ navegador 5 min); y la primera vez que se abrían, un panel de herramientas ya a
 quedaba debajo (ahora se apartan cuando el panel de apuntes YA está puesto). **Él los probó:
 «me gustan».** ⚠️ Al juntar con la sesión del TEXTO/páginas: toca `Pizarra.tsx`, `globals.css`,
 `ListaGrupos.tsx`, los 6 paneles de herramientas, `lib/pizarras.ts` y `package.json`; su
-migración será la 0004.
+migración es la 0004 (ya aplicada). Orden acordado con él: los apuntes subidos PRIMERO; la
+otra sesión junta main en su rama (7 archivos chocan: memoria ×2, CLAUDE.md, la guía de
+separar, `page.tsx`, `lib/pizarras.ts`, `BarraForma.tsx`), coloca Apuntes y Grupos en su
+franja y sube las páginas cuando él las haya probado.
 
 **HECHO el 2026-09-28 y SUBIDO (`73cc0fd`): los interruptores «Relleno» y «Borde» del panel de «Formas»**
 (pruebas FO-9…FO-13 de `CLAUDE.md`). Idea suya: en Canva las formas salen rellenas y aquí

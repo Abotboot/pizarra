@@ -5,8 +5,8 @@ metadata:
   type: project
 ---
 
-**«Apuntes» = las «Notas» de Canva en la Pizarra** (Plan 10, aprobado el 2026-09-28; hecho y
-probado desde aquí el mismo día, SIN commit hasta que él lo pida). Se llaman «Apuntes» porque
+**«Apuntes» = las «Notas» de Canva en la Pizarra** (Plan 10, aprobado el 2026-09-28; hecho el
+mismo día, probado por él («me gustan») y SUBIDO en `68f64e1`). Se llaman «Apuntes» porque
 «Notas» ya son las adhesivas ([[decision-notas]]).
 
 Lo que eligió él:
