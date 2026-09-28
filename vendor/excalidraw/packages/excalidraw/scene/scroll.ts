@@ -7,9 +7,11 @@ import {
 } from "../element";
 
 import {
+  arrayToMap,
   sceneCoordsToViewportCoords,
   viewportCoordsToSceneCoords,
 } from "../utils";
+import { pizarraSinEscondidos } from "../element/pizarraGrupo";
 
 const isOutsideViewPort = (appState: AppState, cords: Array<number>) => {
   const [x1, y1, x2, y2] = cords;
@@ -61,6 +63,8 @@ export const calculateScrollCenter = (
   appState: AppState,
 ): { scrollX: number; scrollY: number } => {
   elements = getVisibleElements(elements);
+  // PIZARRA (Plan 8): sin lo escondido en un grupo plegado
+  elements = pizarraSinEscondidos(elements, arrayToMap(elements));
 
   if (!elements.length) {
     return {

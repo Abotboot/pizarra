@@ -42,6 +42,11 @@ import { syncInvalidIndices } from "../fractionalIndex";
 import { renderStaticScene } from "../renderer/staticScene";
 import { Fonts } from "../fonts";
 import { base64ToString, decode, encode, stringToBase64 } from "../data/encode";
+import {
+  esGrupoPlegado,
+  pizarraCosasPorGrupo,
+  pizarraSinEscondidos,
+} from "../element/pizarraGrupo";
 
 const truncateText = (element: ExcalidrawTextElement, maxWidth: number) => {
   if (element.width <= maxWidth) {
@@ -86,7 +91,8 @@ const addFrameLabelsAsTextElements = (
 ) => {
   const nextElements: NonDeletedExcalidrawElement[] = [];
   for (const element of elements) {
-    if (isFrameLikeElement(element)) {
+    // PIZARRA (Plan 9): una carpeta lleva el nombre DENTRO
+    if (isFrameLikeElement(element) && !esGrupoPlegado(element)) {
       let textElement: Mutable<ExcalidrawTextElement> = newTextElement({
         x: element.x,
         y: element.y - FRAME_STYLE.nameOffsetY,
@@ -137,14 +143,18 @@ const prepareElementsForRender = ({
 }) => {
   let nextElements: readonly ExcalidrawElement[];
 
+  // PIZARRA (Plan 8): lo de dentro de un grupo plegado no sale en la imagen
+  // (la escena que va DENTRO del archivo sí lo lleva todo)
+  const visibles = pizarraSinEscondidos(elements, arrayToMap(elements));
+
   if (exportingFrame) {
-    nextElements = getElementsOverlappingFrame(elements, exportingFrame);
+    nextElements = getElementsOverlappingFrame(visibles, exportingFrame);
   } else if (frameRendering.enabled && frameRendering.name) {
-    nextElements = addFrameLabelsAsTextElements(elements, {
+    nextElements = addFrameLabelsAsTextElements(visibles, {
       exportWithDarkMode,
     });
   } else {
-    nextElements = elements;
+    nextElements = visibles;
   }
 
   return nextElements;
@@ -470,6 +480,10 @@ export const exportToSvg = async (
           )
         : new Map(),
       reuseImages: opts?.reuseImages ?? true,
+      // PIZARRA (Plan 9): «N cosas» de las carpetas, con lo escondido incluido
+      pizarraCosas: pizarraCosasPorGrupo(
+        elements.filter((element) => !element.isDeleted),
+      ),
     },
   );
 

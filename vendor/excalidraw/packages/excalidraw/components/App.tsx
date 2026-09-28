@@ -153,6 +153,7 @@ import {
   isBindingElementType,
   isBoundToContainer,
   isFrameLikeElement,
+  isFrameElement,
   isImageElement,
   isEmbeddableElement,
   isInitializedImageElement,
@@ -482,6 +483,8 @@ const PIZARRA_ACCIONES: ReadonlySet<ActionName> = new Set<ActionName>([
   "pizarraInvertirPuntas",
   // PIZARRA (notas): el tamaño de la letra de una nota
   "pizarraTamanoNota",
+  // PIZARRA (Plan 8): «Agrupar» encima de lo elegido y Ctrl+G
+  "wrapSelectionInFrame",
 ]);
 
 /**
@@ -534,6 +537,23 @@ import {
   pizarraRecolocarFlechasEnCodo,
   type PizarraLado,
 } from "../element/pizarraUnir";
+import {
+  PIZARRA_CARPETA_ALTO,
+  PIZARRA_CARPETA_ANCHO,
+  PIZARRA_CARPETA_MIN_ALTO,
+  PIZARRA_CARPETA_MIN_ANCHO,
+  PIZARRA_CARPETA_LETRA_MINIMA,
+  PIZARRA_COLOR_NOMBRE_CARPETA,
+  PIZARRA_LETRA_CARPETA,
+  pizarraCarpeta,
+  pizarraTextosCarpeta,
+  PIZARRA_GRUPO_MARGEN_CRECER,
+  esGrupoPlegado,
+  pizarraCosasPorGrupo,
+  pizarraPlegado,
+  pizarraSinEscondidos,
+  pizarraTextoCosas,
+} from "../element/pizarraGrupo";
 import { searchItemInFocusAtom } from "./SearchMenu";
 import type { LocalPoint, Radians } from "@excalidraw/math";
 import {
@@ -845,6 +865,13 @@ class App extends React.Component<AppProps, AppState> {
         pizarraEjecutarAccion: this.pizarraEjecutarAccion,
         pizarraEditarTexto: this.pizarraEditarTexto,
         pizarraElegirBloqueado: this.pizarraElegirBloqueado,
+        // PIZARRA (Plan 8): los grupos
+        pizarraCrecerGrupos: this.pizarraCrecerGrupos,
+        pizarraEditarNombreGrupo: this.pizarraEditarNombreGrupo,
+        pizarraDesagrupar: this.pizarraDesagrupar,
+        pizarraPlegarGrupo: this.pizarraPlegarGrupo,
+        pizarraIrAGrupo: this.pizarraIrAGrupo,
+        pizarraElegirGrupoEn: this.pizarraElegirGrupoEn,
         pizarraBloqueadoEn: this.pizarraBloqueadoEn,
         pizarraCrearNodoEnlazado: this.pizarraCrearNodoEnlazado,
         pizarraCambiarTipo: this.pizarraCambiarTipo,
@@ -1401,6 +1428,9 @@ class App extends React.Component<AppProps, AppState> {
     );
   }
 
+  /** PIZARRA (Plan 8): las cosas de cada grupo la última vez que se pintó su nombre. */
+  private pizarraCosasNombre = new Map<string, number>();
+
   private getFrameNameDOMId = (frameElement: ExcalidrawElement) => {
     return `${this.id}-frame-name-${frameElement.id}`;
   };
@@ -1469,6 +1499,10 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     const isDarkTheme = this.state.theme === THEME.DARK;
+    // PIZARRA (Plan 8): cuántas cosas tiene cada grupo, para «· 3 cosas»
+    const cosasPorGrupo = pizarraCosasPorGrupo(
+      this.scene.getNonDeletedElements(),
+    );
 
     return this.scene.getNonDeletedFramesLikes().map((f) => {
       if (
@@ -1503,6 +1537,30 @@ class App extends React.Component<AppProps, AppState> {
       let frameNameJSX;
 
       const frameName = getFrameLikeTitle(f);
+
+      // PIZARRA (Plan 8): el nombre de un grupo: «Ideas · 3 cosas» y un lápiz
+      // para cambiarlo
+      const cosas = cosasPorGrupo.get(f.id) ?? 0;
+      if (this.pizarraCosasNombre.get(f.id) !== cosas) {
+        // el nombre cambia de ancho: la zona donde se agarra, también
+        this.pizarraCosasNombre.set(f.id, cosas);
+        this.frameNameBoundsCache._cache.delete(f.id);
+      }
+      const plegado = esGrupoPlegado(f);
+      const zoom = this.state.zoom.value;
+      // PIZARRA (Plan 9): plegado, el nombre va DENTRO de la carpeta y lo pinta
+      // el lienzo. Aquí solo la casilla para cambiarlo (dentro, donde está) o,
+      // si dentro quedaría ilegible, la etiqueta de siempre ENCIMA
+      const textosCarpeta = plegado
+        ? pizarraTextosCarpeta(f.width, f.height)
+        : null;
+      const nombreDentro =
+        !!textosCarpeta &&
+        textosCarpeta.nombre.letra * zoom >= PIZARRA_CARPETA_LETRA_MINIMA;
+      if (nombreDentro && f.id !== this.state.editingFrame) {
+        return null;
+      }
+      const editandoDentro = nombreDentro && f.id === this.state.editingFrame;
 
       if (f.id === this.state.editingFrame) {
         const frameNameInEdit = frameName;
@@ -1543,6 +1601,19 @@ class App extends React.Component<AppProps, AppState> {
               maxWidth: `${
                 document.body.clientWidth - x1 - FRAME_NAME_EDIT_PADDING
               }px`,
+              // PIZARRA (Plan 9): la de una carpeta, dentro y con su letra
+              ...(editandoDentro && textosCarpeta
+                ? {
+                    background: f.backgroundColor,
+                    fontFamily: PIZARRA_LETRA_CARPETA,
+                    fontSize: `${textosCarpeta.nombre.letra * zoom}px`,
+                    fontWeight: 500,
+                    color: PIZARRA_COLOR_NOMBRE_CARPETA,
+                    padding: "0 2px",
+                    transform: "none",
+                    maxWidth: `${textosCarpeta.ancho * zoom}px`,
+                  }
+                : {}),
             }}
             size={frameNameInEdit.length + 1 || 1}
             dir="auto"
@@ -1552,13 +1623,47 @@ class App extends React.Component<AppProps, AppState> {
           />
         );
       } else {
-        frameNameJSX = frameName;
+        frameNameJSX = (
+          <>
+            <span className="pizarra-grupo-nombre__texto">{frameName}</span>
+            {cosas > 0 && (
+              <span className="pizarra-grupo-nombre__cosas">
+                {" · "}
+                {pizarraTextoCosas(cosas)}
+              </span>
+            )}
+            {!this.state.viewModeEnabled && isFrameElement(f) && (
+              <button
+                type="button"
+                className="pizarra-grupo-nombre__lapiz"
+                data-nombre="Cambiar el nombre"
+                aria-label="Cambiar el nombre"
+                onPointerDown={(event) => event.stopPropagation()}
+                onDoubleClick={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  this.setState({ editingFrame: f.id });
+                }}
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M10.6 2.9l2.5 2.5M3 13l.6-3.1L11.2 2.3a1 1 0 0 1 1.4 0l1.1 1.1a1 1 0 0 1 0 1.4L6.1 12.4z" />
+                </svg>
+              </button>
+            )}
+          </>
+        );
       }
 
       return (
         <div
           id={this.getFrameNameDOMId(f)}
           key={f.id}
+          // PIZARRA (Plan 8): el aspecto, en globals.css («Grupos»)
+          className="pizarra-grupo-nombre"
+          data-plegado={plegado ? "" : undefined}
+          data-elegido={
+            this.state.selectedElementIds[f.id] ? "" : undefined
+          }
           style={{
             position: "absolute",
             // Positioning from bottom so that we don't to either
@@ -1566,13 +1671,29 @@ class App extends React.Component<AppProps, AppState> {
             // messes up input position when editing the frame name.
             // This makes the positioning deterministic and we can calculate
             // the same position when rendering to canvas / svg.
-            bottom: `${
-              this.state.height +
-              FRAME_STYLE.nameOffsetY -
-              y1 +
-              this.state.offsetTop
-            }px`,
-            left: `${x1 - this.state.offsetLeft}px`,
+            ...(editandoDentro && textosCarpeta
+              ? {
+                  // PIZARRA (Plan 9): la casilla, sobre el nombre de la carpeta
+                  top: `${
+                    y1 -
+                    this.state.offsetTop +
+                    (textosCarpeta.nombre.base -
+                      textosCarpeta.nombre.letra * 1.05) *
+                      zoom
+                  }px`,
+                  left: `${
+                    x1 - this.state.offsetLeft + textosCarpeta.x * zoom - 2
+                  }px`,
+                }
+              : {
+                  bottom: `${
+                    this.state.height +
+                    FRAME_STYLE.nameOffsetY -
+                    y1 +
+                    this.state.offsetTop
+                  }px`,
+                  left: `${x1 - this.state.offsetLeft}px`,
+                }),
             zIndex: 2,
             fontSize: FRAME_STYLE.nameFontSize,
             color: isDarkTheme
@@ -1580,7 +1701,13 @@ class App extends React.Component<AppProps, AppState> {
               : FRAME_STYLE.nameColorLightTheme,
             lineHeight: FRAME_STYLE.nameLineHeight,
             width: "max-content",
-            maxWidth: `${f.width}px`,
+            // PIZARRA (Plan 8): el ancho EN PANTALLA (era el de la escena:
+            // al acercar se cortaba de más) y, al alejar, al menos 200 px
+            maxWidth: `${
+              editandoDentro && textosCarpeta
+                ? textosCarpeta.ancho * zoom + 4
+                : Math.max(f.width * zoom, 200)
+            }px`,
             overflow: f.id === this.state.editingFrame ? "visible" : "hidden",
             whiteSpace: "nowrap",
             textOverflow: "ellipsis",
@@ -3430,6 +3557,9 @@ class App extends React.Component<AppProps, AppState> {
       }
     });
 
+    // PIZARRA (Plan 8): pegado dentro de un grupo, el grupo crece si hace falta
+    this.pizarraCrecerGrupos(newElements.map((element) => element.id));
+
     // paste event may not fire FontFace loadingdone event in Safari, hence loading font faces manually
     if (isSafari) {
       Fonts.loadElementsFonts(newElements).then((fontFaces) => {
@@ -4230,6 +4360,295 @@ class App extends React.Component<AppProps, AppState> {
     this.setState((prevState) => ({
       ...selectGroupsForSelectedElements(
         { editingGroupId: null, selectedElementIds: { [element.id]: true } },
+        this.scene.getNonDeletedElements(),
+        prevState,
+        this,
+      ),
+      selectedLinearElement: null,
+      showHyperlinkPopup: false,
+    }));
+    return true;
+  };
+
+  /**
+   * PIZARRA (Plan 8): «crece solo». El grupo (marco) de cada uno de esos
+   * elementos se estira si algo de lo que tiene dentro sobresale, hasta que
+   * quepa entero con 16 de margen. Solo crece, nunca encoge. Sin paso propio
+   * de deshacer: va en el de lo que lo provocó (se llama antes de guardarlo).
+   * `excluir`: grupos que no (los que se están estirando a mano: si se encoge
+   * uno, lo que queda cortado no lo vuelve a estirar).
+   */
+  public pizarraCrecerGrupos = (
+    ids: Iterable<string>,
+    excluir?: ReadonlySet<string>,
+  ) => {
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    const grupos = new Set<string>();
+    for (const id of ids) {
+      const element = elementsMap.get(id);
+      if (!element) {
+        continue;
+      }
+      const base =
+        isTextElement(element) && element.containerId
+          ? elementsMap.get(element.containerId) ?? element
+          : element;
+      if (base.frameId && !excluir?.has(base.frameId)) {
+        grupos.add(base.frameId);
+      }
+    }
+    let crecio = false;
+    for (const id of grupos) {
+      const grupo = elementsMap.get(id);
+      if (!grupo || !isFrameElement(grupo) || esGrupoPlegado(grupo)) {
+        continue;
+      }
+      const hijos = getFrameChildren(this.scene.getNonDeletedElements(), id);
+      if (!hijos.length) {
+        continue;
+      }
+      const [x1, y1, x2, y2] = getCommonBounds(hijos, elementsMap);
+      if (
+        x1 >= grupo.x &&
+        y1 >= grupo.y &&
+        x2 <= grupo.x + grupo.width &&
+        y2 <= grupo.y + grupo.height
+      ) {
+        continue;
+      }
+      const m = PIZARRA_GRUPO_MARGEN_CRECER;
+      const nx1 = Math.min(grupo.x, x1 - m);
+      const ny1 = Math.min(grupo.y, y1 - m);
+      const nx2 = Math.max(grupo.x + grupo.width, x2 + m);
+      const ny2 = Math.max(grupo.y + grupo.height, y2 + m);
+      mutateElement(grupo, {
+        x: nx1,
+        y: ny1,
+        width: nx2 - nx1,
+        height: ny2 - ny1,
+      });
+      crecio = true;
+    }
+    return crecio;
+  };
+
+  /** PIZARRA (Plan 8): el «soltar» de Excalidraw y, justo después, «crece solo». */
+  private pizarraSoltarConGrupos =
+    (soltar: (event: PointerEvent) => void) => (event: PointerEvent) => {
+      const nuevo = this.state.newElement?.id;
+      const elegidosAntes = Object.keys(this.state.selectedElementIds);
+      const estirando = this.state.isResizing;
+      soltar(event);
+      if (!this.scene.getNonDeletedFramesLikes().length) {
+        return;
+      }
+      const ids = new Set<string>(elegidosAntes);
+      Object.keys(this.state.selectedElementIds).forEach((id) => ids.add(id));
+      if (nuevo) {
+        ids.add(nuevo);
+      }
+      const elementsMap = this.scene.getNonDeletedElementsMap();
+      const excluir = new Set<string>();
+      if (estirando) {
+        for (const id of ids) {
+          if (isFrameLikeElement(elementsMap.get(id) ?? null)) {
+            excluir.add(id);
+          }
+        }
+      }
+      if (this.pizarraCrecerGrupos(ids, excluir)) {
+        this.scene.triggerUpdate();
+      }
+    };
+
+  /** PIZARRA (Plan 8): escribir el nombre de un grupo (el lápiz, su barra). */
+  public pizarraEditarNombreGrupo = (id: string) => {
+    const grupo = this.scene.getNonDeletedElementsMap().get(id);
+    if (!grupo || !isFrameLikeElement(grupo) || this.state.viewModeEnabled) {
+      return false;
+    }
+    this.setState({ editingFrame: id });
+    return true;
+  };
+
+  /**
+   * PIZARRA (Plan 8): desagrupar: fuera el recuadro; lo de dentro se queda en
+   * su sitio y elegido. En UN paso de deshacer. Sin `ids`, los grupos elegidos.
+   */
+  public pizarraDesagrupar = (ids?: readonly string[]) => {
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    const grupos = new Set(
+      (ids ?? Object.keys(this.state.selectedElementIds)).filter((id) => {
+        const element = elementsMap.get(id);
+        return !!element && isFrameLikeElement(element) && !element.locked;
+      }),
+    );
+    if (!grupos.size) {
+      return false;
+    }
+    const elegidos: Record<string, true> = {};
+    const siguientes = this.scene.getElementsIncludingDeleted().map((el) => {
+      if (grupos.has(el.id)) {
+        return newElementWith(el, { isDeleted: true });
+      }
+      if (el.frameId && grupos.has(el.frameId)) {
+        if (!el.isDeleted && !(isTextElement(el) && el.containerId)) {
+          elegidos[el.id] = true;
+        }
+        return newElementWith(el, { frameId: null });
+      }
+      return el;
+    });
+    this.store.shouldCaptureIncrement();
+    this.scene.replaceAllElements(siguientes);
+    this.setState((prevState) => ({
+      ...selectGroupsForSelectedElements(
+        { editingGroupId: null, selectedElementIds: elegidos },
+        this.scene.getNonDeletedElements(),
+        prevState,
+        this,
+      ),
+      selectedLinearElement: null,
+      editingFrame: null,
+    }));
+    return true;
+  };
+
+  /**
+   * PIZARRA (Plan 8): plegar (una barra de 240 × 40; lo de dentro no se ve, no
+   * se toca y no sale al exportar) o desplegar (vuelve a su tamaño exacto). Lo
+   * de dentro no se mueve ni cambia: solo se esconde. UN paso de deshacer; el
+   * grupo queda elegido.
+   */
+  public pizarraPlegarGrupo = (id: string, plegar: boolean) => {
+    const grupo = this.scene.getNonDeletedElementsMap().get(id);
+    if (!grupo || !isFrameElement(grupo) || grupo.locked) {
+      return false;
+    }
+    const plegado = pizarraPlegado(grupo);
+    if (plegar === !!plegado) {
+      return false;
+    }
+    const { pizarraGrupo, ...otrosDatos } = grupo.customData ?? {};
+    const { plegado: _antes, ...datosGrupo } = (pizarraGrupo ?? {}) as Record<
+      string,
+      unknown
+    >;
+    // PIZARRA (Plan 9): plegado es una carpeta, del tamaño que se le dejó la
+    // última vez (o 240 × 160); al desplegar se apunta ese tamaño
+    const carpeta = pizarraCarpeta(grupo);
+    const siguiente = plegar
+      ? newElementWith(grupo, {
+          width: carpeta?.ancho ?? PIZARRA_CARPETA_ANCHO,
+          height: carpeta?.alto ?? PIZARRA_CARPETA_ALTO,
+          customData: {
+            ...otrosDatos,
+            pizarraGrupo: {
+              ...datosGrupo,
+              plegado: { ancho: grupo.width, alto: grupo.height },
+            },
+          },
+        })
+      : newElementWith(grupo, {
+          width: plegado!.ancho,
+          height: plegado!.alto,
+          customData: {
+            ...otrosDatos,
+            pizarraGrupo: {
+              ...datosGrupo,
+              carpeta: { ancho: grupo.width, alto: grupo.height },
+            },
+          },
+        });
+    this.store.shouldCaptureIncrement();
+    this.scene.replaceAllElements(
+      this.scene
+        .getElementsIncludingDeleted()
+        .map((el) => (el.id === id ? siguiente : el)),
+    );
+    this.setState((prevState) => ({
+      ...selectGroupsForSelectedElements(
+        { editingGroupId: null, selectedElementIds: { [id]: true } },
+        this.scene.getNonDeletedElements(),
+        prevState,
+        this,
+      ),
+      selectedLinearElement: null,
+      editingFrame: null,
+    }));
+    return true;
+  };
+
+  /**
+   * PIZARRA (Plan 8): la lista de grupos: lleva la pizarra hasta el grupo (sin
+   * pasar del 100 %) y lo elige.
+   */
+  public pizarraIrAGrupo = (id: string) => {
+    const grupo = this.scene.getNonDeletedElementsMap().get(id);
+    if (!grupo || !isFrameLikeElement(grupo)) {
+      return false;
+    }
+    this.scrollToContent(grupo, {
+      fitToViewport: true,
+      viewportZoomFactor: 0.8,
+      maxZoom: 1,
+      animate: true,
+    });
+    this.setState((prevState) => ({
+      ...selectGroupsForSelectedElements(
+        { editingGroupId: null, selectedElementIds: { [id]: true } },
+        this.scene.getNonDeletedElements(),
+        prevState,
+        this,
+      ),
+      selectedLinearElement: null,
+    }));
+    return true;
+  };
+
+  /**
+   * PIZARRA (Plan 8): lo que hace un CLIC (no un arrastre) en un grupo. Lo
+   * llama la Pizarra al soltar (components/useClicBloqueado.ts):
+   * - en la barra de un grupo plegado: lo despliega;
+   * - en un hueco de un grupo (Excalidraw no tocó nada): lo elige. Arrastrar
+   *   desde un hueco sigue moviendo el tablero; por eso no es de Excalidraw,
+   *   que no sabe distinguir ahí un clic de un arrastre.
+   * `true` si hizo algo.
+   */
+  public pizarraElegirGrupoEn = (sceneX: number, sceneY: number) => {
+    if (
+      this.state.activeTool.type !== "selection" ||
+      this.state.viewModeEnabled ||
+      this.state.editingTextElement ||
+      this.state.editingLinearElement ||
+      this.state.newElement ||
+      this.state.multiElement ||
+      this.state.selectionElement ||
+      this.state.editingFrame
+    ) {
+      return false;
+    }
+    const tocado = this.getElementAtPosition(sceneX, sceneY, {
+      includeLockedElements: true,
+    });
+    if (tocado) {
+      // (Plan 9: una carpeta NO se abre con un clic: la elige Excalidraw y se
+      // abre con doble clic, `handleCanvasDoubleClick`)
+      return false;
+    }
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    const grupo = this.scene
+      .getNonDeletedFramesLikes()
+      .filter((frame) =>
+        isCursorInFrame({ x: sceneX, y: sceneY }, frame, elementsMap),
+      )
+      .at(-1);
+    if (!grupo) {
+      return false;
+    }
+    this.setState((prevState) => ({
+      ...selectGroupsForSelectedElements(
+        { editingGroupId: null, selectedElementIds: { [grupo.id]: true } },
         this.scene.getNonDeletedElements(),
         prevState,
         this,
@@ -5781,6 +6200,10 @@ class App extends React.Component<AppProps, AppState> {
         ({ viaKeyboard, nextOriginalText, nextRichText }) => {
         const isDeleted = !nextOriginalText.trim();
         updateElement(nextOriginalText, isDeleted, nextRichText);
+        // PIZARRA (Plan 8): un texto largo dentro de un grupo lo hace crecer
+        if (!isDeleted) {
+          this.pizarraCrecerGrupos([element.id]);
+        }
         // select the created text element only if submitting via keyboard
         // (when submitting via click it should act as signal to deselect)
         if (!isDeleted && viaKeyboard) {
@@ -5954,11 +6377,15 @@ class App extends React.Component<AppProps, AppState> {
 
     const elementsMap = this.scene.getNonDeletedElementsMap();
 
+    // PIZARRA (Plan 8): lo de dentro de un grupo plegado no se toca
+    const pizarraVisibles = pizarraSinEscondidos(
+      this.scene.getNonDeletedElements(),
+      elementsMap,
+    );
     const elements = (
       includeBoundTextElement && includeLockedElements
-        ? this.scene.getNonDeletedElements()
-        : this.scene
-            .getNonDeletedElements()
+        ? pizarraVisibles
+        : pizarraVisibles
             .filter(
               (element) =>
                 (includeLockedElements || !element.locked) &&
@@ -6044,7 +6471,11 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   private getTextBindableContainerAtPosition(x: number, y: number) {
-    const elements = this.scene.getNonDeletedElements();
+    // PIZARRA (Plan 8): sin lo de dentro de un grupo plegado
+    const elements = pizarraSinEscondidos(
+      this.scene.getNonDeletedElements(),
+      this.scene.getNonDeletedElementsMap(),
+    );
     const selectedElements = this.scene.getSelectedElements(this.state);
     if (selectedElements.length === 1) {
       return isTextBindableContainer(selectedElements[0], false)
@@ -6289,6 +6720,18 @@ class App extends React.Component<AppProps, AppState> {
       this.state,
     );
 
+    // PIZARRA (Plan 9): doble clic en una carpeta (grupo plegado) → se abre
+    // como estaba, y nada más (ni texto nuevo). Como una carpeta del ordenador
+    const pizarraCarpetaTocada = this.getElementAtPosition(sceneX, sceneY);
+    if (
+      pizarraCarpetaTocada &&
+      esGrupoPlegado(pizarraCarpetaTocada) &&
+      !pizarraCarpetaTocada.locked
+    ) {
+      this.pizarraPlegarGrupo(pizarraCarpetaTocada.id, false);
+      return;
+    }
+
     // PIZARRA (candado): doble clic en algo BLOQUEADO → nada. Antes, como para
     // Excalidraw ahí no había nada, empezaba un texto nuevo encima.
     if (
@@ -6467,7 +6910,11 @@ class App extends React.Component<AppProps, AppState> {
     scenePointer: Readonly<{ x: number; y: number }>,
     hitElement: NonDeletedExcalidrawElement | null,
   ): ExcalidrawElement | undefined => {
-    const elements = this.scene.getNonDeletedElements();
+    // PIZARRA (Plan 8): sin lo de dentro de un grupo plegado
+    const elements = pizarraSinEscondidos(
+      this.scene.getNonDeletedElements(),
+      this.scene.getNonDeletedElementsMap(),
+    );
     let hitElementIndex = -1;
 
     for (let index = elements.length - 1; index >= 0; index--) {
@@ -6565,10 +7012,13 @@ class App extends React.Component<AppProps, AppState> {
     y: number;
   }) => {
     const elementsMap = this.scene.getNonDeletedElementsMap();
+    // PIZARRA (Plan 8): en un grupo plegado no se mete nada
     const frames = this.scene
       .getNonDeletedFramesLikes()
-      .filter((frame): frame is ExcalidrawFrameLikeElement =>
-        isCursorInFrame(sceneCoords, frame, elementsMap),
+      .filter(
+        (frame): frame is ExcalidrawFrameLikeElement =>
+          !esGrupoPlegado(frame) &&
+          isCursorInFrame(sceneCoords, frame, elementsMap),
       );
 
     return frames.length ? frames[frames.length - 1] : null;
@@ -7631,8 +8081,11 @@ class App extends React.Component<AppProps, AppState> {
     const onPointerMove =
       this.onPointerMoveFromPointerDownHandler(pointerDownState);
 
-    const onPointerUp =
-      this.onPointerUpFromPointerDownHandler(pointerDownState);
+    // PIZARRA (Plan 8): al soltar, el grupo de lo que se creó, movió o estiró
+    // crece si algo sobresale
+    const onPointerUp = this.pizarraSoltarConGrupos(
+      this.onPointerUpFromPointerDownHandler(pointerDownState),
+    );
 
     const onKeyDown = this.onKeyDownFromPointerDownHandler(pointerDownState);
     const onKeyUp = this.onKeyUpFromPointerDownHandler(pointerDownState);
@@ -8938,7 +9391,9 @@ class App extends React.Component<AppProps, AppState> {
     const constructorOpts = {
       x: gridX,
       y: gridY,
-      opacity: this.state.currentItemOpacity,
+      // PIZARRA (Plan 8): un grupo siempre opaco (su opacidad se aplica también
+      // a todo lo de dentro)
+      opacity: 100,
       locked: false,
       ...FRAME_STYLE,
     } as const;
@@ -9776,7 +10231,11 @@ class App extends React.Component<AppProps, AppState> {
           }
           const elementsWithinSelection = this.state.selectionElement
             ? getElementsWithinSelection(
-                elements,
+                // PIZARRA (Plan 8): el recuadro no elige lo escondido
+                pizarraSinEscondidos(
+                  elements,
+                  this.scene.getNonDeletedElementsMap(),
+                ),
                 this.state.selectionElement,
                 this.scene.getNonDeletedElementsMap(),
                 false,
@@ -10427,6 +10886,20 @@ class App extends React.Component<AppProps, AppState> {
           );
 
         for (const frame of selectedFrames) {
+          // PIZARRA (Plan 9): una carpeta estirada no cambia lo que tiene dentro
+          // (lo escondido queda fuera de ella y lo sacaría); y no baja de 90 × 60
+          if (esGrupoPlegado(frame)) {
+            if (
+              frame.width < PIZARRA_CARPETA_MIN_ANCHO ||
+              frame.height < PIZARRA_CARPETA_MIN_ALTO
+            ) {
+              mutateElement(frame, {
+                width: PIZARRA_CARPETA_MIN_ANCHO,
+                height: PIZARRA_CARPETA_MIN_ALTO,
+              });
+            }
+            continue;
+          }
           nextElements = replaceAllElementsInFrame(
             nextElements,
             getElementsInResizingFrame(
@@ -11920,7 +12393,10 @@ class App extends React.Component<AppProps, AppState> {
         shouldResizeFromCenter(event),
         selectedElements.some((element) => isImageElement(element))
           ? !shouldMaintainAspectRatio(event)
-          : shouldMaintainAspectRatio(event),
+          : shouldMaintainAspectRatio(event) ||
+              // PIZARRA (Plan 9): una carpeta, siempre proporcionada (si no,
+              // la pestaña y el «+» se deforman)
+              selectedElements.every((element) => esGrupoPlegado(element)),
         resizeX,
         resizeY,
         pointerDownState.resize.center.x,
@@ -11934,7 +12410,8 @@ class App extends React.Component<AppProps, AppState> {
       );
 
       const elementsToHighlight = new Set<ExcalidrawElement>();
-      selectedFrames.forEach((frame) => {
+      // PIZARRA (Plan 9): una carpeta no recoge ni suelta nada al estirarla
+      selectedFrames.filter((frame) => !esGrupoPlegado(frame)).forEach((frame) => {
         getElementsInResizingFrame(
           this.scene.getNonDeletedElements(),
           frame,
@@ -12009,7 +12486,7 @@ class App extends React.Component<AppProps, AppState> {
       CONTEXT_MENU_SEPARATOR,
       actionSelectAllElementsInFrame,
       actionRemoveAllElementsFromFrame,
-      actionWrapSelectionInFrame,
+      // PIZARRA (Plan 8): sin «Agrupar» aquí: con el botón de encima o Ctrl+G
       CONTEXT_MENU_SEPARATOR,
       actionToggleCropEditor,
       CONTEXT_MENU_SEPARATOR,
@@ -12018,7 +12495,8 @@ class App extends React.Component<AppProps, AppState> {
       actionCopyStyles,
       actionPasteStyles,
       CONTEXT_MENU_SEPARATOR,
-      actionGroup,
+      // PIZARRA (Plan 8): sin «Agrupar selección» (el grupo invisible de
+      // Excalidraw): en la Pizarra, un grupo es el que se ve (Ctrl+G)
       actionTextAutoResize,
       actionUnbindText,
       actionBindText,

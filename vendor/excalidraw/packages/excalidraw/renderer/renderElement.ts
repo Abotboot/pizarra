@@ -27,7 +27,7 @@ import type {
   RenderableElementsMap,
   InteractiveCanvasRenderConfig,
 } from "../scene/types";
-import { distance, getFontString, isRTL } from "../utils";
+import { distance, getFontString, isRTL, isTransparent } from "../utils";
 import rough from "roughjs/bin/rough";
 import type {
   AppState,
@@ -57,7 +57,18 @@ import {
 } from "../element/textElement";
 import { LinearElementEditor } from "../element/linearElementEditor";
 
-import { getContainingFrame } from "../frame";
+import { getContainingFrame, getFrameLikeTitle } from "../frame";
+import {
+  PIZARRA_COLOR_COSAS_CARPETA,
+  PIZARRA_COLOR_NOMBRE_CARPETA,
+  PIZARRA_LETRA_CARPETA,
+  esGrupoPlegado,
+  pizarraCosasDe,
+  pizarraRecortar,
+  pizarraTextoCosas,
+  pizarraTextosCarpeta,
+  pizarraTrazosCarpeta,
+} from "../element/pizarraGrupo";
 import { ShapeCache } from "../scene/ShapeCache";
 import { getVerticalOffset } from "../fonts";
 import { drawRichText, hasRichText } from "../element/richText";
@@ -721,6 +732,57 @@ export const renderSelectionElement = (
   context.restore();
 };
 
+/**
+ * PIZARRA (Plan 9): un grupo PLEGADO se pinta como una carpeta grande (la
+ * maqueta D): el contorno del icono del botón «Grupo» con su «+», relleno del
+ * color del grupo, y dentro el nombre y «N cosas». El borde, como el del marco
+ * (1,5 px en pantalla); lo demás crece y encoge con la carpeta.
+ */
+const pizarraPintarCarpeta = (
+  context: CanvasRenderingContext2D,
+  element: ExcalidrawFrameLikeElement,
+  elementsMap: ElementsMap,
+  appState: StaticCanvasAppState,
+) => {
+  const { width: w, height: h } = element;
+  const { contorno, mas } = pizarraTrazosCarpeta(w, h);
+  context.save();
+  context.translate(element.x + appState.scrollX, element.y + appState.scrollY);
+  if (!isTransparent(element.backgroundColor)) {
+    context.fillStyle = element.backgroundColor;
+    context.fill(contorno);
+  }
+  context.lineWidth = FRAME_STYLE.strokeWidth / appState.zoom.value;
+  context.strokeStyle = FRAME_STYLE.strokeColor;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.stroke(contorno);
+  context.stroke(mas);
+  const t = pizarraTextosCarpeta(w, h);
+  context.textBaseline = "alphabetic";
+  context.textAlign = "left";
+  const letraNombre = `500 ${t.nombre.letra}px ${PIZARRA_LETRA_CARPETA}`;
+  context.font = letraNombre;
+  context.fillStyle = PIZARRA_COLOR_NOMBRE_CARPETA;
+  context.fillText(
+    pizarraRecortar(getFrameLikeTitle(element), letraNombre, t.ancho),
+    t.x,
+    t.nombre.base,
+  );
+  const cosas = pizarraCosasDe(element.id, elementsMap);
+  if (cosas > 0) {
+    const letraCosas = `${t.cosas.letra}px ${PIZARRA_LETRA_CARPETA}`;
+    context.font = letraCosas;
+    context.fillStyle = PIZARRA_COLOR_COSAS_CARPETA;
+    context.fillText(
+      pizarraRecortar(pizarraTextoCosas(cosas), letraCosas, t.ancho),
+      t.x,
+      t.cosas.base,
+    );
+  }
+  context.restore();
+};
+
 export const renderElement = (
   element: NonDeletedExcalidrawElement,
   elementsMap: RenderableElementsMap,
@@ -746,6 +808,13 @@ export const renderElement = (
   switch (element.type) {
     case "magicframe":
     case "frame": {
+      // PIZARRA (Plan 9): plegado, una carpeta (también al exportar)
+      if (esGrupoPlegado(element)) {
+        if (appState.frameRendering.enabled) {
+          pizarraPintarCarpeta(context, element, allElementsMap, appState);
+        }
+        break;
+      }
       if (appState.frameRendering.enabled && appState.frameRendering.outline) {
         context.save();
         context.translate(

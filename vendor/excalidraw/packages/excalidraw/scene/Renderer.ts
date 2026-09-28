@@ -12,6 +12,7 @@ import type { AppState } from "../types";
 import { memoize, toBrandedType } from "../utils";
 import type Scene from "./Scene";
 import type { RenderableElementsMap } from "./types";
+import { pizarraSinEscondidos } from "../element/pizarraGrupo";
 
 export class Renderer {
   private scene: Scene;
@@ -132,7 +133,12 @@ export class Renderer {
         pendingImageElementId: AppState["pendingImageElementId"];
         sceneNonce: ReturnType<InstanceType<typeof Scene>["getSceneNonce"]>;
       }) => {
-        const elements = this.scene.getNonDeletedElements();
+        // PIZARRA (Plan 8): lo de dentro de un grupo plegado no se pinta (ni en
+        // el lienzo, ni el recuadro de elegir, ni las barras de desplazamiento)
+        const elements = pizarraSinEscondidos(
+          this.scene.getNonDeletedElements(),
+          this.scene.getNonDeletedElementsMap(),
+        );
 
         const elementsMap = getRenderableElements({
           elements,

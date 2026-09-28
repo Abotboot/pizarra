@@ -131,7 +131,7 @@ export declare const actionSelectAllElementsInFrame: {
                     [id: string]: true;
                 }> | undefined;
                 username?: string | null | undefined;
-                userState?: import("..").UserIdleState | undefined;
+                userState?: import("../constants").UserIdleState | undefined;
                 color?: {
                     background: string;
                     stroke: string;
@@ -322,7 +322,7 @@ export declare const actionRemoveAllElementsFromFrame: {
                     [id: string]: true;
                 }> | undefined;
                 username?: string | null | undefined;
-                userState?: import("..").UserIdleState | undefined;
+                userState?: import("../constants").UserIdleState | undefined;
                 color?: {
                     background: string;
                     stroke: string;
@@ -514,7 +514,7 @@ export declare const actionupdateFrameRendering: {
                     [id: string]: true;
                 }> | undefined;
                 username?: string | null | undefined;
-                userState?: import("..").UserIdleState | undefined;
+                userState?: import("../constants").UserIdleState | undefined;
                 color?: {
                     background: string;
                     stroke: string;
@@ -703,7 +703,7 @@ export declare const actionSetFrameAsActiveTool: {
                     [id: string]: true;
                 }> | undefined;
                 username?: string | null | undefined;
-                userState?: import("..").UserIdleState | undefined;
+                userState?: import("../constants").UserIdleState | undefined;
                 color?: {
                     background: string;
                     stroke: string;

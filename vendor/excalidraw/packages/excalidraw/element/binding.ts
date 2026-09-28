@@ -87,6 +87,7 @@ import {
   pizarraDistanciaForma,
 } from "./pizarraFormaCerradaGeometria";
 import { pizarraMasCercano } from "./pizarraPoligono";
+import { pizarraSinEscondidos } from "./pizarraGrupo";
 
 export type SuggestedBinding =
   | NonDeleted<ExcalidrawBindableElement>
@@ -588,10 +589,12 @@ export const getHoveredElementForBinding = (
   fullShape?: boolean,
   considerAllElements?: boolean,
 ): NonDeleted<ExcalidrawBindableElement> | null => {
+  // PIZARRA (Plan 8): a lo de un grupo plegado no se engancha una flecha
+  const pizarraVisibles = pizarraSinEscondidos(elements, elementsMap);
   if (considerAllElements) {
     let cullRest = false;
     const candidateElements = getAllElementsAtPositionForBinding(
-      elements,
+      pizarraVisibles,
       (element) =>
         isBindableElement(element, false) &&
         bindingBorderTest(
@@ -645,7 +648,7 @@ export const getHoveredElementForBinding = (
   }
 
   const hoveredElement = getElementAtPositionForBinding(
-    elements,
+    pizarraVisibles,
     (element) =>
       isBindableElement(element, false) &&
       bindingBorderTest(

@@ -8,9 +8,12 @@ import {
 } from "../frame";
 import {
   isEmbeddableElement,
+  isFrameLikeElement,
   isIframeLikeElement,
   isTextElement,
 } from "../element/typeChecks";
+import { isTransparent } from "../utils";
+import { esGrupoPlegado } from "../element/pizarraGrupo";
 import { renderElement } from "../renderer/renderElement";
 import { createPlaceholderEmbeddableLabel } from "../element/embeddable";
 import type { StaticCanvasAppState, Zoom } from "../types";
@@ -37,6 +40,84 @@ const GridLineColor = {
   Bold: "#dddddd",
   Regular: "#e5e5e5",
 } as const;
+
+/**
+ * PIZARRA (2026-09-28): el fondo de PUNTITOS, calcado de Canva (medido en la
+ * captura de Alejandro: cuadraditos NÍTIDOS de 2 × 2 px, `#cad1da`, cada 16 px).
+ * Los puntos están EN la pizarra (múltiplos de 16), así que se mueven con el
+ * tablero y se juntan o se separan con el zoom; el punto mide siempre 2 px en
+ * pantalla. Si al alejar quedaran a menos de 10 px, se toma uno de cada dos
+ * (cada 32, 64…): si no, sería un borrón gris. En oscuro el lienzo se invierte.
+ *
+ * Cómo, para que salgan LIMPIOS y no cueste: la rejilla se pinta una vez por
+ * zoom en una hoja aparte, cada punto en su píxel entero (todos iguales), y al
+ * mover el tablero solo se desplaza esa hoja, también a píxel entero. Con un
+ * azulejo repetido (patrón) un zoom que no es redondo lo estiraba y unos puntos
+ * salían de 1 px, otros de 3 o corridos (lo vio Alejandro al acercar y alejar);
+ * y pintarlos uno a uno en cada fotograma tardaba hasta 14 ms (medido).
+ */
+const PIZARRA_PUNTOS_HUECO = 16;
+const PIZARRA_PUNTOS_MINIMO = 10;
+const PIZARRA_PUNTOS_TAMANO = 2;
+const PIZARRA_PUNTOS_COLOR = "#cad1da";
+let pizarraHojaPuntos: {
+  clave: string;
+  hoja: HTMLCanvasElement;
+  margen: number;
+} | null = null;
+
+const pizarraPintarPuntos = (
+  context: CanvasRenderingContext2D,
+  scrollX: number,
+  scrollY: number,
+  zoom: number,
+  scale: number,
+  ancho: number,
+  alto: number,
+) => {
+  let hueco = PIZARRA_PUNTOS_HUECO;
+  while (hueco * zoom < PIZARRA_PUNTOS_MINIMO) {
+    hueco *= 2;
+  }
+  // todo en píxeles del lienzo (los de verdad de la pantalla)
+  const periodo = hueco * zoom * scale;
+  const punto = Math.max(1, Math.round(PIZARRA_PUNTOS_TAMANO * scale));
+  const anchoReal = Math.ceil(ancho * scale);
+  const altoReal = Math.ceil(alto * scale);
+  const clave = `${periodo}:${punto}:${anchoReal}:${altoReal}`;
+  if (pizarraHojaPuntos?.clave !== clave) {
+    // un periodo de más por cada lado, para poder correrla al mover el tablero
+    const margen = punto;
+    const hoja = document.createElement("canvas");
+    hoja.width = anchoReal + Math.ceil(periodo) + margen * 2;
+    hoja.height = altoReal + Math.ceil(periodo) + margen * 2;
+    const c = hoja.getContext("2d")!;
+    c.fillStyle = PIZARRA_PUNTOS_COLOR;
+    c.beginPath();
+    const columnas = Math.ceil(hoja.width / periodo) + 1;
+    const filas = Math.ceil(hoja.height / periodo) + 1;
+    for (let f = 0; f < filas; f++) {
+      const y = margen + Math.round(f * periodo - punto / 2);
+      for (let k = 0; k < columnas; k++) {
+        c.rect(margen + Math.round(k * periodo - punto / 2), y, punto, punto);
+      }
+    }
+    c.fill();
+    pizarraHojaPuntos = { clave, hoja, margen };
+  }
+  const { hoja, margen } = pizarraHojaPuntos;
+  // el primer punto de la hoja cae en un múltiplo del hueco de la pizarra
+  const resto = (v: number) =>
+    (((v * zoom * scale) % periodo) + periodo) % periodo;
+  context.save();
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.drawImage(
+    hoja,
+    Math.round(resto(scrollX) - periodo) - margen,
+    Math.round(resto(scrollY) - periodo) - margen,
+  );
+  context.restore();
+};
 
 const strokeGrid = (
   context: CanvasRenderingContext2D,
@@ -236,6 +317,20 @@ const _renderStaticScene = ({
     viewBackgroundColor: appState.viewBackgroundColor,
   });
 
+  // PIZARRA (2026-09-28): el fondo de puntitos, solo en pantalla (ni al
+  // exportar ni en la miniatura) y sin la cuadrícula de Excalidraw encendida
+  if (!isExporting && !renderGrid) {
+    pizarraPintarPuntos(
+      context,
+      appState.scrollX,
+      appState.scrollY,
+      appState.zoom.value,
+      scale,
+      normalizedWidth,
+      normalizedHeight,
+    );
+  }
+
   // Apply zoom
   context.scale(appState.zoom.value, appState.zoom.value);
 
@@ -251,6 +346,41 @@ const _renderStaticScene = ({
       normalizedWidth / appState.zoom.value,
       normalizedHeight / appState.zoom.value,
     );
+  }
+
+  // PIZARRA (Plan 8): el FONDO de los grupos (marcos), antes que nada: así no
+  // tapa lo de dentro (que va por debajo del marco en las capas) ni lo de al
+  // lado. Su borde se pinta luego en su sitio (renderElement)
+  if (appState.frameRendering.enabled) {
+    for (const grupo of visibleElements) {
+      if (
+        !isFrameLikeElement(grupo) ||
+        isTransparent(grupo.backgroundColor) ||
+        // PIZARRA (Plan 9): una carpeta pinta su propio fondo
+        esGrupoPlegado(grupo)
+      ) {
+        continue;
+      }
+      context.save();
+      context.globalAlpha = grupo.opacity / 100;
+      context.fillStyle = grupo.backgroundColor;
+      context.beginPath();
+      const gx = grupo.x + appState.scrollX;
+      const gy = grupo.y + appState.scrollY;
+      if (context.roundRect) {
+        context.roundRect(
+          gx,
+          gy,
+          grupo.width,
+          grupo.height,
+          FRAME_STYLE.radius / appState.zoom.value,
+        );
+      } else {
+        context.rect(gx, gy, grupo.width, grupo.height);
+      }
+      context.fill();
+      context.restore();
+    }
   }
 
   const groupsToBeAddedToFrame = new Set<string>();

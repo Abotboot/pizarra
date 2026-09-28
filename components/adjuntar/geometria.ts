@@ -2,6 +2,7 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState } from "@excalidraw/excalidraw/types";
 import type { CSSProperties } from "react";
 import { datosAdjunto, type DatosAdjunto } from "@/lib/adjuntos";
+import { esPlegado, estaEscondido, gruposPlegados } from "../grupos/catalogo";
 
 /**
  * Dónde está cada cosa de una FICHA, con la ficha movida, estirada o GIRADA:
@@ -53,9 +54,17 @@ const NO_TAPA = new Set(["line", "arrow", "freedraw", "frame", "magicframe", "se
  * no hay ninguna o la tapa otra cosa (una nota encima del ▶ se lleva el clic).
  */
 export function fichaEnPunto(elementos: readonly ExcalidrawElement[], x: number, y: number) {
+  // Plan 8: lo de dentro de un grupo plegado no está; la barra plegada sí tapa
+  const plegados = gruposPlegados(elementos);
   for (let i = elementos.length - 1; i >= 0; i--) {
     const e = elementos[i];
-    if (e.isDeleted || NO_TAPA.has(e.type) || e.opacity === 0) continue;
+    if (e.isDeleted || e.opacity === 0 || estaEscondido(e, plegados)) continue;
+    if (esPlegado(e)) {
+      const { u, v } = aLocal(e, x, y);
+      if (dentro(u, v)) return null;
+      continue;
+    }
+    if (NO_TAPA.has(e.type)) continue;
     const { u, v } = aLocal(e, x, y);
     if (!dentro(u, v)) continue;
     const datos = fichaDe(e);

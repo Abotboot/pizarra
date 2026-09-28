@@ -51,3 +51,26 @@ al acabar: Seleccionar, clic en vacío, Ctrl+A, Supr.
   desde la forma» y, en gris, la forma que crearía un clic.
 - Sin comprobar: si salen también al pasar el ratón sin elegirla, qué hacen el clic y el
   arrastre, y el texto de sus líneas.
+
+## La herramienta «Sección» de Canva (probada el 2026-09-28, en la misma pizarra)
+
+- Es un botón de la barra de herramientas de la pizarra (icono: un cuadrado de esquinas
+  sueltas con un «+» dentro). **No crea formas**: al pulsarlo, se ARRASTRA en el lienzo y
+  sale un RECUADRO con título («Sección», editable con un lápiz al lado) para agrupar y ordenar
+  una zona. Tras dibujarla, vuelve a Seleccionar.
+- **Fondo de color**: blanco de salida; lisos y degradados («Colores de la sección»).
+- **Contiene lo de dentro**: dibujar la sección ALREDEDOR de algo lo mete dentro; al moverla
+  (medido con el teclado: 60 px) lo de dentro va con ella. Algo que solo queda ENCIMA (una nota
+  puesta en el centro) no entra: la sección se mueve y la nota se queda. Borrar la sección
+  borra también lo de dentro.
+- **Barra encima**: Comentar, Añadir una reacción, Bloquear, Duplicar, Eliminar y «⋯». En la
+  barra de arriba, «Pídeselo a Canva» (su IA), el color y Posición.
+- **Clic derecho**: Copiar, Pegar, Duplicar, Eliminar, Capa, **Quitar la sección** (deja lo de
+  dentro suelto), **Copiar en una página nueva**, Comentar, Bloquear, **Copiar el enlace a la
+  sección**, Añadir un enlace, **Descargar la selección** y Traducir el texto.
+- **Cómo probar**: los botones van con `ref` de `find`; el «⋯» no se abre con el clic de la
+  herramienta (usar el clic derecho). Arrastrar elementos ya puestos con `left_click_drag` es
+  poco fiable (a veces mueve otra cosa o de más): mover con Mayúsculas + flechas. Borrar al
+  acabar: clic en el título de cada sección y Supr.
+- En Excalidraw lo más parecido es el **Marco** (frame): recuadro con nombre que se lleva lo de
+  dentro y recorta lo que sobresale; sin color de fondo.

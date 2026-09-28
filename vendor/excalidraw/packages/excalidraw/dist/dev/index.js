@@ -128,7 +128,16 @@ import {
   MagicIcon,
   MoonIcon,
   PIZARRA_ANCHO_POR_STROKE_WIDTH,
+  PIZARRA_CARPETA_ALTO,
+  PIZARRA_CARPETA_ANCHO,
+  PIZARRA_CARPETA_LETRA_MINIMA,
+  PIZARRA_CARPETA_MIN_ALTO,
+  PIZARRA_CARPETA_MIN_ANCHO,
+  PIZARRA_COLOR_NOMBRE_CARPETA,
   PIZARRA_FONT_CATEGORY,
+  PIZARRA_GRUPO_MARGEN,
+  PIZARRA_GRUPO_MARGEN_CRECER,
+  PIZARRA_LETRA_CARPETA,
   PIZARRA_NOTA_TINTA,
   POINTER_BUTTON,
   POINTER_EVENTS,
@@ -272,6 +281,7 @@ import {
   elementsAreInSameGroup,
   elementsOverlappingBBox,
   embeddableURLValidator,
+  esGrupoPlegado,
   esPizarraNota,
   excludeElementsInFramesFromSelection,
   exportToBlob,
@@ -539,14 +549,21 @@ import {
   parseLibraryJSON,
   pizarraAgarreSoloInterior,
   pizarraBordeEnEje,
+  pizarraCarpeta,
   pizarraComoCaja,
+  pizarraCosasPorGrupo,
+  pizarraEscondido,
   pizarraFraccionGuardada,
   pizarraFraccionMasCercana,
   pizarraLetraMaximaDeNota,
   pizarraLimitarFraccion,
+  pizarraPlegado,
   pizarraPoligonoForma,
   pizarraPuntoEnFraccion,
+  pizarraSinEscondidos,
   pizarraTamanoDeNota,
+  pizarraTextoCosas,
+  pizarraTextosCarpeta,
   pngIcon,
   pointDistance,
   pointFrom,
@@ -656,16 +673,16 @@ import {
   wrapText,
   youtubeIcon,
   zoomAreaIcon
-} from "./chunk-MPDXHQWH.js";
+} from "./chunk-27KN77EN.js";
 import {
   define_import_meta_env_default
 } from "./chunk-XVLJCLW2.js";
 import {
   en_default
-} from "./chunk-ZQBAWYBX.js";
+} from "./chunk-LMHBUWQS.js";
 import {
   percentages_default
-} from "./chunk-XZLJCNFM.js";
+} from "./chunk-MFAYKRVR.js";
 import {
   __export,
   __glob,
@@ -688,61 +705,61 @@ var editorJotaiStore = createStore();
 
 // import("./locales/**/*.json") in i18n.ts
 var globImport_locales_json = __glob({
-  "./locales/ar-SA.json": () => import("./locales/ar-SA-EPILAVH6.js"),
-  "./locales/az-AZ.json": () => import("./locales/az-AZ-H2UYBMRT.js"),
-  "./locales/bg-BG.json": () => import("./locales/bg-BG-VJKMCOJ6.js"),
-  "./locales/bn-BD.json": () => import("./locales/bn-BD-ED2ZZG7P.js"),
-  "./locales/ca-ES.json": () => import("./locales/ca-ES-A77AQG32.js"),
-  "./locales/cs-CZ.json": () => import("./locales/cs-CZ-JX3EPDTN.js"),
-  "./locales/da-DK.json": () => import("./locales/da-DK-OALUYV2B.js"),
-  "./locales/de-DE.json": () => import("./locales/de-DE-VRMGVA23.js"),
-  "./locales/el-GR.json": () => import("./locales/el-GR-DAGHBRUB.js"),
-  "./locales/en.json": () => import("./locales/en-SINWHAZ7.js"),
-  "./locales/es-ES.json": () => import("./locales/es-ES-JMVRRCDC.js"),
-  "./locales/eu-ES.json": () => import("./locales/eu-ES-ZO5GFVW5.js"),
-  "./locales/fa-IR.json": () => import("./locales/fa-IR-ZS5QQO6D.js"),
-  "./locales/fi-FI.json": () => import("./locales/fi-FI-GZZQJZWS.js"),
-  "./locales/fr-FR.json": () => import("./locales/fr-FR-2BYILJ2M.js"),
-  "./locales/gl-ES.json": () => import("./locales/gl-ES-LLJSNT67.js"),
-  "./locales/he-IL.json": () => import("./locales/he-IL-6CRICBHN.js"),
-  "./locales/hi-IN.json": () => import("./locales/hi-IN-F2XAXUBN.js"),
-  "./locales/hu-HU.json": () => import("./locales/hu-HU-T4R2KDFI.js"),
-  "./locales/id-ID.json": () => import("./locales/id-ID-UEJS7C4R.js"),
-  "./locales/it-IT.json": () => import("./locales/it-IT-4QY2JJNQ.js"),
-  "./locales/ja-JP.json": () => import("./locales/ja-JP-EHJEVBQF.js"),
-  "./locales/kaa.json": () => import("./locales/kaa-NKRHARKW.js"),
-  "./locales/kab-KAB.json": () => import("./locales/kab-KAB-I6PDP25J.js"),
-  "./locales/kk-KZ.json": () => import("./locales/kk-KZ-OHPNML67.js"),
-  "./locales/km-KH.json": () => import("./locales/km-KH-X3QS4YMB.js"),
-  "./locales/ko-KR.json": () => import("./locales/ko-KR-J26OZBIK.js"),
-  "./locales/ku-TR.json": () => import("./locales/ku-TR-5T7M5LFI.js"),
-  "./locales/lt-LT.json": () => import("./locales/lt-LT-LLFE4M46.js"),
-  "./locales/lv-LV.json": () => import("./locales/lv-LV-6JRG37O6.js"),
-  "./locales/mr-IN.json": () => import("./locales/mr-IN-X44XHJXW.js"),
-  "./locales/my-MM.json": () => import("./locales/my-MM-QDFOWCEH.js"),
-  "./locales/nb-NO.json": () => import("./locales/nb-NO-B4OQ36N4.js"),
-  "./locales/nl-NL.json": () => import("./locales/nl-NL-4Z4PKB6F.js"),
-  "./locales/nn-NO.json": () => import("./locales/nn-NO-2PN6CA74.js"),
-  "./locales/oc-FR.json": () => import("./locales/oc-FR-GHHOOU7P.js"),
-  "./locales/pa-IN.json": () => import("./locales/pa-IN-QIK5JR3V.js"),
-  "./locales/percentages.json": () => import("./locales/percentages-4I77B3XE.js"),
-  "./locales/pl-PL.json": () => import("./locales/pl-PL-XZVZH2AZ.js"),
-  "./locales/pt-BR.json": () => import("./locales/pt-BR-UA5STUIN.js"),
-  "./locales/pt-PT.json": () => import("./locales/pt-PT-VP6VSPG2.js"),
-  "./locales/ro-RO.json": () => import("./locales/ro-RO-GQ7GKRWA.js"),
-  "./locales/ru-RU.json": () => import("./locales/ru-RU-KLOHNLFT.js"),
-  "./locales/si-LK.json": () => import("./locales/si-LK-WLCR6MVB.js"),
-  "./locales/sk-SK.json": () => import("./locales/sk-SK-U6LDYAS5.js"),
-  "./locales/sl-SI.json": () => import("./locales/sl-SI-D54WQA5Y.js"),
-  "./locales/sv-SE.json": () => import("./locales/sv-SE-UGEWBUF2.js"),
-  "./locales/ta-IN.json": () => import("./locales/ta-IN-PK6BCFZO.js"),
-  "./locales/th-TH.json": () => import("./locales/th-TH-LY2RTEUN.js"),
-  "./locales/tr-TR.json": () => import("./locales/tr-TR-U3NRXKJK.js"),
-  "./locales/uk-UA.json": () => import("./locales/uk-UA-P5FE2UDW.js"),
-  "./locales/vi-VN.json": () => import("./locales/vi-VN-PDZDRVZE.js"),
-  "./locales/zh-CN.json": () => import("./locales/zh-CN-TLHF2PCG.js"),
-  "./locales/zh-HK.json": () => import("./locales/zh-HK-ITUVMQAA.js"),
-  "./locales/zh-TW.json": () => import("./locales/zh-TW-7AKG677F.js")
+  "./locales/ar-SA.json": () => import("./locales/ar-SA-XORAP2EK.js"),
+  "./locales/az-AZ.json": () => import("./locales/az-AZ-NAUU3Z4Y.js"),
+  "./locales/bg-BG.json": () => import("./locales/bg-BG-AAABLFCY.js"),
+  "./locales/bn-BD.json": () => import("./locales/bn-BD-PM4AC5WG.js"),
+  "./locales/ca-ES.json": () => import("./locales/ca-ES-YNNMFRQX.js"),
+  "./locales/cs-CZ.json": () => import("./locales/cs-CZ-DGZA5IKG.js"),
+  "./locales/da-DK.json": () => import("./locales/da-DK-N76F4QAJ.js"),
+  "./locales/de-DE.json": () => import("./locales/de-DE-DMRXZ2SZ.js"),
+  "./locales/el-GR.json": () => import("./locales/el-GR-HIKPLEXI.js"),
+  "./locales/en.json": () => import("./locales/en-OZCJJ2HN.js"),
+  "./locales/es-ES.json": () => import("./locales/es-ES-C4Q4UAKP.js"),
+  "./locales/eu-ES.json": () => import("./locales/eu-ES-3TOEU5DE.js"),
+  "./locales/fa-IR.json": () => import("./locales/fa-IR-527GAKUP.js"),
+  "./locales/fi-FI.json": () => import("./locales/fi-FI-M3WLVDFP.js"),
+  "./locales/fr-FR.json": () => import("./locales/fr-FR-YE4VDJFI.js"),
+  "./locales/gl-ES.json": () => import("./locales/gl-ES-KMXUYGUN.js"),
+  "./locales/he-IL.json": () => import("./locales/he-IL-4MU5N22B.js"),
+  "./locales/hi-IN.json": () => import("./locales/hi-IN-ZHZNZWFC.js"),
+  "./locales/hu-HU.json": () => import("./locales/hu-HU-VIYZI3X4.js"),
+  "./locales/id-ID.json": () => import("./locales/id-ID-22TWZNLA.js"),
+  "./locales/it-IT.json": () => import("./locales/it-IT-MDEQ2SG3.js"),
+  "./locales/ja-JP.json": () => import("./locales/ja-JP-K2DI4W6B.js"),
+  "./locales/kaa.json": () => import("./locales/kaa-6BPSNM3R.js"),
+  "./locales/kab-KAB.json": () => import("./locales/kab-KAB-2S7ZURK7.js"),
+  "./locales/kk-KZ.json": () => import("./locales/kk-KZ-UJPYGRQQ.js"),
+  "./locales/km-KH.json": () => import("./locales/km-KH-M5T5JKUE.js"),
+  "./locales/ko-KR.json": () => import("./locales/ko-KR-RQX37SNF.js"),
+  "./locales/ku-TR.json": () => import("./locales/ku-TR-5XJDIERL.js"),
+  "./locales/lt-LT.json": () => import("./locales/lt-LT-MGUBX6CA.js"),
+  "./locales/lv-LV.json": () => import("./locales/lv-LV-MD7N5VHD.js"),
+  "./locales/mr-IN.json": () => import("./locales/mr-IN-4XWMNGQC.js"),
+  "./locales/my-MM.json": () => import("./locales/my-MM-O4Z74GN5.js"),
+  "./locales/nb-NO.json": () => import("./locales/nb-NO-BMB73KRH.js"),
+  "./locales/nl-NL.json": () => import("./locales/nl-NL-F2257BLQ.js"),
+  "./locales/nn-NO.json": () => import("./locales/nn-NO-NCORG7TS.js"),
+  "./locales/oc-FR.json": () => import("./locales/oc-FR-ATFBDMF6.js"),
+  "./locales/pa-IN.json": () => import("./locales/pa-IN-D2I375G4.js"),
+  "./locales/percentages.json": () => import("./locales/percentages-YKFLWNK2.js"),
+  "./locales/pl-PL.json": () => import("./locales/pl-PL-YJHOWAAW.js"),
+  "./locales/pt-BR.json": () => import("./locales/pt-BR-APOPYZJ7.js"),
+  "./locales/pt-PT.json": () => import("./locales/pt-PT-W56WCN7P.js"),
+  "./locales/ro-RO.json": () => import("./locales/ro-RO-L575VRQA.js"),
+  "./locales/ru-RU.json": () => import("./locales/ru-RU-BLG6HZG5.js"),
+  "./locales/si-LK.json": () => import("./locales/si-LK-KT7GGO6D.js"),
+  "./locales/sk-SK.json": () => import("./locales/sk-SK-DY6IPO5U.js"),
+  "./locales/sl-SI.json": () => import("./locales/sl-SI-5DZSRA47.js"),
+  "./locales/sv-SE.json": () => import("./locales/sv-SE-V32YHALQ.js"),
+  "./locales/ta-IN.json": () => import("./locales/ta-IN-5JRAGQAO.js"),
+  "./locales/th-TH.json": () => import("./locales/th-TH-55ACRHDJ.js"),
+  "./locales/tr-TR.json": () => import("./locales/tr-TR-7QYBXDBO.js"),
+  "./locales/uk-UA.json": () => import("./locales/uk-UA-TJS2TMRH.js"),
+  "./locales/vi-VN.json": () => import("./locales/vi-VN-Y5CQ2EKQ.js"),
+  "./locales/zh-CN.json": () => import("./locales/zh-CN-4MXUOFTH.js"),
+  "./locales/zh-HK.json": () => import("./locales/zh-HK-RBTGIU3U.js"),
+  "./locales/zh-TW.json": () => import("./locales/zh-TW-U5VF4CCU.js")
 });
 
 // i18n.ts
@@ -1112,26 +1129,35 @@ var deleteSelectedElements = (elements, appState, app) => {
   );
   const selectedElementIds = {};
   const elementsMap = app.scene.getNonDeletedElementsMap();
-  const processedElements = /* @__PURE__ */ new Set();
-  for (const frameId of framesToBeDeleted) {
-    const frameChildren = getFrameChildren(elements, frameId);
-    for (const el of frameChildren) {
-      if (processedElements.has(el.id)) {
-        continue;
-      }
-      if (isBoundToContainer(el)) {
-        const containerElement = getContainerElement(el, elementsMap);
-        if (containerElement) {
-          selectedElementIds[containerElement.id] = true;
-        }
-      } else {
-        selectedElementIds[el.id] = true;
-      }
-      processedElements.add(el.id);
+  const hijoDeGrupoBorrado = (el) => {
+    if (el.frameId && framesToBeDeleted.has(el.frameId)) {
+      return true;
     }
-  }
+    if (isBoundToContainer(el)) {
+      const contenedor = getContainerElement(el, elementsMap);
+      return !!contenedor?.frameId && framesToBeDeleted.has(contenedor.frameId);
+    }
+    return false;
+  };
+  const soltarFlechasEnCodo = (el) => {
+    el.boundElements?.forEach((candidate) => {
+      const bound = app.scene.getNonDeletedElementsMap().get(candidate.id);
+      if (bound && isElbowArrow(bound)) {
+        mutateElement(bound, {
+          startBinding: el.id === bound.startBinding?.elementId ? null : bound.startBinding,
+          endBinding: el.id === bound.endBinding?.elementId ? null : bound.endBinding
+        });
+        mutateElement(bound, { points: bound.points });
+      }
+    });
+  };
   let shouldSelectEditingGroup = true;
   const nextElements = elements.map((el) => {
+    if (!el.isDeleted && hijoDeGrupoBorrado(el)) {
+      shouldSelectEditingGroup = false;
+      soltarFlechasEnCodo(el);
+      return newElementWith(el, { isDeleted: true });
+    }
     if (appState.selectedElementIds[el.id]) {
       const boundElement = isBoundToContainer(el) ? getContainerElement(el, elementsMap) : null;
       if (el.frameId && framesToBeDeleted.has(el.frameId)) {
@@ -1155,13 +1181,6 @@ var deleteSelectedElements = (elements, appState, app) => {
         });
       }
       return newElementWith(el, { isDeleted: true });
-    }
-    if (el.frameId && framesToBeDeleted.has(el.frameId)) {
-      shouldSelectEditingGroup = false;
-      if (!isBoundToContainer(el)) {
-        selectedElementIds[el.id] = true;
-      }
-      return newElementWith(el, { frameId: null });
     }
     if (isBoundToContainer(el) && appState.selectedElementIds[el.containerId]) {
       return newElementWith(el, { isDeleted: true });
@@ -1787,8 +1806,9 @@ var actionSelectAll = register({
     if (appState.editingLinearElement) {
       return false;
     }
+    const elementsMap = app.scene.getNonDeletedElementsMap();
     const selectedElementIds = elements.filter(
-      (element) => !element.isDeleted && !(isTextElement(element) && element.containerId) && !element.locked
+      (element) => !element.isDeleted && !(isTextElement(element) && element.containerId) && !element.locked && !pizarraEscondido(element, elementsMap)
     ).reduce((map, element) => {
       map[element.id] = true;
       return map;
@@ -7208,7 +7228,10 @@ var zoomToFit = ({
   minZoom,
   maxZoom
 }) => {
-  const commonBounds = getCommonBounds(getNonDeletedElements(targetElements));
+  const pizarraVivos = getNonDeletedElements(targetElements);
+  const commonBounds = getCommonBounds(
+    pizarraSinEscondidos(pizarraVivos, arrayToMap(pizarraVivos))
+  );
   return zoomToFitBounds({
     canvasOffsets,
     bounds: commonBounds,
@@ -7673,7 +7696,7 @@ var exportCanvas = async (type, elements, appState, files, {
     let blob = canvasToBlob(tempCanvas);
     if (appState.exportEmbedScene) {
       blob = blob.then(
-        (blob2) => import("./data/image-YNLMPVDQ.js").then(
+        (blob2) => import("./data/image-IV5QDE5N.js").then(
           ({ encodePngMetadata }) => encodePngMetadata({
             blob: blob2,
             metadata: serializeAsJSON(elements, appState, files, "local")
@@ -19466,7 +19489,10 @@ var handleSearch = debounce2(
       cb([], null);
       return;
     }
-    const elements = app.scene.getNonDeletedElements();
+    const elements = pizarraSinEscondidos(
+      app.scene.getNonDeletedElements(),
+      app.scene.getNonDeletedElementsMap()
+    );
     const texts = elements.filter(
       (el) => isTextElement(el)
     );
@@ -22917,7 +22943,8 @@ var actionSelectAllElementsInFrame = register({
       captureUpdate: CaptureUpdateAction.EVENTUALLY
     };
   },
-  predicate: (elements, appState, _, app) => isSingleFrameSelected(appState, app)
+  // PIZARRA (Plan 8): plegado, lo de dentro no se elige
+  predicate: (elements, appState, _, app) => isSingleFrameSelected(appState, app) && !esGrupoPlegado(app.scene.getSelectedElements(appState)[0])
 });
 var actionRemoveAllElementsFromFrame = register({
   name: "removeAllElementsFromFrame",
@@ -23006,12 +23033,16 @@ var actionWrapSelectionInFrame = register({
       selectedElements,
       app.scene.getNonDeletedElementsMap()
     );
-    const PADDING = 16;
+    const PADDING = PIZARRA_GRUPO_MARGEN;
     const frame = newFrameElement({
       x: x1 - PADDING,
       y: y1 - PADDING,
       width: x2 - x1 + PADDING * 2,
-      height: y2 - y1 + PADDING * 2
+      height: y2 - y1 + PADDING * 2,
+      strokeColor: FRAME_STYLE.strokeColor,
+      strokeWidth: FRAME_STYLE.strokeWidth,
+      backgroundColor: FRAME_STYLE.backgroundColor,
+      roughness: FRAME_STYLE.roughness
     });
     if (appState.editingGroupId) {
       const elementsInGroup = getElementsInGroup(
@@ -23608,10 +23639,14 @@ var isRenderThrottlingEnabled = (() => {
 })();
 
 // renderer/renderSnaps.ts
-var SNAP_COLOR_LIGHT = "#ff6b6b";
-var SNAP_COLOR_DARK = "#ff0000";
+var SNAP_COLOR_LIGHT = "#3859ff";
+var SNAP_COLOR_DARK = "#3859ff";
 var SNAP_WIDTH = 1;
 var SNAP_CROSS_SIZE = 2;
+var PIZARRA_GUIA_RAYA = 4;
+var PIZARRA_GUIA_SOBRA = 16;
+var PIZARRA_HUECO_PATILLA = 9;
+var pizarraNitida = (appState) => appState.zoom.value === 1 && window.devicePixelRatio === 1;
 var renderSnaps = (context, appState) => {
   if (!appState.snapLines.length) {
     return;
@@ -23647,7 +23682,28 @@ var drawPointsSnapLine = (pointSnapLine, context, appState) => {
   if (!appState.zenModeEnabled) {
     const firstPoint = pointSnapLine.points[0];
     const lastPoint = pointSnapLine.points[pointSnapLine.points.length - 1];
-    drawLine(firstPoint, lastPoint, context);
+    const largo = Math.hypot(
+      lastPoint[0] - firstPoint[0],
+      lastPoint[1] - firstPoint[1]
+    );
+    const sobra = PIZARRA_GUIA_SOBRA / appState.zoom.value;
+    const ux = largo ? (lastPoint[0] - firstPoint[0]) / largo : 0;
+    const uy = largo ? (lastPoint[1] - firstPoint[1]) / largo : 0;
+    context.save();
+    if (pizarraNitida(appState)) {
+      context.translate(Math.abs(uy) > Math.abs(ux) ? 0.5 : 0, Math.abs(uy) > Math.abs(ux) ? 0 : 0.5);
+    }
+    context.setLineDash([
+      PIZARRA_GUIA_RAYA / appState.zoom.value,
+      PIZARRA_GUIA_RAYA / appState.zoom.value
+    ]);
+    drawLine(
+      pointFrom(firstPoint[0] - ux * sobra, firstPoint[1] - uy * sobra),
+      pointFrom(lastPoint[0] + ux * sobra, lastPoint[1] + uy * sobra),
+      context
+    );
+    context.restore();
+    return;
   }
   for (const point of pointSnapLine.points) {
     drawCross(point, appState, context);
@@ -23677,6 +23733,27 @@ var drawLine = (from, to, context) => {
   context.stroke();
 };
 var drawGapLine = (from, to, direction, appState, context) => {
+  if (!appState.zenModeEnabled) {
+    const patilla = PIZARRA_HUECO_PATILLA / 2 / appState.zoom.value;
+    const [dx, dy] = direction === "horizontal" ? [0, patilla] : [patilla, 0];
+    context.save();
+    if (pizarraNitida(appState)) {
+      context.translate(0.5, 0.5);
+    }
+    drawLine(from, to, context);
+    drawLine(
+      pointFrom(from[0] - dx, from[1] - dy),
+      pointFrom(from[0] + dx, from[1] + dy),
+      context
+    );
+    drawLine(
+      pointFrom(to[0] - dx, to[1] - dy),
+      pointFrom(to[0] + dx, to[1] + dy),
+      context
+    );
+    context.restore();
+    return;
+  }
   const FULL = 8 / appState.zoom.value;
   const HALF = FULL / 2;
   const QUARTER = FULL / 4;
@@ -24886,7 +24963,10 @@ var Renderer = class {
           // cache-invalidation nonce
           sceneNonce: _sceneNonce
         }) => {
-          const elements = this.scene.getNonDeletedElements();
+          const elements = pizarraSinEscondidos(
+            this.scene.getNonDeletedElements(),
+            this.scene.getNonDeletedElementsMap()
+          );
           const elementsMap = getRenderableElements({
             elements,
             editingTextElement,
@@ -26011,7 +26091,9 @@ var PIZARRA_ACCIONES = /* @__PURE__ */ new Set([
   "changeArrowhead",
   "pizarraInvertirPuntas",
   // PIZARRA (notas): el tamaño de la letra de una nota
-  "pizarraTamanoNota"
+  "pizarraTamanoNota",
+  // PIZARRA (Plan 8): «Agrupar» encima de lo elegido y Ctrl+G
+  "wrapSelectionInFrame"
 ]);
 var PIZARRA_LARGO_CLIC = 160;
 var PIZARRA_ETIQUETAS = /* @__PURE__ */ new WeakMap();
@@ -26183,6 +26265,8 @@ var App = class _App extends React43.Component {
         }
       });
     });
+    /** PIZARRA (Plan 8): las cosas de cada grupo la última vez que se pintó su nombre. */
+    __publicField(this, "pizarraCosasNombre", /* @__PURE__ */ new Map());
     __publicField(this, "getFrameNameDOMId", (frameElement) => {
       return `${this.id}-frame-name-${frameElement.id}`;
     });
@@ -26238,6 +26322,9 @@ var App = class _App extends React43.Component {
         return null;
       }
       const isDarkTheme = this.state.theme === THEME.DARK;
+      const cosasPorGrupo = pizarraCosasPorGrupo(
+        this.scene.getNonDeletedElements()
+      );
       return this.scene.getNonDeletedFramesLikes().map((f) => {
         if (!isElementInViewport(
           f,
@@ -26264,6 +26351,19 @@ var App = class _App extends React43.Component {
         const FRAME_NAME_EDIT_PADDING = 6;
         let frameNameJSX;
         const frameName = getFrameLikeTitle(f);
+        const cosas = cosasPorGrupo.get(f.id) ?? 0;
+        if (this.pizarraCosasNombre.get(f.id) !== cosas) {
+          this.pizarraCosasNombre.set(f.id, cosas);
+          this.frameNameBoundsCache._cache.delete(f.id);
+        }
+        const plegado = esGrupoPlegado(f);
+        const zoom = this.state.zoom.value;
+        const textosCarpeta = plegado ? pizarraTextosCarpeta(f.width, f.height) : null;
+        const nombreDentro = !!textosCarpeta && textosCarpeta.nombre.letra * zoom >= PIZARRA_CARPETA_LETRA_MINIMA;
+        if (nombreDentro && f.id !== this.state.editingFrame) {
+          return null;
+        }
+        const editandoDentro = nombreDentro && f.id === this.state.editingFrame;
         if (f.id === this.state.editingFrame) {
           const frameNameInEdit = frameName;
           frameNameJSX = /* @__PURE__ */ jsx150(
@@ -26297,7 +26397,18 @@ var App = class _App extends React43.Component {
                 transform: `translate(-${FRAME_NAME_EDIT_PADDING}px, ${FRAME_NAME_EDIT_PADDING}px)`,
                 color: "var(--color-gray-80)",
                 overflow: "hidden",
-                maxWidth: `${document.body.clientWidth - x1 - FRAME_NAME_EDIT_PADDING}px`
+                maxWidth: `${document.body.clientWidth - x1 - FRAME_NAME_EDIT_PADDING}px`,
+                // PIZARRA (Plan 9): la de una carpeta, dentro y con su letra
+                ...editandoDentro && textosCarpeta ? {
+                  background: f.backgroundColor,
+                  fontFamily: PIZARRA_LETRA_CARPETA,
+                  fontSize: `${textosCarpeta.nombre.letra * zoom}px`,
+                  fontWeight: 500,
+                  color: PIZARRA_COLOR_NOMBRE_CARPETA,
+                  padding: "0 2px",
+                  transform: "none",
+                  maxWidth: `${textosCarpeta.ancho * zoom}px`
+                } : {}
               },
               size: frameNameInEdit.length + 1 || 1,
               dir: "auto",
@@ -26307,12 +26418,37 @@ var App = class _App extends React43.Component {
             }
           );
         } else {
-          frameNameJSX = frameName;
+          frameNameJSX = /* @__PURE__ */ jsxs80(Fragment24, { children: [
+            /* @__PURE__ */ jsx150("span", { className: "pizarra-grupo-nombre__texto", children: frameName }),
+            cosas > 0 && /* @__PURE__ */ jsxs80("span", { className: "pizarra-grupo-nombre__cosas", children: [
+              " \xB7 ",
+              pizarraTextoCosas(cosas)
+            ] }),
+            !this.state.viewModeEnabled && isFrameElement(f) && /* @__PURE__ */ jsx150(
+              "button",
+              {
+                type: "button",
+                className: "pizarra-grupo-nombre__lapiz",
+                "data-nombre": "Cambiar el nombre",
+                "aria-label": "Cambiar el nombre",
+                onPointerDown: (event) => event.stopPropagation(),
+                onDoubleClick: (event) => event.stopPropagation(),
+                onClick: (event) => {
+                  event.stopPropagation();
+                  this.setState({ editingFrame: f.id });
+                },
+                children: /* @__PURE__ */ jsx150("svg", { viewBox: "0 0 16 16", "aria-hidden": "true", children: /* @__PURE__ */ jsx150("path", { d: "M10.6 2.9l2.5 2.5M3 13l.6-3.1L11.2 2.3a1 1 0 0 1 1.4 0l1.1 1.1a1 1 0 0 1 0 1.4L6.1 12.4z" }) })
+              }
+            )
+          ] });
         }
         return /* @__PURE__ */ jsx150(
           "div",
           {
             id: this.getFrameNameDOMId(f),
+            className: "pizarra-grupo-nombre",
+            "data-plegado": plegado ? "" : void 0,
+            "data-elegido": this.state.selectedElementIds[f.id] ? "" : void 0,
             style: {
               position: "absolute",
               // Positioning from bottom so that we don't to either
@@ -26320,14 +26456,22 @@ var App = class _App extends React43.Component {
               // messes up input position when editing the frame name.
               // This makes the positioning deterministic and we can calculate
               // the same position when rendering to canvas / svg.
-              bottom: `${this.state.height + FRAME_STYLE.nameOffsetY - y1 + this.state.offsetTop}px`,
-              left: `${x1 - this.state.offsetLeft}px`,
+              ...editandoDentro && textosCarpeta ? {
+                // PIZARRA (Plan 9): la casilla, sobre el nombre de la carpeta
+                top: `${y1 - this.state.offsetTop + (textosCarpeta.nombre.base - textosCarpeta.nombre.letra * 1.05) * zoom}px`,
+                left: `${x1 - this.state.offsetLeft + textosCarpeta.x * zoom - 2}px`
+              } : {
+                bottom: `${this.state.height + FRAME_STYLE.nameOffsetY - y1 + this.state.offsetTop}px`,
+                left: `${x1 - this.state.offsetLeft}px`
+              },
               zIndex: 2,
               fontSize: FRAME_STYLE.nameFontSize,
               color: isDarkTheme ? FRAME_STYLE.nameColorDarkTheme : FRAME_STYLE.nameColorLightTheme,
               lineHeight: FRAME_STYLE.nameLineHeight,
               width: "max-content",
-              maxWidth: `${f.width}px`,
+              // PIZARRA (Plan 8): el ancho EN PANTALLA (era el de la escena:
+              // al acercar se cortaba de más) y, al alejar, al menos 200 px
+              maxWidth: `${editandoDentro && textosCarpeta ? textosCarpeta.ancho * zoom + 4 : Math.max(f.width * zoom, 200)}px`,
               overflow: f.id === this.state.editingFrame ? "visible" : "hidden",
               whiteSpace: "nowrap",
               textOverflow: "ellipsis",
@@ -27051,6 +27195,7 @@ var App = class _App extends React43.Component {
           );
         }
       });
+      this.pizarraCrecerGrupos(newElements.map((element) => element.id));
       if (isSafari) {
         Fonts.loadElementsFonts(newElements).then((fontFaces) => {
           this.fonts.onLoaded(fontFaces);
@@ -27474,6 +27619,253 @@ var App = class _App extends React43.Component {
       this.setState((prevState) => ({
         ...selectGroupsForSelectedElements(
           { editingGroupId: null, selectedElementIds: { [element.id]: true } },
+          this.scene.getNonDeletedElements(),
+          prevState,
+          this
+        ),
+        selectedLinearElement: null,
+        showHyperlinkPopup: false
+      }));
+      return true;
+    });
+    /**
+     * PIZARRA (Plan 8): «crece solo». El grupo (marco) de cada uno de esos
+     * elementos se estira si algo de lo que tiene dentro sobresale, hasta que
+     * quepa entero con 16 de margen. Solo crece, nunca encoge. Sin paso propio
+     * de deshacer: va en el de lo que lo provocó (se llama antes de guardarlo).
+     * `excluir`: grupos que no (los que se están estirando a mano: si se encoge
+     * uno, lo que queda cortado no lo vuelve a estirar).
+     */
+    __publicField(this, "pizarraCrecerGrupos", (ids, excluir) => {
+      const elementsMap = this.scene.getNonDeletedElementsMap();
+      const grupos = /* @__PURE__ */ new Set();
+      for (const id of ids) {
+        const element = elementsMap.get(id);
+        if (!element) {
+          continue;
+        }
+        const base = isTextElement(element) && element.containerId ? elementsMap.get(element.containerId) ?? element : element;
+        if (base.frameId && !excluir?.has(base.frameId)) {
+          grupos.add(base.frameId);
+        }
+      }
+      let crecio = false;
+      for (const id of grupos) {
+        const grupo = elementsMap.get(id);
+        if (!grupo || !isFrameElement(grupo) || esGrupoPlegado(grupo)) {
+          continue;
+        }
+        const hijos = getFrameChildren(this.scene.getNonDeletedElements(), id);
+        if (!hijos.length) {
+          continue;
+        }
+        const [x1, y1, x2, y2] = getCommonBounds(hijos, elementsMap);
+        if (x1 >= grupo.x && y1 >= grupo.y && x2 <= grupo.x + grupo.width && y2 <= grupo.y + grupo.height) {
+          continue;
+        }
+        const m = PIZARRA_GRUPO_MARGEN_CRECER;
+        const nx1 = Math.min(grupo.x, x1 - m);
+        const ny1 = Math.min(grupo.y, y1 - m);
+        const nx2 = Math.max(grupo.x + grupo.width, x2 + m);
+        const ny2 = Math.max(grupo.y + grupo.height, y2 + m);
+        mutateElement(grupo, {
+          x: nx1,
+          y: ny1,
+          width: nx2 - nx1,
+          height: ny2 - ny1
+        });
+        crecio = true;
+      }
+      return crecio;
+    });
+    /** PIZARRA (Plan 8): el «soltar» de Excalidraw y, justo después, «crece solo». */
+    __publicField(this, "pizarraSoltarConGrupos", (soltar) => (event) => {
+      const nuevo = this.state.newElement?.id;
+      const elegidosAntes = Object.keys(this.state.selectedElementIds);
+      const estirando = this.state.isResizing;
+      soltar(event);
+      if (!this.scene.getNonDeletedFramesLikes().length) {
+        return;
+      }
+      const ids = new Set(elegidosAntes);
+      Object.keys(this.state.selectedElementIds).forEach((id) => ids.add(id));
+      if (nuevo) {
+        ids.add(nuevo);
+      }
+      const elementsMap = this.scene.getNonDeletedElementsMap();
+      const excluir = /* @__PURE__ */ new Set();
+      if (estirando) {
+        for (const id of ids) {
+          if (isFrameLikeElement(elementsMap.get(id) ?? null)) {
+            excluir.add(id);
+          }
+        }
+      }
+      if (this.pizarraCrecerGrupos(ids, excluir)) {
+        this.scene.triggerUpdate();
+      }
+    });
+    /** PIZARRA (Plan 8): escribir el nombre de un grupo (el lápiz, su barra). */
+    __publicField(this, "pizarraEditarNombreGrupo", (id) => {
+      const grupo = this.scene.getNonDeletedElementsMap().get(id);
+      if (!grupo || !isFrameLikeElement(grupo) || this.state.viewModeEnabled) {
+        return false;
+      }
+      this.setState({ editingFrame: id });
+      return true;
+    });
+    /**
+     * PIZARRA (Plan 8): desagrupar: fuera el recuadro; lo de dentro se queda en
+     * su sitio y elegido. En UN paso de deshacer. Sin `ids`, los grupos elegidos.
+     */
+    __publicField(this, "pizarraDesagrupar", (ids) => {
+      const elementsMap = this.scene.getNonDeletedElementsMap();
+      const grupos = new Set(
+        (ids ?? Object.keys(this.state.selectedElementIds)).filter((id) => {
+          const element = elementsMap.get(id);
+          return !!element && isFrameLikeElement(element) && !element.locked;
+        })
+      );
+      if (!grupos.size) {
+        return false;
+      }
+      const elegidos = {};
+      const siguientes = this.scene.getElementsIncludingDeleted().map((el) => {
+        if (grupos.has(el.id)) {
+          return newElementWith(el, { isDeleted: true });
+        }
+        if (el.frameId && grupos.has(el.frameId)) {
+          if (!el.isDeleted && !(isTextElement(el) && el.containerId)) {
+            elegidos[el.id] = true;
+          }
+          return newElementWith(el, { frameId: null });
+        }
+        return el;
+      });
+      this.store.shouldCaptureIncrement();
+      this.scene.replaceAllElements(siguientes);
+      this.setState((prevState) => ({
+        ...selectGroupsForSelectedElements(
+          { editingGroupId: null, selectedElementIds: elegidos },
+          this.scene.getNonDeletedElements(),
+          prevState,
+          this
+        ),
+        selectedLinearElement: null,
+        editingFrame: null
+      }));
+      return true;
+    });
+    /**
+     * PIZARRA (Plan 8): plegar (una barra de 240 × 40; lo de dentro no se ve, no
+     * se toca y no sale al exportar) o desplegar (vuelve a su tamaño exacto). Lo
+     * de dentro no se mueve ni cambia: solo se esconde. UN paso de deshacer; el
+     * grupo queda elegido.
+     */
+    __publicField(this, "pizarraPlegarGrupo", (id, plegar) => {
+      const grupo = this.scene.getNonDeletedElementsMap().get(id);
+      if (!grupo || !isFrameElement(grupo) || grupo.locked) {
+        return false;
+      }
+      const plegado = pizarraPlegado(grupo);
+      if (plegar === !!plegado) {
+        return false;
+      }
+      const { pizarraGrupo, ...otrosDatos } = grupo.customData ?? {};
+      const { plegado: _antes, ...datosGrupo } = pizarraGrupo ?? {};
+      const carpeta = pizarraCarpeta(grupo);
+      const siguiente = plegar ? newElementWith(grupo, {
+        width: carpeta?.ancho ?? PIZARRA_CARPETA_ANCHO,
+        height: carpeta?.alto ?? PIZARRA_CARPETA_ALTO,
+        customData: {
+          ...otrosDatos,
+          pizarraGrupo: {
+            ...datosGrupo,
+            plegado: { ancho: grupo.width, alto: grupo.height }
+          }
+        }
+      }) : newElementWith(grupo, {
+        width: plegado.ancho,
+        height: plegado.alto,
+        customData: {
+          ...otrosDatos,
+          pizarraGrupo: {
+            ...datosGrupo,
+            carpeta: { ancho: grupo.width, alto: grupo.height }
+          }
+        }
+      });
+      this.store.shouldCaptureIncrement();
+      this.scene.replaceAllElements(
+        this.scene.getElementsIncludingDeleted().map((el) => el.id === id ? siguiente : el)
+      );
+      this.setState((prevState) => ({
+        ...selectGroupsForSelectedElements(
+          { editingGroupId: null, selectedElementIds: { [id]: true } },
+          this.scene.getNonDeletedElements(),
+          prevState,
+          this
+        ),
+        selectedLinearElement: null,
+        editingFrame: null
+      }));
+      return true;
+    });
+    /**
+     * PIZARRA (Plan 8): la lista de grupos: lleva la pizarra hasta el grupo (sin
+     * pasar del 100 %) y lo elige.
+     */
+    __publicField(this, "pizarraIrAGrupo", (id) => {
+      const grupo = this.scene.getNonDeletedElementsMap().get(id);
+      if (!grupo || !isFrameLikeElement(grupo)) {
+        return false;
+      }
+      this.scrollToContent(grupo, {
+        fitToViewport: true,
+        viewportZoomFactor: 0.8,
+        maxZoom: 1,
+        animate: true
+      });
+      this.setState((prevState) => ({
+        ...selectGroupsForSelectedElements(
+          { editingGroupId: null, selectedElementIds: { [id]: true } },
+          this.scene.getNonDeletedElements(),
+          prevState,
+          this
+        ),
+        selectedLinearElement: null
+      }));
+      return true;
+    });
+    /**
+     * PIZARRA (Plan 8): lo que hace un CLIC (no un arrastre) en un grupo. Lo
+     * llama la Pizarra al soltar (components/useClicBloqueado.ts):
+     * - en la barra de un grupo plegado: lo despliega;
+     * - en un hueco de un grupo (Excalidraw no tocó nada): lo elige. Arrastrar
+     *   desde un hueco sigue moviendo el tablero; por eso no es de Excalidraw,
+     *   que no sabe distinguir ahí un clic de un arrastre.
+     * `true` si hizo algo.
+     */
+    __publicField(this, "pizarraElegirGrupoEn", (sceneX, sceneY) => {
+      if (this.state.activeTool.type !== "selection" || this.state.viewModeEnabled || this.state.editingTextElement || this.state.editingLinearElement || this.state.newElement || this.state.multiElement || this.state.selectionElement || this.state.editingFrame) {
+        return false;
+      }
+      const tocado = this.getElementAtPosition(sceneX, sceneY, {
+        includeLockedElements: true
+      });
+      if (tocado) {
+        return false;
+      }
+      const elementsMap = this.scene.getNonDeletedElementsMap();
+      const grupo = this.scene.getNonDeletedFramesLikes().filter(
+        (frame) => isCursorInFrame({ x: sceneX, y: sceneY }, frame, elementsMap)
+      ).at(-1);
+      if (!grupo) {
+        return false;
+      }
+      this.setState((prevState) => ({
+        ...selectGroupsForSelectedElements(
+          { editingGroupId: null, selectedElementIds: { [grupo.id]: true } },
           this.scene.getNonDeletedElements(),
           prevState,
           this
@@ -28697,6 +29089,11 @@ var App = class _App extends React43.Component {
         event,
         this.state
       );
+      const pizarraCarpetaTocada = this.getElementAtPosition(sceneX, sceneY);
+      if (pizarraCarpetaTocada && esGrupoPlegado(pizarraCarpetaTocada) && !pizarraCarpetaTocada.locked) {
+        this.pizarraPlegarGrupo(pizarraCarpetaTocada.id, false);
+        return;
+      }
       if (selectedElements.length > 0 && selectedElements.every((element) => element.locked) || this.pizarraBloqueadoEn(sceneX, sceneY)) {
         return;
       }
@@ -28824,7 +29221,10 @@ var App = class _App extends React43.Component {
       }
     });
     __publicField(this, "getElementLinkAtPosition", (scenePointer, hitElement) => {
-      const elements = this.scene.getNonDeletedElements();
+      const elements = pizarraSinEscondidos(
+        this.scene.getNonDeletedElements(),
+        this.scene.getNonDeletedElementsMap()
+      );
       let hitElementIndex = -1;
       for (let index = elements.length - 1; index >= 0; index--) {
         const element = elements[index];
@@ -28909,7 +29309,7 @@ var App = class _App extends React43.Component {
     __publicField(this, "getTopLayerFrameAtSceneCoords", (sceneCoords) => {
       const elementsMap = this.scene.getNonDeletedElementsMap();
       const frames = this.scene.getNonDeletedFramesLikes().filter(
-        (frame) => isCursorInFrame(sceneCoords, frame, elementsMap)
+        (frame) => !esGrupoPlegado(frame) && isCursorInFrame(sceneCoords, frame, elementsMap)
       );
       return frames.length ? frames[frames.length - 1] : null;
     });
@@ -29581,7 +29981,9 @@ var App = class _App extends React43.Component {
         );
       }
       const onPointerMove = this.onPointerMoveFromPointerDownHandler(pointerDownState);
-      const onPointerUp = this.onPointerUpFromPointerDownHandler(pointerDownState);
+      const onPointerUp = this.pizarraSoltarConGrupos(
+        this.onPointerUpFromPointerDownHandler(pointerDownState)
+      );
       const onKeyDown = this.onKeyDownFromPointerDownHandler(pointerDownState);
       const onKeyUp = this.onKeyUpFromPointerDownHandler(pointerDownState);
       this.missingPointerEventCleanupEmitter.once(
@@ -30396,7 +30798,9 @@ var App = class _App extends React43.Component {
       const constructorOpts = {
         x: gridX,
         y: gridY,
-        opacity: this.state.currentItemOpacity,
+        // PIZARRA (Plan 8): un grupo siempre opaco (su opacidad se aplica también
+        // a todo lo de dentro)
+        opacity: 100,
         locked: false,
         ...FRAME_STYLE
       };
@@ -31211,7 +31615,9 @@ var App = class _App extends React43.Component {
         this.scene,
         shouldRotateWithDiscreteAngle(event),
         shouldResizeFromCenter(event),
-        selectedElements.some((element) => isImageElement(element)) ? !shouldMaintainAspectRatio(event) : shouldMaintainAspectRatio(event),
+        selectedElements.some((element) => isImageElement(element)) ? !shouldMaintainAspectRatio(event) : shouldMaintainAspectRatio(event) || // PIZARRA (Plan 9): una carpeta, siempre proporcionada (si no,
+        // la pestaña y el «+» se deforman)
+        selectedElements.every((element) => esGrupoPlegado(element)),
         resizeX,
         resizeY,
         pointerDownState.resize.center.x,
@@ -31223,7 +31629,7 @@ var App = class _App extends React43.Component {
           this.state.zoom
         );
         const elementsToHighlight = /* @__PURE__ */ new Set();
-        selectedFrames.forEach((frame) => {
+        selectedFrames.filter((frame) => !esGrupoPlegado(frame)).forEach((frame) => {
           getElementsInResizingFrame(
             this.scene.getNonDeletedElements(),
             frame,
@@ -31281,7 +31687,7 @@ var App = class _App extends React43.Component {
         CONTEXT_MENU_SEPARATOR,
         actionSelectAllElementsInFrame,
         actionRemoveAllElementsFromFrame,
-        actionWrapSelectionInFrame,
+        // PIZARRA (Plan 8): sin «Agrupar» aquí: con el botón de encima o Ctrl+G
         CONTEXT_MENU_SEPARATOR,
         actionToggleCropEditor,
         CONTEXT_MENU_SEPARATOR,
@@ -31290,7 +31696,8 @@ var App = class _App extends React43.Component {
         actionCopyStyles,
         actionPasteStyles,
         CONTEXT_MENU_SEPARATOR,
-        actionGroup,
+        // PIZARRA (Plan 8): sin «Agrupar selección» (el grupo invisible de
+        // Excalidraw): en la Pizarra, un grupo es el que se ve (Ctrl+G)
         actionTextAutoResize,
         actionUnbindText,
         actionBindText,
@@ -31507,6 +31914,13 @@ var App = class _App extends React43.Component {
         pizarraEjecutarAccion: this.pizarraEjecutarAccion,
         pizarraEditarTexto: this.pizarraEditarTexto,
         pizarraElegirBloqueado: this.pizarraElegirBloqueado,
+        // PIZARRA (Plan 8): los grupos
+        pizarraCrecerGrupos: this.pizarraCrecerGrupos,
+        pizarraEditarNombreGrupo: this.pizarraEditarNombreGrupo,
+        pizarraDesagrupar: this.pizarraDesagrupar,
+        pizarraPlegarGrupo: this.pizarraPlegarGrupo,
+        pizarraIrAGrupo: this.pizarraIrAGrupo,
+        pizarraElegirGrupoEn: this.pizarraElegirGrupoEn,
         pizarraBloqueadoEn: this.pizarraBloqueadoEn,
         pizarraCrearNodoEnlazado: this.pizarraCrearNodoEnlazado,
         pizarraCambiarTipo: this.pizarraCambiarTipo,
@@ -32826,6 +33240,9 @@ var App = class _App extends React43.Component {
         ({ viaKeyboard, nextOriginalText, nextRichText }) => {
           const isDeleted = !nextOriginalText.trim();
           updateElement(nextOriginalText, isDeleted, nextRichText);
+          if (!isDeleted) {
+            this.pizarraCrecerGrupos([element.id]);
+          }
           if (!isDeleted && viaKeyboard) {
             const elementIdToSelect = element.containerId ? element.containerId : element.id;
             flushSync2(() => {
@@ -32942,7 +33359,11 @@ var App = class _App extends React43.Component {
   getElementsAtPosition(x, y, includeBoundTextElement = false, includeLockedElements = false) {
     const iframeLikes = [];
     const elementsMap = this.scene.getNonDeletedElementsMap();
-    const elements = (includeBoundTextElement && includeLockedElements ? this.scene.getNonDeletedElements() : this.scene.getNonDeletedElements().filter(
+    const pizarraVisibles = pizarraSinEscondidos(
+      this.scene.getNonDeletedElements(),
+      elementsMap
+    );
+    const elements = (includeBoundTextElement && includeLockedElements ? pizarraVisibles : pizarraVisibles.filter(
       (element) => (includeLockedElements || !element.locked) && (includeBoundTextElement || !(isTextElement(element) && element.containerId))
     )).filter((el) => this.hitElement(x, y, el)).filter((element) => {
       const containingFrame = getContainingFrame(element, elementsMap);
@@ -32988,7 +33409,10 @@ var App = class _App extends React43.Component {
     });
   }
   getTextBindableContainerAtPosition(x, y) {
-    const elements = this.scene.getNonDeletedElements();
+    const elements = pizarraSinEscondidos(
+      this.scene.getNonDeletedElements(),
+      this.scene.getNonDeletedElementsMap()
+    );
     const selectedElements = this.scene.getSelectedElements(this.state);
     if (selectedElements.length === 1) {
       return isTextBindableContainer(selectedElements[0], false) ? selectedElements[0] : null;
@@ -33802,7 +34226,11 @@ var App = class _App extends React43.Component {
             }
           }
           const elementsWithinSelection = this.state.selectionElement ? getElementsWithinSelection(
-            elements,
+            // PIZARRA (Plan 8): el recuadro no elige lo escondido
+            pizarraSinEscondidos(
+              elements,
+              this.scene.getNonDeletedElementsMap()
+            ),
             this.state.selectionElement,
             this.scene.getNonDeletedElementsMap(),
             false
@@ -34290,6 +34718,15 @@ var App = class _App extends React43.Component {
           (element) => isFrameLikeElement(element)
         );
         for (const frame of selectedFrames) {
+          if (esGrupoPlegado(frame)) {
+            if (frame.width < PIZARRA_CARPETA_MIN_ANCHO || frame.height < PIZARRA_CARPETA_MIN_ALTO) {
+              mutateElement(frame, {
+                width: PIZARRA_CARPETA_MIN_ANCHO,
+                height: PIZARRA_CARPETA_MIN_ALTO
+              });
+            }
+            continue;
+          }
           nextElements = replaceAllElementsInFrame(
             nextElements,
             getElementsInResizingFrame(

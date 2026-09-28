@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { direccionAdjunto, formatoDe, type DatosAdjunto } from "@/lib/adjuntos";
 import "./adjuntar.css";
 import { cajaEnPantalla, enPlay, enZona, estiloZona, fichaDe, fichaEnPunto } from "./geometria";
+import { estaEscondido, gruposPlegados } from "../grupos/catalogo";
 import { adjuntar, esImagen } from "./insertar";
 import { BARRAS_ONDA } from "./leer";
 import { estadoSubida, reintentarSubida, suscribirSubidas, urlLocal, versionSubidas } from "./subidas";
@@ -323,7 +324,9 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
   const contenedor = typeof document === "undefined" ? null : document.querySelector<HTMLElement>(".excalidraw");
   if (!api || !contenedor) return null;
   const s = api.getAppState();
-  const elementos = api.getSceneElements();
+  // Plan 8: lo de dentro de un grupo plegado no se ve (ni su vídeo ni su subida)
+  const plegados = gruposPlegados(api.getSceneElements());
+  const elementos = api.getSceneElements().filter((e) => !estaEscondido(e, plegados));
   const encima = activo ? elementos.find((e) => e.id === activo.id) : undefined;
   const datosEncima = fichaDe(encima);
   const barras = datosEncima?.picos?.length ?? BARRAS_ONDA;

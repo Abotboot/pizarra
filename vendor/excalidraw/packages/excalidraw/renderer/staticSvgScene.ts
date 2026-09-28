@@ -19,10 +19,24 @@ import {
 } from "../element/textElement";
 import {
   isArrowElement,
+  isFrameLikeElement,
   isIframeLikeElement,
   isInitializedImageElement,
   isTextElement,
 } from "../element/typeChecks";
+import { isTransparent } from "../utils";
+import {
+  PIZARRA_COLOR_COSAS_CARPETA,
+  PIZARRA_COLOR_NOMBRE_CARPETA,
+  PIZARRA_LETRA_CARPETA,
+  esGrupoPlegado,
+  pizarraCosasDe,
+  pizarraRecortar,
+  pizarraTextoCosas,
+  pizarraTextosCarpeta,
+  pizarraCarpetaSvg,
+} from "../element/pizarraGrupo";
+import { getFrameLikeTitle } from "../frame";
 import type {
   ExcalidrawElement,
   ExcalidrawTextElementWithContainer,
@@ -574,6 +588,74 @@ const renderElementToSvg = (
     // frames are not rendered and only acts as a container
     case "frame":
     case "magicframe": {
+      // PIZARRA (Plan 9): un grupo plegado, la carpeta con su nombre dentro
+      if (esGrupoPlegado(element) && renderConfig.frameRendering.enabled) {
+        const g = svgRoot.ownerDocument!.createElementNS(SVG_NS, "g");
+        g.setAttribute(
+          "transform",
+          `translate(${offsetX || 0} ${offsetY || 0})`,
+        );
+        const trazos = pizarraCarpetaSvg(element.width, element.height);
+        for (const [d, relleno] of [
+          [trazos.contorno, element.backgroundColor],
+          [trazos.mas, "none"],
+        ] as const) {
+          const path = svgRoot.ownerDocument!.createElementNS(SVG_NS, "path");
+          path.setAttribute("d", d);
+          path.setAttribute("transform", trazos.escala);
+          path.setAttribute(
+            "fill",
+            isTransparent(relleno) ? "none" : relleno,
+          );
+          path.setAttribute("stroke", FRAME_STYLE.strokeColor);
+          path.setAttribute("stroke-width", `${FRAME_STYLE.strokeWidth}`);
+          path.setAttribute("stroke-linecap", "round");
+          path.setAttribute("stroke-linejoin", "round");
+          path.setAttribute("vector-effect", "non-scaling-stroke");
+          g.appendChild(path);
+        }
+        const t = pizarraTextosCarpeta(element.width, element.height);
+        // al exportar, lo de dentro ya no está en `elementsMap`: la cuenta viene
+        // hecha de antes (`pizarraCosas`)
+        const cosas =
+          renderConfig.pizarraCosas?.get(element.id) ??
+          pizarraCosasDe(element.id, elementsMap);
+        const lineas: [string, number, number, string, string][] = [
+          [
+            getFrameLikeTitle(element),
+            t.nombre.letra,
+            t.nombre.base,
+            PIZARRA_COLOR_NOMBRE_CARPETA,
+            "500",
+          ],
+        ];
+        if (cosas > 0) {
+          lineas.push([
+            pizarraTextoCosas(cosas),
+            t.cosas.letra,
+            t.cosas.base,
+            PIZARRA_COLOR_COSAS_CARPETA,
+            "400",
+          ]);
+        }
+        for (const [texto, letra, base, color, peso] of lineas) {
+          const nodo = svgRoot.ownerDocument!.createElementNS(SVG_NS, "text");
+          nodo.textContent = pizarraRecortar(
+            texto,
+            `${peso} ${letra}px ${PIZARRA_LETRA_CARPETA}`,
+            t.ancho,
+          );
+          nodo.setAttribute("x", `${t.x}`);
+          nodo.setAttribute("y", `${base}`);
+          nodo.setAttribute("font-family", PIZARRA_LETRA_CARPETA);
+          nodo.setAttribute("font-size", `${letra}px`);
+          nodo.setAttribute("font-weight", peso);
+          nodo.setAttribute("fill", color);
+          g.appendChild(nodo);
+        }
+        addToRoot(g, element);
+        break;
+      }
       if (
         renderConfig.frameRendering.enabled &&
         renderConfig.frameRendering.outline
@@ -686,6 +768,33 @@ export const renderSceneToSvg = (
 ) => {
   if (!svgRoot) {
     return;
+  }
+
+  // PIZARRA (Plan 8): el fondo de los grupos, antes que nada (ver staticScene)
+  if (renderConfig.frameRendering.enabled) {
+    for (const grupo of elements) {
+      if (
+        grupo.isDeleted ||
+        !isFrameLikeElement(grupo) ||
+        isTransparent(grupo.backgroundColor) ||
+        // PIZARRA (Plan 9): una carpeta pinta su propio fondo
+        esGrupoPlegado(grupo)
+      ) {
+        continue;
+      }
+      const fondo = svgRoot.ownerDocument!.createElementNS(SVG_NS, "rect");
+      fondo.setAttribute("x", `${grupo.x + renderConfig.offsetX}`);
+      fondo.setAttribute("y", `${grupo.y + renderConfig.offsetY}`);
+      fondo.setAttribute("width", `${grupo.width}`);
+      fondo.setAttribute("height", `${grupo.height}`);
+      fondo.setAttribute("rx", `${FRAME_STYLE.radius}`);
+      fondo.setAttribute("ry", `${FRAME_STYLE.radius}`);
+      fondo.setAttribute("fill", grupo.backgroundColor);
+      if (grupo.opacity !== 100) {
+        fondo.setAttribute("fill-opacity", `${grupo.opacity / 100}`);
+      }
+      svgRoot.appendChild(fondo);
+    }
   }
 
   // render elements

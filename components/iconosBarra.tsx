@@ -6,10 +6,13 @@
  * - Los de EXCALIDRAW (Bloquear, Dibujo, Flecha, Línea, Borrador): los mismos
  *   trazos que su barra, copiados de `vendor/excalidraw/.../components/icons.tsx`
  *   (licencia MIT; su aviso sigue en `vendor/excalidraw/LICENSE`).
- * - Los REDIBUJADOS aquí desde cero (Selección, Formas, Notas, Texto, Adjuntar):
+ * - Los REDIBUJADOS aquí desde cero (Selección, Formas, Notas, Texto, Adjuntar,
+ *   Grupo):
  *   la idea viene de Canva y del Canvas de AI Studio, pero a propósito NO son
  *   copias (lo pidió Alejandro, para no tener problemas legales). Los de Canva
- *   son suyos; el de Adjuntar de AI Studio lo había sacado de svgrepo.com.
+ *   son suyos; el de Adjuntar de AI Studio lo había sacado de svgrepo.com. El
+ *   de Grupo (opción B, 2026-09-28): una carpeta con «+», como la del Grupo de
+ *   AI Studio, dibujada aquí.
  *
  * Todos van con `currentColor`: toman el color de icono de Excalidraw y cambian
  * solos con el tema. Lo que tiene que parecer «un hueco» (el borde entre el
@@ -170,6 +173,16 @@ export function IconoAdjuntar() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" {...TABLER} strokeWidth="1.5">
       <path d="M12 14.5V4.5M7.5 9l4.5-4.5L16.5 9M4 14v3.5a2.5 2.5 0 0 0 2.5 2.5h11a2.5 2.5 0 0 0 2.5-2.5V14" />
+    </svg>
+  );
+}
+
+/** Grupo (Plan 8): una carpeta con «+». */
+export function IconoGrupo() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...TABLER} strokeWidth="1.5">
+      <path d="M3.5 7.5a2 2 0 0 1 2-2h3.6c.5 0 .9.2 1.3.5l1.2 1.2c.3.3.8.5 1.3.5h5.6a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
+      <path d="M12 10.5v5M9.5 13h5" />
     </svg>
   );
 }

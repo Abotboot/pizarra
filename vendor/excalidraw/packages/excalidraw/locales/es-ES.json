@@ -152,8 +152,8 @@
     },
     "statusPublished": "Publicado",
     "sidebarLock": "Mantener barra lateral abierta",
-    "selectAllElementsInFrame": "Seleccionar todos los elementos en el marco",
-    "removeAllElementsFromFrame": "Eliminar todos los elementos del marco",
+    "selectAllElementsInFrame": "Seleccionar todo lo del grupo",
+    "removeAllElementsFromFrame": "Sacar todo del grupo",
     "eyeDropper": "Seleccionar un color del lienzo",
     "textToDiagram": "Texto a diagrama",
     "prompt": "Sugerencia",
@@ -168,7 +168,7 @@
     "unCroppedDimension": "Tamaño sin recortar",
     "copyElementLink": "Copiar enlace al objeto",
     "linkToElement": "Enlazar a un objeto",
-    "wrapSelectionInFrame": "Meter la selección en un marco"
+    "wrapSelectionInFrame": "Agrupar"
   },
   "elementLink": {
     "title": "Enlazar a un objeto",
@@ -293,7 +293,7 @@
     "penMode": "Modo Lápiz - previene toque",
     "link": "Añadir/Actualizar enlace para una forma seleccionada",
     "eraser": "Borrar",
-    "frame": "Marco",
+    "frame": "Grupo",
     "magicframe": "Esquema a código",
     "embeddable": "Incrustar Web",
     "laser": "Puntero láser",
@@ -312,7 +312,7 @@
     "text": "Texto",
     "image": "Imagen",
     "group": "Grupo",
-    "frame": "Marco",
+    "frame": "Grupo",
     "magicframe": "Esquema a código",
     "embeddable": "Web incrustada",
     "selection": "Selección",

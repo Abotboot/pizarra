@@ -777,6 +777,15 @@ export interface ExcalidrawImperativeAPI {
   pizarraEditarTexto: InstanceType<typeof App>["pizarraEditarTexto"];
   /** PIZARRA (candado): elegir lo bloqueado de ese punto (tras un clic). */
   pizarraElegirBloqueado: InstanceType<typeof App>["pizarraElegirBloqueado"];
+  /** PIZARRA (Plan 8): los grupos (marcos con nombre, color y plegado). */
+  pizarraCrecerGrupos: InstanceType<typeof App>["pizarraCrecerGrupos"];
+  pizarraEditarNombreGrupo: InstanceType<
+    typeof App
+  >["pizarraEditarNombreGrupo"];
+  pizarraDesagrupar: InstanceType<typeof App>["pizarraDesagrupar"];
+  pizarraPlegarGrupo: InstanceType<typeof App>["pizarraPlegarGrupo"];
+  pizarraIrAGrupo: InstanceType<typeof App>["pizarraIrAGrupo"];
+  pizarraElegirGrupoEn: InstanceType<typeof App>["pizarraElegirGrupoEn"];
   /** PIZARRA (candado): lo bloqueado de ese punto (sin nada encima), o `null`. */
   pizarraBloqueadoEn: InstanceType<typeof App>["pizarraBloqueadoEn"];
   /** PIZARRA (Plan 6): el «+» de los lados (Ctrl+flecha, de una vez). */

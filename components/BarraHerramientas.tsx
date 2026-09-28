@@ -21,6 +21,7 @@ import {
   IconoDibujo,
   IconoFlecha,
   IconoFormas,
+  IconoGrupo,
   IconoNotas,
   IconoSeleccion,
   IconoTexto,
@@ -88,6 +89,8 @@ const BOTONES: readonly Boton[] = [
   { nombre: "Texto", Icono: IconoTexto, tipos: ["text"], herramienta: "text" },
   { nombre: "Borrador", Icono: IconoBorrador, tipos: ["eraser"], herramienta: "eraser" },
   { nombre: "Adjuntar", Icono: IconoAdjuntar, tipos: ["image"], herramienta: "image" },
+  // Plan 8: la herramienta del marco de Excalidraw, que en la Pizarra es el Grupo
+  { nombre: "Grupo", Icono: IconoGrupo, tipos: ["frame"], herramienta: "frame" },
 ];
 
 const CADA_MS = 50;

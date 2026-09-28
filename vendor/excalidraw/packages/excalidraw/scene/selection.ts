@@ -14,6 +14,7 @@ import {
 } from "../frame";
 import { isShallowEqual } from "../utils";
 import { isElementInViewport } from "../element/sizeHelpers";
+import { pizarraEscondido } from "../element/pizarraGrupo";
 
 /**
  * Frames and their containing elements are not to be selected at the same time.
@@ -116,7 +117,12 @@ export const getVisibleAndNonSelectedElements = (
       elementsMap,
     );
 
-    return !selectedElementsSet.has(element.id) && isVisible;
+    // PIZARRA (Plan 8): lo de un grupo plegado no atrae (imán)
+    return (
+      !selectedElementsSet.has(element.id) &&
+      isVisible &&
+      !pizarraEscondido(element, elementsMap)
+    );
   });
 };
 

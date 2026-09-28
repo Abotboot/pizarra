@@ -203,6 +203,59 @@ fuera, la nota crecería y encogería a cada tecla y el deshacer se ensuciaría:
 | `element/pizarraUnir.ts` | `pizarraFlechaEntre` (unir arrastrando el «+», Plan 7): lo mismo, desde algo sin borde (una nota o una forma «Sin borde») la flecha sale negra en vez de invisible |
 | `actions/actionPizarraNota.ts` (nuevo), `actions/index.ts`, `actions/types.ts`, `components/App.tsx` (`PIZARRA_ACCIONES`) | Acción `pizarraTamanoNota` (maqueta aprobada, A + E): el tamaño de la barra de encima de una nota, `null` = «Auto» o un número = TOPE. Se guarda en la NOTA (sobrevive a borrar el texto) y vuelve a ajustar su texto en UN paso de deshacer |
 
+## Qué hemos cambiado (Plan 8, 2026-09-28: el «Grupo»)
+
+El «Grupo» de la Pizarra (como la «Sección» de Canva) es el **MARCO (frame) de Excalidraw**:
+la misma pieza, con su herramienta (tecla F) y su «Agrupar». Encima, color de fondo, nombre
+«Grupo» con contador y lápiz, borrar con todo, crecer solo y plegar. El botón, la barra de
+encima, Ctrl+G y la lista viven en la Pizarra (`components/grupos/`). Lo del plegado se
+guarda en el propio marco: `customData.pizarraGrupo.plegado = { ancho, alto }`.
+
+| Archivo | Por qué |
+|---|---|
+| `element/pizarraGrupo.ts` (nuevo, sin imports de código) | Qué es un grupo plegado, qué esconde (lo de dentro, el texto de lo escondido y las flechas enganchadas a algo escondido), `pizarraSinEscondidos` (devuelve la MISMA lista si no hay plegados), el contador «3 cosas» y las medidas (margen de «Agrupar» 24, de crecer 16). Desde el Plan 9, también la CARPETA (ver abajo) |
+| `constants.ts` | `FRAME_STYLE`: borde `#1b1b1f` de 1,5 (era `#bbb` de 2), fondo blanco (era transparente) y el nombre en oscuro |
+| `renderer/staticScene.ts`, `renderer/staticSvgScene.ts` | El FONDO de los grupos se pinta en una pasada ANTES de todo (lienzo y SVG): nunca tapa lo de dentro ni lo de al lado. El borde sigue en `renderElement.ts`, sin tocar |
+| `element/collision.ts` | `shouldTestInside`: un grupo con fondo NO se agarra por dentro (arrastrar desde un hueco sigue moviendo el tablero); plegado, sí (es una barra maciza) |
+| `frame.ts` | `getFrameLikeTitle`: «Grupo» en vez de «Frame» |
+| `actions/actionDeleteSelected.tsx` | Borrar un grupo borra también lo de dentro, en el mismo paso (Excalidraw soltaba a los hijos y los dejaba elegidos) |
+| `actions/actionFrame.ts` | «Agrupar» (`wrapSelectionInFrame`): margen 24 y el aspecto del grupo. «Seleccionar todo lo del grupo», apagado si está plegado |
+| `locales/es-ES.json` | «Grupo» en la herramienta y en los textos del marco; «Agrupar», «Sacar todo del grupo» |
+| `components/App.tsx`, `types.ts` | `renderFrameNames`: «Ideas · 3 cosas» + lápiz (clases `pizarra-grupo-nombre*`, estilo en `globals.css`), ancho máximo el del grupo EN PANTALLA con un mínimo de 200 (antes se cortaba de más al acercar), (plegado, ver el Plan 9). Clic derecho sin «Agrupar selección» (el grupo invisible) ni «Agrupar». Un grupo nuevo, siempre opaco. `getTopLayerFrameAtSceneCoords` salta los plegados (no se mete nada en ellos). Lo escondido no se toca: `getElementsAtPosition`, el contenedor de un texto, los enlaces y el recuadro de elegir. «Crece solo» al soltar (crear, mover, estirar: `pizarraSoltarConGrupos`, que envuelve el soltar de Excalidraw), al pegar y al terminar un texto, en el mismo paso de deshacer; nunca el grupo que se está estirando a mano. API nueva: `pizarraCrecerGrupos`, `pizarraEditarNombreGrupo`, `pizarraDesagrupar` (UN paso, lo de dentro queda elegido), `pizarraPlegarGrupo` (UN paso), `pizarraIrAGrupo` (la lista: ir sin pasar del 100 % y elegirlo) y `pizarraElegirGrupoEn` (el clic en un hueco lo elige). `wrapSelectionInFrame`, en `PIZARRA_ACCIONES` |
+| `scene/Renderer.ts` | Lo escondido no se pinta (lienzo, recuadro de elegir, barras de desplazamiento) |
+| `actions/actionSelectAll.ts`, `scene/selection.ts` | Ctrl+A y el imán, sin lo escondido |
+| `element/binding.ts` | Una flecha no se engancha a algo escondido |
+| `scene/export.ts` | PNG, SVG, portapapeles y la miniatura del panel, sin lo escondido. La escena que va DENTRO del archivo lo lleva todo |
+| `components/SearchMenu.tsx` | El buscador no encuentra lo escondido |
+| `actions/actionCanvas.tsx`, `scene/scroll.ts` | «Ajustar a la pantalla» y «volver al contenido», sin lo escondido |
+| `element/resizeTest.ts`, `element/transformHandles.ts` | Un grupo plegado no se estira (al desplegarlo vuelve a su tamaño exacto; estirado, Excalidraw sacaría a los hijos) |
+
+## Qué hemos cambiado (Plan 9, 2026-09-28: el grupo plegado es una CARPETA)
+
+Alejandro eligió sobre maqueta la D: plegado, el grupo es una carpeta grande (el icono del
+botón «Grupo» con su «+»), del color del grupo, con el nombre y «N cosas» dentro; se estira
+desde las esquinas (siempre 3 : 2, mínimo 90 × 60) y **un clic la elige, doble clic la
+abre**. `customData.pizarraGrupo.carpeta = { ancho, alto }` recuerda su tamaño.
+
+| Archivo | Por qué |
+|---|---|
+| `element/pizarraGrupo.ts` | 240 × 160 de salida, el mínimo, la letra mínima en pantalla (11), `pizarraCarpeta` (el tamaño recordado), `pizarraTrazosCarpeta` / `pizarraCarpetaSvg` (el contorno de la maqueta D, caja 180 × 120, escalado) y `pizarraTextosCarpeta` (dónde y de qué tamaño van el nombre y las cosas), `pizarraRecortar` («…») y `pizarraCosasDe` (con caché) |
+| `renderer/renderElement.ts` | Caso `frame`: plegado → la carpeta (relleno del color del grupo, borde de `FRAME_STYLE`, nombre y cosas dentro). También al exportar |
+| `renderer/staticScene.ts`, `renderer/staticSvgScene.ts` | La pasada del fondo de los grupos salta las carpetas (pintan el suyo). En SVG, la carpeta: dos `<path>` y dos `<text>` |
+| `scene/export.ts`, `scene/types.ts` | Sin la etiqueta de encima para las carpetas. Al SVG se le pasa la cuenta de cosas hecha ANTES de quitar lo escondido (`pizarraCosas`) |
+| `components/App.tsx` | `renderFrameNames`: carpeta → nada, salvo la casilla para cambiar el nombre (DENTRO, con su letra) o, si la letra de dentro quedaría < 11 px en pantalla, la etiqueta de siempre encima. `pizarraPlegarGrupo`: al plegar, el tamaño recordado; al desplegar, lo apunta. `pizarraElegirGrupoEn` ya no despliega; `handleCanvasDoubleClick`: doble clic en una carpeta sin bloquear → se abre (ni texto nuevo). Al estirar una carpeta: siempre proporcionada, sin recalcular lo de dentro (ni resaltado ni `replaceAllElementsInFrame`: lo sacaría) y 90 × 60 como mínimo al soltar |
+| `element/resizeTest.ts`, `element/transformHandles.ts` | Se quita el «plegado no se estira» del Plan 8 |
+
+## Qué hemos cambiado (2026-09-28: fondo de puntitos y guías como Miro)
+
+| Archivo | Por qué |
+|---|---|
+| `renderer/staticScene.ts` | `pizarraPintarPuntos`: el fondo de puntitos calcado de Canva (2 × 2 px, `#cad1da`, cada 16 de pizarra; a menos de 10 px en pantalla, uno de cada dos). Solo en pantalla (ni al exportar ni en la miniatura) y sin la cuadrícula de Excalidraw. La rejilla se pinta UNA vez por zoom en una hoja aparte con cada punto en su píxel entero, y al mover el tablero solo se desplaza esa hoja a píxel entero: todos los puntos iguales con cualquier zoom (con un patrón, un zoom no redondo los deformaba) y sin coste al desplazar (pintarlos en cada fotograma tardaba hasta 14 ms, medido) |
+| `renderer/renderSnaps.ts` | Las rayas del «ajustar a objetos» como las de Miro: azul `#3859ff`, discontinuas 4/4 que se pasan 16 px de cada punta, sin crucecitas; el hueco igual, un segmento con patilla en cada punta. A zoom 100 % con pantalla normal, medio píxel de lado (nítidas) |
+| `snapping.ts` | `snapResizingElements`: las rayas al ESTIRAR, con la caja ya ajustada (Excalidraw usaba la del movimiento anterior: llegaban un paso tarde y parpadeaban, medido) |
+
+El «ajustar a objetos» se enciende POR FUERA: `objectsSnapModeEnabled: true` en el `initialData` de `components/Pizarra.tsx` (no se guarda con la pizarra; Alt+S lo apaga en la sesión; con Ctrl pulsado a mitad del arrastre se mueve suelto).
+
 ## Lo que no se puede romper
 
 - **Un texto SIN formato va por el código original, entero.** Medido el 2026-09-27: la misma

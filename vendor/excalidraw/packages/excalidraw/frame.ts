@@ -31,6 +31,7 @@ import {
   elementsOverlappingBBox,
 } from "@excalidraw/utils";
 import { isFrameElement, isFrameLikeElement } from "./element/typeChecks";
+import { PIZARRA_GRUPO_NOMBRE } from "./element/pizarraGrupo";
 import type { ReadonlySetLike } from "./utility-types";
 import { isPointWithinBounds, pointFrom } from "@excalidraw/math";
 
@@ -917,9 +918,10 @@ export const shouldApplyFrameClip = (
 
 export const getFrameLikeTitle = (element: ExcalidrawFrameLikeElement) => {
   // TODO name frames "AI" only if specific to AI frames
+  // PIZARRA (Plan 8): un marco es un «Grupo» (era «Frame», en inglés)
   return element.name === null
     ? isFrameElement(element)
-      ? "Frame"
+      ? PIZARRA_GRUPO_NOMBRE
       : "AI Frame"
     : element.name;
 };

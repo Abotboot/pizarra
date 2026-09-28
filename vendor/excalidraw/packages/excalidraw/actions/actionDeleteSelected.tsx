@@ -19,7 +19,6 @@ import { updateActiveTool } from "../utils";
 import { TrashIcon } from "../components/icons";
 import { CaptureUpdateAction } from "../store";
 import { getContainerElement } from "../element/textElement";
-import { getFrameChildren } from "../frame";
 
 const deleteSelectedElements = (
   elements: readonly ExcalidrawElement[],
@@ -37,30 +36,42 @@ const deleteSelectedElements = (
 
   const elementsMap = app.scene.getNonDeletedElementsMap();
 
-  const processedElements = new Set<ExcalidrawElement["id"]>();
-
-  for (const frameId of framesToBeDeleted) {
-    const frameChildren = getFrameChildren(elements, frameId);
-    for (const el of frameChildren) {
-      if (processedElements.has(el.id)) {
-        continue;
-      }
-
-      if (isBoundToContainer(el)) {
-        const containerElement = getContainerElement(el, elementsMap);
-        if (containerElement) {
-          selectedElementIds[containerElement.id] = true;
-        }
-      } else {
-        selectedElementIds[el.id] = true;
-      }
-      processedElements.add(el.id);
+  // PIZARRA (Plan 8): borrar un grupo (marco) borra también TODO lo de dentro,
+  // en el mismo paso (Excalidraw sacaba los hijos del marco y los dejaba
+  // elegidos). Lo decidió Alejandro; Ctrl+Z lo devuelve todo.
+  const hijoDeGrupoBorrado = (el: ExcalidrawElement) => {
+    if (el.frameId && framesToBeDeleted.has(el.frameId)) {
+      return true;
     }
-  }
+    if (isBoundToContainer(el)) {
+      const contenedor = getContainerElement(el, elementsMap);
+      return !!contenedor?.frameId && framesToBeDeleted.has(contenedor.frameId);
+    }
+    return false;
+  };
+  const soltarFlechasEnCodo = (el: ExcalidrawElement) => {
+    el.boundElements?.forEach((candidate) => {
+      const bound = app.scene.getNonDeletedElementsMap().get(candidate.id);
+      if (bound && isElbowArrow(bound)) {
+        mutateElement(bound, {
+          startBinding:
+            el.id === bound.startBinding?.elementId ? null : bound.startBinding,
+          endBinding:
+            el.id === bound.endBinding?.elementId ? null : bound.endBinding,
+        });
+        mutateElement(bound, { points: bound.points });
+      }
+    });
+  };
 
   let shouldSelectEditingGroup = true;
 
   const nextElements = elements.map((el) => {
+    if (!el.isDeleted && hijoDeGrupoBorrado(el)) {
+      shouldSelectEditingGroup = false;
+      soltarFlechasEnCodo(el);
+      return newElementWith(el, { isDeleted: true });
+    }
     if (appState.selectedElementIds[el.id]) {
       const boundElement = isBoundToContainer(el)
         ? getContainerElement(el, elementsMap)
@@ -96,15 +107,6 @@ const deleteSelectedElements = (
         });
       }
       return newElementWith(el, { isDeleted: true });
-    }
-
-    // if deleting a frame, remove the children from it and select them
-    if (el.frameId && framesToBeDeleted.has(el.frameId)) {
-      shouldSelectEditingGroup = false;
-      if (!isBoundToContainer(el)) {
-        selectedElementIds[el.id] = true;
-      }
-      return newElementWith(el, { frameId: null });
     }
 
     if (isBoundToContainer(el) && appState.selectedElementIds[el.containerId]) {

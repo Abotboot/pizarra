@@ -7,6 +7,7 @@ import { isLinearElement } from "../element/typeChecks";
 import { LinearElementEditor } from "../element/linearElementEditor";
 import { selectAllIcon } from "../components/icons";
 import { CaptureUpdateAction } from "../store";
+import { pizarraEscondido } from "../element/pizarraGrupo";
 
 export const actionSelectAll = register({
   name: "selectAll",
@@ -19,12 +20,15 @@ export const actionSelectAll = register({
       return false;
     }
 
+    // PIZARRA (Plan 8): sin lo de dentro de un grupo plegado
+    const elementsMap = app.scene.getNonDeletedElementsMap();
     const selectedElementIds = elements
       .filter(
         (element) =>
           !element.isDeleted &&
           !(isTextElement(element) && element.containerId) &&
-          !element.locked,
+          !element.locked &&
+          !pizarraEscondido(element, elementsMap),
       )
       .reduce((map: Record<ExcalidrawElement["id"], true>, element) => {
         map[element.id] = true;

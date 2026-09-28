@@ -53,6 +53,8 @@ export type SVGRenderConfig = {
    * @default true
    */
   reuseImages: boolean;
+  /** PIZARRA (Plan 9): las cosas de cada grupo, contadas ANTES de quitar lo escondido. */
+  pizarraCosas?: Map<string, number>;
 };
 
 export type InteractiveCanvasRenderConfig = {

@@ -164,18 +164,21 @@ export const THEME = {
   DARK: "dark",
 } as const;
 
+// PIZARRA (Plan 8): el marco es el «Grupo» de la Pizarra: borde oscuro y más
+// fino (era #bbb y 2), fondo blanco de salida (era transparente) y el nombre en
+// oscuro (era gris claro)
 export const FRAME_STYLE = {
-  strokeColor: "#bbb" as ExcalidrawElement["strokeColor"],
-  strokeWidth: 2 as ExcalidrawElement["strokeWidth"],
+  strokeColor: "#1b1b1f" as ExcalidrawElement["strokeColor"],
+  strokeWidth: 1.5 as ExcalidrawElement["strokeWidth"],
   strokeStyle: "solid" as ExcalidrawElement["strokeStyle"],
   fillStyle: "solid" as ExcalidrawElement["fillStyle"],
   roughness: 0 as ExcalidrawElement["roughness"],
   roundness: null as ExcalidrawElement["roundness"],
-  backgroundColor: "transparent" as ExcalidrawElement["backgroundColor"],
+  backgroundColor: "#ffffff" as ExcalidrawElement["backgroundColor"],
   radius: 8,
   nameOffsetY: 3,
-  nameColorLightTheme: "#999999",
-  nameColorDarkTheme: "#7a7a7a",
+  nameColorLightTheme: "#1b1b1f",
+  nameColorDarkTheme: "#d6d6dc",
   nameFontSize: 14,
   nameLineHeight: 1.25,
 };

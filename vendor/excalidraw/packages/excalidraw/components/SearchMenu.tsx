@@ -20,6 +20,7 @@ import { useStable } from "../hooks/useStable";
 import "./SearchMenu.scss";
 import { round } from "@excalidraw/math";
 import { measureText } from "../element/textMeasurements";
+import { pizarraSinEscondidos } from "../element/pizarraGrupo";
 
 const searchQueryAtom = atom<string>("");
 export const searchItemInFocusAtom = atom<number | null>(null);
@@ -667,7 +668,11 @@ const handleSearch = debounce(
       return;
     }
 
-    const elements = app.scene.getNonDeletedElements();
+    // PIZARRA (Plan 8): no encuentra lo de dentro de un grupo plegado
+    const elements = pizarraSinEscondidos(
+      app.scene.getNonDeletedElements(),
+      app.scene.getNonDeletedElementsMap(),
+    );
     const texts = elements.filter((el) =>
       isTextElement(el),
     ) as ExcalidrawTextElement[];

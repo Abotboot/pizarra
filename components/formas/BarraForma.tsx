@@ -21,7 +21,10 @@ import {
   IconClipboard,
   IconCopy,
   IconDots,
+  IconFolderOff,
   IconItalic,
+  IconLayoutNavbarCollapse,
+  IconLayoutNavbarExpand,
   IconLayoutAlignBottom,
   IconLayoutAlignMiddle,
   IconLayoutAlignTop,
@@ -30,6 +33,7 @@ import {
   IconLink,
   IconList,
   IconListNumbers,
+  IconPencil,
   IconPlus,
   IconStrikethrough,
   IconTrash,
@@ -50,7 +54,8 @@ import { createPortal } from "react-dom";
 import { PUNTAS, TIPOS, type IdFlecha } from "../flechas/catalogo";
 import { IconoPunta, IconoTipoFlecha } from "../flechas/IconosFlecha";
 import { ListaFlechas } from "../flechas/PanelFlechas";
-import { IconoCandadoAbierto, IconoCandadoCerrado } from "../iconosBarra";
+import { COLORES_GRUPO, esGrupo, esPlegado } from "../grupos/catalogo";
+import { IconoCandadoAbierto, IconoCandadoCerrado, IconoGrupo } from "../iconosBarra";
 import { COLORES_NOTA, esNota } from "../notas/catalogo";
 import { FORMA_POR_ID, formaDe, type IdForma } from "./catalogo";
 import { Colores, FilaMuestras, useColoresUsados } from "./Colores";
@@ -93,6 +98,11 @@ import { CapaUnir, Silueta } from "./VistaUnir";
  *   un «+» en una nota, a escribir en la nueva.
  * - El grosor y la opacidad del relleno se ven EN DIRECTO mientras se arrastra
  *   su barra, y al soltar cuentan como un solo paso de deshacer.
+ * - GRUPOS (Plan 8): con dos o más cosas elegidas, un botón «Agrupar» (1 A). Si
+ *   no son formas, notas ni flechas (una mezcla), sale SOLO ese botón y el
+ *   panel de Excalidraw sigue a la vista (`pizarra-barra-agrupar`). Con un
+ *   grupo elegido, su barra: nombre, color (los 9), plegar, desagrupar,
+ *   candado y «⋯».
  */
 
 const HUECO_ARRIBA = 48; // px: por encima del «+» de arriba (a 26 px, de 22)
@@ -152,7 +162,9 @@ type Ventanita =
   | "puntaInicio"
   | "puntaFin"
   | "color"
-  | "estilo";
+  | "estilo"
+  // la del grupo
+  | "colorGrupo";
 
 type Info = {
   contenedor: HTMLElement;
@@ -166,6 +178,13 @@ type Info = {
   /** Todas son notas (components/notas/) / alguna lo es. */
   notas: boolean;
   algunaNota: boolean;
+  /** Un GRUPO elegido (Plan 8): su barra. Y si está plegado. */
+  grupo: boolean;
+  plegado: boolean;
+  /** Dos o más cosas elegidas: el botón «Agrupar». */
+  puedeAgrupar: boolean;
+  /** Una mezcla sin barra propia: solo «Agrupar», y el panel de Excalidraw a la vista. */
+  soloAgrupar: boolean;
 };
 
 const esNativa = (e: ExcalidrawElement) => !!FORMA_POR_ID.get(formaDe(e) as IdForma)?.nativa;
@@ -206,38 +225,41 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
     return !(suyo && ids.has(suyo));
   });
   if (!formas.length) return null;
+  const base: Omit<Info, "formas"> = {
+    contenedor,
+    texto: null,
+    editando: false,
+    nativas: false,
+    bloqueadas: false,
+    flechas: false,
+    notas: false,
+    algunaNota: false,
+    grupo: false,
+    plegado: false,
+    puedeAgrupar: false,
+    soloAgrupar: false,
+  };
   // Algo BLOQUEADO, sea lo que sea (forma, texto, dibujo, flecha, imagen): la
   // barra enseña solo el candado. Se elige con un clic (useClicBloqueado).
   if (!editando && formas.every((e) => e.locked)) {
-    return {
-      contenedor,
-      formas,
-      texto: null,
-      editando: false,
-      nativas: false,
-      bloqueadas: true,
-      flechas: false,
-      notas: false,
-      algunaNota: false,
-    };
+    return { ...base, formas, bloqueadas: true };
   }
+  // Un GRUPO (Plan 8): su barra. Con más cosas a la vez, el panel de Excalidraw
+  if (formas.some(esGrupo)) {
+    if (formas.length !== 1 || editando) return null;
+    return { ...base, formas, grupo: true, plegado: esPlegado(formas[0]) };
+  }
+  // «Agrupar» (1 A): con dos o más cosas elegidas y sin estar escribiendo
+  const puedeAgrupar = !editando && formas.length >= 2;
   // Flechas y líneas: su barra. Escribiendo en una flecha, no: sale el panel de
   // Excalidraw, con lo del texto.
   if (formas.every(esFlecha)) {
     if (editando) return null;
-    return {
-      contenedor,
-      formas,
-      texto: null,
-      editando: false,
-      nativas: false,
-      bloqueadas: false,
-      flechas: true,
-      notas: false,
-      algunaNota: false,
-    };
+    return { ...base, formas, flechas: true, puedeAgrupar };
   }
-  if (!formas.every((e) => formaDe(e))) return null;
+  if (!formas.every((e) => formaDe(e))) {
+    return puedeAgrupar ? { ...base, formas, puedeAgrupar, soloAgrupar: true } : null;
+  }
   if (editando && !editando.containerId) return null;
   const primera = formas[0];
   const texto =
@@ -245,15 +267,15 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
       ? editando
       : ((elementos.find((e) => contenedorDe(e) === primera.id) as ExcalidrawTextElement | undefined) ?? null);
   return {
-    contenedor,
+    ...base,
     formas,
     texto,
     editando: !!editando,
     nativas: formas.every(esNativa),
     bloqueadas: formas.every((e) => e.locked),
-    flechas: false,
     notas: formas.every(esNota),
     algunaNota: formas.some(esNota),
+    puedeAgrupar,
   };
 }
 
@@ -390,7 +412,20 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
       setPos((p) => (p && p.left === left && p.top === top && p.encima === encima ? p : { left, top, encima }));
     };
     colocar();
-  }, [centro, arriba, abajo, hueco, contenedor, info.nativas, info.bloqueadas, info.notas]);
+  }, [
+    centro,
+    arriba,
+    abajo,
+    hueco,
+    contenedor,
+    info.nativas,
+    info.bloqueadas,
+    info.notas,
+    info.grupo,
+    info.plegado,
+    info.puedeAgrupar,
+    info.soloAgrupar,
+  ]);
   const sitio =
     pos && !escondida
       ? { left: pos.left, top: pos.top }
@@ -428,6 +463,12 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
   /** Tras elegir algo sin escribir, el foco vuelve al lienzo (atajos). */
   const alLienzo = () => {
     if (!api.getAppState().editingTextElement) contenedor.focus({ preventScroll: true });
+  };
+  /** Plan 8: un grupo con lo elegido (el «Agrupar» de Excalidraw, con 24 de margen). */
+  const agrupar = () => {
+    setAbierta(null);
+    api.pizarraEjecutarAccion("wrapSelectionInFrame" as NombreAccion);
+    alLienzo();
   };
 
   // ── valores de ahora ──
@@ -522,12 +563,14 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
     etiqueta: string,
     icono: ReactNode,
     alPulsar: () => void,
-    opciones: { pulsado?: boolean; ancho?: boolean; ventanita?: Ventanita } = {},
+    opciones: { pulsado?: boolean; ancho?: boolean; texto?: boolean; ventanita?: Ventanita } = {},
   ) => (
     <button
       key={etiqueta}
       type="button"
-      className={`pizarra-barra-forma__boton${opciones.ancho ? " pizarra-barra-forma__boton--ancho" : ""}`}
+      className={`pizarra-barra-forma__boton${opciones.ancho ? " pizarra-barra-forma__boton--ancho" : ""}${
+        opciones.texto ? " pizarra-barra-forma__boton--texto" : ""
+      }`}
       aria-label={etiqueta}
       aria-pressed={opciones.pulsado ?? (opciones.ventanita ? abierta === opciones.ventanita : undefined)}
       aria-expanded={opciones.ventanita ? abierta === opciones.ventanita : undefined}
@@ -894,18 +937,37 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
             }}
           />
         );
+      case "colorGrupo":
+        return (
+          <>
+            <div className="pizarra-estuche__titulo">Color del grupo</div>
+            <FilaMuestras
+              colores={COLORES_GRUPO}
+              elegido={relleno}
+              alElegir={(color) => {
+                accionForma("pizarraRelleno", { color });
+                alLienzo();
+              }}
+            />
+          </>
+        );
       case "mas":
         return (
           <div className="pizarra-barra-forma__menu" role="menu">
-            {(
-              [
-                ["duplicateSelection", "Duplicar", <IconCopy key="d" />],
-                ["copyStyles", "Copiar estilo", <IconBrush key="c" />],
-                ["pasteStyles", "Pegar estilo", <IconClipboard key="p" />],
-                ["bringToFront", "Traer al frente", <IconArrowBarToUp key="f" />],
-                ["sendToBack", "Enviar al fondo", <IconArrowBarToDown key="b" />],
-                ["deleteSelectedElements", "Eliminar", <IconTrash key="e" />],
-              ] as const
+            {(info.grupo
+              ? // un grupo: duplicarlo (con lo de dentro) o borrarlo (con lo de dentro)
+                ([
+                  ["duplicateSelection", "Duplicar", <IconCopy key="d" />],
+                  ["deleteSelectedElements", "Eliminar", <IconTrash key="e" />],
+                ] as const)
+              : ([
+                  ["duplicateSelection", "Duplicar", <IconCopy key="d" />],
+                  ["copyStyles", "Copiar estilo", <IconBrush key="c" />],
+                  ["pasteStyles", "Pegar estilo", <IconClipboard key="p" />],
+                  ["bringToFront", "Traer al frente", <IconArrowBarToUp key="f" />],
+                  ["sendToBack", "Enviar al fondo", <IconArrowBarToDown key="b" />],
+                  ["deleteSelectedElements", "Eliminar", <IconTrash key="e" />],
+                ] as const)
             ).map(([nombreAccion, texto, icono]) => (
               <button
                 key={nombreAccion}
@@ -929,7 +991,16 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
     }
   })();
 
-  const ancha: readonly (Ventanita | null)[] = ["relleno", "borde", "colorTexto", "color", "estilo", "puntaInicio", "puntaFin"];
+  const ancha: readonly (Ventanita | null)[] = [
+    "relleno",
+    "borde",
+    "colorTexto",
+    "color",
+    "estilo",
+    "puntaInicio",
+    "puntaFin",
+    "colorGrupo",
+  ];
   const cajaVentanita = ventanita && (
     <div
       className="pizarra-barra-forma__ventanita"
@@ -947,6 +1018,86 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
       {nombre.texto}
     </span>
   );
+
+  // «Agrupar» (Plan 8, 1 A): con la palabra, y el atajo al pasar el ratón
+  const botonAgrupar = boton(
+    "Agrupar lo elegido (Ctrl+G)",
+    <>
+      <IconoGrupo />
+      <span>Agrupar</span>
+    </>,
+    agrupar,
+    { texto: true },
+  );
+
+  // Una mezcla (formas y textos, imágenes…): solo «Agrupar»; lo demás, en el
+  // panel de Excalidraw, que sigue a la vista
+  if (info.soloAgrupar) {
+    return (
+      <div
+        ref={barra}
+        className="pizarra-barra-forma pizarra-barra-agrupar"
+        role="toolbar"
+        aria-label="Agrupar"
+        data-debajo={pos && !pos.encima ? true : undefined}
+        style={sitio}
+      >
+        {botonAgrupar}
+        {nombreEncima}
+      </div>
+    );
+  }
+
+  // Un GRUPO (Plan 8): nombre, color, plegar, desagrupar, candado y «⋯»
+  if (info.grupo) {
+    const grupo = formas[0];
+    return (
+      <div
+        ref={barra}
+        className="pizarra-barra-forma pizarra-mantener-edicion"
+        role="toolbar"
+        aria-label="Grupo"
+        data-debajo={pos && !pos.encima ? true : undefined}
+        style={sitio}
+      >
+        {boton("Cambiar el nombre", <IconPencil />, () => {
+          setAbierta(null);
+          api.pizarraEditarNombreGrupo(grupo.id);
+        })}
+        {boton(
+          "Color del grupo",
+          <span
+            className="pizarra-barra-forma__muestra"
+            style={{ "--pizarra-color": relleno && relleno !== "transparent" ? relleno : "#ffffff" } as CSSProperties}
+          />,
+          abrir("colorGrupo"),
+          { ventanita: "colorGrupo" },
+        )}
+        <div className="pizarra-barra-forma__separador" />
+        {info.plegado
+          ? boton("Desplegar", <IconLayoutNavbarExpand />, () => {
+              setAbierta(null);
+              api.pizarraPlegarGrupo(grupo.id, false);
+              alLienzo();
+            })
+          : boton("Plegar", <IconLayoutNavbarCollapse />, () => {
+              setAbierta(null);
+              api.pizarraPlegarGrupo(grupo.id, true);
+              alLienzo();
+            })}
+        {boton("Desagrupar (Ctrl+Mayús+G)", <IconFolderOff />, () => {
+          setAbierta(null);
+          api.pizarraDesagrupar([grupo.id]);
+          alLienzo();
+        })}
+        <div className="pizarra-barra-forma__separador" />
+        {boton("Bloquear", <IconoCandadoAbierto />, () => accionForma("toggleElementLock"))}
+        {boton("Más", <IconDots />, abrir("mas"), { ventanita: "mas" })}
+        {cajaVentanita}
+        {nombreEncima}
+      </div>
+    );
+  }
 
   // Flechas y líneas (2026-09-27, opción 3 A: como la barra de Miro)
   if (info.flechas) {
@@ -997,6 +1148,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
             api.pizarraEditarTexto(formas[0].id);
           })}
         <div className="pizarra-barra-forma__separador" />
+        {info.puedeAgrupar && botonAgrupar}
         {boton("Bloquear", <IconoCandadoAbierto />, () => accionForma("toggleElementLock"))}
         {boton("Más", <IconDots />, abrir("mas"), { ventanita: "mas" })}
         {cajaVentanita}
@@ -1099,6 +1251,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
           </>
         )}
         <div className="pizarra-barra-forma__separador" />
+        {info.puedeAgrupar && botonAgrupar}
         {boton("Bloquear", <IconoCandadoAbierto />, () => accionForma("toggleElementLock"))}
         {boton("Más", <IconDots />, abrir("mas"), { ventanita: "mas" })}
 

@@ -8,6 +8,7 @@ import type {
 } from "./types";
 import { getElementBounds } from "./bounds";
 import type { FrameNameBounds } from "../types";
+import { esGrupoPlegado } from "./pizarraGrupo";
 import type { GeometricShape } from "@excalidraw/utils/geometry/shape";
 import { getPolygonShape } from "@excalidraw/utils/geometry/shape";
 import { isPointInShape, isPointOnShape } from "@excalidraw/utils/collision";
@@ -64,6 +65,12 @@ export const pizarraAgarreSoloInterior = (element: ExcalidrawElement) =>
 export const shouldTestInside = (element: ExcalidrawElement) => {
   if (element.type === "arrow") {
     return false;
+  }
+  // PIZARRA (Plan 8): un grupo con fondo NO se agarra por dentro: arrastrar
+  // desde un hueco sigue moviendo el tablero; un clic en el hueco lo elige
+  // (la Pizarra, `pizarraElegirGrupoEn`). Plegado sí: es una barra maciza
+  if (element.type === "frame" || element.type === "magicframe") {
+    return esGrupoPlegado(element);
   }
 
   const isDraggableFromInside =

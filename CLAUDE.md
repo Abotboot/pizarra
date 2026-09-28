@@ -38,7 +38,13 @@ sin botón «Línea»: la línea es una flecha sin puntas. Y su botón «Adjunta
 o se abren ahí mismo, y se suben por trozos a Supabase. Y su botón «Notas»: **12 colores**, uno
 pone una nota en el centro ya escribiendo; la nota **no crece, la letra se encoge** (en «Auto»
 o hasta el **tamaño elegido** en su barra, que es un tope); **Tab**
-pone la siguiente al lado y los **«+»**, otra unida con flecha. El detalle y lo verificado, en
+pone la siguiente al lado y los **«+»**, otra unida con flecha. Y su botón «Grupo» (Plan 8,
+como la «Sección» de Canva): una **zona con nombre y color que se lleva lo de dentro** (es el
+marco de Excalidraw): «Agrupar» encima de lo elegido y Ctrl+G, 9 colores claros, **crece
+solo**, se **pliega** en una barra, borrarlo borra lo de dentro, y una **lista de grupos**
+junto al zoom; plegado es una **carpeta** que se estira (doble clic la abre). Y en todo el
+lienzo, **fondo de puntitos** como Canva y **rayas azules de alineación** como Miro al mover
+o estirar. El detalle y lo verificado, en
 `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
 
@@ -364,7 +370,9 @@ components/
                     no: ese no hace nada (`useMoverTablero`), y dentro de Excalidraw
                     no se distingue de un clic. Ni el teclado (vendor:
                     `element/pizarraBloqueo.ts`, `actions/manager.tsx`) ni los lados
-                    (`element/resizeTest.ts`) lo cambian
+                    (`element/resizeTest.ts`) lo cambian. El mismo clic, en un HUECO
+                    de un grupo, lo elige; en la barra de uno plegado, lo despliega
+                    (`pizarraElegirGrupoEn`, Plan 8)
   MenuPrincipal.tsx el menú de las tres rayas: las opciones de fábrica de
                     Excalidraw (copiadas, un <MainMenu> propio las sustituye),
                     SIN sus enlaces a Excalidraw (GitHub, redes, Discord) +
@@ -378,7 +386,8 @@ components/
                     «Formas», la cuadrícula (components/formas/), «Flecha», su panel
                     (components/flechas/), «Adjuntar», el suyo (components/adjuntar/) y
                     «Notas», el de los colores (components/notas/). Adjuntar y Notas
-                    no se abren a la vez.
+                    no se abren a la vez. «Grupo», el último (Plan 8), pone la
+                    herramienta del marco de Excalidraw (components/grupos/).
                     Sin botón «Línea» (opción A de Alejandro)
   EstucheDibujo.tsx el estuche de «Dibujo» (aprobado sobre maqueta): Muestra, 3 lápices
                     (bolígrafo, rotulador, subrayador) cada uno con su color, grosor y
@@ -416,9 +425,9 @@ components/
     interruptor.ts    lo elegido en el estuche (encendido, modo, letra, tamaño), al
                       alcance del recolector
     AvisoLeyendo.tsx  «Leyendo…» debajo de lo escrito, dentro de Excalidraw
-  iconosBarra.tsx   sus iconos: 5 de Excalidraw (MIT) y 5 REDIBUJADOS (Selección,
-                    Formas, Notas, Texto, Adjuntar) — parecidos a los de Canva y AI
-                    Studio pero NO copias, a propósito (licencias)
+  iconosBarra.tsx   sus iconos: 5 de Excalidraw (MIT) y 6 REDIBUJADOS (Selección,
+                    Formas, Notas, Texto, Adjuntar, Grupo) — parecidos a los de Canva y
+                    AI Studio pero NO copias, a propósito (licencias)
   flechas/          ⭐ el botón «Flecha», como Formas (2026-09-27, sobre maqueta: 1 B panel,
                     2 C un clic = flecha normal, 3 A barra encima completa, 4 A cinco
                     puntas; y la Línea DENTRO, opción A). Solo en el ordenador:
@@ -490,6 +499,26 @@ components/
                     un TOPE: si no cabe, la letra baja; sin Cambiar forma ni Borde). El
                     tamaño se guarda en la NOTA (`customData.pizarraNota.tamano`) y lo
                     pone la acción `pizarraTamanoNota` de vendor/
+  grupos/           ⭐ el botón «Grupo» (Plan 8, 2026-09-28, sobre maqueta: icono B carpeta
+                    con «+», 1 A «Agrupar» encima, 3 B Ctrl+G, 4 A 9 colores; extras A-E).
+                    Un grupo es el MARCO (frame) de Excalidraw con fondo, nombre «Grupo»,
+                    contador y plegado: todo eso está en vendor/ (element/pizarraGrupo.ts
+                    y sus enganches, ver PIZARRA.md). Solo en el ordenador:
+    catalogo.ts       los 9 colores, `esGrupo`, `esPlegado` y qué esconde uno plegado
+                      (lo usan las fichas de Adjuntar: ni se tocan ni se reproducen)
+    useGrupos.ts      (en Pizarra.tsx) Ctrl+G agrupa lo elegido (en vez del grupo
+                      invisible de Excalidraw); Ctrl+Mayús+G desagrupa un grupo elegido
+                      (con un grupo invisible de antes, sigue siendo de Excalidraw)
+    ListaGrupos.tsx   (en Pizarra.tsx) el botón con la carpeta y el número de grupos,
+                      10 px a la derecha de deshacer/rehacer y calcado a ellos (MEDIDO en
+                      su pie); su lista lleva la pizarra hasta el grupo y lo elige
+                      (`pizarraIrAGrupo`). Sin grupos, no sale
+                    La barra de encima de un grupo, en formas/BarraForma.tsx (rama
+                    `grupo`: Cambiar el nombre, Color, Plegar/Desplegar, Desagrupar,
+                    candado y «⋯» con Duplicar y Eliminar). Y «Agrupar»: un botón más en
+                    las barras de formas, notas y flechas con 2 o más elegidas; con una
+                    MEZCLA, una barrita solo con él (`pizarra-barra-agrupar`), y el
+                    panel de Excalidraw sigue a la vista
   formas/           ⭐ el botón «Formas», como Miro (Plan 6, aprobado sobre maqueta: 1 B
                     cuadrícula, 2 A barra encima). Solo en el ordenador:
     catalogo.ts       las 12 (orden de la cuadrícula, tamaño de un clic). 4 NATIVAS de
@@ -581,6 +610,8 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
   packages/excalidraw/element/pizarraFormas.ts   enganchar una flecha a una caja
   packages/excalidraw/element/pizarraSubrayado.ts  qué palabras toca el subrayador
   packages/excalidraw/element/pizarraFormaCerrada.ts  qué es una forma de dibujo
+  packages/excalidraw/element/pizarraGrupo.ts   el Grupo (Plan 8): qué esconde uno plegado,
+                    su contador y sus medidas
   packages/excalidraw/element/pizarraNota.ts  qué es una nota, su margen y su letra más
                     grande; la letra que CABE, en `pizarraLetraDeNota` (textElement.ts)
   packages/excalidraw/element/pizarraFormaCerradaGeometria.ts  su caja de verdad y su
@@ -766,6 +797,29 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    `pizarraLetraDeNota` en textElement.ts; los «si es nota,
                                    no crece», en PIZARRA.md. Medir con el texto NUEVO
                                    (docs/auto-blindaje.md). Pruebas NT-3 y T-2
+"Los grupos: crear, color,
+ nombre, plegar, la lista"      → la pieza es el marco de Excalidraw: su aspecto, el fondo, el
+                                   nombre, borrar con todo, crecer y plegar, en vendor/
+                                   (element/pizarraGrupo.ts y lo que lista PIZARRA.md, Plan 8).
+                                   Por fuera: components/grupos/ (Ctrl+G, lista), la rama
+                                   `grupo` y el «Agrupar» de formas/BarraForma.tsx, y el clic
+                                   en useClicBloqueado.ts. Pruebas GR-…
+"La carpeta (grupo plegado): su
+ dibujo, el nombre dentro,
+ estirarla, el doble clic"      → vendor: element/pizarraGrupo.ts (medidas y contorno),
+                                   renderer/renderElement.ts y staticSvgScene.ts (el dibujo),
+                                   App.tsx (`renderFrameNames`, `pizarraPlegarGrupo`, el doble
+                                   clic y el estirado). Pruebas CP-…
+"Algo de un grupo plegado se ve,
+ se elige o sale al exportar"   → falta el filtro `pizarraSinEscondidos`/`pizarraEscondido`
+                                   en ese camino de vendor/ (la lista está en PIZARRA.md).
+                                   Repetir GR-11 y GR-12
+"El fondo de puntitos"          → vendor/…/renderer/staticScene.ts (`pizarraPintarPuntos`:
+                                   tamaño, color, hueco). Pruebas PU-…
+"Las rayas azules al mover o
+ estirar (alinear, huecos, imán)" → encendido: `objectsSnapModeEnabled` en Pizarra.tsx; su
+                                   dibujo: vendor/…/renderer/renderSnaps.ts; cuándo y dónde
+                                   se ajusta: vendor/…/snapping.ts. Pruebas GU-…
 "Se ve mal en el móvil"         → panel: el bloque «Móvil» al final de panel.css (≤720 px).
                                    Pizarra: lo que va en renderTopRightUI (Pizarra.tsx) y
                                    BotonMisPizarras.tsx. Medir con las pruebas M-… de abajo
@@ -919,8 +973,8 @@ valen para los dos tamaños (con 36 sobra más sitio).
 
 | # | Qué | Tiene que pasar |
 |---|---|---|
-| N-1 | Colocación (1710 × 1229) | 48 × 413 en x 16, y 646→1059 (sin «Línea», medido el 2026-09-27; antes 457): 8 px bajo la de Excalidraw (80→638) y 114 por encima del zoom (1173). Botones de 40, de 44 en 44 y 57 del candado a Selección, como en la de Excalidraw |
-| N-2 | Cada botón | Selección, Dibujo, Formas (rectángulo), Flecha, Texto y Borrador ponen su herramienta, y la barra de Excalidraw marca la misma; Notas abre su panel (pruebas NT-). Sin «Línea» desde el 2026-09-27 (está dentro de «Flecha»): 8 botones y el candado |
+| N-1 | Colocación (1710 × 1229) | 48 × 457 en x 16, y 646→1103 (con «Grupo» el último, medido el 2026-09-28; sin «Línea» ni «Grupo» eran 413): 8 px bajo la de Excalidraw (80→638) y 70 por encima del zoom (1173). Botones de 40, de 44 en 44 y 57 del candado a Selección, como en la de Excalidraw |
+| N-2 | Cada botón | Selección, Dibujo, Formas (rectángulo), Flecha, Texto, Borrador y Grupo (el marco) ponen su herramienta, y la barra de Excalidraw marca la misma; Notas abre su panel (pruebas NT-). Sin «Línea» desde el 2026-09-27 (está dentro de «Flecha»): 9 botones y el candado |
 | N-3 | Al revés | Elegir rombo o elipse en la de Excalidraw, o pulsar R, marca «Formas» en la nueva |
 | N-4 | Bloquear | Candado cerrado y marcado en las dos; al soltarlo, vuelve a Selección |
 | N-5 | Adjuntar | Abre y cierra su panel (pruebas A-… de abajo). Su fila «Imagen» llama a `setActiveTool({ type: "image", insertOnCanvasDirectly: true })` (se prueba con un espía: con un clic de verdad se abriría la ventana de elegir archivo en la pantalla de Alejandro) |
@@ -1056,7 +1110,7 @@ los `pizarra*` de la API en `App.tsx`, se repiten:
 | FO-7 | Escape | Con la herramienta propia, vuelve a Selección; a media forma, la cancela |
 | FO-8 | El cuadrado (2026-09-28) | La cuadrícula empieza por Cuadrado, Rectángulo, Círculo, sin «Redondeado»; un clic → 120 × 120 centrado y escribiendo; «Cambiar forma» cuadrado → rectángulo → cuadrado: 120 → 120 × 75 → 120, mismo centro, con su texto; la cuadrícula marca la que es; con esquinas redondeadas, las conserva y UN Ctrl+Z lo devuelve; el «+» de un cuadrado crea otro igual |
 | BF-1 | Sale y se coloca | Centrada 48 px encima (desde el Plan 7: por encima del «+» de arriba; antes 40); se mueve con el tablero y el zoom; se esconde al arrastrar, estirar y girar, y al arrastrar un «+» |
-| BF-2 | Dónde no sale | Selección mezclada (forma + flecha) → el panel de Excalidraw; móvil (375, en `<iframe>`): ni barra ni «+» |
+| BF-2 | Dónde no sale | Selección mezclada (forma + flecha, forma + texto…) → el panel de Excalidraw a la vista y encima SOLO «Agrupar» (Plan 8); móvil (375, en `<iframe>`): ni barra ni «+» |
 | BF-3 | Relleno | «Color de dentro» → `backgroundColor` y `fillStyle` liso; «Sin relleno» → `transparent` y la opacidad apagada; opacidad 50 (barra al soltar o casilla al salir) → `#rrggbb80` con `opacity` 100; en el PNG, rojo al 50 % sobre blanco = (255,127,127); el SVG lleva `#rrggbbaa`; no cambia el `currentItem*` |
 | BF-4 | Borde | Estilo (continuo, rayitas, puntos: se ven distintos), 4 grosores + barra (al soltar) y casilla (al salir, 45 → 20); esquinas (solo rectángulo y rombo); el color cambia el borde y NO el texto; no cambia el `currentItem*` |
 | BF-9 | Nombres y colores | Al pasar el ratón, la etiqueta negra 6 px encima y centrada: «Rojo», «Sin borde», «Discontinuo», «Amarillo claro»; también en el estuche; «Otro color…» abre el selector; en «Ya usados», #1b1b1f y #1e1e1e salen como UN negro |
@@ -1229,6 +1283,71 @@ onda y su duración salen de descodificarlo, que sí va oculto). Y pdf.js pinta 
 
 ⚠️ **Sin probar desde aquí: con el ratón y el teclado de VERDAD** (Tab y teclas se fabricaron
 como `KeyboardEvent`). La prueba buena es la de Alejandro.
+
+**Las pruebas de los grupos** (Plan 8, todas pasadas el 2026-09-28, en una pizarra de pruebas
+con la pestaña OCULTA y gestos fabricados). Si se toca `components/grupos/*`, la rama `grupo`
+o el «Agrupar» de `BarraForma.tsx`, `useClicBloqueado.ts` o lo de los grupos en `vendor/`
+(ver su `PIZARRA.md`), se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| GR-1 | Botón | El último de la barra nueva, debajo de «Adjuntar», y la barra mide 48 × 457 (N-1) |
+| GR-2 | Crear | «Grupo» marcado y herramienta `frame`; arrastrar de (380,280) a (740,420) → marco 360 × 140, fondo `#ffffff`, borde `#1b1b1f` de 1,5, opacidad 100, «Grupo · 2 cosas»: las 2 formas enteras dentro, la que queda a medias FUERA; vuelve a Selección |
+| GR-3 | Agrupar | Dos formas → «Agrupar lo elegido (Ctrl+G)» en su barra. Forma + elipse + texto → barrita SOLO con «Agrupar» (85 × 32) y el panel de Excalidraw a la vista (`display: block`); al pulsar, grupo a 24 de ellas (376, 576, 386 × 108) con las 3 dentro, elegido y el último de la lista; UN Ctrl+Z lo quita; Ctrl+G igual y sin grupos invisibles (`groupIds` vacíos) |
+| GR-4 | Nombre | El lápiz abre la casilla (`editingFrame`); «Ideas» → «Ideas · 2 cosas»; a zoom 0,25, 1 y 2 mide 14 px y 18 de alto EN PANTALLA, peso 500, `#1b1b1f`; ancho máximo 200 / 360 / 720 px (el del grupo en pantalla, mínimo 200) |
+| GR-5 | Color | La barra: Cambiar el nombre, Color del grupo, Plegar, Desagrupar, candado, «⋯»; 48 px encima y centrada. Los 9 en UNA fila con su nombre («Azul muy claro»…) → `#e6f1fb` sólido, pintado DEBAJO de lo de dentro y de lo de al lado; UN Ctrl+Z → `#ffffff`, rehacer → azul |
+| GR-6 | Elegir | Clic en un hueco → el grupo elegido; arrastrar desde un hueco (sin nada elegido) → el tablero se mueve (60, 40) y el grupo no; arrastrar desde el nombre 50/50 → grupo y lo de dentro +50/+50 |
+| GR-7 | Meter y sacar | Soltar una forma dentro → entra («3 cosas»); sacarla arrastrando → fuera («2 cosas») y el grupo no encoge |
+| GR-8 | Crece solo | Forma soltada que sobresale (690→770, 370→430) → el grupo pasa de 360 × 140 a 406 × 166 (hasta 16 px más allá); UN Ctrl+Z deshace el arrastre Y el crecer; rehacer, las dos |
+| GR-9 | Borrar | Supr con el grupo elegido → fuera el grupo y lo de dentro (0 de 2 vivos); Ctrl+Z → vuelve todo, dentro del grupo |
+| GR-10 | Desagrupar | Desde la barra: fuera el recuadro, lo de dentro en el MISMO sitio, sin marco y elegido (solo eso); UN Ctrl+Z lo devuelve; Ctrl+Mayús+G igual |
+| GR-11 | Plegar | (Desde el Plan 9, una CARPETA: pruebas CP-… de abajo.) `customData.pizarraGrupo.plegado = { ancho, alto }`; la barra de encima dice «Desplegar». Lo de dentro: un clic donde estaba no elige nada; Ctrl+A y el recuadro (con Mayúsculas) no lo cogen; no sale en el SVG («hola» plegado: fuera). Soltar una forma encima → no entra. Mover la carpeta → lo escondido también. Plegado, se guarda y al recargar sigue igual |
+| GR-12 | Flechas | Una flecha enganchada a algo de dentro: se elige; plegado, NO (escondida); desplegado, otra vez sí |
+| GR-13 | Lista | Botón con la carpeta (20 px) y «2», 40 de alto, 10 px a la derecha de deshacer/rehacer (x 256), fondo `--color-surface-low` y borde blanco de 1 px como ellos; la lista encima con «Ideas» y «Grupo» y sus cosas; desde (−3000, −2000), un clic en «Ideas» → el grupo en el CENTRO de la pantalla (855, 615), zoom 1 (nunca más) y elegido |
+| GR-14 | Lo de antes | Dos formas con un grupo invisible viejo: Ctrl+Mayús+G lo deshace (`groupIds` vacíos) y no crea ni quita marcos; el clic derecho sin «Agrupar selección» ni «Agrupar» |
+| GR-15 | Tema oscuro y móvil | Oscuro: nombres `rgb(214, 214, 220)`, barra y lista con el fondo de las islas (35, 35, 41), el fondo del grupo con el filtro del lienzo. Móvil (375, en `<iframe>`): `scrollWidth` 375, sin barra nueva ni lista, los nombres a la vista |
+
+Y las de siempre que tocan (pasadas el mismo día): I-1, I-2, I-3, I-8, CA-1, P-12 (44
+peticiones, 0 fuera), las 6 de node, tipos, lint y `npm run build`.
+
+**Las pruebas de la carpeta** (Plan 9, todas pasadas el 2026-09-28, pestaña oculta). Si se toca
+lo de la carpeta en `vendor/` (ver `PIZARRA.md`, Plan 9), se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| CP-1 | Plegar | Grupo 428 × 128 → carpeta 240 × 160 en su esquina (376, 276); en el lienzo, la maqueta D (pestaña, «+», color del grupo, «Ideas» y «3 cosas» dentro); sin etiqueta en el DOM |
+| CP-2 | Clic y doble clic | Un clic → elegida, con esquinas y «Desplegar», SIN abrirse; doble clic → 428 × 128, 0 textos nuevos; UN Ctrl+Z → carpeta otra vez |
+| CP-3 | Estirar | Esquina (cursor `nwse-resize`) → 360 × 240 (proporción 1,5 exacta), lo de dentro en su sitio y en el grupo; UN Ctrl+Z / rehacer |
+| CP-4 | Recordar y mínimo | Estirada a 360 × 240 → desplegar 428 × 128 → plegar 360 × 240. Encogida del todo → 90 × 60; Ctrl+Z → 360 × 240 |
+| CP-5 | Nombre | Largo → «Ideas para la ca…» antes del «+»; a zoom 0,2 (letra de dentro < 11 px) la etiqueta de 14 px encima; a zoom 1, ninguna; el lápiz → casilla DENTRO (32 px, color del grupo) y Enter guarda |
+| CP-6 | Exportar | SVG: el contorno, el «+», «Ideas para la ca…» y «3 cosas», sin etiqueta encima ni lo de dentro; PNG con el color de la carpeta y 0 puntitos |
+| CP-7 | Lo de antes | Mover la carpeta +100 → lo escondido +100; una forma soltada encima no entra; guardar y recargar → igual (con `carpeta` y `plegado`); bloqueada: doble clic no la abre y un clic la elige con solo el candado; abierta: etiqueta encima, un clic en un hueco la elige, clic en vacío deselecciona; tema oscuro |
+
+⚠️ **Una captura de la pestaña OCULTA puede salir a medias** (formas con un lado sin pintar):
+es el fotograma de antes. Una segunda captura sale bien. No es un fallo del pintado.
+
+⚠️ **Al medir algo del DOM después de mover el tablero con `updateScene`, esperar a que React
+lo pinte** (varias vueltas de `MessageChannel`): si no, se mide el sitio viejo. Pasó con el
+nombre del grupo y parecía que el arrastre movía de más.
+
+⚠️ **`scrollToContent` animado en una pestaña oculta no se mueve** si su primer
+`requestAnimationFrame` se pide antes de cambiarlo: cambiar `requestAnimationFrame` ANTES
+del clic que lo lanza (y devolverlo después).
+
+**Las pruebas del fondo de puntitos y de las guías** (2026-09-28, pestaña oculta y gestos
+fabricados). Si se toca `pizarraPintarPuntos`, `renderSnaps.ts`, `snapping.ts` o el
+`objectsSnapModeEnabled` de `Pizarra.tsx`, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| PU-1 | Puntos | En el lienzo estático, a zoom 1: cuadraditos de 2 × 2 px, color exacto (202, 209, 218), cada 16 px; con el tablero movido (7, 3), corridos 7 y 3 |
+| PU-2 | Limpios con cualquier zoom | A 0,37 · 0,61 · 0,83 · 1 · 1,37 · 2,21 con desplazamientos no redondos: TODOS los puntos 2 × 2 y del mismo color (contados con componentes conexas: 0 de otra forma) |
+| PU-3 | Alejar | A 0,5, cada 8 px; a 0,25, cada 8 (uno de cada dos: 32 de pizarra); a 2, cada 32 |
+| PU-4 | Exportar | En el PNG exportado, 0 píxeles de puntos (tampoco en la miniatura: va por el mismo camino) |
+| GU-1 | Alinear al mover | Forma soltada a 3 px del borde izquierdo de otra → se engancha (403 → 400); mientras, 3 rayas `points` azules (56, 88, 255) discontinuas 4/4 que se pasan 16 px de las dos formas, nítidas a zoom 1 (4 píxeles llenos, 4 vacíos, en UNA columna); al soltar, 0 rayas |
+| GU-2 | Huecos iguales | Entre dos formas separadas 300, la del medio a 47 y 53 → se engancha a 50 y 50 y arriba (550, 300), con 2 rayas `gap` (segmento + patillas) |
+| GU-3 | Ctrl | Ctrl pulsado a mitad del arrastre → suelta, sin imán ni rayas (547, 301). ⚠️ Ctrl pulsado AL EMPEZAR es otro gesto de Excalidraw (no mueve la forma) |
+| GU-4 | Estirar | Lado izquierdo arrastrado hasta 7 px del borde de otra → 400 exacto y las rayas estables en cada movimiento mientras sigue enganchada (antes parpadeaban); también por abajo |
 
 **Las pruebas del texto con formato** (todas pasadas el 2026-09-27). Si se toca algo del
 texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:

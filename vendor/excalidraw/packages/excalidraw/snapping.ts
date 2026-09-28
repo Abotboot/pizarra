@@ -1210,9 +1210,23 @@ export const snapResizingElements = (
   nearestSnapsX.length = 0;
   nearestSnapsY.length = 0;
 
-  const [x1, y1, x2, y2] = getCommonBounds(selectedElements).map((bound) =>
-    round(bound),
-  );
+  // PIZARRA (guías como Miro, 2026-09-28): las rayas, con la caja de DESPUÉS
+  // de ajustar (la de ahora + el imán). Excalidraw usaba la de los elementos tal
+  // como quedaron en el movimiento ANTERIOR: al estirar, las rayas llegaban un
+  // paso tarde y parpadeaban (medido: salían en un movimiento sí y en otro no)
+  let [nx1, ny1, nx2, ny2] = [minX, minY, maxX, maxY];
+  const asa = transformHandle || "";
+  if (asa.includes("e")) {
+    nx2 += snapOffset.x;
+  } else if (asa.includes("w")) {
+    nx1 += snapOffset.x;
+  }
+  if (asa.includes("n")) {
+    ny1 += snapOffset.y;
+  } else if (asa.includes("s")) {
+    ny2 += snapOffset.y;
+  }
+  const [x1, y1, x2, y2] = [nx1, ny1, nx2, ny2].map((bound) => round(bound));
 
   const corners: GlobalPoint[] = [
     pointFrom(x1, y1),

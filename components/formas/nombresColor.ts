@@ -58,6 +58,15 @@ const NOMBRES: Record<string, string> = {
   "#b5e8a5": "Verde",
   "#ddf5a8": "Lima",
   "#eeeff3": "Gris",
+  // los grupos (components/grupos/catalogo.ts; el blanco ya está)
+  "#f1efe8": "Gris arena",
+  "#fcebeb": "Rojo muy claro",
+  "#faeeda": "Naranja muy claro",
+  "#eaf3de": "Verde muy claro",
+  "#e1f5ee": "Turquesa muy claro",
+  "#e6f1fb": "Azul muy claro",
+  "#eeedfe": "Lila muy claro",
+  "#fbeaf0": "Rosa muy claro",
   // resaltado del texto
   "#ffec99": "Amarillo",
   "#b2f2bb": "Verde",

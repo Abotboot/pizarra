@@ -33,10 +33,7 @@ export declare const useDevice: () => Readonly<{
     };
     editor: {
         isMobile: boolean;
-        canFitSidebar: boolean; /**
-         * Returns gridSize taking into account `gridModeEnabled`.
-         * If disabled, returns null.
-         */
+        canFitSidebar: boolean;
     };
     isTouchScreen: boolean;
 }>;
@@ -251,6 +248,8 @@ declare class App extends React.Component<AppProps, AppState> {
     private updateEmbedValidationStatus;
     private updateEmbeddables;
     private renderEmbeddables;
+    /** PIZARRA (Plan 8): las cosas de cada grupo la última vez que se pintó su nombre. */
+    private pizarraCosasNombre;
     private getFrameNameDOMId;
     frameNameBoundsCache: FrameNameBoundsCache;
     private resetEditingFrame;
@@ -911,6 +910,46 @@ declare class App extends React.Component<AppProps, AppState> {
      * Excalidraw), ni se cambia con el teclado (`pizarraBloqueo.ts`).
      */
     pizarraElegirBloqueado: (sceneX: number, sceneY: number) => boolean;
+    /**
+     * PIZARRA (Plan 8): «crece solo». El grupo (marco) de cada uno de esos
+     * elementos se estira si algo de lo que tiene dentro sobresale, hasta que
+     * quepa entero con 16 de margen. Solo crece, nunca encoge. Sin paso propio
+     * de deshacer: va en el de lo que lo provocó (se llama antes de guardarlo).
+     * `excluir`: grupos que no (los que se están estirando a mano: si se encoge
+     * uno, lo que queda cortado no lo vuelve a estirar).
+     */
+    pizarraCrecerGrupos: (ids: Iterable<string>, excluir?: ReadonlySet<string>) => boolean;
+    /** PIZARRA (Plan 8): el «soltar» de Excalidraw y, justo después, «crece solo». */
+    private pizarraSoltarConGrupos;
+    /** PIZARRA (Plan 8): escribir el nombre de un grupo (el lápiz, su barra). */
+    pizarraEditarNombreGrupo: (id: string) => boolean;
+    /**
+     * PIZARRA (Plan 8): desagrupar: fuera el recuadro; lo de dentro se queda en
+     * su sitio y elegido. En UN paso de deshacer. Sin `ids`, los grupos elegidos.
+     */
+    pizarraDesagrupar: (ids?: readonly string[]) => boolean;
+    /**
+     * PIZARRA (Plan 8): plegar (una barra de 240 × 40; lo de dentro no se ve, no
+     * se toca y no sale al exportar) o desplegar (vuelve a su tamaño exacto). Lo
+     * de dentro no se mueve ni cambia: solo se esconde. UN paso de deshacer; el
+     * grupo queda elegido.
+     */
+    pizarraPlegarGrupo: (id: string, plegar: boolean) => boolean;
+    /**
+     * PIZARRA (Plan 8): la lista de grupos: lleva la pizarra hasta el grupo (sin
+     * pasar del 100 %) y lo elige.
+     */
+    pizarraIrAGrupo: (id: string) => boolean;
+    /**
+     * PIZARRA (Plan 8): lo que hace un CLIC (no un arrastre) en un grupo. Lo
+     * llama la Pizarra al soltar (components/useClicBloqueado.ts):
+     * - en la barra de un grupo plegado: lo despliega;
+     * - en un hueco de un grupo (Excalidraw no tocó nada): lo elige. Arrastrar
+     *   desde un hueco sigue moviendo el tablero; por eso no es de Excalidraw,
+     *   que no sabe distinguir ahí un clic de un arrastre.
+     * `true` si hizo algo.
+     */
+    pizarraElegirGrupoEn: (sceneX: number, sceneY: number) => boolean;
     /**
      * PIZARRA (notas): terminar de escribir como con Escape (se guarda el texto y
      * queda elegida su caja), sin depender de que la tecla llegue: la barra de las

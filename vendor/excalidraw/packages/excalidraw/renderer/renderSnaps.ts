@@ -3,10 +3,22 @@ import { THEME } from "../constants";
 import type { PointSnapLine, PointerSnapLine } from "../snapping";
 import type { InteractiveCanvasAppState } from "../types";
 
-const SNAP_COLOR_LIGHT = "#ff6b6b";
-const SNAP_COLOR_DARK = "#ff0000";
+// PIZARRA (2026-09-28): las guías como las de Miro (captura de Alejandro): azul
+// `#3859ff` (medido en su captura) en los dos temas (en oscuro el lienzo se
+// invierte y gira el tono: sigue saliendo azul), rayas DISCONTINUAS de 4 y 4 que
+// se pasan 16 px de cada punta, sin las crucecitas, y los huecos iguales como
+// un segmento con una patilla en cada punta (sin la doble raya del medio).
+// Medidas en píxeles de PANTALLA (se dividen por el zoom).
+const SNAP_COLOR_LIGHT = "#3859ff";
+const SNAP_COLOR_DARK = "#3859ff";
 const SNAP_WIDTH = 1;
 const SNAP_CROSS_SIZE = 2;
+const PIZARRA_GUIA_RAYA = 4;
+const PIZARRA_GUIA_SOBRA = 16;
+const PIZARRA_HUECO_PATILLA = 9;
+/** A zoom 100 % en una pantalla normal, las rayas de 1 px se corren medio píxel. */
+const pizarraNitida = (appState: InteractiveCanvasAppState) =>
+  appState.zoom.value === 1 && window.devicePixelRatio === 1;
 
 export const renderSnaps = (
   context: CanvasRenderingContext2D,
@@ -67,7 +79,33 @@ const drawPointsSnapLine = (
     const firstPoint = pointSnapLine.points[0];
     const lastPoint = pointSnapLine.points[pointSnapLine.points.length - 1];
 
-    drawLine(firstPoint, lastPoint, context);
+    // PIZARRA: discontinua y pasándose de las dos puntas, sin crucecitas
+    const largo = Math.hypot(
+      lastPoint[0] - firstPoint[0],
+      lastPoint[1] - firstPoint[1],
+    );
+    const sobra = PIZARRA_GUIA_SOBRA / appState.zoom.value;
+    const ux = largo ? (lastPoint[0] - firstPoint[0]) / largo : 0;
+    const uy = largo ? (lastPoint[1] - firstPoint[1]) / largo : 0;
+    context.save();
+    // a zoom 100 % en una pantalla normal, medio píxel de lado (solo de lado:
+    // así las rayitas empiezan y acaban en píxel entero) para que la raya de
+    // 1 px caiga en UN píxel, nítida, y no a medias entre dos (como hace la
+    // cuadrícula de Excalidraw, `strokeGrid`)
+    if (pizarraNitida(appState)) {
+      context.translate(Math.abs(uy) > Math.abs(ux) ? 0.5 : 0, Math.abs(uy) > Math.abs(ux) ? 0 : 0.5);
+    }
+    context.setLineDash([
+      PIZARRA_GUIA_RAYA / appState.zoom.value,
+      PIZARRA_GUIA_RAYA / appState.zoom.value,
+    ]);
+    drawLine(
+      pointFrom(firstPoint[0] - ux * sobra, firstPoint[1] - uy * sobra),
+      pointFrom(lastPoint[0] + ux * sobra, lastPoint[1] + uy * sobra),
+      context,
+    );
+    context.restore();
+    return;
   }
 
   for (const point of pointSnapLine.points) {
@@ -130,6 +168,29 @@ const drawGapLine = <Point extends LocalPoint | GlobalPoint>(
   // ^    ^   ^       ^
   // \    \   \       \
   // (1)  (2) (3)     (4)
+
+  // PIZARRA: como Miro, el hueco es un segmento con una patilla en cada punta
+  if (!appState.zenModeEnabled) {
+    const patilla = PIZARRA_HUECO_PATILLA / 2 / appState.zoom.value;
+    const [dx, dy] = direction === "horizontal" ? [0, patilla] : [patilla, 0];
+    context.save();
+    if (pizarraNitida(appState)) {
+      context.translate(0.5, 0.5);
+    }
+    drawLine(from, to, context);
+    drawLine(
+      pointFrom(from[0] - dx, from[1] - dy),
+      pointFrom(from[0] + dx, from[1] + dy),
+      context,
+    );
+    drawLine(
+      pointFrom(to[0] - dx, to[1] - dy),
+      pointFrom(to[0] + dx, to[1] + dy),
+      context,
+    );
+    context.restore();
+    return;
+  }
 
   const FULL = 8 / appState.zoom.value;
   const HALF = FULL / 2;

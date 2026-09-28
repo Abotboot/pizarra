@@ -14,6 +14,11 @@ import { getSelectedElements } from "../scene";
 import { newFrameElement } from "../element/newElement";
 import { getElementsInGroup } from "../groups";
 import { mutateElement } from "../element/mutateElement";
+import { FRAME_STYLE } from "../constants";
+import {
+  PIZARRA_GRUPO_MARGEN,
+  esGrupoPlegado,
+} from "../element/pizarraGrupo";
 
 const isSingleFrameSelected = (
   appState: UIAppState,
@@ -59,8 +64,10 @@ export const actionSelectAllElementsInFrame = register({
       captureUpdate: CaptureUpdateAction.EVENTUALLY,
     };
   },
+  // PIZARRA (Plan 8): plegado, lo de dentro no se elige
   predicate: (elements, appState, _, app) =>
-    isSingleFrameSelected(appState, app),
+    isSingleFrameSelected(appState, app) &&
+    !esGrupoPlegado(app.scene.getSelectedElements(appState)[0]),
 });
 
 export const actionRemoveAllElementsFromFrame = register({
@@ -168,12 +175,18 @@ export const actionWrapSelectionInFrame = register({
       selectedElements,
       app.scene.getNonDeletedElementsMap(),
     );
-    const PADDING = 16;
+    // PIZARRA (Plan 8): el «Agrupar» de la Pizarra: 24 de margen (era 16) y con
+    // el aspecto del grupo (borde y fondo de FRAME_STYLE, que aquí no se usaba)
+    const PADDING = PIZARRA_GRUPO_MARGEN;
     const frame = newFrameElement({
       x: x1 - PADDING,
       y: y1 - PADDING,
       width: x2 - x1 + PADDING * 2,
       height: y2 - y1 + PADDING * 2,
+      strokeColor: FRAME_STYLE.strokeColor,
+      strokeWidth: FRAME_STYLE.strokeWidth,
+      backgroundColor: FRAME_STYLE.backgroundColor,
+      roughness: FRAME_STYLE.roughness,
     });
 
     // for a selected partial group, we want to remove it from the remainder of the group

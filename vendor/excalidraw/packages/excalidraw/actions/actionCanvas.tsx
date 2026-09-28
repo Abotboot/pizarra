@@ -25,7 +25,8 @@ import { getNormalizedZoom } from "../scene";
 import { centerScrollOn } from "../scene/scroll";
 import { getStateForZoom } from "../scene/zoom";
 import type { AppState, Offsets } from "../types";
-import { getShortcutKey, updateActiveTool } from "../utils";
+import { arrayToMap, getShortcutKey, updateActiveTool } from "../utils";
+import { pizarraSinEscondidos } from "../element/pizarraGrupo";
 import { register } from "./register";
 import { Tooltip } from "../components/Tooltip";
 import { newElementWith } from "../element/mutateElement";
@@ -364,7 +365,11 @@ export const zoomToFit = ({
   minZoom?: number;
   maxZoom?: number;
 }) => {
-  const commonBounds = getCommonBounds(getNonDeletedElements(targetElements));
+  // PIZARRA (Plan 8): sin lo escondido en un grupo plegado
+  const pizarraVivos = getNonDeletedElements(targetElements);
+  const commonBounds = getCommonBounds(
+    pizarraSinEscondidos(pizarraVivos, arrayToMap(pizarraVivos)),
+  );
 
   return zoomToFitBounds({
     canvasOffsets,

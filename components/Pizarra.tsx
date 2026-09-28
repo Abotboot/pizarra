@@ -24,6 +24,8 @@ import { UnirFormas } from "./formas/UnirFormas";
 import { IndicadorGuardado } from "./IndicadorGuardado";
 import { MenuPrincipal } from "./MenuPrincipal";
 import { useNotas } from "./notas/useNotas";
+import { ListaGrupos } from "./grupos/ListaGrupos";
+import { useGrupos } from "./grupos/useGrupos";
 import { AvisoLeyendo } from "./pasarATexto/AvisoLeyendo";
 import { usePasarATexto } from "./pasarATexto/usePasarATexto";
 import { useClicBloqueado } from "./useClicBloqueado";
@@ -59,6 +61,12 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
       appState: {
         ...(documento.appState as Partial<AppState>),
         theme: tema,
+        // Guías de alineación como Miro (2026-09-28): el «ajustar a objetos» de
+        // Excalidraw, encendido de salida (rayas al alinear bordes y centros,
+        // huecos iguales e imán). Con Ctrl se mueve suelto; Alt+S lo apaga. No se
+        // guarda con la pizarra: cada vez que se abre, encendido. Su dibujo, como
+        // el de Miro, en vendor (renderer/renderSnaps.ts)
+        objectsSnapModeEnabled: true,
         ...(vista
           ? { scrollX: vista.scrollX, scrollY: vista.scrollY, zoom: { value: vista.zoom as AppState["zoom"]["value"] } }
           : {}),
@@ -80,6 +88,9 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
 
   // Notas: Tab escribiendo en una nota → la siguiente, a la derecha
   useNotas(api);
+
+  // Grupos (Plan 8): Ctrl+G agrupa lo elegido; Ctrl+Mayús+G desagrupa
+  useGrupos(api);
 
   // Qué hace la rueda del ratón: desplazar (por defecto) o zoom. Se elige en
   // el menú de las tres rayas.
@@ -158,6 +169,8 @@ export default function Pizarra({ pizarra }: { pizarra: PizarraInicial }) {
       <BarraForma api={api} />
       {/* siempre montado: la barra se esconde mientras se arrastra un «+» */}
       <UnirFormas api={api} />
+      {/* Plan 8: la lista de los grupos, junto al zoom */}
+      <ListaGrupos api={api} />
       <AvisoLeyendo api={api} leyendo={leyendo} />
     </div>
   );
