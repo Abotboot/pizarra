@@ -44,7 +44,10 @@ pone la siguiente al lado y los **«+»**, otra unida con flecha. Y su botón «
 como la «Sección» de Canva): una **zona con nombre y color que se lleva lo de dentro** (es el
 marco de Excalidraw): «Agrupar» encima de lo elegido y Ctrl+G, 9 colores claros, **crece
 solo**, se **pliega** en una barra, borrarlo borra lo de dentro, y una **lista de grupos**
-junto al zoom; plegado es una **carpeta** que se estira (doble clic la abre). Y en todo el
+junto al zoom; plegado es una **carpeta** que se estira (doble clic la abre). Y su botón
+«Láser», debajo de Selección: un **puntero láser** que deja una estela que se borra sola, con
+su panel (color, grosor, cuánto dura o «mientras mantengas pulsado») y el atajo de **mantener
+la L**. Y en todo el
 lienzo, **fondo de puntitos** como Canva y **rayas azules de alineación** como Miro al mover
 o estirar, y el **zoom como Canva y AI Studio**: del 1 % al 500 %, la rueda multiplica y, con
 miles de cosas a la vista, lo diminuto se pinta en sencillo y se redibuja por turnos (sin
@@ -503,6 +506,19 @@ components/
                     un TOPE: si no cabe, la letra baja; sin Cambiar forma ni Borde). El
                     tamaño se guarda en la NOTA (`customData.pizarraNota.tamano`) y lo
                     pone la acción `pizarraTamanoNota` de vendor/
+  laser/            ⭐ el botón «Láser» (2026-09-28, sobre maqueta: 1 A debajo de Selección;
+                    icono B dado la vuelta). La estela la pinta Excalidraw (vendor:
+                    laser-trails.ts, animated-trail.ts y pizarraLaser.ts). Aquí:
+    ajustesLaser.ts   color, grosor (px en pantalla, 2-40), duración (0,5-5 s) y
+                      «mientras»: `pizarra-laser` en localStorage y a Excalidraw con
+                      `setPizarraLaser`
+    PanelLaser.tsx    el panel (calcado del estuche: son sus piezas), a la altura de
+                      «Láser». Sale con el láser puesto (botón, K o «Más herramientas»),
+                      no con el atajo
+    useAtajoLaser.ts  (en Pizarra.tsx) MANTENER la L + ratón = láser y, al soltar, la de
+                      antes (si el ratón sigue pulsado, al levantarlo). Un TOQUE de L sin
+                      ratón = la Línea de siempre (se le manda a Excalidraw una L propia, a
+                      donde llegó la de verdad). Al montarse pasa los ajustes a Excalidraw
   grupos/           ⭐ el botón «Grupo» (Plan 8, 2026-09-28, sobre maqueta: icono B carpeta
                     con «+», 1 A «Agrupar» encima, 3 B Ctrl+G, 4 A 9 colores; extras A-E).
                     Un grupo es el MARCO (frame) de Excalidraw con fondo, nombre «Grupo»,
@@ -622,6 +638,8 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
   packages/excalidraw/element/pizarraFormaCerrada.ts  qué es una forma de dibujo
   packages/excalidraw/element/pizarraGrupo.ts   el Grupo (Plan 8): qué esconde uno plegado,
                     su contador y sus medidas
+  packages/excalidraw/pizarraLaser.ts  los ajustes del láser que pone la Pizarra (sin
+                    tocar, los de Excalidraw: rojo, 4 px, 1 s) y el modo «mientras»
   packages/excalidraw/element/pizarraTinta.ts  la letra BLANCA al empezar a escribir en una
                     forma de relleno oscuro (luz < 0,3; `startTextEditing` en App.tsx)
   packages/excalidraw/element/pizarraNota.ts  qué es una nota, su margen y su letra más
@@ -721,6 +739,11 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    «Barra de herramientas a la IZQUIERDA». Solo CSS sobre
                                    nombres internos de Excalidraw (congelado). Repetir las
                                    pruebas B-… de abajo
+"El puntero láser: su panel, la
+ estela, el atajo de la L"      → components/laser/ (panel, ajustes, atajo) y vendor:
+                                   laser-trails.ts (grosor y duración de cada estela),
+                                   animated-trail.ts (el modo «mientras»), cursor.ts (su
+                                   cursor) y pizarraLaser.ts. Pruebas LA-…
 "La barra NUEVA (la de abajo):
  un botón, un icono, el nombre" → components/BarraHerramientas.tsx (qué hace cada botón),
                                    components/iconosBarra.tsx (iconos: nada copiado de
@@ -1006,7 +1029,7 @@ valen para los dos tamaños (con 36 sobra más sitio).
 
 | # | Qué | Tiene que pasar |
 |---|---|---|
-| N-1 | Colocación (1710 × 1229) | 48 × 457 en x 16, y 646→1103 (con «Grupo» el último, medido el 2026-09-28; sin «Línea» ni «Grupo» eran 413): 8 px bajo la de Excalidraw (80→638) y 70 por encima del zoom (1173). Botones de 40, de 44 en 44 y 57 del candado a Selección, como en la de Excalidraw |
+| N-1 | Colocación (1710 × 1229) | 48 × 501 en x 16, y 646→1147 (con «Láser» bajo Selección, medido el 2026-09-28; con «Grupo» sin «Láser» eran 457, y sin «Línea» ni «Grupo», 413): 8 px bajo la de Excalidraw (80→638) y 26 por encima del zoom (1173). Botones de 40, de 44 en 44 y 57 del candado a Selección, como en la de Excalidraw |
 | N-2 | Cada botón | Selección, Dibujo, Formas (rectángulo), Flecha, Texto, Borrador y Grupo (el marco) ponen su herramienta, y la barra de Excalidraw marca la misma; Notas abre su panel (pruebas NT-). Sin «Línea» desde el 2026-09-27 (está dentro de «Flecha»): 9 botones y el candado |
 | N-3 | Al revés | Elegir rombo o elipse en la de Excalidraw, o pulsar R, marca «Formas» en la nueva |
 | N-4 | Bloquear | Candado cerrado y marcado en las dos; al soltarlo, vuelve a Selección |
@@ -1387,6 +1410,25 @@ fabricados). Si se toca `pizarraPintarPuntos`, `renderSnaps.ts`, `snapping.ts` o
 | GU-3 | Ctrl | Ctrl pulsado a mitad del arrastre → suelta, sin imán ni rayas (547, 301). ⚠️ Ctrl pulsado AL EMPEZAR es otro gesto de Excalidraw (no mueve la forma) |
 | GU-4 | Estirar | Lado izquierdo arrastrado hasta 7 px del borde de otra → 400 exacto y las rayas estables en cada movimiento mientras sigue enganchada (antes parpadeaban); también por abajo |
 | PU-5 | Del 1 % al 500 % | A 0,01 · 0,013 · 0,037 · 0,3 · 1 · 2,7 · 4,7 · 5 (desplazamiento no redondo): 0 puntos deformes y 0 píxeles de otro color |
+
+**Las pruebas del puntero láser** (2026-09-28, pestaña oculta y gestos fabricados). Si se toca
+`components/laser/*`, su botón en `BarraHerramientas.tsx` o, en vendor, `laser-trails.ts`,
+`animated-trail.ts`, `pizarraLaser.ts` o el láser de `cursor.ts`, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| LA-1 | Botón y panel | «Láser» el 3.º de la barra nueva (bajo Selección); pulsado → herramienta `laser`, marcado, y el panel a su altura (226 × 364): Color (6 + «Otro color…», sin «Ya usados»), Grosor (4 botones, barra y casilla 2-40), «Cuánto dura la estela» (barra 0,5-5 s, casilla «1,5 s»), «Mientras mantengas pulsado» y «Atajo: mantén la L y pulsa el ratón» |
+| LA-2 | La estela | De fábrica: `#e03131`, 8 px de alto, y al soltar se borra a los 1,4 s; grosor 22, azul y 4 s → 22 px, `#1971c2` y se borra a los 3,9 s. Con zoom 2, el mismo ancho en pantalla. 0 elementos en la pizarra |
+| LA-3 | «Mientras» | La barra de la duración, apagada; con el ratón pulsado 3 s la estela sigue entera (22 × 315); al soltar, se borra en 0,5 s |
+| LA-4 | Atajo | Rectángulo puesto; L pulsada → `laser` SIN panel; pintar → estela; soltar L → `rectangle`. Soltar la L con el ratón aún pulsado → sigue el láser hasta levantarlo, y luego la de antes. Un toque de L sin ratón → `line` (y el panel de Flecha). En una casilla, la L se escribe (no se coge) |
+| LA-5 | Recordado y cursor | Al recargar, el panel con lo elegido (`pizarra-laser`); el cursor, el icono del botón con la punta en el punto (`url("…") 6 6`: sin comillas el navegador lo descarta, el dibujo lleva paréntesis) |
+
+⚠️ **Para medir la estela en una pestaña OCULTA:** su `AnimationFrameHandler` no pide otro
+fotograma mientras tiene uno pendiente, y uno pedido con el `requestAnimationFrame` de verdad
+se queda congelado para siempre. Cambiar `requestAnimationFrame` y `cancelAnimationFrame` por
+`MessageChannel` ANTES de tocar el láser (o borrar su id pendiente: `app.animationFrameHandler
+.rafIds.delete(app.laserTrails.localTrail)`, con `app` sacado de React), y esperar con vueltas
+de `MessageChannel`, no con `setTimeout` (en oculta va de segundo en segundo).
 
 **Las pruebas del zoom** (2026-09-28, como Canva y AI Studio; pestaña oculta, rueda y teclas
 fabricadas, y una pizarra de pruebas con 2.150 cosas: 600 cajas con texto, 300 óvalos, 200

@@ -274,6 +274,17 @@ Medido con 2.150 cosas a la vista (en desarrollo): al parar la rueda, el parón 
 
 Por fuera, `components/useGuardado.ts` guarda el zoom de la vista con 4 cifras (con 3 decimales, al 1 % se redondeaba hasta un 5 %).
 
+## Qué hemos cambiado (2026-09-28: el puntero láser con su panel)
+
+El botón «Láser» de la barra nueva (por fuera: `components/laser/`) pone el láser de Excalidraw, con los ajustes de su panel. Sin ajustes, todo como en Excalidraw (rojo, 4 px, 1 s).
+
+| Archivo | Por qué |
+|---|---|
+| `pizarraLaser.ts` (nuevo) | Los ajustes que pone la Pizarra (`setPizarraLaser`, exportado en `index.tsx`): color, grosor en px de pantalla, duración y «mientras» |
+| `laser-trails.ts` | La estela propia: su color, y al EMPEZAR cada una su grosor (`size` = la mitad) y su apagado: por el tiempo (la duración) y por el largo (50 puntos por segundo, como Excalidraw en 1 s); en «mientras», nada se apaga hasta soltar y al soltar se desvanece en medio segundo |
+| `animated-trail.ts` | `pizarraAlEmpezar`: las opciones de cada estela al empezarla. En «mientras», sus puntos llevan una hora «viva» (`PIZARRA_LASER_VIVO`) y al soltar pasan todos a la de ahora |
+| `cursor.ts` | El cursor del láser es el icono de su botón (el puntero con el rayo, dado la vuelta), con borde blanco para el tema oscuro y la punta en el punto de luz (`6 6`). Entre comillas: el dibujo lleva paréntesis |
+
 ## Qué hemos cambiado (2026-09-28: la letra blanca sobre un relleno oscuro)
 
 Con los interruptores «Relleno» y «Borde» del panel de «Formas» (por fuera: `components/formas/estiloNuevas.ts`), Alejandro eligió en la maqueta la opción 3 B: si el relleno es oscuro, la letra sale blanca.

@@ -671,7 +671,7 @@ import {
   wrapText,
   youtubeIcon,
   zoomAreaIcon
-} from "./chunk-6DSDJIUZ.js";
+} from "./chunk-I3UG6646.js";
 import {
   define_import_meta_env_default
 } from "./chunk-XVLJCLW2.js";
@@ -7716,7 +7716,7 @@ var exportCanvas = async (type, elements, appState, files, {
     let blob = canvasToBlob(tempCanvas);
     if (appState.exportEmbedScene) {
       blob = blob.then(
-        (blob2) => import("./data/image-GDQFEIJV.js").then(
+        (blob2) => import("./data/image-4XR4O6Z2.js").then(
           ({ encodePngMetadata }) => encodePngMetadata({
             blob: blob2,
             metadata: serializeAsJSON(elements, appState, files, "local")
@@ -25227,6 +25227,23 @@ var AnimationFrameHandler = class {
 
 // animated-trail.ts
 import { LaserPointer } from "@excalidraw/laser-pointer";
+
+// pizarraLaser.ts
+var laser = {
+  color: "red",
+  grosor: 4,
+  duracion: 1,
+  mientras: false
+};
+var setPizarraLaser = (cambio) => {
+  laser = { ...laser, ...cambio };
+};
+var getPizarraLaser = () => laser;
+var PIZARRA_LASER_VIVO = Number.MAX_SAFE_INTEGER;
+var PIZARRA_LASER_DESVANECER_MS = 500;
+var PIZARRA_LASER_PUNTOS_POR_SEGUNDO = 50;
+
+// animated-trail.ts
 var AnimatedTrail = class {
   constructor(animationFrameHandler, app, options) {
     this.animationFrameHandler = animationFrameHandler;
@@ -25236,6 +25253,8 @@ var AnimatedTrail = class {
     __publicField(this, "pastTrails", []);
     __publicField(this, "container");
     __publicField(this, "trailElement");
+    /** PIZARRA: la estela de ahora no se apaga hasta soltar (modo «mientras»). */
+    __publicField(this, "pizarraVivo", false);
     this.animationFrameHandler.register(this, this.onFrame.bind(this));
     this.trailElement = document.createElementNS(SVG_NS, "path");
   }
@@ -25265,19 +25284,39 @@ var AnimatedTrail = class {
     }
   }
   startPath(x, y) {
-    this.currentTrail = new LaserPointer(this.options);
-    this.currentTrail.addPoint([x, y, performance.now()]);
+    const { vivo, ...propias } = this.options.pizarraAlEmpezar?.() ?? {};
+    this.pizarraVivo = !!vivo;
+    this.currentTrail = new LaserPointer({ ...this.options, ...propias });
+    this.currentTrail.addPoint([x, y, this.pizarraHora()]);
     this.update();
   }
   addPointToPath(x, y) {
     if (this.currentTrail) {
-      this.currentTrail.addPoint([x, y, performance.now()]);
+      this.currentTrail.addPoint([x, y, this.pizarraHora()]);
       this.update();
     }
+  }
+  /** PIZARRA: la «hora» de un punto: la de ahora, o «viva» hasta soltar. */
+  pizarraHora() {
+    return this.pizarraVivo ? PIZARRA_LASER_VIVO : performance.now();
   }
   endPath() {
     if (this.currentTrail) {
       this.currentTrail.close();
+      if (this.pizarraVivo) {
+        const ahora = performance.now();
+        const puntos = this.currentTrail;
+        for (const lista of [
+          puntos.originalPoints,
+          puntos.stablePoints,
+          puntos.tailPoints
+        ]) {
+          for (const punto of lista ?? []) {
+            punto[2] = ahora;
+          }
+        }
+        this.pizarraVivo = false;
+      }
       this.currentTrail.options.keepHead = false;
       this.pastTrails.push(this.currentTrail);
       this.currentTrail = void 0;
@@ -25332,8 +25371,33 @@ var LaserTrails = class {
     this.animationFrameHandler.register(this, this.onFrame.bind(this));
     this.localTrail = new AnimatedTrail(animationFrameHandler, app, {
       ...this.getTrailOptions(),
-      fill: () => DEFAULT_LASER_COLOR
+      fill: () => getPizarraLaser().color || DEFAULT_LASER_COLOR,
+      pizarraAlEmpezar: () => this.pizarraOpciones()
     });
+  }
+  /**
+   * PIZARRA: las opciones de una estela nueva. Con los ajustes de fábrica (4
+   * px, 1 s) es la cuenta de Excalidraw: se apaga por el tiempo (1 s) y por el
+   * largo (50 puntos). Con otra duración, las dos cosas en proporción. En modo
+   * «mientras», nada se apaga hasta soltar (`PIZARRA_LASER_VIVO`) y al soltar
+   * se desvanece entera en medio segundo.
+   */
+  pizarraOpciones() {
+    const { grosor, duracion, mientras } = getPizarraLaser();
+    const tiempo = mientras ? PIZARRA_LASER_DESVANECER_MS : duracion * 1e3;
+    const largo = mientras ? Infinity : PIZARRA_LASER_PUNTOS_POR_SEGUNDO * duracion;
+    return {
+      size: grosor / 2,
+      vivo: mientras,
+      sizeMapping: (c) => {
+        if (c.pressure >= PIZARRA_LASER_VIVO) {
+          return 1;
+        }
+        const t2 = Math.max(0, 1 - (performance.now() - c.pressure) / tiempo);
+        const l = largo === Infinity ? 1 : (largo - Math.min(largo, c.totalLength - c.currentIndex)) / largo;
+        return Math.min(easeOut(l), easeOut(t2));
+      }
+    };
   }
   getTrailOptions() {
     return {
@@ -35900,6 +35964,7 @@ export {
   getLibraryItemsHash,
   getNonDeletedElements,
   getPizarraLapiz,
+  getPizarraLaser,
   getPizarraSubrayadoTexto,
   getPizarraTrazoMuestra,
   getSceneVersion,
@@ -35931,6 +35996,7 @@ export {
   serializeLibraryAsJSON,
   setCustomTextMetricsProvider,
   setPizarraLapiz,
+  setPizarraLaser,
   useDevice,
   useHandleLibrary,
   useI18n,

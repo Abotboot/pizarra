@@ -18,6 +18,8 @@ export { loadFromBlob, loadSceneOrLibraryFromBlob, loadLibraryFromBlob, } from "
 export { getFreeDrawSvgPath } from "./renderer/renderElement";
 export { getPizarraTrazoMuestra } from "./renderer/renderElement";
 export { setPizarraLapiz, getPizarraLapiz, PIZARRA_ANCHO_POR_STROKE_WIDTH, } from "./element/pizarraLapiz";
+export { setPizarraLaser, getPizarraLaser } from "./pizarraLaser";
+export type { PizarraLaser } from "./pizarraLaser";
 export { pizarraEngancharFlecha } from "./element/pizarraFormas";
 export { getPizarraSubrayadoTexto } from "./element/pizarraSubrayado";
 export { PIZARRA_FONT_CATEGORY } from "./fonts/Pizarra/familias";

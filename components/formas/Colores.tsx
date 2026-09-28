@@ -112,7 +112,10 @@ export function FilaMuestras({
   );
 }
 
-/** Muestras + «Otro color…» + «Ya usados en esta pizarra». */
+/**
+ * Muestras + «Otro color…» + «Ya usados en esta pizarra» (sin `usados`, no:
+ * el láser, que no deja nada en la pizarra).
+ */
 export function Colores({
   colores,
   elegido,
@@ -125,7 +128,7 @@ export function Colores({
   elegido: string | null;
   alElegir: (color: string) => void;
   alElegirPropio?: (color: string) => void;
-  usados: readonly string[];
+  usados?: readonly string[];
   sinColor?: string;
 }) {
   const selector = useRef<HTMLInputElement>(null);
@@ -155,13 +158,17 @@ export function Colores({
         aria-hidden="true"
         onChange={(e) => alElegirPropio(e.target.value)}
       />
-      <div className="pizarra-estuche__subtitulo">Ya usados en esta pizarra</div>
-      {usados.length ? (
-        <FilaMuestras colores={usados} elegido={elegido} alElegir={alElegir} />
-      ) : (
-        <div className="pizarra-estuche__colores">
-          <span className="pizarra-estuche__vacio">Aparecerán aquí los que uses</span>
-        </div>
+      {usados && (
+        <>
+          <div className="pizarra-estuche__subtitulo">Ya usados en esta pizarra</div>
+          {usados.length ? (
+            <FilaMuestras colores={usados} elegido={elegido} alElegir={alElegir} />
+          ) : (
+            <div className="pizarra-estuche__colores">
+              <span className="pizarra-estuche__vacio">Aparecerán aquí los que uses</span>
+            </div>
+          )}
+        </>
       )}
     </>
   );

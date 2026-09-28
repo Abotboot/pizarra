@@ -3,14 +3,19 @@ import OpenColor from "open-color";
 import type { AppState, DataURL } from "./types";
 import { isHandToolActive, isEraserActive } from "./appState";
 
-const laserPointerCursorSVG_tag = `<svg viewBox="0 0 24 24" stroke-width="1" width="28" height="28" xmlns="http://www.w3.org/2000/svg">`;
-const laserPointerCursorBackgroundSVG = `<path d="M6.164 11.755a5.314 5.314 0 0 1-4.932-5.298 5.314 5.314 0 0 1 5.311-5.311 5.314 5.314 0 0 1 5.307 5.113l8.773 8.773a3.322 3.322 0 0 1 0 4.696l-.895.895a3.322 3.322 0 0 1-4.696 0l-8.868-8.868Z" style="fill:#fff"/>`;
-const laserPointerCursorIconSVG = `<path stroke="#1b1b1f" fill="#fff" d="m7.868 11.113 7.773 7.774a2.359 2.359 0 0 0 1.667.691 2.368 2.368 0 0 0 2.357-2.358c0-.625-.248-1.225-.69-1.667L11.201 7.78 9.558 9.469l-1.69 1.643v.001Zm10.273 3.606-3.333 3.333m-3.25-6.583 2 2m-7-7 3 3M3.664 3.625l1 1M2.529 6.922l1.407-.144m5.735-2.932-1.118.866M4.285 9.823l.758-1.194m1.863-6.207-.13 1.408"/>`;
+// PIZARRA (2026-09-28): el cursor del láser es el icono de su botón en la barra
+// nueva (el puntero con su rayo, apuntando arriba a la izquierda: lo eligió
+// Alejandro), con un borde blanco para que se vea también sobre oscuro. La
+// punta (el punto de luz) es la que señala: el cursor se engancha ahí (6 6).
+const laserPointerCursorSVG_tag = `<svg viewBox="0 0 24 24" width="28" height="28" xmlns="http://www.w3.org/2000/svg">`;
+const pizarraLaserTrazo = `<g transform="rotate(-45 9 15)"><rect x="2.5" y="13" width="11" height="4" rx="2"/><path d="M6 15h1.5"/></g><path d="M13.6 10.4l2.6-2.6"/>`;
+const laserPointerCursorBackgroundSVG = `<g transform="translate(24 0) scale(-1 1)" fill="#fff" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">${pizarraLaserTrazo}<circle cx="18.6" cy="5.4" r="3.1"/></g>`;
+const laserPointerCursorIconSVG = `<g transform="translate(24 0) scale(-1 1)" fill="none" stroke="#1b1b1f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${pizarraLaserTrazo}<circle cx="18.6" cy="5.4" r="1.9" fill="#1b1b1f" stroke="none"/></g>`;
 
 const laserPointerCursorDataURL_lightMode = `data:${
   MIME_TYPES.svg
 },${encodeURIComponent(
-  `${laserPointerCursorSVG_tag}${laserPointerCursorIconSVG}</svg>`,
+  `${laserPointerCursorSVG_tag}${laserPointerCursorBackgroundSVG}${laserPointerCursorIconSVG}</svg>`,
 )}`;
 const laserPointerCursorDataURL_darkMode = `data:${
   MIME_TYPES.svg
@@ -96,7 +101,9 @@ export const setCursorForShape = (
       appState.theme === THEME.LIGHT
         ? laserPointerCursorDataURL_lightMode
         : laserPointerCursorDataURL_darkMode;
-    interactiveCanvas.style.cursor = `url(${url}), auto`;
+    // PIZARRA: entre comillas (el dibujo lleva paréntesis, que sin ellas
+    // cortan el `url(…)` y el navegador descarta el cursor)
+    interactiveCanvas.style.cursor = `url("${url}") 6 6, auto`;
   } else if (!["image", "custom"].includes(appState.activeTool.type)) {
     interactiveCanvas.style.cursor = CURSOR_TYPE.CROSSHAIR;
   } else if (appState.activeTool.type !== "image") {
