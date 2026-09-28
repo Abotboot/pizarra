@@ -254,7 +254,7 @@ abre**. `customData.pizarraGrupo.carpeta = { ancho, alto }` recuerda su tamaño.
 | `renderer/renderSnaps.ts` | Las rayas del «ajustar a objetos» como las de Miro: azul `#3859ff`, discontinuas 4/4 que se pasan 16 px de cada punta, sin crucecitas; el hueco igual, un segmento con patilla en cada punta. A zoom 100 % con pantalla normal, medio píxel de lado (nítidas) |
 | `snapping.ts` | `snapResizingElements`: las rayas al ESTIRAR, con la caja ya ajustada (Excalidraw usaba la del movimiento anterior: llegaban un paso tarde y parpadeaban, medido) |
 
-El «ajustar a objetos» se enciende POR FUERA: `objectsSnapModeEnabled: true` en el `initialData` de `components/Pizarra.tsx` (no se guarda con la pizarra; Alt+S lo apaga en la sesión; con Ctrl pulsado a mitad del arrastre se mueve suelto).
+El «ajustar a objetos» se enciende POR FUERA: `objectsSnapModeEnabled: true` en el `initialData` de `components/Pizarra.tsx` (no se guarda con la pizarra; con Ctrl pulsado a mitad del arrastre se mueve suelto). Desde el 2026-09-28, además, SIEMPRE encendido (ver «las guías, siempre encendidas», abajo).
 
 ## Qué hemos cambiado (2026-09-28: el botón «Texto», opción 3 B)
 
@@ -337,6 +337,34 @@ la franja de arriba entera (medido: con Mayús+1, lo dibujado entre los 656 y lo
 |---|---|
 | `components/App.tsx` | `pizarraMargenes`: lo que tapa la interfaz por cada lado, medido de verdad (arriba, el menú y «Guardado», o la barra si está en horizontal; a la izquierda, la barra si está en vertical, el panel de estilo y lo que la Pizarra marca con `data-pizarra-izquierda`, que son su barra nueva y los «Apuntes»; a la derecha, la biblioteca abierta). `getEditorUIOffsets` lo usa de izquierda a derecha. Vale para Mayús+1, Mayús+2, insertar con encuadre y el «¿se ve la forma nueva?» del «+» y de Ctrl + flecha (que antes daba «no» en la mitad de arriba y movía la vista sin hacer falta) |
 | `components/App.tsx` + `types.ts` | `pizarraEncajarTodo()`: `scrollToContent` de todo lo de la página con `fitToContent` (sin pasar del 100 % y sin lo escondido en un grupo plegado, como `zoomToFit`), con esos márgenes y animado 200 ms, como en AI Studio. `false` con la página vacía |
+
+## Qué hemos cambiado (2026-09-28: girar con imán, como Canva)
+
+Alejandro: «si lo muevo y le cambio el ángulo no sé cómo volver a ponerlo recto». Elegido sobre
+maqueta: **1 C** (los grados junto al ratón y, al quedar recto, la línea azul), **sin** botón
+de «Enderezar» y **3 B** (se pega también en diagonal). Sin Mayúsculas: el atajo de 15° de
+Excalidraw sigue, pero no hace falta saberlo.
+
+| Archivo | Por qué |
+|---|---|
+| `element/pizarraGiro.ts` | NUEVO y PURO (`npm run probar:giro`): el imán (a menos de 5° de un múltiplo de 45°, se queda justo en él), el ángulo común de varias cosas, los grados que se enseñan y lo que se está girando ahora (para pintarlo) |
+| `element/resizeElements.ts` | `rotateSingleElement` y `rotateMultipleElements` pasan el ángulo por el imán y apuntan lo girado. Varias cosas: si todas tenían el mismo ángulo, se pega lo que se VE; si no, lo girado (vuelven a como estaban). Con Mayúsculas no se mueve nada: solo dice si ha caído en uno de 45° |
+| `renderer/renderSnaps.ts` + `renderer/interactiveScene.ts` | `pizarraPintarGiro`, mientras `isRotating`: la etiqueta con los grados abajo a la derecha del ratón (negra; AZUL al pegarse; se da la vuelta si no cabe) y, pegado, una cruz de rayas por su centro, a lo largo de sus lados y 40 px más allá, con el azul y las rayitas de 4 de las guías de alinear. En píxeles de pantalla |
+
+## Qué hemos cambiado (2026-09-28: las guías de alinear, siempre encendidas)
+
+Alejandro no veía las rayas azules al mover: su pestaña las tenía APAGADAS (el código estaba
+bien; en una pizarra nueva, sí salían). Excalidraw deja apagarlas de tres formas fáciles de
+hacer sin querer. Decisión suya: «siempre tienen que estar encendidas». Por fuera no se puede:
+la prop `objectsSnapModeEnabled` de 0.18.1 ni llega a `App` ni para el atajo (el teclado no mira
+`predicate`).
+
+| Archivo | Por qué |
+|---|---|
+| `actions/actionToggleObjectsSnapMode.tsx` | `predicate` y `keyTest` a `false`: fuera del clic derecho («Ajustar a objetos»), de la paleta de comandos y de Alt+S |
+| `actions/actionToggleGridMode.tsx` | poner la cuadrícula (Ctrl+' o el clic derecho) ya no las apaga |
+| `appState.ts` | nace encendido: lo que se abra o restaure sin el dato, con las guías |
+| `components/HelpDialog.tsx` | sin la fila de Alt+S en la ayuda de atajos |
 
 ## Lo que no se puede romper
 

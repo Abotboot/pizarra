@@ -1,5 +1,4 @@
 import { magnetIcon } from "../components/icons";
-import { CODES, KEYS } from "../keys";
 import { CaptureUpdateAction } from "../store";
 import { register } from "./register";
 
@@ -23,9 +22,11 @@ export const actionToggleObjectsSnapMode = register({
     };
   },
   checked: (appState) => appState.objectsSnapModeEnabled,
-  predicate: (elements, appState, appProps) => {
-    return typeof appProps.objectsSnapModeEnabled === "undefined";
-  },
-  keyTest: (event) =>
-    !event[KEYS.CTRL_OR_CMD] && event.altKey && event.code === CODES.S,
+  // PIZARRA (2026-09-28): las guías de alinear, SIEMPRE encendidas («siempre
+  // tienen que estar encendidas», Alejandro): ni en el menú del clic derecho
+  // («Ajustar a objetos»), ni en la paleta de comandos, ni con Alt+S (el
+  // atajo no mira `predicate`: por eso también `keyTest`). Para mover suelto,
+  // Control a mitad del arrastre, como siempre
+  predicate: () => false,
+  keyTest: () => false,
 });

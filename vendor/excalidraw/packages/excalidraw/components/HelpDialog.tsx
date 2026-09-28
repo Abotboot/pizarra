@@ -279,10 +279,8 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
               label={t("buttons.zenMode")}
               shortcuts={[getShortcutKey("Alt+Z")]}
             />
-            <Shortcut
-              label={t("buttons.objectsSnapMode")}
-              shortcuts={[getShortcutKey("Alt+S")]}
-            />
+            {/* PIZARRA (2026-09-28): sin Alt+S, las guías de alinear están siempre
+                encendidas (ver actions/actionToggleObjectsSnapMode.tsx) */}
             <Shortcut
               label={t("labels.toggleGrid")}
               shortcuts={[getShortcutKey("CtrlOrCmd+'")]}

@@ -135,10 +135,11 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
       ...appState,
       theme: tema,
       // Guías de alineación como Miro (2026-09-28): el «ajustar a objetos» de
-      // Excalidraw, encendido de salida (rayas al alinear bordes y centros,
-      // huecos iguales e imán). Con Ctrl se mueve suelto; Alt+S lo apaga. No se
-      // guarda con la pizarra: cada vez que se abre, encendido. Su dibujo, como
-      // el de Miro, en vendor (renderer/renderSnaps.ts)
+      // Excalidraw, encendido (rayas al alinear bordes y centros, huecos
+      // iguales e imán). SIEMPRE: en vendor ya no se puede apagar (ni Alt+S,
+      // ni el clic derecho, ni poner la cuadrícula) y nace encendido; con Ctrl
+      // a mitad del arrastre se mueve suelto. Su dibujo, como el de Miro, en
+      // vendor (renderer/renderSnaps.ts)
       objectsSnapModeEnabled: true,
     }),
     [tema],

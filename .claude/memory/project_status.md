@@ -4,6 +4,21 @@
 
 ## Dónde estamos
 
+**HECHO el 2026-09-28, probado por él («funciona perfecto») y SUBIDO: las rayas azules de alinear, SIEMPRE encendidas** (orden
+suya: «siempre tienen que estar encendidas»). No las veía y creyó que no se habían guardado: el
+código estaba (desde `4344d94`) y funcionaba, pero SU pestaña las tenía apagadas (Alt+S, el clic
+derecho o la cuadrícula las apagaban sin querer). Se le encendieron en su pestaña y en vendor ya
+no se pueden apagar (GU-5, `docs/auto-blindaje.md`). Recompilado y el 3000 reiniciado.
+
+**HECHO el 2026-09-28, probado por él («funciona perfecto») y SUBIDO: girar con imán, como Canva**
+([[decision-giro]]; pruebas GI-5…GI-9 de `CLAUDE.md`). Al girar algo se pega a menos de 5° de
+recto, de lado, boca abajo o en diagonal (3 B), con los grados junto al ratón y, pegado, una
+cruz azul (1 C); sin botón «Enderezar» (lo rechazó). Todo en vendor (`pizarraGiro.ts`,
+`resizeElements.ts`, `renderSnaps.ts`), Excalidraw recompilado y el 3000 reiniciado con él.
+Ese mismo día, antes: probado entero el juntado de las dos sesiones
+(minimapa, «Encajar todo», formas rectas, gestos como Miro y redes sociales), todo bien, y se le
+dijo que ya podía borrar la otra sesión (0 cambios sin guardar ni subir).
+
 **HECHO el 2026-09-28 y SUBIDO (`2499d23`, juntado con el minimapa): «Redes sociales» (Plan 11)**
 — pegar el enlace de una publicación de Instagram, TikTok, X o YouTube y verla y reproducirla en
 la pizarra ([[decision-redes]], [[referencia-incrustar-redes]]; pruebas RS-1…RS-12 de

@@ -32,6 +32,11 @@ import {
   isTextElement,
 } from "./typeChecks";
 import { mutateElement } from "./mutateElement";
+import {
+  pizarraAnguloComun,
+  pizarraImanGiro,
+  setPizarraGiro,
+} from "./pizarraGiro";
 import { getFontString } from "../utils";
 import { getArrowLocalFixedPoints, updateBoundElements } from "./binding";
 import type {
@@ -222,7 +227,20 @@ const rotateSingleElement = (
       angle = (angle + SHIFT_LOCKING_ANGLE / 2) as Radians;
       angle = (angle - (angle % SHIFT_LOCKING_ANGLE)) as Radians;
     }
-    angle = normalizeRadians(angle as Radians);
+    // PIZARRA (2026-09-28): con imán cada 45° (ver pizarraGiro.ts), y se
+    // apunta lo girado para pintar los grados y la línea
+    const iman = pizarraImanGiro(angle, 0, shouldRotateWithDiscreteAngle);
+    angle = normalizeRadians(iman.angulo as Radians);
+    setPizarraGiro({
+      cx,
+      cy,
+      angulo: angle,
+      pegado: iman.pegado,
+      ancho: x2 - x1,
+      alto: y2 - y1,
+      px: pointerX,
+      py: pointerY,
+    });
   }
   const boundTextElementId = getBoundTextElementId(element);
 
@@ -520,6 +538,33 @@ const rotateMultipleElements = (
     centerAngle += SHIFT_LOCKING_ANGLE / 2;
     centerAngle -= centerAngle % SHIFT_LOCKING_ANGLE;
   }
+
+  // PIZARRA (2026-09-28): con imán cada 45° (ver pizarraGiro.ts). Si todas
+  // tenían el mismo ángulo, se pega lo que se VE; si no, lo girado (vuelven a
+  // como estaban)
+  const originales = elements
+    .filter((element) => !isFrameLikeElement(element))
+    .map((element) => originalElements.get(element.id) ?? element);
+  const comun = pizarraAnguloComun(
+    originales.map((element) => element.angle),
+  );
+  const iman = pizarraImanGiro(
+    centerAngle,
+    comun,
+    shouldRotateWithDiscreteAngle,
+  );
+  centerAngle = iman.angulo;
+  const [bx1, by1, bx2, by2] = getCommonBounds(originales);
+  setPizarraGiro({
+    cx: centerX,
+    cy: centerY,
+    angulo: normalizeRadians((centerAngle + comun) as Radians),
+    pegado: iman.pegado,
+    ancho: bx2 - bx1,
+    alto: by2 - by1,
+    px: pointerX,
+    py: pointerY,
+  });
 
   for (const element of elements) {
     if (!isFrameLikeElement(element)) {

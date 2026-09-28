@@ -59,7 +59,8 @@ una **publicación de Instagram, TikTok, X o YouTube** (vídeo, reel, carrusel, 
 sale una **ficha «como en su red»** con su portada; al darle al ▶, su **reproductor oficial**
 encima, en la pizarra. Gratis y sin Apify; también pegando el enlace con Ctrl+V. Y en todo el
 lienzo, **fondo de puntitos** como Canva y **rayas azules de alineación** como Miro al mover
-o estirar, y el **zoom como Canva y AI Studio**: del 1 % al 500 %, la rueda multiplica y, con
+o estirar, **girar con imán** como Canva (se pega al quedar recto, de lado o en diagonal, con
+los grados junto al ratón y una cruz azul), y el **zoom como Canva y AI Studio**: del 1 % al 500 %, la rueda multiplica y, con
 miles de cosas a la vista, lo diminuto se pinta en sencillo y se redibuja por turnos (sin
 parones). Y cada pizarra tiene **páginas, como Canva**: una franja abajo del todo (opción B,
 dos filas) con las miniaturas, el «+», el zoom, deshacer y «1 de 3»; cada página con su dibujo,
@@ -807,6 +808,8 @@ scripts/
                     `npm run probar:recorrido`): por dónde se desliza su texto
   probar-texto.mjs  las del tamaño de un texto nuevo (components/texto/tamano.ts,
                     `npm run probar:texto`): 24 en pantalla con cualquier zoom
+  probar-giro.mjs   las del imán al girar (vendor pizarraGiro.ts, `npm run probar:giro`):
+                    dónde se pega, con varias cosas, con Mayúsculas y los grados
   copiar-fuentes.mjs  copia las fuentes a public/ (privacidad). predev + prebuild
   copiar-pdfjs.mjs  copia pdf.js a public/pdfjs (privacidad). predev + prebuild
   usar-excalidraw-propio.mjs  pone el dist/ de vendor/excalidraw encima del paquete
@@ -824,6 +827,8 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
                     su contador y sus medidas
   packages/excalidraw/element/pizarraTexto.ts  el tamaño de un texto suelto NUEVO (lo
                     calcula la Pizarra: components/texto/tamano.ts)
+  packages/excalidraw/element/pizarraGiro.ts  girar con IMÁN (PURO): a menos de 5° de un
+                    múltiplo de 45° se queda en él; lo pinta `pizarraPintarGiro` (renderSnaps.ts)
   packages/excalidraw/pizarraLaser.ts  los ajustes del láser que pone la Pizarra (sin
                     tocar, los de Excalidraw: rojo, 4 px, 1 s) y el modo «mientras»
   packages/excalidraw/element/pizarraTinta.ts  la letra BLANCA al empezar a escribir en una
@@ -994,6 +999,12 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    distance.ts y shapes.tsx. Pruebas EN-…
 "El asa de girar"               → vendor element/transformHandles.ts (dónde, DEBAJO) y
                                    resizeElements.ts (la cuenta del ángulo, 3π/2). GI-…
+"Al girar no se queda recto, se
+ pega donde no debe, los grados
+ o la cruz azul"                → vendor element/pizarraGiro.ts (el imán: `npm run probar:giro`),
+                                   su uso en resizeElements.ts (una cosa y varias) y
+                                   `pizarraPintarGiro` en renderer/renderSnaps.ts (lo que se
+                                   pinta). Pruebas GI-5…GI-9
 "El texto de una flecha: cogerlo,
  deslizarlo, dónde se queda"    → vendor element/pizarraRecorrido.ts, linearElementEditor.ts
                                    (`getBoundTextElementPosition`) y el gesto en App.tsx
@@ -1092,7 +1103,10 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
 "El fondo de puntitos"          → vendor/…/renderer/staticScene.ts (`pizarraPintarPuntos`:
                                    tamaño, color, hueco). Pruebas PU-…
 "Las rayas azules al mover o
- estirar (alinear, huecos, imán)" → encendido: `objectsSnapModeEnabled` en Pizarra.tsx; su
+ estirar (alinear, huecos, imán)" → encendido: `objectsSnapModeEnabled` en Pizarra.tsx y, SIEMPRE
+                                   (no se puede apagar), vendor actionToggleObjectsSnapMode.tsx,
+                                   actionToggleGridMode.tsx y appState.ts. Si «no salen», antes
+                                   de nada: `getAppState().objectsSnapModeEnabled` en SU pestaña; su
                                    dibujo: vendor/…/renderer/renderSnaps.ts; cuándo y dónde
                                    se ajusta: vendor/…/snapping.ts. Pruebas GU-…
 "Los apuntes: el panel, la barra
@@ -1389,6 +1403,13 @@ comparte origen con la suya, así que los ajustes de prueba de los lápices se l
 (pasó el 2026-09-27). Al EMPEZAR, guardar su valor (`localStorage.getItem`); al ACABAR, con
 el estuche cerrado, volver a ponerlo tal cual y comprobar que es idéntico. Borrarlo también
 le quita sus ajustes (p. ej. «Pasar a texto» encendido).
+⚠️ **Y devolver SOLO lo que la prueba tocó, no «todo como al empezar»**: Alejandro sigue
+usando su pizarra mientras se prueba y puede cambiar un ajuste a la vez. Pasó el 2026-09-28:
+puso la rueda en «Zoom» a mitad de una prueba, y devolverlo todo a la foto del principio se lo
+deshizo (se le volvió a poner). Si una clave ha cambiado sin que la prueba la toque, es suya.
+- ⚠️ **Con `requestAnimationFrame` cambiado, el cursor al pasar (`style.cursor`) no se pone
+  al día**: para encontrar un asa por su cursor, buscarla ANTES de cambiarlo. El asa de girar
+  está 48 px debajo de lo elegido (a zoom 1), también con varias cosas elegidas.
 
 ⚠️ **En un portátil (1366 × 657, 1280 × 720) NO cabe**: se sale por abajo (medido). Ni
 subiendo la de Excalidraw ni llevando el zoom al centro cabría. Aceptado mientras sea
@@ -1472,6 +1493,11 @@ marcado **(sin medir)** no se ha comprobado todavía:
 | UN-9 a UN-12 | Detalles | Barra y «+» se esconden y vuelven; al recargar las uniones siguen. Tema oscuro y 375 px **(sin medir)** |
 | GI-1 | Asa de girar | Debajo: agarrada a ~50 px del borde y llevada a la derecha → 4,712 rad |
 | GI-2 a GI-4 | Asa y barra | Barra a 48 px encima (medido: 305 → 353); debajo (64) y a 180° **(sin medir)** |
+| GI-5 | Imán (2026-09-28) | Girando una forma: 87° → 90, 43° → 45, 176° → 180, 92° → 90, 3° → 0; 80° se queda en 80. Al soltar, UN Ctrl+Z vuelve a 0 y rehacer a 90 |
+| GI-6 | Lo que se pinta | Girando: la etiqueta con los grados abajo a la derecha del ratón, negra (`#1b1b1f`) y AZUL (`#3859ff`) al pegarse; pegado, la cruz de rayas azules por el centro y 40 px más allá (a 0° en horizontal y vertical; a 45°, en diagonal: vista en captura). Al soltar, nada |
+| GI-7 | Varias cosas | Dos rectos: 3° → 0/0 y 41° → 45/45. Dos a 30°: +13° → 45/45. Uno a 0° y otro a 20°: +2° y −3° → 0/20 (vuelven a como estaban); +7° se queda |
+| GI-8 | Mayúsculas | Saltos de 15° como siempre (28° → 30); 44° → 45 y pegado |
+| GI-9 | Lo de siempre | `probar:giro` (8 de 8) y las otras 10 de node, tipos, lint y `npm run build` |
 | ET-1 | Deslizar el texto | Recta y en codo: se desliza, la flecha no cambia ni se dobla (gana al punto del medio), y se para en el 95 % (679,6 de 679,55) |
 | ET-2 | Se queda | Al recargar, en su sitio; al cambiar la forma de destino, en el PNG/SVG sale a su fracción del recorrido nuevo (496,9 = lo esperado) |
 | ET-3 | Deshacer | Cada arrastre, UN paso; el primero vuelve al medio y SIN `customData`; rehacer lo devuelve |
@@ -1688,6 +1714,7 @@ fabricados). Si se toca `pizarraPintarPuntos`, `renderSnaps.ts`, `snapping.ts` o
 | GU-2 | Huecos iguales | Entre dos formas separadas 300, la del medio a 47 y 53 → se engancha a 50 y 50 y arriba (550, 300), con 2 rayas `gap` (segmento + patillas) |
 | GU-3 | Ctrl | Ctrl pulsado a mitad del arrastre → suelta, sin imán ni rayas (547, 301). ⚠️ Ctrl pulsado AL EMPEZAR es otro gesto de Excalidraw (no mueve la forma) |
 | GU-4 | Estirar | Lado izquierdo arrastrado hasta 7 px del borde de otra → 400 exacto y las rayas estables en cada movimiento mientras sigue enganchada (antes parpadeaban); también por abajo |
+| GU-5 | Siempre encendidas (2026-09-28) | Al abrir una pizarra, `objectsSnapModeEnabled` verdadero; Alt+S → sigue verdadero; Ctrl+' pone y quita la cuadrícula y sigue verdadero (**control**: Ctrl+' sí cambia la cuadrícula, así que las teclas llegan); en el clic derecho en vacío NO sale «Ajustar a objetos»; y el imán engancha (soltada a 303 → 300) |
 | PU-5 | Del 1 % al 500 % | A 0,01 · 0,013 · 0,037 · 0,3 · 1 · 2,7 · 4,7 · 5 (desplazamiento no redondo): 0 puntos deformes y 0 píxeles de otro color |
 
 **Las pruebas del puntero láser** (2026-09-28, pestaña oculta y gestos fabricados). Si se toca
@@ -1933,6 +1960,7 @@ npm run probar:adjuntos   # pruebas de lib/adjuntos.ts (formatos, nombres, lími
 npm run probar:paginas    # lib/paginas.ts: orden, mover, ids repetibles, nombres
 npm run probar:publicaciones  # lib/publicaciones.ts: enlaces de las 4 redes, fichas, portadas
 npm run probar:minimapa   # las cuentas del minimapa (vista, encuadre, rueda)
+npm run probar:giro       # el imán al girar (dónde se pega, varias cosas, los grados)
 npm run excalidraw:construir  # compila vendor/excalidraw y lo pone en node_modules.
                               # ANTES, parar `npm run dev` (por el puerto: ver arriba);
                               # con la Pizarra abierta puede subir un dibujo viejo.

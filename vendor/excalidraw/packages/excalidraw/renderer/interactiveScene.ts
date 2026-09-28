@@ -37,7 +37,7 @@ import {
 } from "../constants";
 import { type InteractiveCanvasAppState } from "../types";
 
-import { renderSnaps } from "../renderer/renderSnaps";
+import { pizarraPintarGiro, renderSnaps } from "../renderer/renderSnaps";
 
 import type {
   SuggestedBinding,
@@ -1174,6 +1174,8 @@ const _renderInteractiveScene = ({
   });
 
   renderSnaps(context, appState);
+  // PIZARRA (2026-09-28): los grados y la línea mientras se gira
+  pizarraPintarGiro(context, appState);
 
   context.restore();
 

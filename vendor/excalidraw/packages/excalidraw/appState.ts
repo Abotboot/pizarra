@@ -114,7 +114,9 @@ export const getDefaultAppState = (): Omit<
       x: 0,
       y: 0,
     },
-    objectsSnapModeEnabled: false,
+    // PIZARRA (2026-09-28): las guías de alinear, SIEMPRE encendidas (decisión
+    // de Alejandro): lo que se abra o se restaure sin este dato, encendido
+    objectsSnapModeEnabled: true,
     userToFollow: null,
     followedBy: new Set(),
     isCropping: false,

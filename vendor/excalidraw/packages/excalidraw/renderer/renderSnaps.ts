@@ -2,6 +2,7 @@ import { pointFrom, type GlobalPoint, type LocalPoint } from "@excalidraw/math";
 import { THEME } from "../constants";
 import type { PointSnapLine, PointerSnapLine } from "../snapping";
 import type { InteractiveCanvasAppState } from "../types";
+import { getPizarraGiro, pizarraGradosGiro } from "../element/pizarraGiro";
 
 // PIZARRA (2026-09-28): las guías como las de Miro (captura de Alejandro): azul
 // `#3859ff` (medido en su captura) en los dos temas (en oscuro el lienzo se
@@ -265,4 +266,102 @@ const drawGapLine = <Point extends LocalPoint | GlobalPoint>(
       drawLine(from, to, context);
     }
   }
+};
+
+// PIZARRA (2026-09-28): mientras se GIRA algo (ver element/pizarraGiro.ts), los
+// grados junto al ratón y, si ha quedado recto, de lado, boca abajo o en
+// diagonal (el imán), una cruz de rayas azules por su centro, a lo largo de sus
+// lados y 40 px más allá: el mismo azul y las mismas rayitas de 4 y 4 que las
+// guías de alinear. Todo en píxeles de PANTALLA.
+const PIZARRA_GIRO_SOBRA = 40;
+const PIZARRA_GIRO_ETIQUETA_ALTO = 22;
+const PIZARRA_GIRO_ETIQUETA_LADO = 8;
+const PIZARRA_GIRO_ETIQUETA_RATON = 16;
+const PIZARRA_GIRO_ETIQUETA_FONDO = "#1b1b1f";
+
+export const pizarraPintarGiro = (
+  context: CanvasRenderingContext2D,
+  appState: InteractiveCanvasAppState,
+) => {
+  const giro = getPizarraGiro();
+  if (!appState.isRotating || !giro) {
+    return;
+  }
+  const zoom = appState.zoom.value;
+  const dpr = window.devicePixelRatio || 1;
+  const anchoLienzo = context.canvas.width / dpr;
+  const altoLienzo = context.canvas.height / dpr;
+  const aPantalla = (x: number, y: number) => [
+    (x + appState.scrollX) * zoom,
+    (y + appState.scrollY) * zoom,
+  ];
+
+  context.save();
+  // quita el zoom: desde aquí, píxeles de pantalla
+  context.scale(1 / zoom, 1 / zoom);
+
+  if (giro.pegado) {
+    const [sx, sy] = aPantalla(giro.cx, giro.cy);
+    const recto = Math.abs(Math.sin(2 * giro.angulo)) < 1e-6;
+    context.save();
+    // recta en una pantalla normal: la raya de 1 px, en UN píxel (nítida)
+    if (recto && dpr === 1) {
+      context.translate(Math.round(sx) + 0.5, Math.round(sy) + 0.5);
+    } else {
+      context.translate(sx, sy);
+    }
+    context.rotate(giro.angulo);
+    const mediaX = (giro.ancho * zoom) / 2 + PIZARRA_GIRO_SOBRA;
+    const mediaY = (giro.alto * zoom) / 2 + PIZARRA_GIRO_SOBRA;
+    context.lineWidth = SNAP_WIDTH;
+    context.strokeStyle =
+      appState.theme === THEME.LIGHT ? SNAP_COLOR_LIGHT : SNAP_COLOR_DARK;
+    context.setLineDash([PIZARRA_GUIA_RAYA, PIZARRA_GUIA_RAYA]);
+    context.beginPath();
+    context.moveTo(-mediaX, 0);
+    context.lineTo(mediaX, 0);
+    context.moveTo(0, -mediaY);
+    context.lineTo(0, mediaY);
+    context.stroke();
+    context.restore();
+  }
+
+  // los grados: una etiqueta abajo a la derecha del ratón (a la izquierda o
+  // encima si no cabe), negra; azul cuando se ha pegado
+  const texto = `${pizarraGradosGiro(giro.angulo)}°`;
+  context.font = "500 12px Assistant, system-ui, sans-serif";
+  const ancho =
+    Math.ceil(context.measureText(texto).width) + PIZARRA_GIRO_ETIQUETA_LADO * 2;
+  const alto = PIZARRA_GIRO_ETIQUETA_ALTO;
+  const [rx, ry] = aPantalla(giro.px, giro.py);
+  let x = rx + PIZARRA_GIRO_ETIQUETA_RATON;
+  let y = ry + PIZARRA_GIRO_ETIQUETA_RATON;
+  if (x + ancho > anchoLienzo - 4) {
+    x = rx - PIZARRA_GIRO_ETIQUETA_RATON - ancho;
+  }
+  if (y + alto > altoLienzo - 4) {
+    y = ry - PIZARRA_GIRO_ETIQUETA_RATON - alto;
+  }
+  x = Math.round(x);
+  y = Math.round(y);
+  const radio = alto / 2;
+  context.setLineDash([]);
+  context.fillStyle = giro.pegado
+    ? appState.theme === THEME.LIGHT
+      ? SNAP_COLOR_LIGHT
+      : SNAP_COLOR_DARK
+    : PIZARRA_GIRO_ETIQUETA_FONDO;
+  context.beginPath();
+  context.moveTo(x + radio, y);
+  context.lineTo(x + ancho - radio, y);
+  context.arc(x + ancho - radio, y + radio, radio, -Math.PI / 2, Math.PI / 2);
+  context.lineTo(x + radio, y + alto);
+  context.arc(x + radio, y + radio, radio, Math.PI / 2, (3 * Math.PI) / 2);
+  context.closePath();
+  context.fill();
+  context.fillStyle = "#ffffff";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(texto, x + ancho / 2, y + alto / 2 + 0.5);
+  context.restore();
 };

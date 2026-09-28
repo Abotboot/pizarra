@@ -19,7 +19,8 @@ export const actionToggleGridMode = register({
       appState: {
         ...appState,
         gridModeEnabled: !this.checked!(appState),
-        objectsSnapModeEnabled: false,
+        // PIZARRA (2026-09-28): poner la cuadrícula ya no apaga las guías de
+        // alinear (siempre encendidas: ver actionToggleObjectsSnapMode)
       },
       captureUpdate: CaptureUpdateAction.EVENTUALLY,
     };

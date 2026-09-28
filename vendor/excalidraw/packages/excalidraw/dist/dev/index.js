@@ -373,6 +373,7 @@ import {
   getOmitSidesForDevice,
   getOriginalContainerHeightFromCache,
   getParagraphText,
+  getPizarraGiro,
   getPizarraLapiz,
   getPizarraTrazoMuestra,
   getReferenceSnapPoints,
@@ -554,6 +555,7 @@ import {
   pizarraEscondido,
   pizarraFraccionGuardada,
   pizarraFraccionMasCercana,
+  pizarraGradosGiro,
   pizarraLetraMaximaDeNota,
   pizarraLimitarFraccion,
   pizarraPlegado,
@@ -671,16 +673,16 @@ import {
   wrapText,
   youtubeIcon,
   zoomAreaIcon
-} from "./chunk-XA6JKXHO.js";
+} from "./chunk-3I62CB4N.js";
 import {
   define_import_meta_env_default
 } from "./chunk-XVLJCLW2.js";
 import {
   en_default
-} from "./chunk-ZQBAWYBX.js";
+} from "./chunk-LMHBUWQS.js";
 import {
   percentages_default
-} from "./chunk-XZLJCNFM.js";
+} from "./chunk-MFAYKRVR.js";
 import {
   __export,
   __glob,
@@ -703,61 +705,61 @@ var editorJotaiStore = createStore();
 
 // import("./locales/**/*.json") in i18n.ts
 var globImport_locales_json = __glob({
-  "./locales/ar-SA.json": () => import("./locales/ar-SA-EPILAVH6.js"),
-  "./locales/az-AZ.json": () => import("./locales/az-AZ-H2UYBMRT.js"),
-  "./locales/bg-BG.json": () => import("./locales/bg-BG-VJKMCOJ6.js"),
-  "./locales/bn-BD.json": () => import("./locales/bn-BD-ED2ZZG7P.js"),
-  "./locales/ca-ES.json": () => import("./locales/ca-ES-A77AQG32.js"),
-  "./locales/cs-CZ.json": () => import("./locales/cs-CZ-JX3EPDTN.js"),
-  "./locales/da-DK.json": () => import("./locales/da-DK-OALUYV2B.js"),
-  "./locales/de-DE.json": () => import("./locales/de-DE-VRMGVA23.js"),
-  "./locales/el-GR.json": () => import("./locales/el-GR-DAGHBRUB.js"),
-  "./locales/en.json": () => import("./locales/en-SINWHAZ7.js"),
-  "./locales/es-ES.json": () => import("./locales/es-ES-VCTALBQT.js"),
-  "./locales/eu-ES.json": () => import("./locales/eu-ES-ZO5GFVW5.js"),
-  "./locales/fa-IR.json": () => import("./locales/fa-IR-ZS5QQO6D.js"),
-  "./locales/fi-FI.json": () => import("./locales/fi-FI-GZZQJZWS.js"),
-  "./locales/fr-FR.json": () => import("./locales/fr-FR-2BYILJ2M.js"),
-  "./locales/gl-ES.json": () => import("./locales/gl-ES-LLJSNT67.js"),
-  "./locales/he-IL.json": () => import("./locales/he-IL-6CRICBHN.js"),
-  "./locales/hi-IN.json": () => import("./locales/hi-IN-F2XAXUBN.js"),
-  "./locales/hu-HU.json": () => import("./locales/hu-HU-T4R2KDFI.js"),
-  "./locales/id-ID.json": () => import("./locales/id-ID-UEJS7C4R.js"),
-  "./locales/it-IT.json": () => import("./locales/it-IT-4QY2JJNQ.js"),
-  "./locales/ja-JP.json": () => import("./locales/ja-JP-EHJEVBQF.js"),
-  "./locales/kaa.json": () => import("./locales/kaa-NKRHARKW.js"),
-  "./locales/kab-KAB.json": () => import("./locales/kab-KAB-I6PDP25J.js"),
-  "./locales/kk-KZ.json": () => import("./locales/kk-KZ-OHPNML67.js"),
-  "./locales/km-KH.json": () => import("./locales/km-KH-X3QS4YMB.js"),
-  "./locales/ko-KR.json": () => import("./locales/ko-KR-J26OZBIK.js"),
-  "./locales/ku-TR.json": () => import("./locales/ku-TR-5T7M5LFI.js"),
-  "./locales/lt-LT.json": () => import("./locales/lt-LT-LLFE4M46.js"),
-  "./locales/lv-LV.json": () => import("./locales/lv-LV-6JRG37O6.js"),
-  "./locales/mr-IN.json": () => import("./locales/mr-IN-X44XHJXW.js"),
-  "./locales/my-MM.json": () => import("./locales/my-MM-QDFOWCEH.js"),
-  "./locales/nb-NO.json": () => import("./locales/nb-NO-B4OQ36N4.js"),
-  "./locales/nl-NL.json": () => import("./locales/nl-NL-4Z4PKB6F.js"),
-  "./locales/nn-NO.json": () => import("./locales/nn-NO-2PN6CA74.js"),
-  "./locales/oc-FR.json": () => import("./locales/oc-FR-GHHOOU7P.js"),
-  "./locales/pa-IN.json": () => import("./locales/pa-IN-QIK5JR3V.js"),
-  "./locales/percentages.json": () => import("./locales/percentages-4I77B3XE.js"),
-  "./locales/pl-PL.json": () => import("./locales/pl-PL-XZVZH2AZ.js"),
-  "./locales/pt-BR.json": () => import("./locales/pt-BR-UA5STUIN.js"),
-  "./locales/pt-PT.json": () => import("./locales/pt-PT-VP6VSPG2.js"),
-  "./locales/ro-RO.json": () => import("./locales/ro-RO-GQ7GKRWA.js"),
-  "./locales/ru-RU.json": () => import("./locales/ru-RU-KLOHNLFT.js"),
-  "./locales/si-LK.json": () => import("./locales/si-LK-WLCR6MVB.js"),
-  "./locales/sk-SK.json": () => import("./locales/sk-SK-U6LDYAS5.js"),
-  "./locales/sl-SI.json": () => import("./locales/sl-SI-D54WQA5Y.js"),
-  "./locales/sv-SE.json": () => import("./locales/sv-SE-UGEWBUF2.js"),
-  "./locales/ta-IN.json": () => import("./locales/ta-IN-PK6BCFZO.js"),
-  "./locales/th-TH.json": () => import("./locales/th-TH-LY2RTEUN.js"),
-  "./locales/tr-TR.json": () => import("./locales/tr-TR-U3NRXKJK.js"),
-  "./locales/uk-UA.json": () => import("./locales/uk-UA-P5FE2UDW.js"),
-  "./locales/vi-VN.json": () => import("./locales/vi-VN-PDZDRVZE.js"),
-  "./locales/zh-CN.json": () => import("./locales/zh-CN-TLHF2PCG.js"),
-  "./locales/zh-HK.json": () => import("./locales/zh-HK-ITUVMQAA.js"),
-  "./locales/zh-TW.json": () => import("./locales/zh-TW-7AKG677F.js")
+  "./locales/ar-SA.json": () => import("./locales/ar-SA-XORAP2EK.js"),
+  "./locales/az-AZ.json": () => import("./locales/az-AZ-NAUU3Z4Y.js"),
+  "./locales/bg-BG.json": () => import("./locales/bg-BG-AAABLFCY.js"),
+  "./locales/bn-BD.json": () => import("./locales/bn-BD-PM4AC5WG.js"),
+  "./locales/ca-ES.json": () => import("./locales/ca-ES-YNNMFRQX.js"),
+  "./locales/cs-CZ.json": () => import("./locales/cs-CZ-DGZA5IKG.js"),
+  "./locales/da-DK.json": () => import("./locales/da-DK-N76F4QAJ.js"),
+  "./locales/de-DE.json": () => import("./locales/de-DE-DMRXZ2SZ.js"),
+  "./locales/el-GR.json": () => import("./locales/el-GR-HIKPLEXI.js"),
+  "./locales/en.json": () => import("./locales/en-OZCJJ2HN.js"),
+  "./locales/es-ES.json": () => import("./locales/es-ES-C4Q4UAKP.js"),
+  "./locales/eu-ES.json": () => import("./locales/eu-ES-3TOEU5DE.js"),
+  "./locales/fa-IR.json": () => import("./locales/fa-IR-527GAKUP.js"),
+  "./locales/fi-FI.json": () => import("./locales/fi-FI-M3WLVDFP.js"),
+  "./locales/fr-FR.json": () => import("./locales/fr-FR-YE4VDJFI.js"),
+  "./locales/gl-ES.json": () => import("./locales/gl-ES-KMXUYGUN.js"),
+  "./locales/he-IL.json": () => import("./locales/he-IL-4MU5N22B.js"),
+  "./locales/hi-IN.json": () => import("./locales/hi-IN-ZHZNZWFC.js"),
+  "./locales/hu-HU.json": () => import("./locales/hu-HU-VIYZI3X4.js"),
+  "./locales/id-ID.json": () => import("./locales/id-ID-22TWZNLA.js"),
+  "./locales/it-IT.json": () => import("./locales/it-IT-MDEQ2SG3.js"),
+  "./locales/ja-JP.json": () => import("./locales/ja-JP-K2DI4W6B.js"),
+  "./locales/kaa.json": () => import("./locales/kaa-6BPSNM3R.js"),
+  "./locales/kab-KAB.json": () => import("./locales/kab-KAB-2S7ZURK7.js"),
+  "./locales/kk-KZ.json": () => import("./locales/kk-KZ-UJPYGRQQ.js"),
+  "./locales/km-KH.json": () => import("./locales/km-KH-M5T5JKUE.js"),
+  "./locales/ko-KR.json": () => import("./locales/ko-KR-RQX37SNF.js"),
+  "./locales/ku-TR.json": () => import("./locales/ku-TR-5XJDIERL.js"),
+  "./locales/lt-LT.json": () => import("./locales/lt-LT-MGUBX6CA.js"),
+  "./locales/lv-LV.json": () => import("./locales/lv-LV-MD7N5VHD.js"),
+  "./locales/mr-IN.json": () => import("./locales/mr-IN-4XWMNGQC.js"),
+  "./locales/my-MM.json": () => import("./locales/my-MM-O4Z74GN5.js"),
+  "./locales/nb-NO.json": () => import("./locales/nb-NO-BMB73KRH.js"),
+  "./locales/nl-NL.json": () => import("./locales/nl-NL-F2257BLQ.js"),
+  "./locales/nn-NO.json": () => import("./locales/nn-NO-NCORG7TS.js"),
+  "./locales/oc-FR.json": () => import("./locales/oc-FR-ATFBDMF6.js"),
+  "./locales/pa-IN.json": () => import("./locales/pa-IN-D2I375G4.js"),
+  "./locales/percentages.json": () => import("./locales/percentages-YKFLWNK2.js"),
+  "./locales/pl-PL.json": () => import("./locales/pl-PL-YJHOWAAW.js"),
+  "./locales/pt-BR.json": () => import("./locales/pt-BR-APOPYZJ7.js"),
+  "./locales/pt-PT.json": () => import("./locales/pt-PT-W56WCN7P.js"),
+  "./locales/ro-RO.json": () => import("./locales/ro-RO-L575VRQA.js"),
+  "./locales/ru-RU.json": () => import("./locales/ru-RU-BLG6HZG5.js"),
+  "./locales/si-LK.json": () => import("./locales/si-LK-KT7GGO6D.js"),
+  "./locales/sk-SK.json": () => import("./locales/sk-SK-DY6IPO5U.js"),
+  "./locales/sl-SI.json": () => import("./locales/sl-SI-5DZSRA47.js"),
+  "./locales/sv-SE.json": () => import("./locales/sv-SE-V32YHALQ.js"),
+  "./locales/ta-IN.json": () => import("./locales/ta-IN-5JRAGQAO.js"),
+  "./locales/th-TH.json": () => import("./locales/th-TH-55ACRHDJ.js"),
+  "./locales/tr-TR.json": () => import("./locales/tr-TR-7QYBXDBO.js"),
+  "./locales/uk-UA.json": () => import("./locales/uk-UA-TJS2TMRH.js"),
+  "./locales/vi-VN.json": () => import("./locales/vi-VN-Y5CQ2EKQ.js"),
+  "./locales/zh-CN.json": () => import("./locales/zh-CN-4MXUOFTH.js"),
+  "./locales/zh-HK.json": () => import("./locales/zh-HK-RBTGIU3U.js"),
+  "./locales/zh-TW.json": () => import("./locales/zh-TW-U5VF4CCU.js")
 });
 
 // i18n.ts
@@ -7716,7 +7718,7 @@ var exportCanvas = async (type, elements, appState, files, {
     let blob = canvasToBlob(tempCanvas);
     if (appState.exportEmbedScene) {
       blob = blob.then(
-        (blob2) => import("./data/image-N7CUSUV5.js").then(
+        (blob2) => import("./data/image-ZQ3KMN4L.js").then(
           ({ encodePngMetadata }) => encodePngMetadata({
             blob: blob2,
             metadata: serializeAsJSON(elements, appState, files, "local")
@@ -9655,8 +9657,9 @@ var actionToggleGridMode = register({
     return {
       appState: {
         ...appState,
-        gridModeEnabled: !this.checked(appState),
-        objectsSnapModeEnabled: false
+        gridModeEnabled: !this.checked(appState)
+        // PIZARRA (2026-09-28): poner la cuadrícula ya no apaga las guías de
+        // alinear (siempre encendidas: ver actionToggleObjectsSnapMode)
       },
       captureUpdate: CaptureUpdateAction.EVENTUALLY
     };
@@ -9716,10 +9719,13 @@ var actionToggleObjectsSnapMode = register({
     };
   },
   checked: (appState) => appState.objectsSnapModeEnabled,
-  predicate: (elements, appState, appProps) => {
-    return typeof appProps.objectsSnapModeEnabled === "undefined";
-  },
-  keyTest: (event) => !event[KEYS.CTRL_OR_CMD] && event.altKey && event.code === CODES.S
+  // PIZARRA (2026-09-28): las guías de alinear, SIEMPRE encendidas («siempre
+  // tienen que estar encendidas», Alejandro): ni en el menú del clic derecho
+  // («Ajustar a objetos»), ni en la paleta de comandos, ni con Alt+S (el
+  // atajo no mira `predicate`: por eso también `keyTest`). Para mover suelto,
+  // Control a mitad del arrastre, como siempre
+  predicate: () => false,
+  keyTest: () => false
 });
 
 // actions/actionToggleStats.tsx
@@ -17434,13 +17440,6 @@ var HelpDialog = ({ onClose }) => {
                 /* @__PURE__ */ jsx95(
                   Shortcut,
                   {
-                    label: t("buttons.objectsSnapMode"),
-                    shortcuts: [getShortcutKey("Alt+S")]
-                  }
-                ),
-                /* @__PURE__ */ jsx95(
-                  Shortcut,
-                  {
                     label: t("labels.toggleGrid"),
                     shortcuts: [getShortcutKey("CtrlOrCmd+'")]
                   }
@@ -23884,6 +23883,81 @@ var drawGapLine = (from, to, direction, appState, context) => {
     }
   }
 };
+var PIZARRA_GIRO_SOBRA = 40;
+var PIZARRA_GIRO_ETIQUETA_ALTO = 22;
+var PIZARRA_GIRO_ETIQUETA_LADO = 8;
+var PIZARRA_GIRO_ETIQUETA_RATON = 16;
+var PIZARRA_GIRO_ETIQUETA_FONDO = "#1b1b1f";
+var pizarraPintarGiro = (context, appState) => {
+  const giro = getPizarraGiro();
+  if (!appState.isRotating || !giro) {
+    return;
+  }
+  const zoom = appState.zoom.value;
+  const dpr = window.devicePixelRatio || 1;
+  const anchoLienzo = context.canvas.width / dpr;
+  const altoLienzo = context.canvas.height / dpr;
+  const aPantalla = (x2, y2) => [
+    (x2 + appState.scrollX) * zoom,
+    (y2 + appState.scrollY) * zoom
+  ];
+  context.save();
+  context.scale(1 / zoom, 1 / zoom);
+  if (giro.pegado) {
+    const [sx, sy] = aPantalla(giro.cx, giro.cy);
+    const recto = Math.abs(Math.sin(2 * giro.angulo)) < 1e-6;
+    context.save();
+    if (recto && dpr === 1) {
+      context.translate(Math.round(sx) + 0.5, Math.round(sy) + 0.5);
+    } else {
+      context.translate(sx, sy);
+    }
+    context.rotate(giro.angulo);
+    const mediaX = giro.ancho * zoom / 2 + PIZARRA_GIRO_SOBRA;
+    const mediaY = giro.alto * zoom / 2 + PIZARRA_GIRO_SOBRA;
+    context.lineWidth = SNAP_WIDTH;
+    context.strokeStyle = appState.theme === THEME.LIGHT ? SNAP_COLOR_LIGHT : SNAP_COLOR_DARK;
+    context.setLineDash([PIZARRA_GUIA_RAYA, PIZARRA_GUIA_RAYA]);
+    context.beginPath();
+    context.moveTo(-mediaX, 0);
+    context.lineTo(mediaX, 0);
+    context.moveTo(0, -mediaY);
+    context.lineTo(0, mediaY);
+    context.stroke();
+    context.restore();
+  }
+  const texto = `${pizarraGradosGiro(giro.angulo)}\xB0`;
+  context.font = "500 12px Assistant, system-ui, sans-serif";
+  const ancho = Math.ceil(context.measureText(texto).width) + PIZARRA_GIRO_ETIQUETA_LADO * 2;
+  const alto = PIZARRA_GIRO_ETIQUETA_ALTO;
+  const [rx, ry] = aPantalla(giro.px, giro.py);
+  let x = rx + PIZARRA_GIRO_ETIQUETA_RATON;
+  let y = ry + PIZARRA_GIRO_ETIQUETA_RATON;
+  if (x + ancho > anchoLienzo - 4) {
+    x = rx - PIZARRA_GIRO_ETIQUETA_RATON - ancho;
+  }
+  if (y + alto > altoLienzo - 4) {
+    y = ry - PIZARRA_GIRO_ETIQUETA_RATON - alto;
+  }
+  x = Math.round(x);
+  y = Math.round(y);
+  const radio = alto / 2;
+  context.setLineDash([]);
+  context.fillStyle = giro.pegado ? appState.theme === THEME.LIGHT ? SNAP_COLOR_LIGHT : SNAP_COLOR_DARK : PIZARRA_GIRO_ETIQUETA_FONDO;
+  context.beginPath();
+  context.moveTo(x + radio, y);
+  context.lineTo(x + ancho - radio, y);
+  context.arc(x + ancho - radio, y + radio, radio, -Math.PI / 2, Math.PI / 2);
+  context.lineTo(x + radio, y + alto);
+  context.arc(x + radio, y + radio, radio, Math.PI / 2, 3 * Math.PI / 2);
+  context.closePath();
+  context.fill();
+  context.fillStyle = "#ffffff";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(texto, x + ancho / 2, y + alto / 2 + 0.5);
+  context.restore();
+};
 
 // renderer/interactiveScene.ts
 import oc2 from "open-color";
@@ -24668,6 +24742,7 @@ var _renderInteractiveScene = ({
     }
   });
   renderSnaps(context, appState);
+  pizarraPintarGiro(context, appState);
   context.restore();
   renderRemoteCursors({
     context,

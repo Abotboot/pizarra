@@ -13,7 +13,6 @@ export declare const actionToggleGridMode: {
     perform(elements: readonly import("../element/types").OrderedExcalidrawElement[], appState: Readonly<AppState>): {
         appState: {
             gridModeEnabled: boolean;
-            objectsSnapModeEnabled: false;
             contextMenu: {
                 items: import("../components/ContextMenu").ContextMenuItems;
                 top: number;
@@ -169,6 +168,7 @@ export declare const actionToggleGridMode: {
                 x: number;
                 y: number;
             } | null;
+            objectsSnapModeEnabled: boolean;
             userToFollow: import("../types").UserToFollow | null;
             followedBy: Set<import("../types").SocketId>;
             isCropping: boolean;
