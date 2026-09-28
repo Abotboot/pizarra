@@ -53,7 +53,11 @@ su panel (color, grosor, cuánto dura o «mientras mantengas pulsado») y el ata
 la L**. Y abajo, junto al zoom, el botón **«Apuntes»** (Plan 10, como las «Notas» de Canva): un
 **panel a la izquierda** con las notas de la pizarra, que no se ven en ella, **con formato**
 (títulos, negrita…, color, listas y **tareas** que se tachan al marcarlas), hasta **5.000
-caracteres**, guardadas aparte del dibujo (hoy generales; preparadas para ir por página). Y en todo el
+caracteres**, guardadas aparte del dibujo (hoy generales; preparadas para ir por página). Y
+debajo de «Adjuntar», el botón **«Redes sociales»** (Plan 11, como Poppy): se pega el enlace de
+una **publicación de Instagram, TikTok, X o YouTube** (vídeo, reel, carrusel, foto o tuit) y
+sale una **ficha «como en su red»** con su portada; al darle al ▶, su **reproductor oficial**
+encima, en la pizarra. Gratis y sin Apify; también pegando el enlace con Ctrl+V. Y en todo el
 lienzo, **fondo de puntitos** como Canva y **rayas azules de alineación** como Miro al mover
 o estirar, y el **zoom como Canva y AI Studio**: del 1 % al 500 %, la rueda multiplica y, con
 miles de cosas a la vista, lo diminuto se pinta en sencillo y se redibuja por turnos (sin
@@ -298,6 +302,10 @@ con Google (medido el 2026-09-27: 150 peticiones, 0 externas). ⚠️ Eso sí: l
 escrito SALE a Google. Por eso el interruptor viene apagado y la clave tiene que ser de pago.
 Y con los adjuntos (vídeos, audios, PDF, subidas por trozos): 110 peticiones, 0 externas, y
 pdf.js solo desde `/pdfjs` (medido el 2026-09-27).
+Y con las publicaciones de las redes (Plan 11): la portada la baja el SERVIDOR y se guarda como
+una imagen más; abrir una pizarra con 10 fichas, 54 peticiones y 0 externas (medido el
+2026-09-28). ⚠️ La excepción, aceptada por Alejandro: **al darle al ▶, el navegador se conecta a
+esa red** (su reproductor oficial). Hasta entonces, nada.
 
 **Descartado y por qué** (el detalle, en `.claude/memory/base-excalidraw.md`):
 
@@ -350,6 +358,10 @@ app/
   api/pizarras/[id]/notas/route.ts              PUT los «Apuntes» (`{ notas }`): origen (403),
                     id (404), ≤ 256 KB (413), JSON y forma (400), ≤ 5.000 caracteres
                     (413) y pizarra viva (404: en la papelera no se guardan)
+  api/pizarras/[id]/publicaciones/route.ts      POST `{ enlace }` (Plan 11) → los datos de la
+                    publicación y su PORTADA ya bajada. Origen (403), id (404), enlace de las
+                    4 redes (400 con el motivo), 20/min por pizarra y 60 en total (429),
+                    pizarra viva (404), no disponible (404), red caída (502)
   globals.css       Tailwind + estilos propios DENTRO de la pizarra (menú, aviso,
                     botón «← Mis pizarras») + Excalidraw en blanco y negro
 lib/
@@ -367,6 +379,16 @@ lib/
                     `general` y, cuando haya páginas, `paginas`), el límite de 5.000
                     caracteres y cómo se cuentan (`comoNotas` comprueba lo que llega)
   origen.ts         ¿la petición viene de la propia Pizarra? (cabecera Origin)
+  publicaciones.ts  ⭐ PURO (`npm run probar:publicaciones`), Plan 11: reconocer el enlace
+                    de una publicación (formas copiadas de AI Studio, sin depender de él),
+                    lo que lleva cada ficha (`customData.pizarraPublicacion`, comprobado),
+                    el reproductor oficial (hecho SOLO con red + id), el token de X, los
+                    dominios de portadas permitidos, leer la página de Instagram y medir
+                    una imagen por sus bytes
+  redes.ts          «Redes sociales» (server-only): la ÚNICA pieza que habla con Instagram,
+                    TikTok, X y YouTube. Gratis y sin sesión; Instagram con el módulo
+                    `https` de Node (con `fetch` contesta su página de login: ver
+                    docs/auto-blindaje.md); portadas solo de sus dominios, ≤ 5 MB, 8 s
   paginas.ts        PURO (`npm run probar:paginas`): el orden entre dos páginas, mover,
                     la vecina al quitar, ids repetibles (`uuidDe`, para «Recuperada»),
                     qué imágenes y adjuntos usa una página y el nombre del PNG
@@ -598,6 +620,40 @@ components/
   panelesIzquierda.ts  `bordePaneles`: dónde empiezan los paneles de las herramientas
                     (estuche, formas, flechas, adjuntar, notas, láser): junto a la barra o,
                     con «Apuntes» abierto, a su derecha (no se tapan)
+  publicaciones/    ⭐ «Redes sociales» (Plan 11, 2026-09-28, sobre maqueta: botón propio
+                    como Poppy, icono A de 4 logos, panel A junto a la barra, ficha B «como
+                    en su red»). Por fuera de Excalidraw, como «Adjuntar»:
+    PanelRedes.tsx    el panel (calcado del de Adjuntar): la casilla dice lo que reconoce
+                      («Reel de Instagram») y «Añadir a la pizarra» solo se enciende si vale;
+                      Enter añade, Escape cierra; «Buscando la publicación…»
+    ficha.ts          dibuja la ficha B con Canvas (WebP, doble resolución): YouTube y
+                      TikTok, solo el vídeo; Instagram y X, su tarjeta. `base` = el tamaño del
+                      reproductor sin zoom: Instagram MEDIDO (1,25 × ancho + 189; 340 → 614),
+                      X calculado por su texto (su reproductor ajusta el alto al abrirse)
+    insertar.ts       pide la publicación a la ruta y mete la ficha como las de Adjuntar
+                      (centro o ratón, mismo tamaño en pantalla, elegida, UN paso de deshacer)
+    CapaPublicaciones.tsx  (en Pizarra.tsx) el reproductor oficial (`<iframe>`) encima de la
+                      ficha, a su TAMAÑO REAL en pantalla (si se agrandaba una copia pequeña,
+                      la red mandaba baja calidad; bajo el ancho mínimo de Instagram, 326, y
+                      X, 250, se hace a ese ancho y se encoge), también girada; toma el alto
+                      que dicen Instagram (`MEASURE`) y X (`resize`). SIN PARPADEO: invisible,
+                      con la ficha y «cargando» debajo, hasta que la red avisa (YouTube con
+                      `enablejsapi` + «listening» y TikTok: vídeo en marcha, o listo + 1,5 s;
+                      Instagram y X: su alto), y el cambio de golpe. MOVERLA con él abierto
+                      (opción A): un MARCO negro de 6 px alrededor y «Mover» arriba; el
+                      arrastre se le pasa a Excalidraw como si se cogiera la ficha por el
+                      centro (`PointerEvent` al lienzo; el marco se queda con el puntero de
+                      verdad para que Excalidraw no vea dos): rayas de alinear, flechas,
+                      grupos y un paso de deshacer, los de siempre. «Abrir en … ↗» y ×; clic
+                      en ▶, doble clic, Enter; cierran ×, Escape, clic fuera, borrar,
+                      deshacer, cambiar de página y plegar el grupo. PEGAR un enlace de las 4
+                      redes con Ctrl+V (captura en `window`, antes que Excalidraw, que haría
+                      su «embed») y con el clic derecho → «Pegar» (Excalidraw lee el
+                      portapapeles él mismo: se coge el clic en `li[data-testid="paste"]`, se
+                      lee con `navigator.clipboard.readText` y, si no es de las 4 redes, se le
+                      devuelve el clic); Ctrl+Mayús+V pega texto
+    redes.css         el panel y el reproductor
+  reproduciendo.ts  una sola cosa sonando: CapaAdjuntos y CapaPublicaciones se avisan
   laser/            ⭐ el botón «Láser» (2026-09-28, sobre maqueta: 1 A debajo de Selección;
                     icono B dado la vuelta). La estela la pinta Excalidraw (vendor:
                     laser-trails.ts, animated-trail.ts y pizarraLaser.ts). Aquí:
@@ -936,6 +992,20 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
  de Gemini"                     → la línea GEMINI_API_KEY / GEMINI_MODEL de .env.local y
                                    reiniciar el servidor por el puerto (ver «Supabase: lo
                                    que hay que saber»). La clave NUNCA por el chat
+"Redes sociales: el panel, qué
+ enlaces vale, qué dice"        → components/publicaciones/PanelRedes.tsx y lib/publicaciones.ts
+                                   (`reconocerEnlace`, `MENSAJES`: añadir el caso a
+                                   scripts/probar-publicaciones.mjs). Pruebas RS-…
+"Una publicación no sale, sale
+ sin portada o con otros datos" → lib/redes.ts (lo que se pide a cada red y cómo se lee).
+                                   Probar la ruta con curl ANTES que en la pizarra
+"La ficha de una publicación: su
+ aspecto, su tamaño"             → components/publicaciones/ficha.ts (y `base`: si cambia, el
+                                   reproductor deja de coincidir). Pruebas RS-4 y RS-6
+"El reproductor de una publicación:
+ no coincide, no se cierra,
+ Ctrl+V de un enlace"            → components/publicaciones/CapaPublicaciones.tsx (+ la
+                                   geometría de adjuntar/geometria.ts). Pruebas RS-5 y RS-6
 "Adjuntar: el panel, qué
  formatos, cuánto pesa"         → components/adjuntar/PanelAdjuntar.tsx (el panel) y
                                    lib/adjuntos.ts (formatos y límite: un tipo nuevo, TAMBIÉN
@@ -1021,6 +1091,10 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
   las pestañas de su propio grupo: una que abra él a mano no se puede tocar. Se abre con
   `tabs_create_mcp` y queda en su navegador, con su sesión.
 - **Arrastres reales:** `left_click_drag` del plugin de Claude en Comet. Funciona.
+- ⚠️ **Sus coordenadas NO siempre son las de la última captura** (medido el 2026-09-28: la
+  captura decía 1288 × 926 para una ventana de 1709 × 1229, ×1,33, pero los clics caían a
+  ×1,47). Para apuntar a algo pequeño (un borde de 6 px), antes UN clic de prueba con un espía
+  de `pointerdown` que diga dónde cayó, y sacar la escala de ahí.
 - ⚠️ **Ese arrastre IGNORA las teclas modificadoras** (`modifiers: "shift"` no llega). Para
   probar Mayúsculas + arrastrar hay que fabricar los `PointerEvent` desde la consola.
 - ⚠️ **Los eventos fabricados necesitan `pointerId: 1`** (el del ratón real). Con otro id,
@@ -1160,7 +1234,7 @@ valen para los dos tamaños (con 36 sobra más sitio).
 
 | # | Qué | Tiene que pasar |
 |---|---|---|
-| N-1 | Colocación (1710 × 1229) | 48 × 501 en x 16, y 646→1147 (con «Láser» bajo Selección, medido el 2026-09-28; con «Grupo» sin «Láser» eran 457, y sin «Línea» ni «Grupo», 413): 8 px bajo la de Excalidraw (80→638) y 26 por encima del zoom (1173). Botones de 40, de 44 en 44 y 57 del candado a Selección, como en la de Excalidraw |
+| N-1 | Colocación (1710 × 1229) | 48 × 545 en x 16, y 646→1191 (con «Redes sociales» bajo Adjuntar, Plan 11, medido el 2026-09-28; con «Láser» y sin ella, 501 (646→1147); con «Grupo» sin «Láser» eran 457, y sin «Línea» ni «Grupo», 413): 8 px bajo la de Excalidraw (80→638) y 26 por encima del zoom (1173). Botones de 40, de 44 en 44 y 57 del candado a Selección, como en la de Excalidraw |
 | N-2 | Cada botón | Selección, Dibujo, Formas (rectángulo), Flecha, Texto, Borrador y Grupo (el marco) ponen su herramienta, y la barra de Excalidraw marca la misma; Notas abre su panel (pruebas NT-). Sin «Línea» desde el 2026-09-27 (está dentro de «Flecha»): 9 botones y el candado |
 | N-3 | Al revés | Elegir rombo o elipse en la de Excalidraw, o pulsar R, marca «Formas» en la nueva |
 | N-4 | Bloquear | Candado cerrado y marcado en las dos; al soltarlo, vuelve a Selección |
@@ -1674,6 +1748,31 @@ se lanzan con `ed.view.someProp('handleTextInput', f => f(ed.view, desde, hasta,
 Las tareas de TipTap 3 son `ul[data-type="taskList"] > li[data-checked]` (el `li` NO lleva
 `data-type`).
 
+**Las pruebas de «Redes sociales»** (Plan 11, pasadas el 2026-09-28 en una pizarra de pruebas
+con la pestaña OCULTA y gestos fabricados, 1709 × 1229). Si se toca `components/publicaciones/*`,
+`lib/publicaciones.ts`, `lib/redes.ts`, su ruta o `adjuntar/geometria.ts`, se repiten. Lo
+marcado **(sin medir)** no se ha podido comprobar desde aquí:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| RS-1 | Botón y panel | Entre Adjuntar (y 1059) y Grupo (1147), en 1103; la barra 48 × 545; panel 226 × 248 en (72, 880), subido para no pisar el zoom; marcado mientras está abierto; se cierra con Escape y al añadir; nunca a la vez que Adjuntar o Notas; en oscuro, fondo de isla (35, 35, 41) |
+| RS-2 | Reconocer | `npm run probar:publicaciones`: 12 de 12 (formas de enlace de las 4 redes, cortos de TikTok, otras redes → «todavía no», perfiles no, basura no, `datosPublicacion` estricto, token de X, dominios de portadas, página de Instagram, medidas de imagen) |
+| RS-3 | Panel | «hola» → «Ese enlace no es de…»; Facebook → «Todavía no…»; YouTube → ✓ «Vídeo de YouTube» y el botón se enciende; Enter añade y cierra; escribir en la casilla no toca la pizarra |
+| RS-4 | Fichas | YouTube 320 × 180 y Short 200 × 356, TikTok vídeo y carrusel (12 fotos) 200 × 356, Instagram reel y carrusel (11) 340 × 614, X vídeo 340 × 499 (su reproductor, 490), foto 340 × 519 y solo texto 340 × 176; en el centro o donde está el ratón, elegidas; UN Ctrl+Z la quita y devuelve la selección de antes, rehacer la devuelve |
+| RS-5 | Ctrl+V y clic derecho → «Pegar» | Con el clic derecho: un enlace de YouTube → su ficha justo donde se hizo clic (700 · 600) y el menú cerrado; un texto cualquiera → lo de siempre de Excalidraw (el clic se le devuelve). Ctrl+V: las 4 redes con el ratón sobre la pizarra → su ficha; encima de un panel, nada; en una casilla, pega normal (sin `preventDefault`, 0 fichas); Ctrl+Mayús+V → texto; YouTube ya no crea el «embed» de Excalidraw; página bloqueada → aviso y nada |
+| RS-6 | Reproductor | Tapa la ficha con 0 px de diferencia (694,5 · 506 · 320 × 180), también con zoom 1,5, girada 30° y el tablero movido (caja 550,7 × 473,8 las dos) y a zoom 0,8 en el móvil; Instagram 340 × 614 = su ficha; X toma el alto que dice (461 → 490); lo abren clic en ▶, doble clic (sin recortar) y Enter; lo cierran ×, Escape, clic fuera, borrar, plegar el grupo y empezar un adjunto; voltear, no. **Que suene de verdad (sin medir: la pestaña oculta no carga vídeo)** |
+| RS-11 | Sin parpadeo y a tamaño real (arreglos del 2026-09-28) | Al darle al ▶: reproductor invisible y «cargando» encima de la ficha hasta que la red avisa, y luego de golpe (opacidad 0 → 1, sin fundido; sin fondo en YouTube y TikTok). YouTube a zoom 2: 640 × 360 sin agrandar (antes 320 × 180 agrandado: a ese tamaño YouTube elige «medium»). Instagram a zoom 1,5: 510 de ancho real y el fondo blanco tapa lo que sobra; a zoom 0,5: 326 encogido a 170 × 307 = la ficha; al cambiar de tamaño manda su alto (846) y lo toma. ⚠️ En una pestaña OCULTA el primer aviso de Instagram no llega hasta que cambia de tamaño (a la vista, sí) |
+| RS-12 | Moverla con el reproductor abierto (opción A, 2026-09-28) | Marco de 6 px alrededor (332 × 192 para 320 × 180) y «Mover» encima. Arrastre de ratón de verdad desde «Mover» → +100 · +60 exactos, desde el borde izquierdo → −100 · −60; el vídeo sigue abierto, el marco pegado (−6 · −6) y el tablero quieto; un clic en el marco sin mover no cierra ni mueve; cada arrastre, UN Ctrl+Z |
+| RS-7 | Guardar y volver | Al recargar, 10 de 10 fichas con su dibujo; en Supabase, WebP de 56 KB de media (89 como mucho); la miniatura del panel y el PNG exportado las enseñan |
+| RS-8 | La ruta | Sin origen u otro sitio 403; id malo 404; pizarra que no existe 404; JSON roto 400; > 4 KB 413; Facebook 400 «otra-red»; «hola» 400; publicación que no existe (Instagram, YouTube, X, TikTok) 404 «no-disponible»; la 21.ª en un minuto 429 |
+| RS-9 | Privacidad | Pizarra con 10 fichas recargada: 54 peticiones, 0 fuera de `localhost` |
+| RS-10 | Lo de siempre | Página bloqueada: la barra se esconde y las fichas se reproducen igual; móvil (375, en `<iframe>`): sin barra ni botón, `scrollWidth` 375, tocar ▶ abre el reproductor; las 9 de node, tipos, lint y `npm run build` |
+
+⚠️ **Probar la ruta con `curl` es lo más rápido** (cabecera `Origin: http://localhost:3000`):
+así se ven los datos y la portada de cada red sin tocar la pizarra.
+⚠️ **Dar Ctrl+Z justo al aparecer una ficha en una pestaña oculta no la quita**: el historial se
+apunta un momento después. Esperar un segundo (medido: con 1 s, sí).
+
 **Las pruebas del texto con formato** (todas pasadas el 2026-09-27). Si se toca algo del
 texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:
 
@@ -1756,6 +1855,7 @@ npm run probar:recorrido  # por dónde se desliza el texto de una flecha
 npm run probar:texto      # el tamaño de un texto nuevo con cada zoom (botón «Texto»)
 npm run probar:adjuntos   # pruebas de lib/adjuntos.ts (formatos, nombres, límites)
 npm run probar:paginas    # lib/paginas.ts: orden, mover, ids repetibles, nombres
+npm run probar:publicaciones  # lib/publicaciones.ts: enlaces de las 4 redes, fichas, portadas
 npm run excalidraw:construir  # compila vendor/excalidraw y lo pone en node_modules.
                               # ANTES, parar `npm run dev` (por el puerto: ver arriba);
                               # con la Pizarra abierta puede subir un dibujo viejo.

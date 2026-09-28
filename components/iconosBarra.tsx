@@ -7,7 +7,7 @@
  *   trazos que su barra, copiados de `vendor/excalidraw/.../components/icons.tsx`
  *   (licencia MIT; su aviso sigue en `vendor/excalidraw/LICENSE`).
  * - Los REDIBUJADOS aquí desde cero (Selección, Formas, Notas, Texto, Adjuntar,
- *   Grupo):
+ *   Grupo). Y los cuatro logos de «Redes sociales», de Tabler (MIT):
  *   la idea viene de Canva y del Canvas de AI Studio, pero a propósito NO son
  *   copias (lo pidió Alejandro, para no tener problemas legales). Los de Canva
  *   son suyos; el de Adjuntar de AI Studio lo había sacado de svgrepo.com. El
@@ -207,6 +207,36 @@ export function IconoAdjuntar() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" {...TABLER} strokeWidth="1.5">
       <path d="M12 14.5V4.5M7.5 9l4.5-4.5L16.5 9M4 14v3.5a2.5 2.5 0 0 0 2.5 2.5h11a2.5 2.5 0 0 0 2.5-2.5V14" />
+    </svg>
+  );
+}
+
+/**
+ * Redes sociales (Plan 11, icono A de la maqueta, «como Poppy»): los cuatro
+ * logos en 2 × 2 (Instagram, TikTok / YouTube, X). Son los de Tabler (MIT, el
+ * mismo juego de iconos que los paneles) a la mitad, llenando la caja como el
+ * resto de iconos, con el trazo compensado para que se vea como ellos.
+ */
+export function IconoRedes() {
+  const logo = (x: number, y: number, rutas: string[], relleno?: string) => (
+    <g transform={`translate(${x} ${y}) scale(0.5)`} strokeWidth="3">
+      {rutas.map((d) => (
+        <path key={d} d={d} fill={relleno === d ? "currentColor" : "none"} />
+      ))}
+    </g>
+  );
+  const triangulo = "M10 9l5 3l-5 3l0 -6";
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...TABLER}>
+      {logo(-0.5, -0.5, [
+        "M4 8a4 4 0 0 1 4 -4h8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-8a4 4 0 0 1 -4 -4l0 -8",
+        "M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0",
+      ])}
+      {logo(11.5, -0.5, [
+        "M21 7.917v4.034a9.948 9.948 0 0 1 -5 -1.951v4.5a6.5 6.5 0 1 1 -8 -6.326v4.326a2.5 2.5 0 1 0 4 2v-11.5h4.083a6.005 6.005 0 0 0 4.917 4.917",
+      ])}
+      {logo(-0.5, 11.5, ["M2 8a4 4 0 0 1 4 -4h12a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-12a4 4 0 0 1 -4 -4v-8", triangulo], triangulo)}
+      {logo(11.5, 11.5, ["M4 4l11.733 16h4.267l-11.733 -16l-4.267 0", "M4 20l6.768 -6.768m2.46 -2.46l6.772 -6.772"])}
     </svg>
   );
 }

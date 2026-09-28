@@ -59,7 +59,7 @@ const ICONOS = {
   play: ["M7 4v16l13 -8l-13 -8"],
 };
 
-function icono(pincel: CanvasRenderingContext2D, rutas: string[], x: number, y: number, lado: number, color: string, relleno = false) {
+export function icono(pincel: CanvasRenderingContext2D, rutas: string[], x: number, y: number, lado: number, color: string, relleno = false) {
   pincel.save();
   pincel.translate(x, y);
   pincel.scale(lado / 24, lado / 24);
@@ -77,14 +77,14 @@ function icono(pincel: CanvasRenderingContext2D, rutas: string[], x: number, y: 
 }
 
 /** Un texto recortado con «…» si no cabe. */
-function recortado(pincel: CanvasRenderingContext2D, texto: string, ancho: number): string {
+export function recortado(pincel: CanvasRenderingContext2D, texto: string, ancho: number): string {
   if (pincel.measureText(texto).width <= ancho) return texto;
   let fin = texto.length;
   while (fin > 1 && pincel.measureText(`${texto.slice(0, fin)}…`).width > ancho) fin--;
   return `${texto.slice(0, fin)}…`;
 }
 
-function lienzo(ancho: number, alto: number) {
+export function lienzo(ancho: number, alto: number) {
   const c = document.createElement("canvas");
   c.width = Math.round(ancho * NITIDEZ);
   c.height = Math.round(alto * NITIDEZ);
@@ -113,7 +113,7 @@ function borde(pincel: CanvasRenderingContext2D, ancho: number, alto: number) {
   pincel.stroke();
 }
 
-function dibujarPlay(pincel: CanvasRenderingContext2D, cx: number, cy: number, r: number, fondo: string, tinta: string) {
+export function dibujarPlay(pincel: CanvasRenderingContext2D, cx: number, cy: number, r: number, fondo: string, tinta: string) {
   pincel.beginPath();
   pincel.arc(cx, cy, r, 0, Math.PI * 2);
   pincel.fillStyle = fondo;
@@ -131,7 +131,7 @@ async function letraLista() {
   }
 }
 
-function aWebP(c: HTMLCanvasElement): string {
+export function aWebP(c: HTMLCanvasElement): string {
   const webp = c.toDataURL("image/webp", 0.9);
   // Si el navegador no sabe WebP, devuelve PNG: vale igual
   return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/png");

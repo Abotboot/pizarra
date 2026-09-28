@@ -1,0 +1,259 @@
+/* ── «Redes sociales» (Plan 11): el panel y el reproductor encima de la ficha ──
+   (components/publicaciones/). En su propio archivo, como adjuntar.css.
+
+   El PANEL, calcado del de «Adjuntar» (maqueta aprobada: panel A junto a la
+   barra): 226 de ancho, relleno 10, título de 12 px en gris y las variables de
+   Excalidraw (cambian solas con el tema). */
+
+.pizarra-redes {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  width: 226px;
+  padding: 10px;
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  border-radius: var(--border-radius-lg);
+  color: var(--icon-fill-color);
+  font-size: 14px;
+}
+/* Mientras está abierto, el panel de colores de Excalidraw sobra (como con Adjuntar) */
+body .excalidraw:has(.pizarra-redes) .App-menu__left {
+  display: none;
+}
+.pizarra-redes__titulo {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--color-gray-60, #7a7a7a);
+}
+.pizarra-redes__logos {
+  display: flex;
+  gap: 10px;
+  margin: 2px 0 6px;
+  color: var(--icon-fill-color);
+}
+.pizarra-redes__logos svg {
+  width: 20px;
+  height: 20px;
+}
+.pizarra-redes__frase {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-gray-60, #7a7a7a);
+}
+body .excalidraw .pizarra-redes__campo {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid var(--default-border-color);
+  border-radius: 6px;
+  background-color: var(--island-bg-color);
+  color: var(--text-primary-color);
+  font: inherit;
+  font-size: 13px;
+}
+body .excalidraw .pizarra-redes__campo:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+.pizarra-redes__estado {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 18px;
+  margin: 6px 0 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--color-gray-60, #7a7a7a);
+}
+.pizarra-redes__estado svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.pizarra-redes__estado[data-estado="ok"] {
+  color: var(--icon-fill-color);
+  font-weight: 600;
+}
+.pizarra-redes__estado[data-estado="error"] {
+  color: var(--color-danger-dark, #c92a2a);
+}
+body .excalidraw .pizarra-redes__anadir {
+  width: 100%;
+  height: 34px;
+  margin: 6px 0 0;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--border-radius-lg);
+  background-color: var(--color-on-surface, #1b1b1f);
+  color: var(--island-bg-color, #ffffff);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+body .excalidraw .pizarra-redes__anadir:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+body .excalidraw .pizarra-redes__anadir:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-highlight-color);
+}
+.pizarra-redes__consejo {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--color-gray-50, #8a8a93);
+}
+.pizarra-redes__consejo svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+}
+
+/* ── Encima de la FICHA (CapaPublicaciones.tsx) ──────────────────────────────
+   La caja es la de las fichas de adjuntos (sitio, tamaño y giro); dentro, el
+   reproductor a su tamaño REAL en pantalla (la red manda la calidad que ve).
+   Si Instagram o X dicen que miden más, sale por debajo de la ficha; si miden
+   menos, el fondo tapa el resto de la ficha. Mientras carga, INVISIBLE: se ve
+   la ficha con «cargando» (sin el parpadeo del fondo vacío), y el cambio es de
+   golpe: con un fundido se veía el fondo un instante. */
+
+.pizarra-publicacion__reproductor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: auto;
+  overflow: hidden;
+  border-radius: 10px;
+  background-color: #000000;
+}
+.pizarra-publicacion__reproductor[data-listo="no"] {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Mientras se mueve por el marco, el reproductor no se queda con el ratón */
+.pizarra-publicacion__reproductor[data-arrastrando] {
+  pointer-events: none;
+}
+/* El MARCO (opción A de la maqueta, 2026-09-28): negro, alrededor del
+   reproductor; se coge para moverla. Va DEBAJO del reproductor: en medio, los
+   clics son del reproductor; en el borde, del marco. */
+.pizarra-publicacion__marco {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background-color: #1b1b1f;
+  pointer-events: auto;
+  cursor: move;
+  touch-action: none;
+}
+.pizarra-publicacion__reproductor[data-red="instagram"],
+.pizarra-publicacion__reproductor[data-red="x"] {
+  border-radius: 12px;
+  background-color: #ffffff;
+}
+.pizarra-publicacion__fondo {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background-color: #000000;
+}
+.pizarra-publicacion__fondo[data-red="instagram"],
+.pizarra-publicacion__fondo[data-red="x"] {
+  border-radius: 12px;
+  background-color: #ffffff;
+}
+.pizarra-publicacion__cargando {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  background-color: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+}
+.pizarra-publicacion__cargando svg {
+  width: 26px;
+  height: 26px;
+  animation: pizarra-redes-girar 0.9s linear infinite;
+}
+.pizarra-publicacion__reproductor iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.pizarra-publicacion__mandos {
+  position: absolute;
+  right: -6px;
+  bottom: calc(100% + 12px);
+  display: flex;
+  gap: 4px;
+  pointer-events: auto;
+}
+body .excalidraw .pizarra-publicacion__mandos a,
+body .excalidraw .pizarra-publicacion__mandos button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  margin: 0;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  color: var(--icon-fill-color);
+  font: 500 12px var(--ui-font);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+body .excalidraw .pizarra-publicacion__mandos button {
+  width: 28px;
+  justify-content: center;
+  padding: 0;
+}
+/* «Mover»: negro, como el marco, con el nombre */
+body .excalidraw .pizarra-publicacion__mandos .pizarra-publicacion__mover {
+  width: auto;
+  padding: 0 9px 0 7px;
+  background-color: #1b1b1f;
+  color: #ffffff;
+  cursor: move;
+  touch-action: none;
+}
+body .excalidraw .pizarra-publicacion__mandos .pizarra-publicacion__mover:hover {
+  background-color: #2e2e33;
+}
+body .excalidraw .pizarra-publicacion__mandos a:hover,
+body .excalidraw .pizarra-publicacion__mandos button:hover {
+  background-color: var(--button-hover-bg);
+}
+.pizarra-publicacion__mandos svg {
+  width: 15px;
+  height: 15px;
+}
+.pizarra-redes__girando {
+  animation: pizarra-redes-girar 0.9s linear infinite;
+}
+@keyframes pizarra-redes-girar {
+  to {
+    transform: rotate(360deg);
+  }
+}

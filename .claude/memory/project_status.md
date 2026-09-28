@@ -4,6 +4,13 @@
 
 ## Dónde estamos
 
+**HECHO el 2026-09-28, SIN commit (espera su orden): «Redes sociales» (Plan 11)** — pegar el
+enlace de una publicación de Instagram, TikTok, X o YouTube y verla y reproducirla en la pizarra
+([[decision-redes]], [[referencia-incrustar-redes]]; pruebas RS-1…RS-10 de `CLAUDE.md`). Botón
+propio bajo «Adjuntar» (icono A), panel A, ficha B «como en su red», reproductor oficial encima,
+Ctrl+V. Gratis y sin Apify. **Falta que él lo pruebe** (y que suene de verdad: desde aquí la
+pestaña de pruebas estaba oculta y Chrome no carga vídeo en una oculta).
+
 **HECHO el 2026-09-28, probado por él («lo he probado y me parece bien») y SUBIDO
 (`baea2d3`, con `d121437`): las PÁGINAS como Canva** (ver [[decision-paginas]]; plan aprobado, pruebas
 PG-1…PG-24 de `CLAUDE.md` pasadas; revisión del código en `docs/auditorias.md`, ficha 1).

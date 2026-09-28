@@ -13,6 +13,7 @@ import {
 import { createPortal } from "react-dom";
 import { PanelAdjuntar } from "./adjuntar/PanelAdjuntar";
 import { PanelNotas } from "./notas/PanelNotas";
+import { PanelRedes } from "./publicaciones/PanelRedes";
 import { EstucheDibujo } from "./EstucheDibujo";
 import type { IdFlecha } from "./flechas/catalogo";
 import { getFlechaElegida } from "./flechas/eleccion";
@@ -35,6 +36,7 @@ import {
   IconoGrupo,
   IconoLaser,
   IconoNotas,
+  IconoRedes,
   IconoSeleccion,
   IconoTexto,
 } from "./iconosBarra";
@@ -68,6 +70,9 @@ import {
  *   flecha sin puntas, la primera opción del panel de «Flecha».
  * - «Adjuntar» abre su panel (components/adjuntar/PanelAdjuntar.tsx: imagen,
  *   vídeo, audio y documento) y, pulsado otra vez, lo cierra.
+ * - «Redes sociales» (Plan 11), debajo, el suyo (components/publicaciones/
+ *   PanelRedes.tsx: pegar el enlace de una publicación). Adjuntar, Notas y
+ *   Redes sociales nunca están abiertos a la vez.
  *
  * ⚠️ Se mide con `setTimeout`, NO con `requestAnimationFrame` (Chrome congela
  * rAF en las pestañas ocultas): ver `BotonMisPizarras`.
@@ -87,7 +92,7 @@ type Boton = {
    * Excalidraw o la propia de las formas de dibujo). «flechas»: la flecha,
    * como la última elegida en su panel.
    */
-  herramienta: Herramienta | "formas" | "flechas" | "notas" | null;
+  herramienta: Herramienta | "formas" | "flechas" | "notas" | "redes" | null;
 };
 
 const BOTONES: readonly Boton[] = [
@@ -104,6 +109,8 @@ const BOTONES: readonly Boton[] = [
   { nombre: "Texto", Icono: IconoTexto, tipos: ["text"], herramienta: "text" },
   { nombre: "Borrador", Icono: IconoBorrador, tipos: ["eraser"], herramienta: "eraser" },
   { nombre: "Adjuntar", Icono: IconoAdjuntar, tipos: ["image"], herramienta: "image" },
+  // Plan 11: pegar el enlace de una publicación (su panel, components/publicaciones/)
+  { nombre: "Redes sociales", Icono: IconoRedes, tipos: [], herramienta: "redes" },
   // Plan 8: la herramienta del marco de Excalidraw, que en la Pizarra es el Grupo
   { nombre: "Grupo", Icono: IconoGrupo, tipos: ["frame"], herramienta: "frame" },
 ];
@@ -128,11 +135,11 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
   const [nombre, setNombre] = useState<Nombre | null>(null);
   // La barra en sí: el estuche de Dibujo se coloca midiéndola.
   const [barra, setBarra] = useState<HTMLDivElement | null>(null);
-  // Los paneles de «Adjuntar» y de «Notas», abiertos o no (nunca los dos)
-  const [adjuntando, setAdjuntando] = useState(false);
-  const cerrarAdjuntar = useCallback(() => setAdjuntando(false), []);
-  const [anotando, setAnotando] = useState(false);
-  const cerrarNotas = useCallback(() => setAnotando(false), []);
+  // Los paneles de «Adjuntar», «Notas» y «Redes sociales» (nunca dos a la vez)
+  const [panel, setPanel] = useState<"adjuntar" | "notas" | "redes" | null>(null);
+  const cerrarPanel = useCallback(() => setPanel(null), []);
+  const adjuntando = panel === "adjuntar";
+  const anotando = panel === "notas";
 
   // Dónde va: debajo de la barra de Excalidraw, midiéndola.
   useEffect(() => {
@@ -224,7 +231,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
 
   if (!sitio || !api || estado.oculta) return null;
 
-  const elegir = (herramienta: Herramienta | "formas" | "flechas" | "notas") => {
+  const elegir = (herramienta: Herramienta | "formas" | "flechas" | "notas" | "redes") => {
     if (herramienta === "formas") {
       if (estado.forma) api.setActiveTool({ type: "selection" });
       else ponerForma(api, getFormaElegida());
@@ -233,12 +240,12 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       else ponerFlecha(api, getFlechaElegida());
     } else if ((herramienta === "freedraw" || herramienta === "laser") && estado.tipo === herramienta) {
       api.setActiveTool({ type: "selection" });
-    } else if (herramienta === "image" || herramienta === "notas") {
+    } else if (herramienta === "image" || herramienta === "notas" || herramienta === "redes") {
       // Su panel; el lápiz, las formas… se sueltan (el panel se cerraría solo)
-      const abierto = herramienta === "image" ? adjuntando : anotando;
+      const cual = herramienta === "image" ? "adjuntar" : herramienta;
+      const abierto = panel === cual;
       if (!abierto && api.getAppState().activeTool.type !== "selection") api.setActiveTool({ type: "selection" });
-      setAdjuntando(herramienta === "image" && !abierto);
-      setAnotando(herramienta === "notas" && !abierto);
+      setPanel(abierto ? null : cual);
     } else {
       api.setActiveTool({ type: herramienta });
     }
@@ -328,7 +335,9 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
                   ? adjuntando || tipos.includes(estado.tipo)
                   : herramienta === "notas"
                     ? anotando
-                    : tipos.includes(estado.tipo),
+                    : herramienta === "redes"
+                      ? panel === "redes"
+                      : tipos.includes(estado.tipo),
             herramienta ? () => elegir(herramienta) : null,
             <Icono />,
           ),
@@ -350,9 +359,12 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
         <PanelFlechas api={api} contenedor={sitio.contenedor} barra={barra} elegida={estado.flecha} />
       )}
       {adjuntando && barra && (
-        <PanelAdjuntar api={api} contenedor={sitio.contenedor} barra={barra} alCerrar={cerrarAdjuntar} />
+        <PanelAdjuntar api={api} contenedor={sitio.contenedor} barra={barra} alCerrar={cerrarPanel} />
       )}
-      {anotando && barra && <PanelNotas api={api} contenedor={sitio.contenedor} barra={barra} alCerrar={cerrarNotas} />}
+      {anotando && barra && <PanelNotas api={api} contenedor={sitio.contenedor} barra={barra} alCerrar={cerrarPanel} />}
+      {panel === "redes" && barra && (
+        <PanelRedes api={api} contenedor={sitio.contenedor} barra={barra} alCerrar={cerrarPanel} />
+      )}
       {nombre && (
         <span className="pizarra-barra__nombre" style={{ left: nombre.left, top: nombre.top }} aria-hidden="true">
           {nombre.texto}

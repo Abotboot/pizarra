@@ -14,6 +14,7 @@ import { adjuntar, esImagen } from "./insertar";
 import { BARRAS_ONDA } from "./leer";
 import { estadoSubida, reintentarSubida, suscribirSubidas, urlLocal, versionSubidas } from "./subidas";
 import { paginaBloqueada } from "../paginas/eventos";
+import { alSonarOtro, avisarQueSuena } from "../reproduciendo";
 
 /**
  * Todo lo que pasa ALREDEDOR de las fichas de adjuntos (components/adjuntar),
@@ -93,6 +94,8 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
         abrirDocumento(d);
         return;
       }
+      // Una sola cosa sonando: si suena una publicación (Plan 11), se para
+      avisarQueSuena("adjuntos");
       if (d.tipo === "video") {
         audio.current?.pause();
         audio.current = null;
@@ -137,6 +140,9 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
 
   // Se para al desmontar (salir de la pizarra)
   useEffect(() => () => audio.current?.pause(), []);
+
+  // Y si empieza a sonar una publicación (Plan 11)
+  useEffect(() => alSonarOtro("adjuntos", parar), [parar]);
 
   // ── Lo que cambia en la pizarra ───────────────────────────────────────────
   useEffect(() => {

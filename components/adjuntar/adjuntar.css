@@ -179,11 +179,16 @@ body .excalidraw .pizarra-adjunto__pausa {
 
 /* Con una ficha elegida, fuera «Recortar imagen» y «Voltear»: una ficha
    recortada o volteada perdería su reproductor (y la letra saldría al revés).
-   La marca la pone CapaAdjuntos.tsx; el nombre del botón del panel es el de
+   La marca la ponen CapaAdjuntos.tsx y CapaPublicaciones.tsx; el nombre del botón del panel es el de
    Excalidraw en español (es-ES.json, «cropStart»). */
 body .excalidraw:has(.pizarra-adjunto-elegido) .context-menu li[data-testid="cropEditor"],
 body .excalidraw:has(.pizarra-adjunto-elegido) .context-menu li[data-testid="flipHorizontal"],
 body .excalidraw:has(.pizarra-adjunto-elegido) .context-menu li[data-testid="flipVertical"],
 body .excalidraw:has(.pizarra-adjunto-elegido) .App-menu__left button[aria-label="Recortar imagen"] {
   display: none;
+}
+/* Y la ayuda de arriba («Haz doble clic en la imagen o pulsa ENTER para
+   recortarla»): en una ficha, el doble clic y Enter la REPRODUCEN (Plan 11). */
+body .excalidraw:has(.pizarra-adjunto-elegido) .HintViewer {
+  visibility: hidden;
 }

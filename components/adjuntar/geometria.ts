@@ -31,8 +31,8 @@ export function aLocal(e: ExcalidrawElement, x: number, y: number) {
 
 const dentro = (u: number, v: number) => u >= 0 && u <= 1 && v >= 0 && v <= 1;
 
-/** ¿El punto (en proporciones) cae en el ▶? Con un poco de holgura. */
-export function enPlay(e: ExcalidrawElement, d: DatosAdjunto, u: number, v: number): boolean {
+/** ¿El punto (en proporciones) cae en el ▶? Con un poco de holgura. (También las publicaciones, Plan 11.) */
+export function enPlay(e: ExcalidrawElement, d: { play?: readonly number[] }, u: number, v: number): boolean {
   if (!d.play) return false;
   const [px, py, r] = d.play;
   const dx = (u - px) * e.width;
@@ -52,8 +52,15 @@ const NO_TAPA = new Set(["line", "arrow", "freedraw", "frame", "magicframe", "se
 /**
  * La ficha que está ARRIBA DEL TODO en un punto de la pizarra, o `null` si ahí
  * no hay ninguna o la tapa otra cosa (una nota encima del ▶ se lleva el clic).
+ * `reconocer`: qué fichas se buscan (de fábrica, las de adjuntos; las
+ * publicaciones pasan la suya, Plan 11).
  */
-export function fichaEnPunto(elementos: readonly ExcalidrawElement[], x: number, y: number) {
+export function fichaEnPunto<D = DatosAdjunto>(
+  elementos: readonly ExcalidrawElement[],
+  x: number,
+  y: number,
+  reconocer: (e: ExcalidrawElement) => D | null = fichaDe as unknown as (e: ExcalidrawElement) => D | null,
+) {
   // Plan 8: lo de dentro de un grupo plegado no está; la barra plegada sí tapa
   const plegados = gruposPlegados(elementos);
   for (let i = elementos.length - 1; i >= 0; i--) {
@@ -67,7 +74,7 @@ export function fichaEnPunto(elementos: readonly ExcalidrawElement[], x: number,
     if (NO_TAPA.has(e.type)) continue;
     const { u, v } = aLocal(e, x, y);
     if (!dentro(u, v)) continue;
-    const datos = fichaDe(e);
+    const datos = reconocer(e);
     return datos ? { elemento: e, datos, u, v } : null;
   }
   return null;

@@ -63,7 +63,7 @@ const ocupado = (s: AppState) =>
   );
 
 /** Espera a que acabes de dibujar, escribir o arrastrar (como mucho ~20 s). */
-async function cuandoLibre(api: ExcalidrawImperativeAPI) {
+export async function cuandoLibre(api: ExcalidrawImperativeAPI) {
   for (let i = 0; i < 80 && ocupado(api.getAppState()); i++) {
     await new Promise((r) => window.setTimeout(r, 250));
   }
