@@ -274,6 +274,15 @@ Medido con 2.150 cosas a la vista (en desarrollo): al parar la rueda, el parón 
 
 Por fuera, `components/useGuardado.ts` guarda el zoom de la vista con 4 cifras (con 3 decimales, al 1 % se redondeaba hasta un 5 %).
 
+## Qué hemos cambiado (2026-09-28: la letra blanca sobre un relleno oscuro)
+
+Con los interruptores «Relleno» y «Borde» del panel de «Formas» (por fuera: `components/formas/estiloNuevas.ts`), Alejandro eligió en la maqueta la opción 3 B: si el relleno es oscuro, la letra sale blanca.
+
+| Archivo | Por qué |
+|---|---|
+| `element/pizarraTinta.ts` (nuevo) | `pizarraFondoOscuro`: la luz (WCAG) del relleno, con su opacidad y la de la forma sobre el blanco de la pizarra, por debajo de 0,3 (blancos: el casi negro, el azul `#5b8def` y el violeta `#8f75ff`, como en la maqueta; negros: el rojo `#ff6464`, el verde y los claros). Con rayas no cuenta |
+| `components/App.tsx` | `startTextEditing`: el texto que NACE dentro de una forma (no una flecha) con el relleno oscuro, blanco (`PIZARRA_TINTA_CLARA`); las notas, con su tinta de siempre; lo demás, `currentItemStrokeColor`. Lo ya escrito no cambia solo |
+
 ## Lo que no se puede romper
 
 - **Un texto SIN formato va por el código original, entero.** Medido el 2026-09-27: la misma

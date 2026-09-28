@@ -116,7 +116,7 @@ const RADIO_MAS = 11; // la mitad de los 22 px del «+»
 const ASA_GIRAR = 48;
 
 /** Rellenos: primero los claros (como Miro), luego los fuertes y los grises. */
-const RELLENOS = [
+export const RELLENOS = [
   "#fff6b6",
   "#f8d3af",
   "#ffc6c6",
@@ -133,13 +133,13 @@ const RELLENOS = [
   "#e7e7e7",
   "#1b1b1f",
 ];
-const BORDES = ["#1b1b1f", "#8a8a93", "#e03131", "#f76707", "#2f9e44", "#1971c2", "#7048e8"];
+export const BORDES = ["#1b1b1f", "#8a8a93", "#e03131", "#f76707", "#2f9e44", "#1971c2", "#7048e8"];
 const TEXTOS = ["#1b1b1f", "#8a8a93", "#e03131", "#f76707", "#2f9e44", "#1971c2", "#7048e8", "#ffffff"];
 /** Los del resaltado del panel (actionPizarraText): sin resaltar y cuatro claros. */
 const RESALTADOS = ["#ffec99", "#b2f2bb", "#a5d8ff", "#ffc9c9"];
-const GROSORES = [1, 2, 4, 8];
+export const GROSORES = [1, 2, 4, 8];
 /** Hasta dónde llega el grosor exacto del borde (Alejandro: «de 1 a 20»). */
-const GROSOR_MAXIMO = 20;
+export const GROSOR_MAXIMO = 20;
 /** Como la casilla del panel de Excalidraw. */
 const TAMANO_MAXIMO = 999;
 const ESTILOS = [
@@ -307,7 +307,7 @@ const opacidadDe = (color: string | null) =>
   color && /^#[0-9a-f]{8}$/i.test(color) ? Math.round((parseInt(color.slice(7, 9), 16) / 255) * 100) : 100;
 
 /** Un color con su opacidad: sin sufijo si es 100. */
-const conOpacidad = (color: string, opacidad: number) =>
+export const conOpacidad = (color: string, opacidad: number) =>
   color === "transparent"
     ? color
     : opacidad >= 100
@@ -1316,7 +1316,7 @@ function PanelRelleno({
  * La casilla se aplica al pulsar Enter o salir de ella; Escape la deja como
  * estaba.
  */
-function BarraYCasilla({
+export function BarraYCasilla({
   valor,
   min,
   max,
@@ -1592,7 +1592,7 @@ function IconoEstilo({ estilo }: { estilo: "solid" | "dashed" | "dotted" }) {
   );
 }
 
-function IconoGrosor({ grosor }: { grosor: number }) {
+export function IconoGrosor({ grosor }: { grosor: number }) {
   return (
     <svg className="pizarra-barra-forma__dibujo" width="24" height="12" viewBox="0 0 24 12" aria-hidden="true">
       <line x1="4" y1="6" x2="20" y2="6" stroke="currentColor" strokeWidth={Math.min(grosor, 7)} strokeLinecap="round" />

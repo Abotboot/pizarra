@@ -24,7 +24,9 @@ aguantado medio segundo se vuelve una forma limpia) y **subrayado inteligente** 
 subrayador resalta las palabras de un texto) y **«Pasar a texto»** (lo escrito a mano se lee
 con Gemini y se vuelve texto). Y su botón «Formas» (Plan 6, como Miro): una **cuadrícula de 12
 formas** (empieza por el cuadrado; sin «Redondeado»: las esquinas, con «Borde» → Esquinas),
-un clic pone una de tamaño normal y se escribe dentro al momento, y una forma
+un clic pone una de tamaño normal y se escribe dentro al momento (con los interruptores
+**«Relleno» y «Borde»** del panel, sale ya rellena y con ese borde; sobre un relleno oscuro, la
+letra sale blanca), y una forma
 seleccionada lleva **encima una barra** (relleno, borde, texto…) y **4 «+» a los lados**: un
 clic crea otra unida con flecha, y **arrastrar un «+»** la une con otra forma (o, soltando en un
 hueco, abre un menú con «La misma forma» y las 12), como Miro y Canva (Plan 7). Las 8 formas de
@@ -574,6 +576,12 @@ components/
     ListasTexto.tsx   las listas Letra y Tamaño del panel (las comparte el estuche)
     escribirDentro.ts empezar a escribir dentro de una forma recién puesta (la herramienta
                       y el «+»)
+    estiloNuevas.ts   los interruptores «Relleno» (color y opacidad) y «Borde» (color y
+                      grosor) de las formas NUEVAS (`pizarra-formas-estilo` en localStorage)
+                      y `estiloDeLaNueva`, lo que lleva una forma recién puesta
+    PanelEstilo.tsx   los dos interruptores, debajo de la cuadrícula del panel (el panel
+                      pasa a 226 px, como el estuche): el `Interruptor` del estuche y los
+                      colores, la barra y la casilla de la barra de encima de la forma
     UnirFormas.tsx    ⭐ unir formas arrastrando un «+» (Plan 7, como Miro y Canva). SIEMPRE
                       montado en Pizarra.tsx (la barra se esconde mientras dura). Escucha
                       en `window`, en captura y solo durante el gesto: < 4 px = clic; la
@@ -614,6 +622,8 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
   packages/excalidraw/element/pizarraFormaCerrada.ts  qué es una forma de dibujo
   packages/excalidraw/element/pizarraGrupo.ts   el Grupo (Plan 8): qué esconde uno plegado,
                     su contador y sus medidas
+  packages/excalidraw/element/pizarraTinta.ts  la letra BLANCA al empezar a escribir en una
+                    forma de relleno oscuro (luz < 0,3; `startTextEditing` en App.tsx)
   packages/excalidraw/element/pizarraNota.ts  qué es una nota, su margen y su letra más
                     grande; la letra que CABE, en `pizarraLetraDeNota` (textElement.ts)
   packages/excalidraw/element/pizarraFormaCerradaGeometria.ts  su caja de verdad y su
@@ -740,6 +750,12 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    clic), poligonos.ts (el contorno de las de dibujo:
                                    `npm run probar:poligonos`) y HerramientaForma.tsx (poner
                                    una: clic, arrastrar, escribir al momento). Pruebas FO-…
+"Los interruptores «Relleno» y
+ «Borde» de las formas nuevas;
+ la letra blanca sobre oscuro"  → components/formas/estiloNuevas.ts (qué se guarda y qué
+                                   lleva la nueva), PanelEstilo.tsx (cómo se ven) y
+                                   HerramientaForma.tsx (se aplica al nacer). La letra:
+                                   vendor/…/element/pizarraTinta.ts. Pruebas FO-9…FO-13
 "La barra de encima de una forma,
  una ventanita, un color"       → components/formas/BarraForma.tsx (+ Colores.tsx, que
                                    comparte el estuche: repetir E-5). Los colores por
@@ -1125,6 +1141,11 @@ los `pizarra*` de la API en `App.tsx`, se repiten:
 | FO-5 | Deshacer | Un Ctrl+Z quita la forma entera (también las de dibujo); «Cambiar forma» ×3 → 3 Ctrl+Z vuelven de triángulo a rectángulo, estrella, hexágono; rehacer las devuelve |
 | FO-6 | Las de dibujo | Cerradas (último punto = primero) y con `customData.pizarraForma`; seleccionadas SIN editar puntos (`selectedLinearElement` vacío), 4 asas que estiran la forma entera; sin el aviso «editar puntos»; al recargar siguen igual |
 | FO-7 | Escape | Con la herramienta propia, vuelve a Selección; a media forma, la cancela |
+| FO-9 | Interruptores (2026-09-28) | Panel de «Formas» de 226 px con «Relleno» y «Borde» debajo, apagados de fábrica; encendidos, sus colores (15 del relleno en 8 + 7), «Otro color…», «Ya usados», opacidad del relleno (10-100) y grosor del borde (4 botones, barra y casilla, 1-20). Recordados al recargar (`pizarra-formas-estilo`) |
+| FO-10 | Salen con su estilo | Relleno `#c6dcff` y borde `#1971c2` de 4: un clic con el cuadrado → 120 × 120 con ese relleno liso y ese borde; arrastrando un círculo, ya así MIENTRAS se arrastra; un triángulo y una estrella (de dibujo), igual; opacidad 50 → `#c6dcff80`. Los `currentItem*` de Excalidraw no cambian |
+| FO-11 | Apagados, como antes | Relleno `transparent`, borde `#1e1e1e` de 2 |
+| FO-12 | La letra | Al empezar a escribir: sobre negro (`#1b1b1f`) y azul (`#5b8def`), BLANCA (`#ffffff`, también en el editor); sobre azul claro al 50 % y rojo claro (`#ff6464`), la de siempre. «Hola» en la negra sigue blanco al recargar |
+| FO-13 | Deshacer y lo de antes | UN Ctrl+Z quita la forma nueva (con su estilo) y rehacer la devuelve igual; en el clic derecho siguen «Copiar estilos» y «Pegar estilos» |
 | FO-8 | El cuadrado (2026-09-28) | La cuadrícula empieza por Cuadrado, Rectángulo, Círculo, sin «Redondeado»; un clic → 120 × 120 centrado y escribiendo; «Cambiar forma» cuadrado → rectángulo → cuadrado: 120 → 120 × 75 → 120, mismo centro, con su texto; la cuadrícula marca la que es; con esquinas redondeadas, las conserva y UN Ctrl+Z lo devuelve; el «+» de un cuadrado crea otro igual |
 | BF-1 | Sale y se coloca | Centrada 48 px encima (desde el Plan 7: por encima del «+» de arriba; antes 40); se mueve con el tablero y el zoom; se esconde al arrastrar, estirar y girar, y al arrastrar un «+» |
 | BF-2 | Dónde no sale | Selección mezclada (forma + flecha, forma + texto…) → el panel de Excalidraw a la vista y encima SOLO «Agrupar» (Plan 8); móvil (375, en `<iframe>`): ni barra ni «+» |

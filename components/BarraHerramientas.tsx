@@ -11,6 +11,7 @@ import { getFlechaElegida } from "./flechas/eleccion";
 import { flechaDeEstado, ponerFlecha } from "./flechas/herramienta";
 import { PanelFlechas } from "./flechas/PanelFlechas";
 import { PanelFormas } from "./formas/CuadriculaFormas";
+import { PanelEstilo } from "./formas/PanelEstilo";
 import { getFormaElegida } from "./formas/eleccion";
 import { esHerramientaForma, HERRAMIENTA_FORMA, ponerForma } from "./formas/herramienta";
 import {
@@ -317,7 +318,12 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       {estado.tipo === "freedraw" && barra && (
         <EstucheDibujo api={api} contenedor={sitio.contenedor} barra={barra} />
       )}
-      {estado.forma && barra && <PanelFormas api={api} contenedor={sitio.contenedor} barra={barra} />}
+      {estado.forma && barra && (
+        <PanelFormas api={api} contenedor={sitio.contenedor} barra={barra}>
+          {/* los interruptores «Relleno» y «Borde» de las formas nuevas */}
+          <PanelEstilo api={api} />
+        </PanelFormas>
+      )}
       {estado.flecha && barra && (
         <PanelFlechas api={api} contenedor={sitio.contenedor} barra={barra} elegida={estado.flecha} />
       )}

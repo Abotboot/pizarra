@@ -615,6 +615,30 @@ body .excalidraw .pizarra-formas__forma[aria-disabled="true"]:hover {
   width: 22px;
   height: 22px;
 }
+/* Con los interruptores «Relleno» y «Borde» debajo (2026-09-28, maqueta
+   aprobada): el ancho y el relleno del estuche (226 y 10), para que quepan los
+   colores; la cuadrícula, centrada y como estaba. */
+.pizarra-formas--con-estilo {
+  box-sizing: border-box;
+  width: 226px;
+  padding: 10px;
+  color: var(--icon-fill-color);
+  font-size: 14px;
+}
+.pizarra-formas--con-estilo .pizarra-formas__cuadricula {
+  justify-content: center;
+}
+.pizarra-formas__estilo {
+  position: relative;
+}
+.pizarra-formas__estilo-dentro {
+  margin-top: 10px;
+}
+/* Dentro de la tarjeta del interruptor caben 190 px: con 4 de hueco (y no 5),
+   8 colores por fila (15 = 8 + 7, sin uno suelto en la tercera). */
+.pizarra-formas__estilo .pizarra-estuche__colores {
+  gap: 4px;
+}
 /* El nombre de la forma, debajo del botón, como el de la barra. */
 .pizarra-formas__nombre {
   position: absolute;

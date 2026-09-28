@@ -210,6 +210,10 @@ import {
   pizarraLetraMaximaDeNota,
   PIZARRA_NOTA_TINTA,
 } from "../element/pizarraNota";
+import {
+  PIZARRA_TINTA_CLARA,
+  pizarraFondoOscuro,
+} from "../element/pizarraTinta";
 // PIZARRA: los lápices del estuche de Dibujo
 import {
   getPizarraLapiz,
@@ -6579,6 +6583,17 @@ class App extends React.Component<AppProps, AppState> {
     // PIZARRA: en una nota, la letra grande (luego se ajusta al texto), negra y
     // opaca, y la nota no se agranda
     const esNota = !!container && esPizarraNota(container);
+    // PIZARRA (2026-09-28): sobre un relleno oscuro, la letra blanca, para que
+    // se lea (element/pizarraTinta.ts)
+    const pizarraOscura =
+      !!container &&
+      !isArrowElement(container) &&
+      pizarraFondoOscuro(container);
+    const pizarraTinta = esNota
+      ? PIZARRA_NOTA_TINTA
+      : pizarraOscura
+      ? PIZARRA_TINTA_CLARA
+      : this.state.currentItemStrokeColor;
     const fontSize =
       esNota && container
         ? pizarraLetraMaximaDeNota(container)
@@ -6629,9 +6644,7 @@ class App extends React.Component<AppProps, AppState> {
           y: parentCenterPosition
             ? parentCenterPosition.elementCenterY
             : sceneY,
-          strokeColor: esNota
-            ? PIZARRA_NOTA_TINTA
-            : this.state.currentItemStrokeColor,
+          strokeColor: pizarraTinta,
           backgroundColor: this.state.currentItemBackgroundColor,
           fillStyle: this.state.currentItemFillStyle,
           strokeWidth: this.state.currentItemStrokeWidth,

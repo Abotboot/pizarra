@@ -15218,6 +15218,29 @@ var ActionManager = class {
   }
 };
 
+// element/pizarraTinta.ts
+var PIZARRA_TINTA_CLARA = "#ffffff";
+var PIZARRA_FONDO_OSCURO = 0.3;
+var lineal = (canal) => {
+  const v = canal / 255;
+  return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+};
+var pizarraFondoOscuro = (elemento) => {
+  if (elemento.fillStyle !== "solid") {
+    return false;
+  }
+  const color = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(
+    elemento.backgroundColor
+  );
+  if (!color) {
+    return false;
+  }
+  const alfa = (color[2] ? parseInt(color[2], 16) / 255 : 1) * (elemento.opacity / 100);
+  const canal = (i) => lineal(alfa * parseInt(color[1].slice(i, i + 2), 16) + (1 - alfa) * 255);
+  const luz = 0.2126 * canal(0) + 0.7152 * canal(2) + 0.0722 * canal(4);
+  return luz < PIZARRA_FONDO_OSCURO;
+};
+
 // gesture.ts
 var getCenter = (pointers) => {
   const allCoords = Array.from(pointers.values());
@@ -29005,6 +29028,8 @@ var App = class _App extends React43.Component {
       const fontFamily = existingTextElement?.fontFamily || this.state.currentItemFontFamily;
       const lineHeight = existingTextElement?.lineHeight || getLineHeight(fontFamily);
       const esNota = !!container && esPizarraNota(container);
+      const pizarraOscura = !!container && !isArrowElement(container) && pizarraFondoOscuro(container);
+      const pizarraTinta = esNota ? PIZARRA_NOTA_TINTA : pizarraOscura ? PIZARRA_TINTA_CLARA : this.state.currentItemStrokeColor;
       const fontSize = esNota && container ? pizarraLetraMaximaDeNota(container) : this.state.currentItemFontSize;
       if (!esNota && !existingTextElement && shouldBindToContainer && container && !isArrowElement(container)) {
         const fontString = {
@@ -29037,7 +29062,7 @@ var App = class _App extends React43.Component {
       const element = existingTextElement ? existingTextElement : newTextElement({
         x: parentCenterPosition ? parentCenterPosition.elementCenterX : sceneX,
         y: parentCenterPosition ? parentCenterPosition.elementCenterY : sceneY,
-        strokeColor: esNota ? PIZARRA_NOTA_TINTA : this.state.currentItemStrokeColor,
+        strokeColor: pizarraTinta,
         backgroundColor: this.state.currentItemBackgroundColor,
         fillStyle: this.state.currentItemFillStyle,
         strokeWidth: this.state.currentItemStrokeWidth,
