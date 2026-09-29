@@ -1,8 +1,10 @@
 // PIZARRA: el editor con formato que sustituye a la caja de texto simple de
 // Excalidraw mientras se escribe (ver textWysiwyg.tsx). Es TipTap (MIT, sobre
 // ProseMirror), configurado SOLO con lo que la Pizarra sabe guardar: párrafos,
-// listas de un nivel, negrita, cursiva, subrayado, tachado, color, resaltado
-// y enlace. Al pegar desde Word o Google Docs, TipTap descarta lo demás.
+// listas de un nivel, negrita, cursiva, subrayado, tachado, color, resaltado,
+// enlace y (Plan 13) el TAMAÑO de unas palabras, en `em` (la proporción del de
+// la caja). Al pegar desde Word o Google Docs, TipTap descarta lo demás
+// (también los tamaños en pt o px: solo valen los nuestros).
 //
 // Además deja un «editor activo» para que el panel de la izquierda pueda dar
 // formato a las palabras seleccionadas mientras se escribe.
@@ -10,7 +12,7 @@
 import { Editor, Extension } from "@tiptap/core";
 import type { JSONContent } from "@tiptap/core";
 import { Highlight } from "@tiptap/extension-highlight";
-import { Color, TextStyle } from "@tiptap/extension-text-style";
+import { Color, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import { StarterKit } from "@tiptap/starter-kit";
 
 import {
@@ -41,6 +43,46 @@ const MARK_NAME: Record<RichTextToggleMark, string> = {
   strike: "strike",
 };
 
+/** PIZARRA (Plan 13): la proporción de tamaño ⇄ su `font-size` en `em`. */
+const sizeToEm = (size: number) => `${Math.round(size * 10000) / 10000}em`;
+const emToSize = (value: unknown): number | undefined => {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const match = /^\s*(\d+(?:\.\d+)?|\.\d+)em\s*$/.exec(value);
+  const size = match ? Number(match[1]) : NaN;
+  return Number.isFinite(size) && size > 0 ? size : undefined;
+};
+
+/**
+ * PIZARRA (Plan 13): el tamaño de unas palabras, SOLO en `em`: lo pegado de
+ * Word o de una web (pt, px) se descarta, como el resto de lo que no sabemos
+ * guardar. Es el `FontSize` de TipTap (la misma marca que el color), con otra
+ * lectura.
+ */
+const PizarraFontSize = FontSize.extend({
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["textStyle"],
+        attributes: {
+          fontSize: {
+            default: null,
+            parseHTML: (element: HTMLElement) => {
+              const size = emToSize(element.style.fontSize);
+              return size ? sizeToEm(size) : null;
+            },
+            renderHTML: (attributes: Record<string, unknown>) =>
+              attributes.fontSize
+                ? { style: `font-size: ${attributes.fontSize}` }
+                : {},
+          },
+        },
+      },
+    ];
+  },
+});
+
 const runToNode = (run: RichTextRun): JSONContent => {
   const marks: JSONContent["marks"] = [];
   (Object.keys(MARK_NAME) as RichTextToggleMark[]).forEach((mark) => {
@@ -48,8 +90,15 @@ const runToNode = (run: RichTextRun): JSONContent => {
       marks.push({ type: MARK_NAME[mark] });
     }
   });
-  if (run.color) {
-    marks.push({ type: "textStyle", attrs: { color: run.color } });
+  // el color y el tamaño (Plan 13) van en la MISMA marca de TipTap
+  if (run.color || run.size) {
+    marks.push({
+      type: "textStyle",
+      attrs: {
+        ...(run.color && { color: run.color }),
+        ...(run.size && { fontSize: sizeToEm(run.size) }),
+      },
+    });
   }
   if (run.highlight) {
     marks.push({ type: "highlight", attrs: { color: run.highlight } });
@@ -95,11 +144,16 @@ const nodeToRun = (node: JSONContent): RichTextRun => {
       case "strike":
         run[mark.type] = true;
         break;
-      case "textStyle":
+      case "textStyle": {
         if (mark.attrs?.color) {
           run.color = mark.attrs.color;
         }
+        const size = emToSize(mark.attrs?.fontSize);
+        if (size) {
+          run.size = size;
+        }
         break;
+      }
       case "highlight":
         if (mark.attrs?.color) {
           run.highlight = mark.attrs.color;
@@ -170,6 +224,13 @@ export type RichTextEditorHandle = {
   toggleMark: (mark: RichTextToggleMark) => void;
   getColor: () => string | null;
   setColor: (color: string | null) => void;
+  /**
+   * PIZARRA (Plan 13): el tamaño de lo elegido, como proporción del de la caja
+   * (1 = el de la caja), o `null` si hay varios.
+   */
+  getFontSize: () => number | null;
+  /** PIZARRA (Plan 13): ese tamaño a lo elegido (1 = el de la caja). */
+  setFontSize: (size: number) => void;
   /** quita el color de todas las palabras (al cambiar el de la caja entera) */
   clearColors: () => void;
   getHighlight: () => string | null;
@@ -240,6 +301,8 @@ export const createRichTextEditor = ({
       }),
       TextStyle,
       Color,
+      // PIZARRA (Plan 13): el tamaño de unas palabras
+      PizarraFontSize,
       Highlight.configure({ multicolor: true }),
       PizarraKeys,
     ],
@@ -310,13 +373,53 @@ export const createRichTextEditor = ({
         chain().unsetColor().run();
       }
     },
+    // PIZARRA (Plan 13): SOLO el color: el tamaño de las palabras va en la
+    // misma marca y se queda
     clearColors: () => {
       const { state, schema } = editor;
       const textStyle = schema.marks.textStyle;
-      if (textStyle) {
-        editor.view.dispatch(
-          state.tr.removeMark(0, state.doc.content.size, textStyle),
-        );
+      if (!textStyle) {
+        return;
+      }
+      const tr = state.tr;
+      state.doc.descendants((node, pos) => {
+        const mark = node.isText
+          ? node.marks.find((m) => m.type === textStyle)
+          : undefined;
+        if (!mark?.attrs.color) {
+          return;
+        }
+        const to = pos + node.nodeSize;
+        tr.removeMark(pos, to, textStyle);
+        const attrs = { ...mark.attrs, color: null };
+        if (Object.values(attrs).some((value) => value != null)) {
+          tr.addMark(pos, to, textStyle.create(attrs));
+        }
+      });
+      if (tr.docChanged) {
+        editor.view.dispatch(tr);
+      }
+    },
+    getFontSize: () => {
+      const { state } = editor;
+      const { from, to, empty } = state.selection;
+      if (empty) {
+        return emToSize(editor.getAttributes("textStyle").fontSize) ?? 1;
+      }
+      const sizes = new Set<number>();
+      state.doc.nodesBetween(from, to, (node) => {
+        if (node.isText) {
+          const mark = node.marks.find((m) => m.type.name === "textStyle");
+          sizes.add(emToSize(mark?.attrs.fontSize) ?? 1);
+        }
+      });
+      return sizes.size === 1 ? [...sizes][0] : sizes.size ? null : 1;
+    },
+    setFontSize: (size) => {
+      if (Math.abs(size - 1) < 0.0005) {
+        chain().unsetFontSize().run();
+      } else {
+        chain().setFontSize(sizeToEm(size)).run();
       }
     },
     getHighlight: () =>
@@ -430,3 +533,17 @@ export const requestRichTextLinkEditor = () => {
 };
 
 export const getRichTextLinkRequests = () => linkRequests;
+
+/**
+ * PIZARRA (Plan 13): el tamaño de las palabras ELEGIDAS en el editor activo,
+ * como proporción del de la caja (1 = el de la caja); `null` si hay varios; y
+ * `undefined` si no se está escribiendo con palabras elegidas. Para que la
+ * barra de encima enseñe el tamaño de lo elegido.
+ */
+export const getPizarraTamanoElegido = (): number | null | undefined => {
+  const handle = activeEditor?.handle;
+  if (!handle || handle.editor.isDestroyed || !handle.hasSelection()) {
+    return undefined;
+  }
+  return handle.getFontSize();
+};

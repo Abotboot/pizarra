@@ -1,7 +1,9 @@
 import type {
   ExcalidrawElement,
+  FileId,
   NonDeletedExcalidrawElement,
 } from "./element/types";
+import { pizarraArchivoDe } from "./element/pizarraFoto";
 import type { BinaryFiles } from "./types";
 import type { Spreadsheet } from "./charts";
 import { tryParseSpreadsheet, VALID_SPREADSHEET } from "./charts";
@@ -10,10 +12,7 @@ import {
   EXPORT_DATA_TYPES,
   MIME_TYPES,
 } from "./constants";
-import {
-  isFrameLikeElement,
-  isInitializedImageElement,
-} from "./element/typeChecks";
+import { isFrameLikeElement } from "./element/typeChecks";
 import { deepCopyElement } from "./element/newElement";
 import { mutateElement } from "./element/mutateElement";
 import { getContainingFrame } from "./frame";
@@ -140,10 +139,12 @@ export const serializeAsClipboardJSON = ({
   let foundFile = false;
 
   const _files = elements.reduce((acc, element) => {
-    if (isInitializedImageElement(element)) {
+    // PIZARRA (Plan 13): también la foto de dentro de una forma
+    const fileId = pizarraArchivoDe(element) as FileId | null;
+    if (fileId) {
       foundFile = true;
-      if (files && files[element.fileId]) {
-        acc[element.fileId] = files[element.fileId];
+      if (files && files[fileId]) {
+        acc[fileId] = files[fileId];
       }
     }
     return acc;

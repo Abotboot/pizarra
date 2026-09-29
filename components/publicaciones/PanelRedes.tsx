@@ -1,5 +1,6 @@
 "use client";
 
+import { useNombreAlPasar } from "../formas/NombreAlPasar";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import {
   IconAlertCircle,
@@ -49,6 +50,7 @@ export function PanelRedes({
   const [enlace, setEnlace] = useState("");
   const [buscando, setBuscando] = useState(false);
   const [problema, setProblema] = useState<string | null>(null);
+  const nombres = useNombreAlPasar();
   const caja = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLInputElement>(null);
 
@@ -118,8 +120,9 @@ export function PanelRedes({
       aria-label="Publicación de una red"
       data-hoja={hoja || undefined}
       style={estilo}
+      {...nombres.props}
     >
-      <div className="pizarra-redes__titulo">Publicación de una red</div>
+      <div className="pizarra-panel__titulo">Redes sociales</div>
       <div className="pizarra-redes__logos" aria-hidden="true">
         <IconBrandInstagram stroke={1.5} />
         <IconBrandTiktok stroke={1.5} />
@@ -129,7 +132,7 @@ export function PanelRedes({
       <p className="pizarra-redes__frase">Vídeos, reels, carruseles y tuits: se ven y se reproducen en la pizarra.</p>
       <input
         ref={campo}
-        className="pizarra-redes__campo"
+        className="pizarra-casilla pizarra-redes__campo"
         type="text"
         inputMode="url"
         autoComplete="off"
@@ -149,7 +152,15 @@ export function PanelRedes({
             e.preventDefault();
             void anadir();
           } else if (e.key === "Escape") {
+            // la regla de Escape de toda la Pizarra: con algo escrito, el 1.º lo
+            // borra y sale de la casilla; el 2.º (o sin nada escrito) cierra
             e.preventDefault();
+            if (enlace) {
+              setEnlace("");
+              setProblema(null);
+              e.currentTarget.blur();
+              return;
+            }
             alCerrar();
             contenedor.focus({ preventScroll: true });
           }
@@ -167,10 +178,14 @@ export function PanelRedes({
       </div>
       <button
         type="button"
-        className="pizarra-redes__anadir"
-        disabled={!vale || buscando}
+        className="pizarra-boton pizarra-boton--principal pizarra-redes__anadir"
+        // apagado CON su motivo al pasar el ratón (decisión 4 A)
+        aria-disabled={!vale || buscando || undefined}
+        data-nombre={!vale && !buscando ? (enlace ? "Ese enlace no vale: mira debajo de la casilla" : "Pega antes el enlace de una publicación") : undefined}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => void anadir()}
+        onClick={() => {
+          if (vale && !buscando) void anadir();
+        }}
       >
         {buscando ? "Buscando…" : "Añadir a la pizarra"}
       </button>
@@ -178,6 +193,7 @@ export function PanelRedes({
         <IconInfoCircle stroke={1.5} />
         <span>También puedes pegar el enlace directamente en la pizarra con Ctrl+V</span>
       </div>
+      {nombres.etiqueta}
     </div>
   );
 }

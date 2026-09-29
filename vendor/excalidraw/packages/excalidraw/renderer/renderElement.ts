@@ -8,6 +8,7 @@ import type {
   ExcalidrawFrameLikeElement,
   NonDeletedSceneElementsMap,
   ElementsMap,
+  FileId,
 } from "../element/types";
 import {
   isTextElement,
@@ -82,6 +83,16 @@ import { isRightAngleRads } from "@excalidraw/math";
 import { getCornerRadius } from "../shapes";
 import { getUncroppedImageElement } from "../element/cropElement";
 import { getLineHeightInPx } from "../element/textMeasurements";
+// PIZARRA (Plan 13): la foto dentro de una forma
+import {
+  PIZARRA_FOTO_DIBUJO,
+  PIZARRA_FOTO_TINTA,
+  pizarraCubrir,
+  pizarraFotoDe,
+  pizarraLetreroFoto,
+} from "../element/pizarraFoto";
+import type { Drawable } from "roughjs/bin/core";
+import { pizarraPintarPieza } from "./pizarraPiezas";
 import {
   pizarraAplazar,
   pizarraFueAplazado,
@@ -168,6 +179,10 @@ export interface ExcalidrawElementWithCanvas {
   imageCrop: ExcalidrawImageElement["crop"] | null;
   containingFrameOpacity: number;
   boundTextCanvas: HTMLCanvasElement;
+  // PIZARRA (Plan 13): el `customData` con el que se dibujó. Lo de la Pizarra
+  // (silueta, foto, icono, gráfico, tabla) cambia el dibujo y a veces se cambia
+  // en el mismo objeto: si es otro, se vuelve a dibujar
+  pizarraDatos: ExcalidrawElement["customData"];
 }
 
 const cappedElementCanvasSize = (
@@ -364,6 +379,7 @@ const generateElementCanvas = (
     boundTextCanvas,
     angle: element.angle,
     imageCrop: isImageElement(element) ? element.crop : null,
+    pizarraDatos: element.customData,
   };
 };
 
@@ -404,6 +420,111 @@ const drawImagePlaceholder = (
   );
 };
 
+/**
+ * PIZARRA (Plan 13): una forma con FOTO (element/pizarraFoto.ts). Se pinta su
+ * relleno, encima la foto recortada con el relleno de verdad de la forma (su
+ * silueta, sea cual sea) y encima el borde. Un hueco sin foto enseña «Suelta
+ * aquí tu foto», solo en pantalla. `false` si no es una forma con foto.
+ */
+const pizarraPintarConFoto = (
+  element: NonDeletedExcalidrawElement,
+  dibujos: readonly Drawable[],
+  rc: RoughCanvas,
+  context: CanvasRenderingContext2D,
+  renderConfig: StaticCanvasRenderConfig,
+  appState: StaticCanvasAppState,
+) => {
+  const foto = pizarraFotoDe(element);
+  const [principal, ...resto] = dibujos;
+  if (!foto || !principal) {
+    return false;
+  }
+  const rellenos = principal.sets.filter(
+    (set) => set.type === "fillPath" || set.type === "fillSketch",
+  );
+  const trazos = principal.sets.filter((set) => set.type === "path");
+  rc.draw({ ...principal, sets: rellenos });
+
+  // la caja: la de la forma (en una de dibujo, la de sus puntos)
+  let x = 0;
+  let y = 0;
+  let ancho = element.width;
+  let alto = element.height;
+  if (element.type === "line") {
+    const xs = element.points.map((p) => p[0]);
+    const ys = element.points.map((p) => p[1]);
+    x = Math.min(...xs);
+    y = Math.min(...ys);
+    ancho = Math.max(...xs) - x;
+    alto = Math.max(...ys) - y;
+  }
+
+  const cacheada = foto.fileId
+    ? renderConfig.imageCache.get(foto.fileId as FileId)
+    : undefined;
+  const imagen = cacheada?.image;
+  // el contorno para recortar: el relleno (o, sin relleno, el borde)
+  const contorno =
+    principal.sets.find((set) => set.type === "fillPath") ??
+    principal.sets.find((set) => set.type === "path");
+  if (imagen && !(imagen instanceof Promise) && contorno) {
+    context.save();
+    context.clip(new Path2D(rc.generator.opsToPath(contorno)));
+    // en oscuro, la foto no se invierte (como una imagen)
+    if (
+      appState.theme === THEME.DARK &&
+      cacheada?.mimeType !== MIME_TYPES.svg
+    ) {
+      context.filter = IMAGE_INVERT_FILTER;
+    }
+    const donde = pizarraCubrir(
+      imagen.naturalWidth || imagen.width,
+      imagen.naturalHeight || imagen.height,
+      ancho,
+      alto,
+    );
+    context.drawImage(
+      imagen,
+      x + donde.x,
+      y + donde.y,
+      donde.ancho,
+      donde.alto,
+    );
+    context.restore();
+  } else if (!foto.fileId && !renderConfig.isExporting) {
+    const conTexto = !!element.boundElements?.some((b) => b.type === "text");
+    const l = pizarraLetreroFoto(ancho, alto, conTexto);
+    context.save();
+    context.translate(x + (ancho - l.dibujo) / 2, y + l.arriba);
+    context.scale(l.dibujo / 24, l.dibujo / 24);
+    context.strokeStyle = PIZARRA_FOTO_TINTA;
+    context.lineWidth = 1.5;
+    context.lineJoin = "round";
+    context.lineCap = "round";
+    context.stroke(new Path2D(PIZARRA_FOTO_DIBUJO));
+    context.restore();
+    if (l.conPalabras) {
+      context.save();
+      context.fillStyle = PIZARRA_FOTO_TINTA;
+      context.font = `${l.letra}px Assistant, sans-serif`;
+      context.textAlign = "center";
+      context.textBaseline = "top";
+      l.lineas.forEach((linea, i) =>
+        context.fillText(
+          linea,
+          x + ancho / 2,
+          y + l.arriba + l.dibujo + 6 + i * l.letra * 1.2,
+        ),
+      );
+      context.restore();
+    }
+  }
+
+  rc.draw({ ...principal, sets: trazos });
+  resto.forEach((dibujo) => rc.draw(dibujo));
+  return true;
+};
+
 const drawElementOnCanvas = (
   element: NonDeletedExcalidrawElement,
   rc: RoughCanvas,
@@ -419,6 +540,23 @@ const drawElementOnCanvas = (
     case "ellipse": {
       context.lineJoin = "round";
       context.lineCap = "round";
+      // PIZARRA (Plan 13): una pieza (icono, gráfico, tabla) se pinta ella
+      if (pizarraPintarPieza(element, context)) {
+        break;
+      }
+      // PIZARRA (Plan 13): con foto dentro
+      if (
+        pizarraPintarConFoto(
+          element,
+          [ShapeCache.get(element)!],
+          rc,
+          context,
+          renderConfig,
+          appState,
+        )
+      ) {
+        break;
+      }
       rc.draw(ShapeCache.get(element)!);
       break;
     }
@@ -427,6 +565,20 @@ const drawElementOnCanvas = (
       context.lineJoin = "round";
       context.lineCap = "round";
 
+      // PIZARRA (Plan 13): una forma de dibujo con foto dentro
+      if (
+        element.type === "line" &&
+        pizarraPintarConFoto(
+          element,
+          ShapeCache.get(element)!,
+          rc,
+          context,
+          renderConfig,
+          appState,
+        )
+      ) {
+        break;
+      }
       ShapeCache.get(element)!.forEach((shape) => {
         rc.draw(shape);
       });
@@ -598,6 +750,7 @@ const generateElementWithCanvas = (
     prevElementWithCanvas.boundTextElementVersion !== boundTextElementVersion ||
     prevElementWithCanvas.imageCrop !== imageCrop ||
     prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity ||
+    prevElementWithCanvas.pizarraDatos !== element.customData ||
     (isArrowElement(element) &&
       boundTextElement &&
       element.angle !== prevElementWithCanvas.angle);
@@ -620,6 +773,8 @@ const generateElementWithCanvas = (
     prevElementWithCanvas.boundTextElementVersion !== boundTextElementVersion ||
     prevElementWithCanvas.imageCrop !== imageCrop ||
     prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity ||
+    // PIZARRA (Plan 13): ver `pizarraDatos`
+    prevElementWithCanvas.pizarraDatos !== element.customData ||
     // since we rotate the canvas when copying from cached canvas, we don't
     // regenerate the cached canvas. But we need to in case of labels which are
     // cached alongside the arrow, and we want the labels to remain unrotated

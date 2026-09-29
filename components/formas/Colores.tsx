@@ -1,8 +1,8 @@
 "use client";
 
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { nombreColor } from "./nombresColor";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { nombresDeFila } from "./nombresColor";
 
 /**
  * Los colores del estuche de Dibujo y de la barra de las formas (Plan 6), con
@@ -19,15 +19,57 @@ const COLOR = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
 /** El color sin su transparencia (`#rrggbbaa` → `#rrggbb`), en minúsculas. */
 export const colorBase = (color: string) => color.slice(0, 7).toLowerCase();
 
-type ConColor = { strokeColor: string; backgroundColor: string; updated: number; isDeleted: boolean };
+type ConColor = {
+  strokeColor: string;
+  backgroundColor: string;
+  updated: number;
+  isDeleted: boolean;
+  customData?: Record<string, unknown> | null;
+  richText?: unknown;
+};
+
+/**
+ * Los colores de DENTRO de un elemento, además de su raya y su relleno
+ * (2026-09-29, auditoría de coherencia): el color y el resaltado de cada
+ * palabra de un texto, los de cada casilla de una tabla (letra, relleno y
+ * rayas) y los de cada dato y cada línea de un gráfico. Antes, un color puesto
+ * ahí no salía en «Ya usados».
+ */
+const coloresDeDentro = (e: ConColor): unknown[] => {
+  const cd = e.customData as
+    | {
+        pizarraTabla?: { celdas?: { color?: unknown; relleno?: unknown; bordes?: Record<string, { color?: unknown }> }[][] };
+        pizarraGrafico?: { tipo?: unknown; datos?: unknown[]; colores?: unknown[]; series?: { color?: unknown }[] };
+      }
+    | null
+    | undefined;
+  const lista: unknown[] = [];
+  const texto = e.richText as { paragraphs?: { runs?: { color?: unknown; highlight?: unknown }[] }[] } | undefined;
+  for (const p of texto?.paragraphs ?? []) for (const r of p.runs ?? []) lista.push(r.color, r.highlight);
+  for (const fila of cd?.pizarraTabla?.celdas ?? [])
+    for (const c of fila ?? []) {
+      lista.push(c?.color, c?.relleno);
+      for (const r of Object.values(c?.bordes ?? {})) lista.push(r?.color);
+    }
+  // de un gráfico, solo los que se VEN: los de sus líneas o los de sus datos
+  // (guarda más de los que usa: los de fábrica son 8)
+  const g = cd?.pizarraGrafico;
+  if (g) {
+    const series = g.series ?? [];
+    const colores = g.colores ?? [];
+    if (series.length >= 2) for (const x of series) lista.push(x?.color);
+    else lista.push(...(g.tipo === "lineas" ? colores.slice(0, 1) : colores.slice(0, Math.max(1, g.datos?.length ?? 0))));
+  }
+  return lista;
+};
 
 /** Los colores de la pizarra, del último usado al primero (sin transparencia). */
 export function coloresUsados(elementos: readonly ConColor[]) {
   const ultimo = new Map<string, number>();
   for (const e of elementos) {
     if (e.isDeleted) continue;
-    for (const c of [e.strokeColor, e.backgroundColor]) {
-      if (!COLOR.test(c)) continue; // fuera «transparent» y los de 3 cifras
+    for (const c of [e.strokeColor, e.backgroundColor, ...coloresDeDentro(e)]) {
+      if (typeof c !== "string" || !COLOR.test(c)) continue; // fuera «transparent» y los de 3 cifras
       const clave = colorBase(c);
       ultimo.set(clave, Math.max(ultimo.get(clave) ?? 0, e.updated));
     }
@@ -73,15 +115,37 @@ export function FilaMuestras({
   elegido,
   alElegir,
   sinColor,
+  automatico,
 }: {
   colores: readonly string[];
   elegido: string | null;
   alElegir: (color: string) => void;
   sinColor?: string;
+  /**
+   * «Automático» (2026-09-29, decisión 3 A): la primera muestra, la «A» mitad
+   * negra y mitad blanca. `marcado`: si lo que hay es «automático» (la tabla:
+   * una casilla sin color propio).
+   */
+  automatico?: { nombre: string; marcado: boolean; alElegir: () => void };
 }) {
   const actual = elegido === null ? null : elegido === "transparent" ? "transparent" : colorBase(elegido);
+  // sin dos nombres iguales en la misma fila
+  const nombres = nombresDeFila(colores);
   return (
     <div className="pizarra-estuche__colores">
+      {automatico && (
+        <button
+          type="button"
+          className="pizarra-estuche__color pizarra-estuche__color--auto"
+          data-nombre={automatico.nombre}
+          aria-label={automatico.nombre}
+          aria-pressed={automatico.marcado}
+          onMouseDown={sinFoco}
+          onClick={automatico.alElegir}
+        >
+          <span aria-hidden="true">A</span>
+        </button>
+      )}
       {sinColor && (
         <button
           type="button"
@@ -93,7 +157,7 @@ export function FilaMuestras({
           onClick={() => alElegir("transparent")}
         />
       )}
-      {colores.map((c) => (
+      {colores.map((c, i) => (
         <button
           key={c}
           type="button"
@@ -101,8 +165,8 @@ export function FilaMuestras({
           // El color va en una variable: en tema oscuro se invierte como en el
           // lienzo (CSS), pero el aro de «elegido» no.
           style={{ "--pizarra-color": c } as CSSProperties}
-          data-nombre={nombreColor(c)}
-          aria-label={nombreColor(c)}
+          data-nombre={nombres[i]}
+          aria-label={nombres[i]}
           aria-pressed={c.toLowerCase() === actual}
           onMouseDown={sinFoco}
           onClick={() => alElegir(c)}
@@ -123,6 +187,8 @@ export function Colores({
   alElegirPropio = alElegir,
   usados,
   sinColor,
+  automatico,
+  despuesDeOtro,
 }: {
   colores: readonly string[];
   elegido: string | null;
@@ -130,12 +196,21 @@ export function Colores({
   alElegirPropio?: (color: string) => void;
   usados?: readonly string[];
   sinColor?: string;
+  automatico?: { nombre: string; marcado: boolean; alElegir: () => void };
+  /** Lo que va justo debajo de «Otro color…» (Plan 13: «Hueco para foto»). */
+  despuesDeOtro?: ReactNode;
 }) {
   const selector = useRef<HTMLInputElement>(null);
   const actual = elegido && elegido !== "transparent" ? colorBase(elegido) : null;
   return (
     <>
-      <FilaMuestras colores={colores} elegido={elegido} alElegir={alElegir} sinColor={sinColor} />
+      <FilaMuestras
+        colores={colores}
+        elegido={elegido}
+        alElegir={alElegir}
+        sinColor={sinColor}
+        automatico={automatico}
+      />
       <button
         type="button"
         className="pizarra-colores__otro"
@@ -158,6 +233,7 @@ export function Colores({
         aria-hidden="true"
         onChange={(e) => alElegirPropio(e.target.value)}
       />
+      {despuesDeOtro}
       {usados && (
         <>
           <div className="pizarra-estuche__subtitulo">Ya usados en esta pizarra</div>

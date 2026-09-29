@@ -8,7 +8,8 @@ import {
   VERSIONS,
 } from "../constants";
 import { clearElementsForDatabase, clearElementsForExport } from "../element";
-import type { ExcalidrawElement } from "../element/types";
+import type { ExcalidrawElement, FileId } from "../element/types";
+import { pizarraArchivoDe } from "../element/pizarraFoto";
 import type { AppState, BinaryFiles, LibraryItems } from "../types";
 import { isImageFileHandle, loadFromBlob, normalizeFile } from "./blob";
 
@@ -28,13 +29,10 @@ const filterOutDeletedFiles = (
 ) => {
   const nextFiles: BinaryFiles = {};
   for (const element of elements) {
-    if (
-      !element.isDeleted &&
-      "fileId" in element &&
-      element.fileId &&
-      files[element.fileId]
-    ) {
-      nextFiles[element.fileId] = files[element.fileId];
+    // PIZARRA (Plan 13): también la foto de dentro de una forma
+    const fileId = pizarraArchivoDe(element) as FileId | null;
+    if (!element.isDeleted && fileId && files[fileId]) {
+      nextFiles[fileId] = files[fileId];
     }
   }
   return nextFiles;

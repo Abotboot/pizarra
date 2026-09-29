@@ -26,6 +26,12 @@ import type { EmbedsValidationStatus } from "../types";
 import { pointFrom, pointDistance, type LocalPoint } from "@excalidraw/math";
 import { getCornerRadius, isPathALoop } from "../shapes";
 import { headingForPointIsHorizontal } from "../element/heading";
+import {
+  pizarraSiluetaDe,
+  pizarraSiluetaRuta,
+  pizarraSiluetaTramos,
+  pizarraVolteoDe,
+} from "../element/pizarraSilueta";
 
 const getDashArrayDashed = (strokeWidth: number) => [8, 8 + strokeWidth];
 
@@ -323,6 +329,31 @@ export const _generateElementShape = (
       let shape: ElementShapes[typeof element.type];
       // this is for rendering the stroke/bg of the embeddable, especially
       // when the src url is not set
+
+      // PIZARRA (Plan 13): una forma «de silueta» (píldora, cilindro…) es un
+      // rectángulo que se dibuja con su silueta; el detalle (la tapa del
+      // cilindro) va como un trazo más del mismo dibujo, sin relleno
+      const silueta = pizarraSiluetaDe(element);
+      if (silueta) {
+        const { contorno, detalle } = pizarraSiluetaTramos(
+          silueta,
+          element.width,
+          element.height,
+          pizarraVolteoDe(element),
+        );
+        shape = generator.path(
+          pizarraSiluetaRuta(contorno),
+          generateRoughOptions(element, true),
+        );
+        if (detalle) {
+          const trazo = generator.path(pizarraSiluetaRuta(detalle), {
+            ...generateRoughOptions(element, true),
+            fill: undefined,
+          });
+          shape.sets.push(...trazo.sets.filter((set) => set.type === "path"));
+        }
+        return shape;
+      }
 
       if (element.roundness) {
         const w = element.width;

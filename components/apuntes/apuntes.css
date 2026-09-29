@@ -26,24 +26,6 @@
   font-size: 14px;
   font-weight: 600;
 }
-body .excalidraw .pizarra-apuntes__cerrar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--icon-fill-color);
-  cursor: pointer;
-}
-body .excalidraw .pizarra-apuntes__cerrar:hover {
-  background-color: var(--button-hover-bg);
-}
-
 /* La barra de formato */
 .pizarra-apuntes__barra {
   position: relative;

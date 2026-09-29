@@ -4,6 +4,7 @@ import type { MarkNonNullable } from "../utility-types";
 import { assertNever } from "../utils";
 import type { Bounds } from "./bounds";
 import { isPizarraFormaCerrada } from "./pizarraFormaCerrada";
+import { esPizarraPieza } from "./pizarraPiezas";
 import type {
   ExcalidrawElement,
   ExcalidrawTextElement,
@@ -210,7 +211,10 @@ export const isTextBindableContainer = (
     (element.type === "rectangle" ||
       element.type === "diamond" ||
       element.type === "ellipse" ||
-      isArrowElement(element))
+      isArrowElement(element)) &&
+    // PIZARRA (Plan 13): un icono, un gráfico o una tabla no llevan texto
+    // dentro (ni con doble clic, ni con Enter, ni con la herramienta Texto)
+    !esPizarraPieza(element)
   );
 };
 
@@ -248,11 +252,14 @@ export const isFlowchartNodeElement = (
   element: ExcalidrawElement,
 ): element is ExcalidrawFlowchartNodeElement => {
   return (
-    element.type === "rectangle" ||
-    element.type === "ellipse" ||
-    element.type === "diamond" ||
-    // PIZARRA (Plan 7): las formas de dibujo también tienen «+» (flowchart)
-    isPizarraFormaCerrada(element)
+    // PIZARRA (Plan 13): las piezas (icono, gráfico, tabla) no son nodos: sin
+    // «+» ni Ctrl + flecha
+    !esPizarraPieza(element) &&
+    (element.type === "rectangle" ||
+      element.type === "ellipse" ||
+      element.type === "diamond" ||
+      // PIZARRA (Plan 7): las formas de dibujo también tienen «+» (flowchart)
+      isPizarraFormaCerrada(element))
   );
 };
 

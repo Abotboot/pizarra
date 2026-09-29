@@ -16,6 +16,7 @@ import { PanelAdjuntar } from "./adjuntar/PanelAdjuntar";
 import { avisarBarra } from "./barraSitio";
 import { PanelNotas } from "./notas/PanelNotas";
 import { PanelRedes } from "./publicaciones/PanelRedes";
+import { PanelMas } from "./masElementos/PanelMas";
 import { EstucheDibujo } from "./EstucheDibujo";
 import type { IdFlecha } from "./flechas/catalogo";
 import { getFlechaElegida } from "./flechas/eleccion";
@@ -37,6 +38,7 @@ import {
   IconoFormas,
   IconoGrupo,
   IconoLaser,
+  IconoMas,
   IconoNotas,
   IconoRedes,
   IconoSeleccion,
@@ -72,11 +74,15 @@ import {
  * «Notas» y «Redes sociales», el suyo (nunca dos a la vez), y cualquier otro
  * botón lo cierra. Sin botón «Línea» (opción A de Alejandro): la línea es una
  * flecha sin puntas, dentro de «Flecha».
+ *
+ * Y al final, detrás de una raya, el «+» de «Más elementos» (Plan 13, maqueta
+ * aprobada 1 B, como el de Miro): su panel (Tabla, Gráfico, Iconos) se abre y
+ * se cierra como el de Adjuntar. En el móvil va justo antes de «Bloquear».
  */
 
 type Tipo = AppState["activeTool"]["type"];
 type Herramienta = Exclude<Tipo, "custom">;
-type Accion = Herramienta | "formas" | "flechas" | "notas" | "redes";
+type Accion = Herramienta | "formas" | "flechas" | "notas" | "redes" | "mas";
 
 type Boton = {
   nombre: string;
@@ -131,8 +137,9 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
   // La barra en sí (los paneles se colocan midiéndola) y la fila que se desliza
   const [barra, setBarra] = useState<HTMLDivElement | null>(null);
   const [fila, setFila] = useState<HTMLDivElement | null>(null);
-  // Los paneles de «Adjuntar», «Notas» y «Redes sociales» (nunca dos a la vez)
-  const [panel, setPanel] = useState<"adjuntar" | "notas" | "redes" | null>(null);
+  // Los paneles de «Adjuntar», «Notas», «Redes sociales» y «Más elementos»
+  // (nunca dos a la vez)
+  const [panel, setPanel] = useState<"adjuntar" | "notas" | "redes" | "mas" | null>(null);
   const cerrarPanel = useCallback(() => setPanel(null), []);
   const adjuntando = panel === "adjuntar";
   const anotando = panel === "notas";
@@ -256,7 +263,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       setPlegadaCon(plegada ? null : clave);
       return;
     }
-    if (herramienta === "image" || herramienta === "notas" || herramienta === "redes") {
+    if (herramienta === "image" || herramienta === "notas" || herramienta === "redes" || herramienta === "mas") {
       // Su panel; el lápiz, las formas… se sueltan (el panel se cerraría solo)
       const cual = herramienta === "image" ? "adjuntar" : herramienta;
       const abierto = panel === cual;
@@ -264,7 +271,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       setPanel(abierto ? null : cual);
       return;
     }
-    // cualquier otro botón cierra el panel de Adjuntar, Notas o Redes
+    // cualquier otro botón cierra el panel de Adjuntar, Notas, Redes o «+»
     setPanel(null);
     if (herramienta === "formas") {
       if (estado.forma) api.setActiveTool({ type: "selection" });
@@ -358,8 +365,6 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
         role="toolbar"
         aria-label="Herramientas"
         aria-orientation={horizontal ? "horizontal" : "vertical"}
-        // la herramienta puesta, para el CSS (con «Texto», sin el panel de Excalidraw)
-        data-herramienta={estado.tipo}
       >
         <div ref={setFila} className="pizarra-barra__fila">
           {boton(
@@ -388,6 +393,15 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
               <Icono />,
             ),
           )}
+          {/* Plan 13: «Más elementos», al final y detrás de una raya (1 B) */}
+          <div className="pizarra-barra__separador" />
+          {boton(
+            "Más elementos",
+            panel === "mas",
+            () => elegir("mas"),
+            <IconoMas />,
+            " pizarra-barra__boton--mas",
+          )}
         </div>
       </div>
       {estado.tipo === "freedraw" && barra && <EstucheDibujo api={api} contenedor={contenedor} barra={barra} />}
@@ -407,6 +421,9 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       {anotando && barra && <PanelNotas api={api} contenedor={contenedor} barra={barra} alCerrar={cerrarPanel} />}
       {panel === "redes" && barra && (
         <PanelRedes api={api} contenedor={contenedor} barra={barra} alCerrar={cerrarPanel} />
+      )}
+      {panel === "mas" && barra && (
+        <PanelMas api={api} contenedor={contenedor} barra={barra} alCerrar={cerrarPanel} />
       )}
       {nombre && (
         <span

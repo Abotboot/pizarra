@@ -11,6 +11,12 @@ export declare const pizarraComoCaja: <T extends ExcalidrawElement>(elemento: T)
 /** El centro de la caja (sobre el que gira). */
 export declare const pizarraCentroForma: (elemento: ExcalidrawElement) => GlobalPoint;
 /**
+ * PIZARRA (Plan 13): ¿tiene un contorno propio (no el de su caja)? Las 8 formas
+ * de dibujo (líneas cerradas) y las 6 de silueta (rectángulos con su silueta):
+ * las flechas se enganchan a él, el clic lo mira y se resalta con él.
+ */
+export declare const pizarraConContorno: (elemento: ExcalidrawElement | null | undefined) => boolean;
+/**
  * El contorno de verdad, girado y en coordenadas del lienzo; con `holgura`,
  * ensanchado hacia fuera esa distancia.
  */

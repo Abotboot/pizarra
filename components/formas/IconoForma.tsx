@@ -1,4 +1,5 @@
-import { contornoForma, type IdForma } from "./catalogo";
+import { pizarraSiluetaRuta, pizarraSiluetaTramos } from "@excalidraw/excalidraw";
+import { contornoForma, FORMA_POR_ID, type IdForma, type IdFormaDibujo } from "./catalogo";
 
 /**
  * El dibujo de cada forma para la cuadrícula: el MISMO contorno que se pone en
@@ -18,6 +19,13 @@ const CAJAS: Partial<Record<IdForma, readonly [number, number]>> = {
   flechaGruesa: [17, 13],
   bocadillo: [17, 15],
   nube: [17, 13],
+  // Plan 13: las de silueta, como en la maqueta aprobada
+  pildora: [18, 8],
+  paralelogramo: [18, 12],
+  cilindro: [14, 15],
+  documento: [16, 13],
+  trapecio: [18, 12],
+  flechaProceso: [18, 12],
 };
 
 export function IconoForma({ id }: { id: IdForma }) {
@@ -48,15 +56,28 @@ export function IconoForma({ id }: { id: IdForma }) {
         />
       );
       break;
-    default:
+    default: {
+      // Plan 13: las de silueta, con su silueta (y el detalle del cilindro)
+      const silueta = FORMA_POR_ID.get(id)?.nativa?.silueta;
+      if (silueta) {
+        const { contorno, detalle } = pizarraSiluetaTramos(silueta, ancho, alto);
+        dibujo = (
+          <g transform={`translate(${x} ${y})`}>
+            <path d={pizarraSiluetaRuta(contorno)} {...trazo} />
+            {detalle && <path d={pizarraSiluetaRuta(detalle)} {...trazo} />}
+          </g>
+        );
+        break;
+      }
       dibujo = (
         <polyline
-          points={contornoForma(id, x, y, ancho, alto)
+          points={contornoForma(id as IdFormaDibujo, x, y, ancho, alto)
             .map(([px, py]) => `${px.toFixed(2)},${py.toFixed(2)}`)
             .join(" ")}
           {...trazo}
         />
       );
+    }
   }
   return (
     <svg viewBox={`0 0 ${LADO} ${LADO}`} aria-hidden="true">

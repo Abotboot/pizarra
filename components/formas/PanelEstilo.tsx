@@ -2,8 +2,10 @@
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useSyncExternalStore } from "react";
-import { Interruptor } from "../EstucheDibujo";
-import { BarraYCasilla, BORDES, GROSOR_MAXIMO, GROSORES, IconoGrosor, RELLENOS } from "./BarraForma";
+import { Interruptor } from "../comunes/Interruptor";
+import { BarraYCasilla, GROSOR_MAXIMO, GROSORES, IconoGrosor } from "./BarraForma";
+import { temaElegido } from "../temas/eleccion";
+import { bordesDe, rellenosDe } from "../temas/paletas";
 import { Colores, colorBase, useColoresUsados } from "./Colores";
 import { getEstiloNuevas, setEstiloNuevas, suscribirEstiloNuevas } from "./estiloNuevas";
 import { useNombreAlPasar } from "./NombreAlPasar";
@@ -33,7 +35,7 @@ export function PanelEstilo({ api }: { api: ExcalidrawImperativeAPI }) {
           <div className="pizarra-formas__estilo-dentro">
             <div className="pizarra-estuche__titulo">Color de dentro</div>
             <Colores
-              colores={RELLENOS}
+              colores={rellenosDe(temaElegido())}
               elegido={relleno.color}
               usados={usados}
               alElegir={(color) => setEstiloNuevas({ relleno: { color: colorBase(color) } })}
@@ -57,13 +59,10 @@ export function PanelEstilo({ api }: { api: ExcalidrawImperativeAPI }) {
       >
         {borde.activo && (
           <div className="pizarra-formas__estilo-dentro">
-            <div className="pizarra-estuche__titulo">Color del borde</div>
-            <Colores
-              colores={BORDES}
-              elegido={borde.color}
-              usados={usados}
-              alElegir={(color) => setEstiloNuevas({ borde: { color: colorBase(color) } })}
-            />
+            {/* el orden del «Borde» de la barra: grosor y después color. Sin «Estilo»,
+                «Esquinas» ni «Sin borde», a propósito: una forma nueva sale continua y
+                con esquinas rectas (como en Miro), y sin borde es apagar este
+                interruptor; se cambia después, en su barra */}
             <div className="pizarra-estuche__titulo">Grosor</div>
             <div className="pizarra-barra-forma__opciones">
               {GROSORES.map((g) => (
@@ -87,6 +86,13 @@ export function PanelEstilo({ api }: { api: ExcalidrawImperativeAPI }) {
               max={GROSOR_MAXIMO}
               etiqueta="Grosor"
               alCambiar={(grosor) => setEstiloNuevas({ borde: { grosor } })}
+            />
+            <div className="pizarra-estuche__titulo">Color del borde</div>
+            <Colores
+              colores={bordesDe(temaElegido())}
+              elegido={borde.color}
+              usados={usados}
+              alElegir={(color) => setEstiloNuevas({ borde: { color: colorBase(color) } })}
             />
           </div>
         )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { getCommonBounds } from "@excalidraw/excalidraw";
+import { getCommonBounds, newElementWith } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -153,8 +153,13 @@ const elegir = (api: ExcalidrawImperativeAPI, g: Extract<GestoUnir, { fase: "men
     opacity: e.opacity,
     roughness: id === "misma" ? e.roughness : 0,
   });
-  // la copia exacta, también con sus esquinas redondeadas
-  const nueva = id === "misma" ? conEsquinasDe(pieza, forma, origen) : pieza;
+  // la copia exacta, también con sus esquinas redondeadas (y volteada como
+  // ella, si es de silueta: Plan 13)
+  const volteo = origen.customData?.pizarraSiluetaVolteo;
+  const nueva =
+    id === "misma"
+      ? newElementWith(conEsquinasDe(pieza, forma, origen), volteo ? { customData: { ...pieza.customData, pizarraSiluetaVolteo: volteo } } : {})
+      : pieza;
   const hecho = api.pizarraConectar(g.origenId, ladoLocal(g.lado, origen.angle), {
     elemento: nueva,
     lado: ladoQueMira({ ...caja, angulo: 0 }, centroDe(suya)),

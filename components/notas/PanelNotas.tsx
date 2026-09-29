@@ -3,7 +3,9 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useNombreAlPasar } from "../formas/NombreAlPasar";
-import { COLORES_NOTA } from "./catalogo";
+import { nombresDeFila } from "../formas/nombresColor";
+import { temaElegido } from "../temas/eleccion";
+import { notasDe } from "../temas/paletas";
 import { colorRecordado, crearNotaEnElCentro, recordarColor } from "./crearNota";
 import "./notas.css";
 import { useSitioPanel } from "../panelesIzquierda";
@@ -74,9 +76,10 @@ export function PanelNotas({
       style={estilo}
       {...nombres.props}
     >
-      <div className="pizarra-notas__titulo">Notas</div>
+      <div className="pizarra-panel__titulo">Notas</div>
       <div className="pizarra-notas__colores">
-        {COLORES_NOTA.map(({ color, nombre }) => (
+        {/* los 12, del tema (2026-09-29), con su nombre (sin dos iguales) */}
+        {notasDe(temaElegido()).map((color, i, todos) => ({ color, nombre: nombresDeFila(todos)[i] })).map(({ color, nombre }) => (
           <button
             key={color}
             type="button"

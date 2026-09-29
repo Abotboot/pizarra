@@ -2,8 +2,10 @@
 //
 // Un texto puede llevar un campo `richText`: sus párrafos (normales, con
 // viñeta o numerados), hechos de trozos, y cada trozo con sus marcas
-// (negrita, cursiva, subrayado, tachado, color, resaltado y enlace). La fuente,
-// el tamaño y la alineación siguen siendo de la caja entera, como en Miro.
+// (negrita, cursiva, subrayado, tachado, color, resaltado y enlace). La fuente
+// y la alineación siguen siendo de la caja entera, como en Miro; el TAMAÑO,
+// desde el Plan 13, también puede ser de unas palabras (la marca `size`, una
+// proporción del de la caja: ver element/pizarraLineas.ts).
 //
 // Los campos de siempre se mantienen: `originalText` es el texto plano (los
 // párrafos unidos con saltos de línea) y `text` ese mismo texto ya repartido
@@ -23,6 +25,7 @@ import {
   measureText,
 } from "./textMeasurements";
 import { parseTokens, wrapText } from "./textWrapping";
+import { pizarraLineas } from "./pizarraLineas";
 import type {
   ExcalidrawTextElement,
   FontString,
@@ -78,6 +81,19 @@ const cleanColor = (value: unknown) =>
     ? value.trim()
     : undefined;
 
+/**
+ * PIZARRA (Plan 13): el tamaño de unas palabras, como proporción del de la
+ * caja (de 0,05 a 20, con 4 decimales: 44 en una caja de 24 sale 43,999). El 1
+ * (el de la caja) no se guarda.
+ */
+const cleanSize = (value: unknown) => {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return undefined;
+  }
+  const size = Math.round(value * 10000) / 10000;
+  return size >= 0.05 && size <= 20 && size !== 1 ? size : undefined;
+};
+
 /** Solo enlaces http(s) y mailto, pasados por el mismo limpiador de Excalidraw. */
 export const cleanRichTextLink = (value: unknown) => {
   if (typeof value !== "string" || !value.trim()) {
@@ -110,6 +126,10 @@ const cleanMarks = (run: Record<string, unknown>): RichTextMarks => {
   if (link) {
     marks.link = link;
   }
+  const size = cleanSize(run.size);
+  if (size) {
+    marks.size = size;
+  }
   return marks;
 };
 
@@ -125,16 +145,21 @@ export const getRunMarks = (run: RichTextMarks): RichTextMarks => {
       marks[mark] = run[mark];
     }
   }
+  if (run.size) {
+    marks.size = run.size;
+  }
   return marks;
 };
 
 const sameMarks = (a: RichTextMarks, b: RichTextMarks) =>
   TOGGLE_MARKS.every((mark) => !!a[mark] === !!b[mark]) &&
-  VALUE_MARKS.every((mark) => (a[mark] || null) === (b[mark] || null));
+  VALUE_MARKS.every((mark) => (a[mark] || null) === (b[mark] || null)) &&
+  (a.size ?? 1) === (b.size ?? 1);
 
 const hasAnyMark = (run: RichTextMarks) =>
   TOGGLE_MARKS.some((mark) => run[mark]) ||
-  VALUE_MARKS.some((mark) => run[mark]);
+  VALUE_MARKS.some((mark) => run[mark]) ||
+  !!run.size;
 
 /** Como `normalizeText` de Excalidraw: sin \r y los tabuladores como espacios. */
 const cleanText = (text: string) =>
@@ -318,8 +343,62 @@ export const getRichTextFontString = (
   marks: RichTextMarks,
 ) =>
   `${marks.italic ? "italic " : ""}${marks.bold ? "bold " : ""}${
-    element.fontSize
+    // PIZARRA (Plan 13): con su tamaño, si lo tiene
+    getRichTextRunFontSize(element, marks)
   }px ${getFontFamilyString(element)}` as FontString;
+
+/** PIZARRA (Plan 13): la letra de unas palabras, en px (la de la caja × su proporción). */
+export const getRichTextRunFontSize = (
+  element: Pick<TextProps, "fontSize">,
+  marks: RichTextMarks,
+) => (marks.size ? element.fontSize * marks.size : element.fontSize);
+
+/**
+ * PIZARRA (Plan 13): las proporciones de tamaño que usa un texto (sin
+ * repetir, sin el 1). Vacío = todo con la letra de la caja.
+ */
+export const getRichTextSizes = (richText: RichText | null | undefined) => {
+  const sizes = new Set<number>();
+  for (const paragraph of richText?.paragraphs ?? []) {
+    for (const run of paragraph.runs) {
+      if (run.size) {
+        sizes.add(run.size);
+      }
+    }
+  }
+  return [...sizes];
+};
+
+/**
+ * PIZARRA (Plan 13): si TODAS las palabras tienen el mismo tamaño (distinto
+ * del de la caja), ese pasa a ser el de la caja y las palabras se quedan sin
+ * el suyo: `{ fontSize, richText }` nuevos, o `null` si no hay nada que hacer.
+ * Se ve igual (misma letra y mismas líneas).
+ */
+export const unifyRichTextSizes = (
+  richText: RichText | null | undefined,
+  fontSize: number,
+): { fontSize: number; richText: RichText | null } | null => {
+  const runs = (richText?.paragraphs ?? []).flatMap((p) => p.runs);
+  const first = runs[0]?.size;
+  if (!richText || !first || !runs.every((run) => run.size === first)) {
+    return null;
+  }
+  return {
+    fontSize: Math.round(fontSize * first * 100) / 100,
+    richText: stripRichTextSizes(richText),
+  };
+};
+
+/** PIZARRA (Plan 13): el texto sin tamaños por palabra (en una nota no hay). */
+export const stripRichTextSizes = (richText: RichText): RichText | null =>
+  normalizeRichText(
+    forEveryRun(richText, (run) => {
+      const { size: _size, ...rest } = run;
+      return rest;
+    }),
+  );
+
 
 /** Sangría de los párrafos de lista (ahí va la viñeta o el número). */
 export const getRichTextListIndent = (fontSize: number) =>
@@ -566,6 +645,8 @@ export type RichTextLayoutSegment = {
   /** desde el borde izquierdo de la caja */
   x: number;
   width: number;
+  /** PIZARRA (Plan 13): su letra, en px */
+  fontSize: number;
 };
 
 export type RichTextLayoutLine = {
@@ -576,11 +657,24 @@ export type RichTextLayoutLine = {
   width: number;
   indent: number;
   segments: RichTextLayoutSegment[];
+  /**
+   * PIZARRA (Plan 13): dónde empieza, cuánto mide, dónde va su renglón (con
+   * el `verticalOffset` que se le pase a `layoutRichText`) y cuánto mide
+   * respecto a una línea normal (element/pizarraLineas.ts)
+   */
+  top: number;
+  height: number;
+  baseline: number;
+  scale: number;
 };
 
-/** Las líneas listas para dibujar (o `null` si no casan: sin formato). */
+/**
+ * Las líneas listas para dibujar (o `null` si no casan: sin formato).
+ * `verticalOffset`: dónde va el renglón de una línea normal (para dibujar).
+ */
 export const layoutRichText = (
   element: LayoutProps,
+  verticalOffset = 0,
 ): RichTextLayoutLine[] | null => {
   if (!hasRichText(element) || isRTL(element.text)) {
     return null;
@@ -593,7 +687,7 @@ export const layoutRichText = (
   let ordinal = 0;
   let previousParagraph = -1;
 
-  return ranges.map((range) => {
+  const lines = ranges.map((range) => {
     const paragraph = element.richText.paragraphs[range.paragraph];
     if (range.paragraph !== previousParagraph) {
       ordinal = paragraph.list === "ordered" ? ordinal + 1 : 0;
@@ -603,7 +697,12 @@ export const layoutRichText = (
     const pieces = sliceParagraph(paragraph, range.start, range.end);
     const measured = pieces.map((piece) => {
       const font = getRichTextFontString(element, piece.marks);
-      return { ...piece, font, width: getLineWidth(piece.text, font) };
+      return {
+        ...piece,
+        font,
+        width: getLineWidth(piece.text, font),
+        fontSize: getRichTextRunFontSize(element, piece.marks),
+      };
     });
     const width = measured.reduce((sum, piece) => sum + piece.width, 0);
     const available = element.width - indent;
@@ -633,6 +732,22 @@ export const layoutRichText = (
       segments,
     };
   });
+
+  // PIZARRA (Plan 13): el alto de cada línea, el de su palabra más grande
+  const { lineas } = pizarraLineas(
+    lines.map((line) =>
+      line.segments.map((segment) => segment.marks.size ?? 1),
+    ),
+    getLineHeightInPx(element.fontSize, element.lineHeight),
+    verticalOffset,
+  );
+  return lines.map((line, index) => ({
+    ...line,
+    top: lineas[index].top,
+    height: lineas[index].alto,
+    baseline: lineas[index].renglon,
+    scale: lineas[index].escala,
+  }));
 };
 
 /**
@@ -660,8 +775,15 @@ export const measureRichText = (
     return plain();
   }
   const width = Math.max(0, ...lines.map((line) => line.indent + line.width));
-  const height =
-    getLineHeightInPx(element.fontSize, element.lineHeight) * lines.length;
+  // PIZARRA (Plan 13): la suma de las líneas (cada una, la de su palabra más
+  // grande); sin palabras de otro tamaño, lo de siempre
+  const height = pizarraLineas(
+    lines.map((line) =>
+      line.segments.map((segment) => segment.marks.size ?? 1),
+    ),
+    getLineHeightInPx(element.fontSize, element.lineHeight),
+    0,
+  ).alto;
   return { width, height };
 };
 
@@ -706,6 +828,13 @@ export const setRichTextFontLoadedListener = (
   fontLoadedListener = listener;
 };
 
+/**
+ * PIZARRA (Plan 13): también para las letras de los gráficos y las tablas
+ * (renderer/pizarraPiezas.ts): al llegar, se vuelven a dibujar.
+ */
+export const pizarraAsegurarLetra = (font: string, text: string) =>
+  ensureFontLoaded(font, text);
+
 const ensureFontLoaded = (font: string, text: string) => {
   if (typeof document === "undefined" || !document.fonts) {
     return;
@@ -734,24 +863,33 @@ export const drawRichText = (
   element: LayoutProps,
   verticalOffset: number,
 ): boolean => {
-  const lines = layoutRichText(element);
+  const lines = layoutRichText(element, verticalOffset);
   if (!lines) {
     return false;
   }
   const lineHeightPx = getLineHeightInPx(element.fontSize, element.lineHeight);
-  const thickness = getDecorationThickness(element.fontSize);
   const markerFont = getRichTextFontString(element, {});
 
   context.save();
   context.textAlign = "left";
-  lines.forEach((line, index) => {
-    const top = index * lineHeightPx;
-    const baseline = top + verticalOffset;
+  lines.forEach((line) => {
+    // PIZARRA (Plan 13): cada línea con su alto y su renglón; y el resaltado,
+    // el subrayado y el tachado, a la medida de cada trozo
+    const { baseline } = line;
 
     for (const segment of line.segments) {
       if (segment.marks.highlight) {
+        const scale = segment.marks.size ?? 1;
         context.fillStyle = segment.marks.highlight;
-        context.fillRect(segment.x, top, segment.width, lineHeightPx);
+        context.fillRect(
+          segment.x,
+          // (sin tamaños, exactamente lo de antes: la línea entera)
+          line.scale === 1 && scale === 1
+            ? line.top
+            : baseline - verticalOffset * scale,
+          segment.width,
+          lineHeightPx * scale,
+        );
       }
     }
 
@@ -775,10 +913,11 @@ export const drawRichText = (
       context.font = segment.font;
       context.fillStyle = color;
       context.fillText(segment.text, segment.x, baseline);
+      const thickness = getDecorationThickness(segment.fontSize);
       if (segment.marks.underline || segment.marks.link) {
         context.fillRect(
           segment.x,
-          baseline + element.fontSize * 0.12,
+          baseline + segment.fontSize * 0.12,
           segment.width,
           thickness,
         );
@@ -786,7 +925,7 @@ export const drawRichText = (
       if (segment.marks.strike) {
         context.fillRect(
           segment.x,
-          baseline - element.fontSize * 0.3,
+          baseline - segment.fontSize * 0.3,
           segment.width,
           thickness,
         );
@@ -806,13 +945,12 @@ export const renderRichTextToSvg = (
   element: LayoutProps,
   verticalOffset: number,
 ): SVGElement[] | null => {
-  const lines = layoutRichText(element);
+  const lines = layoutRichText(element, verticalOffset);
   if (!lines) {
     return null;
   }
   const SVG_NS = "http://www.w3.org/2000/svg";
   const lineHeightPx = getLineHeightInPx(element.fontSize, element.lineHeight);
-  const thickness = getDecorationThickness(element.fontSize);
   const family = getFontFamilyString(element);
   const nodes: SVGElement[] = [];
 
@@ -831,7 +969,11 @@ export const renderRichTextToSvg = (
     node.setAttribute("x", `${x}`);
     node.setAttribute("y", `${y}`);
     node.setAttribute("font-family", family);
-    node.setAttribute("font-size", `${element.fontSize}px`);
+    // PIZARRA (Plan 13): con su tamaño, si lo tiene
+    node.setAttribute(
+      "font-size",
+      `${getRichTextRunFontSize(element, marks)}px`,
+    );
     if (marks.bold) {
       node.setAttribute("font-weight", "bold");
     }
@@ -845,12 +987,23 @@ export const renderRichTextToSvg = (
     return node;
   };
 
-  lines.forEach((line, index) => {
-    const top = index * lineHeightPx;
-    const baseline = top + verticalOffset;
+  lines.forEach((line) => {
+    // PIZARRA (Plan 13): como en `drawRichText`
+    const { baseline } = line;
     for (const segment of line.segments) {
       if (segment.marks.highlight) {
-        nodes.push(rect(segment.x, top, segment.width, lineHeightPx, segment.marks.highlight));
+        const scale = segment.marks.size ?? 1;
+        nodes.push(
+          rect(
+            segment.x,
+            line.scale === 1 && scale === 1
+              ? line.top
+              : baseline - verticalOffset * scale,
+            segment.width,
+            lineHeightPx * scale,
+            segment.marks.highlight,
+          ),
+        );
       }
     }
     if (line.marker) {
@@ -861,11 +1014,12 @@ export const renderRichTextToSvg = (
         segment.marks.color ??
         (segment.marks.link ? RICH_TEXT_LINK_COLOR : element.strokeColor);
       const pieces: SVGElement[] = [text(segment.text, segment.x, baseline, color, segment.marks)];
+      const thickness = getDecorationThickness(segment.fontSize);
       if (segment.marks.underline || segment.marks.link) {
-        pieces.push(rect(segment.x, baseline + element.fontSize * 0.12, segment.width, thickness, color));
+        pieces.push(rect(segment.x, baseline + segment.fontSize * 0.12, segment.width, thickness, color));
       }
       if (segment.marks.strike) {
-        pieces.push(rect(segment.x, baseline - element.fontSize * 0.3, segment.width, thickness, color));
+        pieces.push(rect(segment.x, baseline - segment.fontSize * 0.3, segment.width, thickness, color));
       }
       if (segment.marks.link) {
         const anchor = document.createElementNS(SVG_NS, "a");
@@ -910,19 +1064,19 @@ export const getRichTextLinkSegmentAt = (
   if (!lines) {
     return null;
   }
-  const lineHeightPx = getLineHeightInPx(element.fontSize, element.lineHeight);
-  const index = Math.floor(y / lineHeightPx);
-  const segment = lines[index]?.segments.find(
+  // PIZARRA (Plan 13): cada línea con su alto
+  const line = lines.find((l) => y >= l.top && y < l.top + l.height);
+  const segment = line?.segments.find(
     (piece) => x >= piece.x && x < piece.x + piece.width,
   );
   const link = segment?.marks.link;
-  return segment && link
+  return line && segment && link
     ? {
         link,
         x: segment.x,
-        y: index * lineHeightPx,
+        y: line.top,
         width: segment.width,
-        height: lineHeightPx,
+        height: line.height,
       }
     : null;
 };

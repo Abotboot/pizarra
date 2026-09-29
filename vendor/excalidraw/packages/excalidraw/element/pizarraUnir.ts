@@ -26,10 +26,10 @@ import { updateElbowArrowPoints } from "./elbowArrow";
 import { LinearElementEditor } from "./linearElementEditor";
 import { mutateElement } from "./mutateElement";
 import { newArrowElement } from "./newElement";
-import { isPizarraFormaCerrada } from "./pizarraFormaCerrada";
 // PIZARRA (notas): sin borde (una nota), la flecha sale negra
 import { PIZARRA_NOTA_TINTA } from "./pizarraNota";
 import {
+  pizarraConContorno,
   pizarraBordeEnEje,
   pizarraComoCaja,
 } from "./pizarraFormaCerradaGeometria";
@@ -68,7 +68,7 @@ export const pizarraPuntoDeLado = (
   separacion = 0,
 ): GlobalPoint => {
   const [dx, dy] = RUMBO[lado];
-  if (isPizarraFormaCerrada(elemento)) {
+  if (pizarraConContorno(elemento)) {
     return pizarraBordeEnEje(elemento, dx, dy, separacion);
   }
   const cx = elemento.x + elemento.width / 2;

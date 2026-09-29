@@ -1,3 +1,13 @@
+import {
+  pizarraFotoDe,
+  pizarraGraficoDe,
+  pizarraPiezaDe,
+  pizarraSiluetaDe,
+  pizarraSiluetaPoligono,
+  pizarraTablaDe,
+  pizarraTablaMedidas,
+  pizarraVolteoDe,
+} from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { Caja } from "./geometria";
 
@@ -10,6 +20,9 @@ import type { Caja } from "./geometria";
  *   borde: con cientos de cajitas, un borde de 1 px por caja se comía el
  *   relleno y el mapa salía casi negro (medido con 600 cajas).
  * - El texto DE DENTRO de una forma no se pinta: ya se ve la forma.
+ * - Plan 13: las formas de silueta, con su contorno; una forma con foto, en
+ *   gris como las imágenes; un icono, un borrón de su color; un gráfico, sus
+ *   colores en franjas; una tabla, blanca con su cabecera.
  *
  * No con `exportToCanvas` de Excalidraw (como las miniaturas de las páginas):
  * medido el 2026-09-28 con 1.855 cosas, rehacerlo paraba la pizarra 0,6 s
@@ -58,6 +71,12 @@ export function dibujarSencillo(
     }
     const trazo = Math.max(e.strokeWidth || 1, px);
     ctx.beginPath();
+    const pieza = pizarraPiezaDe(e);
+    if (pieza) {
+      dibujarPieza(ctx, e, pieza, x, y, w, h, px);
+      ctx.restore();
+      continue;
+    }
     switch (e.type) {
       case "text": {
         if (e.containerId) {
@@ -110,13 +129,23 @@ export function dibujarSencillo(
         ctx.restore();
         continue;
       }
-      default:
+      default: {
+        // una forma de silueta (Plan 13), con su contorno
+        const silueta = pizarraSiluetaDe(e);
+        if (silueta) {
+          const puntos = pizarraSiluetaPoligono(silueta, w, h, pizarraVolteoDe(e), 4);
+          puntos.forEach(([px0, py0], i) => (i ? ctx.lineTo(x + px0, y + py0) : ctx.moveTo(x + px0, y + py0)));
+          ctx.closePath();
+          break;
+        }
         // rectángulo, nota, grupo (marco) y lo que venga: su caja
         ctx.rect(x, y, w, h);
+      }
     }
-    const relleno = hayColor(e.backgroundColor);
+    // con foto dentro (Plan 13), en gris como las imágenes
+    const relleno = hayColor(e.backgroundColor) || !!pizarraFotoDe(e)?.fileId;
     if (relleno) {
-      ctx.fillStyle = e.backgroundColor;
+      ctx.fillStyle = pizarraFotoDe(e)?.fileId ? IMAGEN : e.backgroundColor;
       ctx.fill();
     }
     if (hayColor(e.strokeColor) && (!relleno || esMarco(e) || Math.min(w, h) * escala >= BORDE_DESDE)) {
@@ -126,4 +155,46 @@ export function dibujarSencillo(
     }
     ctx.restore();
   }
+}
+
+/** Un icono, un gráfico o una tabla (Plan 13), en sencillo. */
+function dibujarPieza(
+  ctx: CanvasRenderingContext2D,
+  e: ExcalidrawElement,
+  pieza: NonNullable<ReturnType<typeof pizarraPiezaDe>>,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  px: number,
+) {
+  if (pieza === "icono") {
+    // un borrón de su color (a ese tamaño, el dibujo no se distingue)
+    ctx.globalAlpha *= 0.6;
+    ctx.fillStyle = hayColor(e.strokeColor) ? e.strokeColor : "#1b1b1f";
+    ctx.fillRect(x + w * 0.15, y + h * 0.15, w * 0.7, h * 0.7);
+    return;
+  }
+  if (pieza === "grafico") {
+    // sus colores, en franjas del mismo ancho (como unas barras)
+    const colores = pizarraGraficoDe(e)?.colores ?? [];
+    const n = Math.max(1, Math.min(colores.length, 6));
+    for (let i = 0; i < n; i++) {
+      ctx.fillStyle = colores[i] ?? "#868e96";
+      const alto = h * (0.45 + 0.45 * (((i * 37) % 10) / 10));
+      ctx.fillRect(x + (w / n) * i + (w / n) * 0.15, y + h - alto, (w / n) * 0.7, alto);
+    }
+    return;
+  }
+  const tabla = pizarraTablaDe(e);
+  ctx.fillStyle = hayColor(e.backgroundColor) ? e.backgroundColor : "#ffffff";
+  ctx.fillRect(x, y, w, h);
+  if (tabla?.estilo.cabecera) {
+    const { ys } = pizarraTablaMedidas(tabla, w, h);
+    ctx.fillStyle = tabla.estilo.colorCabecera;
+    ctx.fillRect(x, y, w, Math.max(ys[1] ?? h * 0.2, px));
+  }
+  ctx.strokeStyle = tabla?.estilo.borde ?? "#ced4da";
+  ctx.lineWidth = px;
+  ctx.strokeRect(x, y, w, h);
 }

@@ -375,6 +375,111 @@ la prop `objectsSnapModeEnabled` de 0.18.1 ni llega a `App` ni para el atajo (el
 | `appState.ts` | nace encendido: lo que se abra o restaure sin el dato, con las guías |
 | `components/HelpDialog.tsx` | sin la fila de Alt+S en la ayuda de atajos |
 
+## Qué hemos cambiado (Plan 13, 2026-09-29: piezas nuevas para tableros profesionales)
+
+Elegido por Alejandro sobre maqueta (`decision-piezas-nuevas.md`): 6 formas de silueta, foto
+dentro de las formas, tamaño por palabra, «Alinear y repartir» y tres PIEZAS (icono, gráfico
+y tabla) que son rectángulos marcados en `customData` y dibujados por la Pizarra, como la
+carpeta de un grupo plegado. Por fuera: `components/formas/`, `iconos/`, `graficos/`,
+`tabla/`, `piezas/`, `temas/` y `masElementos/`.
+
+**Las formas de silueta** (píldora, paralelogramo, cilindro, documento, trapecio, flecha de
+proceso): un `rectangle` con `customData.pizarraSilueta` (y `pizarraSiluetaVolteo`). Por
+dentro son un rectángulo (texto dentro, «+», flechas); se DIBUJAN con su silueta.
+
+| Archivo | Por qué |
+|---|---|
+| `element/pizarraSilueta.ts` | NUEVO y PURO (`npm run probar:siluetas`): el contorno de cada una en su caja (la píldora, radio = alto ÷ 2 siempre), su detalle (el arco del cilindro), el polígono para tocarla y engancharle flechas, la caja interior del texto y cuánto crece al escribir |
+| `scene/Shape.ts` | el caso `rectangle`: con silueta, `generator.path` de su contorno y el detalle metido en los mismos trazos (una pieza) |
+| `shapes.tsx` | su forma para el clic y el borrador, el polígono de la silueta |
+| `element/pizarraFormaCerradaGeometria.ts` | `pizarraConContorno`: las 8 formas de dibujo Y las de silueta tienen un contorno propio (no el de su caja) |
+| `element/binding.ts`, `distance.ts`, `pizarraUnir.ts`, `renderer/interactiveScene.ts`, `flowchart.ts` | usan `pizarraConContorno` en vez de «es forma de dibujo»: las flechas se enganchan a la silueta y el resaltado la sigue |
+| `element/textElement.ts` | el texto de dentro, en la caja interior (`getBoundTextMaxWidth/Height`, `getContainerCoords`); `computeContainerDimensionForBoundText` recibe la forma para crecer lo que pide su silueta |
+| `element/textWysiwyg.tsx` | al escribir, la forma de silueta crece lo que pide su silueta |
+| `actions/actionFlip.ts` | voltearla (Mayús+H/V) cambia `pizarraSiluetaVolteo` y recoloca su texto |
+| `components/App.tsx` | `pizarraCambiarTipo` recibe la silueta (4.º dato): «Cambiar forma» entre todas, con su texto |
+| `renderer/pizarraDiminuto.ts` | diminuta, con su silueta (no un cuadrado que parpadea al cambiar) |
+
+**Foto dentro de una forma**: `customData.pizarraFoto = { hueco: true, fileId? }`, en formas
+nativas, de silueta y de dibujo (no en notas). El relleno pasa a gris liso (`#e9ecef`).
+
+| Archivo | Por qué |
+|---|---|
+| `element/pizarraFoto.ts` | NUEVO y PURO (`npm run probar:foto`): `pizarraFotoDe`, `pizarraArchivoDe` (el `fileId` de una imagen O de una forma con foto), el recorte «cubrir» y el letrero «Suelta aquí tu foto» |
+| `renderer/renderElement.ts` | `pizarraPintarConFoto`: el relleno, la foto RECORTADA con el relleno de verdad de la forma (su `fillPath` de rough) y el borde encima; en oscuro, sin invertir (como una imagen); el letrero, solo en pantalla |
+| `renderer/staticSvgScene.ts` | `pizarraFotoEnSvg`: `<clipPath>` + `<image preserveAspectRatio="xMidYMid slice">`, sin letrero |
+| `components/App.tsx` | `pizarraPonerFoto(ids, archivo \| null)` (el tamaño y el id de las imágenes, en UN paso de deshacer) y `pizarraAdmiteFoto`; la caché de imágenes (`clearImageShapeCache`, `updateImageCache`, `addNewImagesToImageCache`) con `pizarraArchivoDe` |
+| `scene/export.ts`, `clipboard.ts`, `data/json.ts` | los archivos de las fotos van al exportar, al copiar y al guardar |
+| `actions/actionPizarraFormas.ts` | elegir un color de relleno quita la foto, en el mismo paso |
+| `element/flowchart.ts` | el «+» y Ctrl + flecha desde una forma con foto: otra con el hueco VACÍO (`pizarraDatosDelNodoNuevo`; también la silueta) |
+| `element/mutateElement.ts` | cambiar el `customData` borra el dibujo guardado de la forma (`ShapeCache`): la foto, la silueta o el volteo se VEN al momento |
+| `types.ts` | la API nueva |
+
+**Tamaño por palabra**: la marca `size` de `richText`, una PROPORCIÓN del tamaño de la caja
+(4 decimales). Estirar la caja, A−/A+ y las notas siguen funcionando.
+
+| Archivo | Por qué |
+|---|---|
+| `element/pizarraLineas.ts` | NUEVO y PURO (`npm run probar:lineas`): el alto de cada línea (el de su palabra más grande), dónde empieza, dónde va su renglón y en qué línea cae un punto. Sin tamaños, mide EXACTAMENTE lo de antes |
+| `element/types.ts` | `RichTextMarks.size` |
+| `element/richText.ts` | la marca en limpiar, comparar y detectar; cada trozo con su letra; medir, partir, dibujar, SVG, enlaces y el resaltado por líneas de alto distinto; `unifyRichTextSizes` (si todas tienen el mismo, pasa a la caja) y `stripRichTextSizes` |
+| `element/richTextEditor.ts` | `PizarraFontSize` (solo `em`: lo pegado en pt o px se descarta), en la MISMA marca que el color; `clearColors` ya no borra tamaños; `getFontSize`/`setFontSize` y `getPizarraTamanoElegido` (con «mezclado») |
+| `actions/actionProperties.tsx` | `changeFontSize` y Ctrl+Mayús+&lt;/&gt;: escribiendo con palabras elegidas, solo a esas (`pizarraTamanoDePalabras`) |
+| `components/App.tsx` | al terminar de escribir: tamaños iguales → el de la caja; en una nota, fuera (ahí «Tamaño» es el tope) |
+| `element/pizarraSubrayado.ts` | el subrayador, con líneas de alto distinto |
+| `index.tsx` | `getPizarraTamanoElegido`, `subscribeActiveRichTextEditor`, `getActiveRichTextEditorVersion` (la barra enseña el tamaño de lo elegido) |
+
+**Las piezas** (icono, gráfico, tabla): un `rectangle` con `customData.pizarraIcono`,
+`pizarraGrafico` o `pizarraTabla`. Letra: Inter (17).
+
+| Archivo | Por qué |
+|---|---|
+| `element/pizarraPiezas.ts` | NUEVO: qué pieza es (`pizarraPiezaDe`), su letra (`PIZARRA_LETRA_PIEZAS`) y qué escribe |
+| `element/pizarraDibujo.ts` | NUEVO y PURO: la lista de trazos que dibuja una pieza (rect, línea, círculo, sector, texto, con recorte y opacidad) y cortar un texto con «…» |
+| `element/pizarraGrafico.ts` | NUEVO y PURO (`npm run probar:graficos`): barras, barras horizontales, líneas, circular, anillo y progreso → trazos; números en español (1.234,5 y «60 %») |
+| `element/pizarraTabla.ts` | NUEVO y PURO (`npm run probar:tabla`): anchos y altos por pesos, partir el texto de cada casilla, los estilos, los colores de los estados y el alto que necesita cada fila |
+| `renderer/pizarraPiezas.ts` | NUEVO: pinta esos trazos en el lienzo (`pizarraPintarPieza`) y en SVG (`pizarraPiezaEnSvg`) |
+| `renderer/renderElement.ts` + `staticSvgScene.ts` | el `rectangle` que es pieza se pinta con eso, no con rough; la caché del dibujo compara el `customData` con el que se hizo (`pizarraDatos`) |
+| `element/typeChecks.ts` | una pieza no lleva texto dentro (`isTextBindableContainer`) ni es nodo (`isFlowchartNodeElement`: sin «+» ni Ctrl + flecha) |
+| `element/textElement.ts` | `isValidTextContainer`: tampoco |
+| `element/collision.ts` | macizas al tocarlas y al borrar, como una imagen |
+| `components/App.tsx` | al estirar, el icono guarda la proporción (como una imagen) |
+| `renderer/pizarraDiminuto.ts` | no se aplazan; diminutas, un borrón de su color |
+| `fonts/Fonts.ts` | sus letras cuentan: redibujar al cargar una letra, y entrar en el SVG exportado (normal y negrita) |
+
+**Y además:**
+
+| Archivo | Por qué |
+|---|---|
+| `components/App.tsx` | `PIZARRA_ACCIONES`: `alignTop`, `alignBottom`, `alignLeft`, `alignRight`, `alignVerticallyCentered`, `alignHorizontallyCentered`, `distributeHorizontally` y `distributeVertically` («Alinear y repartir») |
+| `components/App.tsx` + `types.ts` | `pizarraReemplazarConHistorial(elementos, appState?)`: también el fondo del lienzo en el MISMO paso de deshacer (un tema de colores) |
+
+## Qué hemos cambiado (2026-09-29: el icono con «Relleno» y «Borde»; la barra de progreso con varios datos)
+
+| Archivo | Por qué |
+|---|---|
+| `element/pizarraPiezas.ts` | `PizarraIcono.dentro`: la parte de dentro del icono (la capa de dentro de sus «Dos tonos» de Phosphor), comprobada como los trazos |
+| `renderer/pizarraPiezas.ts` | el icono pinta `dentro` con su `backgroundColor` (el «Relleno», con su opacidad `#rrggbbaa`) DEBAJO de sus líneas, en el lienzo y en el SVG (`pizarraConRelleno`: transparente o alfa 00, nada) |
+| `element/pizarraGrafico.ts` | «Progreso»: una barra por dato, cada una en su franja de la caja y con su color (`color(i)`); con un dato, lo de antes (`npm run probar:graficos`) |
+| `element/pizarraTabla.ts` | la tabla nueva: `estilo.grosor` (rayas y borde); la letra, legible sobre el relleno de CADA casilla, también en la cabecera, y con su opacidad (`pizarraTablaOscuro`, exportada); en Modo datos, la cabecera dibuja el tipo (Aa, #, ●, calendario), deja sitio a la ▾ y dibuja la flecha del orden (`npm run probar:tabla`) |
+| `element/pizarraTabla.ts` (bordes) | `PizarraCelda.bordes` (las rayas propias de cada lado, opción B como Google Sheets) y `pizarraTablaRaya` (la que se ve en cada borde: la más gruesa de las dos casillas o la de la tabla). Sin rayas propias, el dibujo de siempre |
+| `element/pizarraGrafico.ts` (series) | `series` y `otros`: varias líneas, o barras juntas por dato (hasta 5), con su leyenda abajo; `pizarraValoresDe` (`npm run probar:graficos`) |
+| `element/pizarraPiezas.ts` | las letras de la leyenda (los nombres de las series) entran en el SVG exportado |
+
+## Qué hemos cambiado (2026-09-29, Plan 15: coherencia)
+
+| Archivo | Por qué |
+|---|---|
+| `element/pizarraGrafico.ts` | `tam` y `letra` del gráfico (el «Tamaño» y la «Letra» de su barra, los de los textos; sin `tam`, «Auto»). `pizarraTamGrafico`: la letra en «Auto», redondeada a la décima; en la barra de progreso sale de su ANCHO (la misma que un gráfico de barras de ese ancho: 360 → 14,4), no de su franja. `pizarraAltoProgreso`: lo que mide para que cada letrero quepa con esa letra (la Pizarra lo hace crecer hasta ahí). Aplastado a mano, la letra baja lo justo para caber (`npm run probar:graficos`) |
+| `element/pizarraTabla.ts` | `letra` de la tabla y `subrayado`/`tachado` por casilla (el «Formato» entero de un texto); el `tam` admite de 1 a 999 (antes 4 a 200, y el «Tamaño» de los textos llega a 999); subrayado y tachado se dibujan como rayas del ancho de cada línea (`npm run probar:tabla`) |
+| `element/pizarraDibujo.ts` + `renderer/pizarraPiezas.ts` | una `linea` admite `opacidad` (las rayas de una fila apagada del filtro), también en el SVG |
+| `actions/actionPizarraText.tsx` + `index.tsx` | `getPizarraFormato(elementos, appState)`: lo que tiene puesto un texto (negrita, cursiva, subrayado, tachado, lista y resaltado), para que «Formato» y «Resaltado» de la barra lo MARQUEN |
+| `index.tsx` | exporta `pizarraTamGrafico` y `pizarraAltoProgreso` |
+| `locales/es-ES.json` | el clic derecho con los nombres del «⋯»: «Copiar estilo», «Pegar estilo» y «Eliminar» (antes «Copiar estilos», «Pegar estilos» y «Borrar») |
+| `components/App.tsx` (`resetEditingFrame`) | cambiar el nombre de un grupo es UN paso de deshacer propio (`shouldCaptureIncrement` al terminar; sin cambios, el paso sale vacío y no se apunta) |
+| `components/App.tsx` (Enter) | Enter en una CARPETA (grupo plegado) la abre, como el doble clic; el nombre, con el lápiz de su barra |
+| `components/App.tsx` (doble clic) | doble clic encima de una forma de dibujo (estrella, corazón…) → nada (antes, un texto suelto encima); y el DOBLE TOQUE con el dedo en un icono, un gráfico o una tabla → nada (con el dedo no hay `dblclick`: llega directo a `handleCanvasDoubleClick`) |
+
 ## Lo que no se puede romper
 
 - **Un texto SIN formato va por el código original, entero.** Medido el 2026-09-27: la misma

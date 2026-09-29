@@ -1,6 +1,7 @@
 "use client";
 
 import { MainMenu } from "@excalidraw/excalidraw";
+import { abrirTemas } from "./temas/PanelTemas";
 import type { ModoRueda } from "./useRuedaRaton";
 
 /**
@@ -34,6 +35,26 @@ const IconoRaton = (
   >
     <rect x="5.5" y="2.5" width="9" height="15" rx="4.5" />
     <path d="M10 5.5v3" />
+  </svg>
+);
+
+/** Una paleta (Plan 13, «Tema de colores»), con el mismo trazo que el ratón. */
+const IconoPaleta = (
+  <svg
+    aria-hidden="true"
+    focusable="false"
+    role="img"
+    viewBox="0 0 20 20"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M10 3.3a6.7 6.7 0 1 0 0 13.4c1 0 1.3-.8 1-1.5-.4-.9.3-1.8 1.3-1.8h1.9a2.5 2.5 0 0 0 2.5-2.5c0-4.1-3-7.6-6.7-7.6z" />
+    <circle cx="6.7" cy="9.2" r=".8" />
+    <circle cx="9.2" cy="6.2" r=".8" />
+    <circle cx="12.9" cy="7.1" r=".8" />
   </svg>
 );
 
@@ -96,6 +117,11 @@ export function MenuPrincipal({
           ))}
         </div>
       </MainMenu.ItemCustom>
+      {/* Plan 13: los temas de colores, encima de «Fondo del lienzo» (su panel,
+          components/temas/PanelTemas.tsx) */}
+      <MainMenu.Item icon={IconoPaleta} onSelect={() => abrirTemas(true)}>
+        Tema de colores
+      </MainMenu.Item>
       <MainMenu.DefaultItems.ChangeCanvasBackground />
     </MainMenu>
   );

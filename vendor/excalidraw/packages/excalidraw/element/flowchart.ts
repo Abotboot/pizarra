@@ -23,7 +23,10 @@ import {
   type OrderedExcalidrawElement,
 } from "./types";
 import { isPizarraFormaCerrada } from "./pizarraFormaCerrada";
+import { pizarraSiluetaDe } from "./pizarraSilueta";
+import { pizarraFotoDe } from "./pizarraFoto";
 import {
+  pizarraConContorno,
   pizarraBordeEnEje,
   pizarraComoCaja,
 } from "./pizarraFormaCerradaGeometria";
@@ -88,7 +91,11 @@ const pizarraNuevoNodo = (
         pointFrom<LocalPoint>(p[0], p[1]),
       ),
       ...estilo,
-      customData: { pizarraForma: modelo.customData?.pizarraForma },
+      customData: {
+        pizarraForma: modelo.customData?.pizarraForma,
+        // PIZARRA (Plan 13): desde una con foto, otro hueco vacío
+        ...(pizarraFotoDe(modelo) ? { pizarraFoto: { hueco: true } } : {}),
+      },
     });
   }
   return newElement({
@@ -101,8 +108,29 @@ const pizarraNuevoNodo = (
     ...estilo,
     // PIZARRA (notas): desde una nota, otra nota (su `customData`, también el
     // tamaño de letra elegido)
-    customData: esPizarraNota(modelo) ? modelo.customData : undefined,
+    customData: esPizarraNota(modelo)
+      ? modelo.customData
+      : pizarraDatosDelNodoNuevo(modelo),
   });
+};
+
+/**
+ * PIZARRA (Plan 13): lo de la Pizarra que hereda la forma nueva de un «+» o de
+ * Ctrl + flecha: su silueta (y cómo está volteada) y, si tiene foto, otro
+ * hueco vacío.
+ */
+const pizarraDatosDelNodoNuevo = (modelo: ExcalidrawFlowchartNodeElement) => {
+  const silueta = pizarraSiluetaDe(modelo);
+  const foto = pizarraFotoDe(modelo);
+  if (!silueta && !foto) {
+    return undefined;
+  }
+  const volteo = modelo.customData?.pizarraSiluetaVolteo;
+  return {
+    ...(silueta ? { pizarraSilueta: silueta } : {}),
+    ...(silueta && volteo ? { pizarraSiluetaVolteo: volteo } : {}),
+    ...(foto ? { pizarraFoto: { hueco: true } } : {}),
+  };
 };
 
 const VERTICAL_OFFSET = 100;
@@ -470,7 +498,7 @@ const createBindingArrow = (
 
   // PIZARRA (Plan 7): una forma de dibujo empieza en su CONTORNO (el lado
   // inclinado del triángulo), no en el borde de su caja
-  if (isPizarraFormaCerrada(startBindingElement)) {
+  if (pizarraConContorno(startBindingElement)) {
     const [dx, dy] = PIZARRA_RUMBO[direction];
     [startX, startY] = pizarraBordeEnEje(startBindingElement, dx, dy, PADDING);
   }
@@ -501,7 +529,7 @@ const createBindingArrow = (
     }
   }
 
-  if (isPizarraFormaCerrada(endBindingElement)) {
+  if (pizarraConContorno(endBindingElement)) {
     const [dx, dy] = PIZARRA_RUMBO[direction];
     const [finX, finY] = pizarraBordeEnEje(
       endBindingElement,

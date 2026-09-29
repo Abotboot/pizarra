@@ -47,7 +47,8 @@ export const cajaAlCambiar = (destino: Forma, caja: Caja): Caja => {
     const lado = Math.max(caja.ancho, caja.alto);
     return { x: cx - lado / 2, y: cy - lado / 2, ancho: lado, alto: lado };
   }
-  if (destino.id === "rectangulo" && esCuadrada(caja.ancho, caja.alto)) {
+  // de una caja cuadrada a RECTÁNGULO (o a la PÍLDORA, Plan 13): su proporción
+  if ((destino.id === "rectangulo" || destino.id === "pildora") && esCuadrada(caja.ancho, caja.alto)) {
     const alto = caja.ancho * (destino.clic[1] / destino.clic[0]);
     return { x: caja.x, y: cy - alto / 2, ancho: caja.ancho, alto };
   }
@@ -59,8 +60,18 @@ export const cajaAlCambiar = (destino: Forma, caja: Caja): Caja => {
  * pieza nueva, si es un rectángulo o un rombo: cambiar de forma no las quita.
  */
 export const conEsquinasDe = (nueva: ExcalidrawElement, forma: Forma, modelo: ExcalidrawElement) =>
-  modelo.roundness && forma.nativa && forma.nativa.tipo !== "ellipse"
+  // las de silueta (Plan 13) no llevan esquinas: su silueta ya es la que es
+  modelo.roundness && forma.nativa && forma.nativa.tipo !== "ellipse" && !forma.nativa.silueta
     ? newElementWith(nueva, { roundness: { type: forma.nativa.tipo === "rectangle" ? 3 : 2 } })
+    : nueva;
+
+/**
+ * La foto de dentro de `modelo` (o su hueco vacío: Plan 13) en la pieza nueva:
+ * cambiar de forma no la quita (el relleno gris ya viene con el estilo).
+ */
+export const conFotoDe = (nueva: ExcalidrawElement, modelo: ExcalidrawElement) =>
+  modelo.customData?.pizarraFoto
+    ? newElementWith(nueva, { customData: { ...nueva.customData, pizarraFoto: modelo.customData.pizarraFoto } })
     : nueva;
 
 /** El estilo de una forma que ya está, para la que la sustituye. */
@@ -98,6 +109,10 @@ export const construirForma = (forma: Forma, caja: Caja, estilo: Estilo): Excali
       ],
       { regenerateIds: true },
     );
+    // Plan 13: una de silueta, con su silueta
+    if (forma.nativa.silueta) {
+      pieza = newElementWith(pieza, { customData: { ...pieza.customData, pizarraSilueta: forma.nativa.silueta } });
+    }
   } else {
     const puntos = contornoForma(forma.id as IdFormaDibujo, caja.x, caja.y, caja.ancho, caja.alto);
     const [x0, y0] = puntos[0];

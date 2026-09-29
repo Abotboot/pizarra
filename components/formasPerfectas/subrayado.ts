@@ -14,18 +14,9 @@ import type { AppState } from "@excalidraw/excalidraw/types";
  * mirar y de qué color.
  */
 
-/** El color del subrayador mezclado con blanco según su opacidad (#rrggbb). */
-export const colorMezclado = (color: string, opacidad: number) => {
-  const hex = color.replace("#", "");
-  const largo = hex.length === 3 ? hex.split("").map((c) => c + c).join("") : hex.slice(0, 6);
-  const alfa = Math.min(1, Math.max(0, opacidad / 100));
-  const canal = (i: number) => {
-    const valor = parseInt(largo.slice(i, i + 2), 16);
-    const mezcla = Math.round(255 - (255 - (Number.isFinite(valor) ? valor : 255)) * alfa);
-    return mezcla.toString(16).padStart(2, "0");
-  };
-  return `#${canal(0)}${canal(2)}${canal(4)}`;
-};
+/** El color del subrayador mezclado con blanco según su opacidad (uno solo: el de las paletas). */
+export { colorMezclado } from "../temas/paletas";
+import { colorMezclado } from "../temas/paletas";
 
 /**
  * Los textos con sus palabras resaltadas (copias nuevas, listas para guardar),

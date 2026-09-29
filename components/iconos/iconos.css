@@ -1,0 +1,68 @@
+/* ── «Más elementos» → Iconos (Plan 13, components/iconos/PanelIconos.tsx) ────
+   Dentro del panel del «+» (que con los iconos mide 300 de ancho:
+   masElementos.css), con las variables de Excalidraw (cambian solas con el
+   tema) y los mismos grises, radios y alturas que el estuche y Adjuntar. */
+
+.pizarra-iconos {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pizarra-iconos__cabecera {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pizarra-iconos__cabecera .pizarra-panel__titulo {
+  margin: 0;
+}
+body .excalidraw .pizarra-iconos__buscar {
+  width: 100%;
+}
+.pizarra-iconos__rejilla {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  grid-auto-rows: 40px;
+  gap: 4px;
+  max-height: 264px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+body .excalidraw .pizarra-iconos__icono {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--border-radius-lg);
+  background: transparent;
+  color: var(--icon-fill-color);
+  cursor: pointer;
+}
+body .excalidraw .pizarra-iconos__icono:hover {
+  background-color: var(--button-hover-bg);
+}
+.pizarra-iconos__icono svg {
+  width: 24px;
+  height: 24px;
+}
+.pizarra-iconos__vacio {
+  grid-column: 1 / -1;
+  padding: 12px 4px;
+  font-size: 12px;
+  color: var(--color-gray-50, #8a8a93);
+}
+.pizarra-iconos__pie {
+  font-size: 11px;
+  color: var(--color-gray-50, #8a8a93);
+}
+.pizarra-iconos__pie a {
+  color: inherit;
+  text-decoration: underline;
+}
+/* En el móvil (una hoja a todo el ancho): la rejilla ocupa lo que hay */
+body .excalidraw.excalidraw [data-hoja].pizarra-mas {
+  width: auto;
+}

@@ -952,6 +952,8 @@ export declare const actionChangeFontSize: {
     label: string;
     trackEvent: false;
     perform: (elements: readonly import("../element/types").OrderedExcalidrawElement[], appState: Readonly<AppState>, value: any, app: AppClassProperties) => {
+        captureUpdate: "EVENTUALLY";
+    } | {
         elements: ExcalidrawElement[];
         appState: {
             currentItemFontSize: number;
@@ -1138,6 +1140,8 @@ export declare const actionDecreaseFontSize: {
     icon: import("react/jsx-runtime").JSX.Element;
     trackEvent: false;
     perform: (elements: readonly import("../element/types").OrderedExcalidrawElement[], appState: Readonly<AppState>, value: any, app: AppClassProperties) => {
+        captureUpdate: "EVENTUALLY";
+    } | {
         elements: ExcalidrawElement[];
         appState: {
             currentItemFontSize: number;
@@ -1324,6 +1328,8 @@ export declare const actionIncreaseFontSize: {
     icon: import("react/jsx-runtime").JSX.Element;
     trackEvent: false;
     perform: (elements: readonly import("../element/types").OrderedExcalidrawElement[], appState: Readonly<AppState>, value: any, app: AppClassProperties) => {
+        captureUpdate: "EVENTUALLY";
+    } | {
         elements: ExcalidrawElement[];
         appState: {
             currentItemFontSize: number;

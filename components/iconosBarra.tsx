@@ -250,3 +250,15 @@ export function IconoGrupo() {
     </svg>
   );
 }
+
+/**
+ * «Más elementos» (Plan 13, maqueta aprobada 1 B): un «+» al final de la
+ * barra, detrás de una raya, como el de Miro. Dibujado aquí.
+ */
+export function IconoMas() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...TABLER} strokeWidth="1.5">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}

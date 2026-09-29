@@ -1,5 +1,7 @@
 "use client";
 
+import { Interruptor } from "./comunes/Interruptor";
+
 import {
   convertToExcalidrawElements,
   exportToCanvas,
@@ -9,13 +11,19 @@ import {
   type PizarraTipoLapiz,
 } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Colores, useColoresUsados } from "./formas/Colores";
-import { LETRAS, OpcionesLetra, OpcionesTamano, TAMANOS } from "./formas/ListasTexto";
+import { LETRAS } from "./formas/ListasTexto";
+import { ListaLetra } from "./comunes/ListaDesplegable";
+import { SelectorTamano } from "./formas/SelectorTamano";
+import { BarraYCasilla } from "./formas/BarraForma";
 import { useNombreAlPasar } from "./formas/NombreAlPasar";
 import { useFormasPerfectas, type VistaPrevia } from "./formasPerfectas/useFormasPerfectas";
 import { setPasarATexto, type ModoTexto } from "./pasarATexto/interruptor";
 import { useSitioPanel } from "./panelesIzquierda";
+import { LAPICES, PUNTOS_GROSOR } from "./lapices";
+import { temaElegido } from "./temas/eleccion";
+import { coloresLapiz } from "./temas/paletas";
 
 /**
  * El ESTUCHE de Dibujo de la barra nueva (components/BarraHerramientas.tsx):
@@ -55,38 +63,8 @@ type Estado = {
   textoTamano: number;
 };
 
-const LAPICES: readonly {
-  tipo: PizarraTipoLapiz;
-  nombre: string;
-  colores: readonly string[];
-  grosores: readonly number[];
-  inicial: Omit<Ajustes, "propio">;
-}[] = [
-  {
-    tipo: "boligrafo",
-    nombre: "Bolígrafo",
-    colores: ["#1d4ed8", "#1b1b1f", "#d42f2f", "#1f8a4c", "#6d3fd8", "#8a5a2b"],
-    grosores: [2, 4, 6, 10],
-    inicial: { color: "#1d4ed8", grosor: 4, opacidad: 100 },
-  },
-  {
-    tipo: "rotulador",
-    nombre: "Rotulador",
-    colores: ["#1b1b1f", "#e03131", "#f76707", "#2f9e44", "#1971c2", "#7048e8"],
-    grosores: [12, 24, 36, 48],
-    inicial: { color: "#1b1b1f", grosor: 24, opacidad: 100 },
-  },
-  {
-    tipo: "subrayador",
-    nombre: "Subrayador",
-    colores: ["#ffe14d", "#9bf06b", "#ff8fd8", "#ffb454", "#7fd6ff", "#c2a5ff"],
-    grosores: [20, 36, 48, 64],
-    inicial: { color: "#ffe14d", grosor: 36, opacidad: 50 },
-  },
-];
-
-/** Tamaño de los puntos de los 4 grosores (px), de menor a mayor. */
-const PUNTOS_GROSOR = [5, 8, 11, 15];
+// Los 3 lápices (colores, grosores, de fábrica) y los puntos de los grosores:
+// en components/lapices.ts, que comparte la barra de encima de un trazo.
 const CLAVE = "pizarra-lapices";
 const COLOR = /^#[0-9a-f]{6}$/i;
 
@@ -121,7 +99,9 @@ function inicial(): Estado {
     if (typeof guardado.texto === "boolean") estado.texto = guardado.texto;
     if (guardado.textoModo === "escrito" || guardado.textoModo === "gusto") estado.textoModo = guardado.textoModo;
     if (LETRAS.has(guardado.textoLetra)) estado.textoLetra = guardado.textoLetra;
-    if (TAMANOS.includes(guardado.textoTamano)) estado.textoTamano = guardado.textoTamano;
+    // cualquiera de 1 a 999 (el «Tamaño» deja escribirlo), no solo los de la lista
+    if (Number.isInteger(guardado.textoTamano) && guardado.textoTamano >= 1 && guardado.textoTamano <= 999)
+      estado.textoTamano = guardado.textoTamano;
     for (const l of LAPICES) {
       const g = guardado.lapices?.[l.tipo];
       if (!g) continue;
@@ -174,50 +154,6 @@ function IconoLapiz({ tipo, color }: { tipo: PizarraTipoLapiz; color: string }) 
   }
 }
 
-/**
- * Un interruptor del estuche: nombre, palanca y una línea de ayuda (maqueta B).
- * Lo que va DENTRO (`children`, p. ej. las opciones de «Pasar a texto») queda en
- * la misma tarjeta pero fuera de la parte que se pulsa: tocarlo no lo apaga.
- */
-export function Interruptor({
-  nombre,
-  ayuda,
-  encendido,
-  alCambiar,
-  children,
-}: {
-  nombre: string;
-  ayuda: string;
-  encendido: boolean;
-  alCambiar: () => void;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="pizarra-estuche__interruptor">
-      <div
-        className="pizarra-estuche__interruptor-cabeza"
-        role="switch"
-        aria-checked={encendido}
-        tabIndex={0}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={alCambiar}
-        onKeyDown={(e) => {
-          if (e.key === " " || e.key === "Enter") {
-            e.preventDefault();
-            alCambiar();
-          }
-        }}
-      >
-        <div className="pizarra-estuche__interruptor-fila">
-          {nombre}
-          <span className="pizarra-estuche__palanca" aria-hidden="true" />
-        </div>
-        <div className="pizarra-estuche__ayuda">{ayuda}</div>
-      </div>
-      {children}
-    </div>
-  );
-}
 
 /**
  * «Saldría: hola» con la letra, el tamaño y el color con que saldrá el texto.
@@ -269,38 +205,6 @@ function MuestraTexto({ letra, tamano, color, etiqueta }: { letra: number; taman
 
 /** Hasta dónde crece la muestra: más grande no cabe en el estuche. */
 const MUESTRA_MAXIMA = 30;
-
-/** Una casilla de número que deja escribir a medias y se ajusta al salir. */
-function CampoNumero({
-  valor,
-  etiqueta,
-  alCambiar,
-}: {
-  valor: number;
-  etiqueta: string;
-  alCambiar: (valor: number) => void;
-}) {
-  const [texto, setTexto] = useState<string | null>(null);
-  return (
-    <input
-      type="number"
-      className="pizarra-estuche__numero"
-      min={1}
-      max={100}
-      aria-label={etiqueta}
-      value={texto ?? String(valor)}
-      onChange={(e) => {
-        setTexto(e.target.value);
-        const n = Number(e.target.value);
-        if (e.target.value !== "" && Number.isFinite(n) && n >= 1 && n <= 100) alCambiar(Math.round(n));
-      }}
-      onBlur={() => setTexto(null)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") e.currentTarget.blur();
-      }}
-    />
-  );
-}
 
 export function EstucheDibujo({
   api,
@@ -411,7 +315,9 @@ export function EstucheDibujo({
   const cambiar = (cambios: Partial<Ajustes>) =>
     setEstado((e) => ({ ...e, lapices: { ...e.lapices, [e.elegido]: { ...e.lapices[e.elegido], ...cambios } } }));
 
-  const colores = ajustes.propio && !lapiz.colores.includes(ajustes.propio) ? [...lapiz.colores, ajustes.propio] : lapiz.colores;
+  // los del lápiz, del tema (2026-09-29). Un «Otro color…» ya no se añade como
+  // 7.º: sale en «Ya usados» en cuanto se pinta con él, como en las demás paletas
+  const colores = coloresLapiz(tipo, temaElegido());
   const sinFoco = (e: { preventDefault: () => void }) => e.preventDefault();
   const muestra = getPizarraTrazoMuestra(tipo, Math.min(ajustes.grosor, 36), PUNTOS_MUESTRA);
 
@@ -428,6 +334,7 @@ export function EstucheDibujo({
         style={estilo}
         {...nombres.props}
       >
+        <div className="pizarra-panel__titulo">Dibujo</div>
         <div className="pizarra-estuche__titulo">Muestra</div>
         <svg className="pizarra-estuche__muestra" viewBox="0 0 204 44" aria-hidden="true">
           <rect width="204" height="44" fill="#fafafb" />
@@ -495,36 +402,21 @@ export function EstucheDibujo({
                 </div>
                 {estado.textoModo === "gusto" && (
                   <>
-                    <label className="pizarra-estuche__etiqueta" htmlFor="pizarra-texto-letra">
-                      Letra
-                    </label>
-                    <select
-                      id="pizarra-texto-letra"
-                      className="pizarra-estuche__lista"
-                      value={estado.textoLetra}
-                      onChange={(e) => {
-                        const textoLetra = Number(e.target.value);
-                        setEstado((x) => ({ ...x, textoLetra }));
-                        e.currentTarget.blur(); // que las teclas vuelvan a la pizarra
-                      }}
-                    >
-                      <OpcionesLetra />
-                    </select>
-                    <label className="pizarra-estuche__etiqueta" htmlFor="pizarra-texto-tamano">
-                      Tamaño
-                    </label>
-                    <select
-                      id="pizarra-texto-tamano"
-                      className="pizarra-estuche__lista"
-                      value={estado.textoTamano}
-                      onChange={(e) => {
-                        const textoTamano = Number(e.target.value);
-                        setEstado((x) => ({ ...x, textoTamano }));
-                        e.currentTarget.blur();
-                      }}
-                    >
-                      <OpcionesTamano />
-                    </select>
+                    {/* las mismas listas que la barra (2026-09-29, coherencia): la
+                        propia de «Letra» y el «Tamaño» con doble clic para escribirlo */}
+                    <div className="pizarra-estuche__etiqueta">Letra</div>
+                    <ListaLetra
+                      valor={estado.textoLetra}
+                      enCaja
+                      alCambiar={(textoLetra) => setEstado((x) => ({ ...x, textoLetra }))}
+                    />
+                    <div className="pizarra-estuche__etiqueta">Tamaño</div>
+                    <SelectorTamano
+                      valor={estado.textoTamano}
+                      enCaja
+                      alCambiar={(textoTamano) => setEstado((x) => ({ ...x, textoTamano }))}
+                      alTerminar={() => {}}
+                    />
                   </>
                 )}
               </>
@@ -545,7 +437,6 @@ export function EstucheDibujo({
           colores={colores}
           elegido={ajustes.color}
           alElegir={(color) => cambiar({ color })}
-          alElegirPropio={(color) => cambiar({ color, propio: color })}
           usados={usados}
         />
 
@@ -556,8 +447,8 @@ export function EstucheDibujo({
               key={g}
               type="button"
               className="pizarra-estuche__grosor"
-              title={String(g)}
               aria-label={`Grosor ${g}`}
+              data-nombre={`Grosor ${g}`}
               aria-pressed={g === ajustes.grosor}
               onMouseDown={sinFoco}
               onClick={() => cambiar({ grosor: g })}
@@ -566,32 +457,27 @@ export function EstucheDibujo({
             </button>
           ))}
         </div>
-        <div className="pizarra-estuche__barra">
-          <input
-            type="range"
-            min={1}
-            max={100}
-            step={1}
-            aria-label="Grosor"
-            value={ajustes.grosor}
-            onChange={(e) => cambiar({ grosor: entre(Number(e.target.value), 1, 100) })}
-          />
-          <CampoNumero valor={ajustes.grosor} etiqueta="Grosor exacto" alCambiar={(grosor) => cambiar({ grosor })} />
-        </div>
+        {/* LA barra y casilla de toda la Pizarra (formas/BarraForma.tsx): se ve en
+            directo al arrastrar; la casilla, con Enter o al salir (Escape la deja) */}
+        <BarraYCasilla
+          valor={ajustes.grosor}
+          min={1}
+          max={100}
+          etiqueta="Grosor"
+          alPrevisualizar={(grosor) => cambiar({ grosor })}
+          alCambiar={(grosor) => cambiar({ grosor })}
+        />
 
         <div className="pizarra-estuche__titulo">Opacidad</div>
-        <div className="pizarra-estuche__barra">
-          <input
-            type="range"
-            min={1}
-            max={100}
-            step={1}
-            aria-label="Opacidad"
-            value={ajustes.opacidad}
-            onChange={(e) => cambiar({ opacidad: entre(Number(e.target.value), 1, 100) })}
-          />
-          <CampoNumero valor={ajustes.opacidad} etiqueta="Opacidad exacta" alCambiar={(opacidad) => cambiar({ opacidad })} />
-        </div>
+        {/* de 10 a 100 en toda la Pizarra (2026-09-29): con menos no se vería */}
+        <BarraYCasilla
+          valor={ajustes.opacidad}
+          min={10}
+          max={100}
+          etiqueta="Opacidad"
+          alPrevisualizar={(opacidad) => cambiar({ opacidad })}
+          alCambiar={(opacidad) => cambiar({ opacidad })}
+        />
         {nombres.etiqueta}
       </div>
       <div ref={anillo} className="pizarra-estuche__anillo" aria-hidden="true" />

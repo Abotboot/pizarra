@@ -1,5 +1,6 @@
 "use client";
 
+import { useNombreAlPasar } from "../formas/NombreAlPasar";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { IconDragDrop, IconFileText, IconMovie, IconMusic, IconPhoto } from "@tabler/icons-react";
 import { useParams } from "next/navigation";
@@ -55,6 +56,7 @@ export function PanelAdjuntar({
   const selector = useRef<HTMLInputElement>(null);
 
   // Dónde va: como todos (components/panelesIzquierda.ts); en el móvil, una hoja
+  const nombres = useNombreAlPasar();
   const { estilo, hoja } = useSitioPanel(contenedor, barra, "Adjuntar", caja);
 
   // Se cierra con Escape, pinchando fuera (la barra lo cierra ella: deslizarla
@@ -103,14 +105,15 @@ export function PanelAdjuntar({
       aria-label="Adjuntar"
       data-hoja={hoja || undefined}
       style={estilo}
+      {...nombres.props}
     >
-      <div className="pizarra-adjuntar__titulo">Adjuntar</div>
+      <div className="pizarra-panel__titulo">Adjuntar</div>
       {FILAS.map((fila) => (
         <button
           key={fila.tipo}
           type="button"
           className="pizarra-adjuntar__fila"
-          title={fila.formatos}
+          data-nombre={fila.formatos}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => elegir(fila)}
         >
@@ -138,6 +141,7 @@ export function PanelAdjuntar({
           void adjuntar(api, pizarraId, ficheros);
         }}
       />
+      {nombres.etiqueta}
     </div>
   );
 }

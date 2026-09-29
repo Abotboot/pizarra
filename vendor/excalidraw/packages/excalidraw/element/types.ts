@@ -275,6 +275,13 @@ export type RichTextMarks = {
   highlight?: string;
   /** enlace (solo http(s) y mailto) */
   link?: string;
+  /**
+   * PIZARRA (Plan 13): el tamaño de la letra de ESTAS palabras, como
+   * proporción del de la caja (`fontSize`): 1,8333 = 44 en una caja de 24. Así
+   * estirar la caja, A−/A+ y la letra de las notas siguen funcionando. Sin él,
+   * el de la caja.
+   */
+  size?: number;
 };
 
 export type RichTextRun = RichTextMarks & { text: string };

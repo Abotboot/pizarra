@@ -9,6 +9,11 @@ import type { GlobalPoint, LineSegment, LocalPoint } from "@excalidraw/math";
 import { getElementAbsoluteCoords } from "./bounds";
 import { isPizarraFormaCerrada } from "./pizarraFormaCerrada";
 import {
+  pizarraSiluetaDe,
+  pizarraSiluetaPoligono,
+  pizarraVolteoDe,
+} from "./pizarraSilueta";
+import {
   pizarraBordeEnRayo,
   pizarraCortesConPoligono,
   pizarraDentroDePoligono,
@@ -78,8 +83,27 @@ export const pizarraCentroForma = (elemento: ExcalidrawElement) => {
   return pointFrom<GlobalPoint>(c.x + c.width / 2, c.y + c.height / 2);
 };
 
+/**
+ * PIZARRA (Plan 13): ¿tiene un contorno propio (no el de su caja)? Las 8 formas
+ * de dibujo (líneas cerradas) y las 6 de silueta (rectángulos con su silueta):
+ * las flechas se enganchan a él, el clic lo mira y se resalta con él.
+ */
+export const pizarraConContorno = (
+  elemento: ExcalidrawElement | null | undefined,
+): boolean => isPizarraFormaCerrada(elemento) || !!pizarraSiluetaDe(elemento);
+
 /** El contorno SIN girar (en coordenadas del lienzo), sin el punto de cierre. */
 const contornoSinGirar = (elemento: ExcalidrawElement): PizarraPunto[] => {
+  // PIZARRA (Plan 13): una silueta, en su caja (un rectángulo: x, y es la esquina)
+  const silueta = pizarraSiluetaDe(elemento);
+  if (silueta) {
+    return pizarraSiluetaPoligono(
+      silueta,
+      elemento.width,
+      elemento.height,
+      pizarraVolteoDe(elemento),
+    ).map(([px, py]) => [elemento.x + px, elemento.y + py] as const);
+  }
   const c = pizarraComoCaja(elemento) as unknown as ExcalidrawLinearElement;
   return pizarraSinRepetidos(
     c.points.map(([px, py]) => [c.x + px, c.y + py] as const),

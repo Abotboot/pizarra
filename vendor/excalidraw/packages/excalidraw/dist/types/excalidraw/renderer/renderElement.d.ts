@@ -18,6 +18,7 @@ export interface ExcalidrawElementWithCanvas {
     imageCrop: ExcalidrawImageElement["crop"] | null;
     containingFrameOpacity: number;
     boundTextCanvas: HTMLCanvasElement;
+    pizarraDatos: ExcalidrawElement["customData"];
 }
 export declare const DEFAULT_LINK_SIZE = 14;
 export declare const elementWithCanvasCache: WeakMap<ExcalidrawElement, ExcalidrawElementWithCanvas>;

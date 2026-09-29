@@ -1,0 +1,7 @@
+/* ── «Más elementos» (Plan 13, components/masElementos/PanelMas.tsx) ──────────
+   El panel del «+» de la barra: CALCADO del de «Adjuntar» (usa sus clases,
+   components/adjuntar/adjuntar.css). Aquí solo lo que cambia: con los iconos
+   abiertos es más ancho, para que quepa su rejilla. */
+.pizarra-mas[data-vista="iconos"] {
+  width: 300px;
+}

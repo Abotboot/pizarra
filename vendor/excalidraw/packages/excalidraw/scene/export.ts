@@ -3,9 +3,11 @@ import type {
   ExcalidrawElement,
   ExcalidrawFrameLikeElement,
   ExcalidrawTextElement,
+  FileId,
   NonDeletedExcalidrawElement,
   NonDeletedSceneElementsMap,
 } from "../element/types";
+import { pizarraArchivoDe } from "../element/pizarraFoto";
 import type { Bounds } from "../element/bounds";
 import { getCommonBounds, getElementAbsoluteCoords } from "../element/bounds";
 import { renderSceneToSvg } from "../renderer/staticSvgScene";
@@ -23,10 +25,7 @@ import {
 } from "../constants";
 import { getDefaultAppState } from "../appState";
 import { serializeAsJSON } from "../data/json";
-import {
-  getInitializedImageElements,
-  updateImageCache,
-} from "../element/image";
+import { updateImageCache } from "../element/image";
 import {
   getElementsOverlappingFrame,
   getFrameLikeElements,
@@ -223,9 +222,10 @@ export const exportToCanvas = async (
 
   const { imageCache } = await updateImageCache({
     imageCache: new Map(),
-    fileIds: getInitializedImageElements(elementsForRender).map(
-      (element) => element.fileId,
-    ),
+    // PIZARRA (Plan 13): también las fotos de dentro de las formas
+    fileIds: elementsForRender
+      .map((element) => pizarraArchivoDe(element))
+      .filter((fileId): fileId is FileId => !!fileId),
     files,
   });
 

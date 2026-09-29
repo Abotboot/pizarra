@@ -114,7 +114,8 @@ export const getPizarraSubrayadoTexto = (
   let hasta = -Infinity;
   for (const punto of densos) {
     const [x, y] = aLocal(punto);
-    const indice = Math.floor(y / alto);
+    // PIZARRA (Plan 13): cada línea con su alto (palabras de otro tamaño)
+    const indice = lineas.findIndex((l) => y >= l.top && y < l.top + l.height);
     const linea = lineas[indice];
     const rango = rangos[indice];
     if (!linea || !rango || linea.width <= 0) {

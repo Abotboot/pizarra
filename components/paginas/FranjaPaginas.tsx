@@ -270,7 +270,7 @@ export function FranjaPaginas({
   const [avisoEncima, setAvisoEncima] = useState<string | null>(null); // de qué página
   const esperando = !!aviso && avisoEncima === aviso.paginaId;
   useEffect(() => {
-    if (aviso?.tipo !== "eliminada" || esperando) return;
+    if ((aviso?.tipo !== "eliminada" && aviso?.tipo !== "tema") || esperando) return;
     const t = setTimeout(cerrarAviso, AVISO_MS);
     return () => clearTimeout(t);
   }, [aviso, esperando, cerrarAviso]);
@@ -417,6 +417,14 @@ export function FranjaPaginas({
                 Deshacer
               </button>
             </>
+          ) : aviso.tipo === "tema" ? (
+            // Plan 13: el tema de colores, en todas las páginas
+            <>
+              <span>{aviso.mensaje}</span>
+              <button type="button" onMouseDown={sinFoco} onClick={c.deshacerTodas}>
+                Deshacer
+              </button>
+            </>
           ) : (
             // sin «cerrar»: hay que elegir (si no, lo de aquí no se guardaría)
             <>
@@ -429,7 +437,7 @@ export function FranjaPaginas({
               </button>
             </>
           )}
-          {aviso.tipo === "eliminada" ? (
+          {aviso.tipo === "eliminada" || aviso.tipo === "tema" ? (
             <button
               type="button"
               className="pizarra-franja__cerrar-aviso"

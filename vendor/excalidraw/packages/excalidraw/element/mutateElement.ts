@@ -130,7 +130,10 @@ export const mutateElement = <TElement extends Mutable<ExcalidrawElement>>(
     typeof updates.height !== "undefined" ||
     typeof updates.width !== "undefined" ||
     typeof fileId != "undefined" ||
-    typeof points !== "undefined"
+    typeof points !== "undefined" ||
+    // PIZARRA (Plan 13): lo que la Pizarra guarda en `customData` cambia el
+    // dibujo (la silueta de una forma, su volteo, la foto de dentro…)
+    typeof (updates as any).customData !== "undefined"
   ) {
     ShapeCache.delete(element);
   }

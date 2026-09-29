@@ -57,10 +57,17 @@ body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .shapes-section .HintV
 body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .layer-ui__wrapper__top-right {
   grid-column: 3;
 }
-/* El panel de colores de Excalidraw, 8 px a la derecha de nuestra barra (que
-   empieza en 16 y mide el botón + 8). */
+/* El panel de estilo de Excalidraw (Trazo, Fondo, Rellenar, Capas…), FUERA en
+   el ordenador (2026-09-29, sobre maqueta, opción A). Salía a trozos: al mover,
+   estirar o girar (parpadeando), con el clic derecho, con una mezcla (rombo +
+   tabla), con un trazo, una imagen o una ficha, escribiendo en una tabla o el
+   texto de una flecha… Ahora cada cosa lleva su barra ENCIMA
+   (components/formas/BarraForma.tsx y components/piezas/BarraPieza.tsx), y una
+   mezcla, su barrita. En el MÓVIL se queda: allí no hay barras encima, es la
+   paleta de la fila de arriba (y allí no es `.App-menu__left`). «Encajar todo»
+   no lo cuenta escondido (`pizarraMargenes` mide 0). */
 body .excalidraw:not(.excalidraw--mobile) .App-menu__left {
-  left: calc(var(--lg-button-size) + 16px);
+  display: none;
 }
 body .excalidraw.excalidraw--mobile .App-toolbar--mobile,
 body .excalidraw.excalidraw--mobile .mobile-misc-tools-container .ToolIcon__lock {
@@ -157,16 +164,20 @@ body .excalidraw:not(.excalidraw--mobile) .layer-ui__wrapper__footer-left * {
    - Si no cabe: botones de 32 con los mismos iconos (bloque de abajo) y, si ni
      así, se desliza con la rueda (`max-height`), con un difuminado por el lado
      donde hay más (`data-mas`, lo pone la barra al deslizarse).
-   - En el móvil (`data-orientacion="horizontal"`): abajo, en horizontal, los 12
-     en fila deslizando con el dedo y «Bloquear» el último. */
+   - En el móvil (`data-orientacion="horizontal"`): abajo, en horizontal, los 13
+     en fila deslizando con el dedo, el «+» de «Más elementos» y «Bloquear» los
+     últimos.
+   - Plan 13: al final, detrás de una segunda raya, el «+» de «Más elementos»
+     (maqueta aprobada 1 B). */
 .pizarra-barra {
   --pb-boton: var(--lg-button-size);
   /* un 20 % más grandes que los de Excalidraw (opción C de Alejandro): 24 en su
      pantalla, ~19 en un portátil; el botón mide lo mismo */
   --pb-icono: calc(var(--lg-icon-size) * 1.2);
   --pb-arriba: calc(var(--lg-button-size) + 24px);
-  /* 12 botones, 12 huecos de 4, el relleno (8) y la raya (1 + 8): 545 con 40 */
-  --pb-alto: calc(var(--pb-boton) * 12 + 65px);
+  /* 13 botones, 14 huecos de 4, el relleno (8) y las dos rayas (1 + 8 cada
+     una): 602 con 40 (Plan 13: el «+» y su raya; antes 12 botones, 545) */
+  --pb-alto: calc(var(--pb-boton) * 13 + 82px);
   --pb-difuminado: 24px;
   position: absolute;
   z-index: 3; /* como «← Mis pizarras»: los menús de Excalidraw (4) por encima */
@@ -261,27 +272,39 @@ body .excalidraw .pizarra-barra__boton svg {
   margin: 4px auto;
   background-color: var(--default-border-color);
 }
-/* Si no cabe: botones de 32 con los mismos iconos (19,2), y el panel de colores
-   de Excalidraw a 8 px de la barra (40 de ancho). Los cortes son los del LIENZO
-   (`@container lienzo`: la franja de las páginas le quita sitio): la barra
-   entera + lo de arriba + 16 (573 con botones de 36, 625 con los de 40). */
-@container lienzo (max-height: 572.98px) {
+/* Si no cabe: botones de 32 con los mismos iconos (19,2), 2 px entre ellos y
+   2 encima y debajo de las rayas (462 de alto: así cabe entera en un portátil
+   de 1366 × 657 con la franja de las páginas abierta, lienzo de 547), y el
+   panel de colores de Excalidraw a 8 px de la barra (40 de ancho). Los cortes
+   son los del LIENZO (`@container lienzo`: la franja de las páginas le quita
+   sitio): la barra entera + lo de arriba + 16 (626 con botones de 36, 682 con
+   los de 40; antes del «+» del Plan 13, 573 y 625). */
+@container lienzo (max-height: 625.98px) {
   body .excalidraw:not(.excalidraw--mobile) .pizarra-barra {
     --pb-boton: 2rem;
     --pb-icono: 1.2rem;
+    /* 13 × 32, 14 huecos de 2, el relleno (8) y las dos rayas (1 + 4) */
+    --pb-alto: calc(var(--pb-boton) * 13 + 46px);
   }
-  body .excalidraw:not(.excalidraw--mobile) .App-menu__left {
-    left: 48px;
+  body .excalidraw:not(.excalidraw--mobile) .pizarra-barra__fila {
+    gap: 2px;
+  }
+  body .excalidraw:not(.excalidraw--mobile) .pizarra-barra__separador {
+    margin: 2px auto;
   }
 }
 @media (min-device-width: 1921px) {
-  @container lienzo (max-height: 624.98px) {
+  @container lienzo (max-height: 681.98px) {
     body .excalidraw:not(.excalidraw--mobile) .pizarra-barra {
       --pb-boton: 2rem;
       --pb-icono: 1.2rem;
+      --pb-alto: calc(var(--pb-boton) * 13 + 46px);
     }
-    body .excalidraw:not(.excalidraw--mobile) .App-menu__left {
-      left: 48px;
+    body .excalidraw:not(.excalidraw--mobile) .pizarra-barra__fila {
+      gap: 2px;
+    }
+    body .excalidraw:not(.excalidraw--mobile) .pizarra-barra__separador {
+      margin: 2px auto;
     }
   }
 }
@@ -318,9 +341,13 @@ body .excalidraw .pizarra-barra__boton svg {
     transparent
   );
 }
-/* «Bloquear», el último (como en la maqueta C), y sin la raya */
-.pizarra-barra[data-orientacion="horizontal"] .pizarra-barra__boton--candado {
+/* «Bloquear», el último (como en la maqueta C), y sin las rayas; justo antes,
+   el «+» de «Más elementos» (Plan 13) */
+.pizarra-barra[data-orientacion="horizontal"] .pizarra-barra__boton--mas {
   order: 1;
+}
+.pizarra-barra[data-orientacion="horizontal"] .pizarra-barra__boton--candado {
+  order: 2;
 }
 .pizarra-barra[data-orientacion="horizontal"] .pizarra-barra__separador {
   display: none;
@@ -335,7 +362,7 @@ body .excalidraw .pizarra-barra__boton svg {
 /* Los paneles, en el móvil, son HOJAS a todo el ancho (`data-hoja`, lo pone
    components/panelesIzquierda.ts con su sitio y su alto máximo): sin su ancho
    fijo de ordenador, con desplazamiento por dentro, y lo de dentro centrado sin
-   pasar de 360 px. Formas: sus 12 en 6 × 2; Notas: los 12 colores en 6 × 2. */
+   pasar de 360 px. Formas: sus 18 en 6 × 3; Notas: los 12 colores en 6 × 2. */
 body .excalidraw.excalidraw [data-hoja] {
   width: auto;
   box-sizing: border-box;
@@ -372,11 +399,6 @@ body .excalidraw.excalidraw [data-hoja] .pizarra-notas__colores {
   border-radius: var(--border-radius-lg);
   color: var(--icon-fill-color);
   font-size: 14px;
-}
-/* Mientras está abierto, el panel de colores de Excalidraw sobra (serían dos
-   paneles para lo mismo). */
-body .excalidraw:has(.pizarra-estuche) .App-menu__left {
-  display: none;
 }
 /* Mientras se dibuja con el subrayador, el trazo a medias (su propio lienzo,
    encima) se mezcla igual que el terminado (vendor: renderElement). */
@@ -505,10 +527,14 @@ body .excalidraw .pizarra-colores__otro:hover {
 }
 /* El nombre de lo que hay debajo del ratón («Rojo claro», «Discontinuo»…),
    encima de ello, en la etiqueta negra de la barra (NombreAlPasar.tsx). */
-.pizarra-nombre-flotante {
+/* EL aspecto de la etiqueta del nombre al pasar el ratón, igual en todas
+   (2026-09-29, coherencia): la del estuche y los paneles, la de la barra de
+   encima y la de la barra de herramientas. Cada una solo pone su SITIO. */
+.pizarra-nombre-flotante,
+.pizarra-barra-forma__nombre,
+.pizarra-barra__nombre {
   position: absolute;
   z-index: var(--zIndex-popup);
-  transform: translate(-50%, calc(-100% - 6px));
   padding: 4px 8px;
   border-radius: 6px;
   background-color: var(--color-primary);
@@ -518,6 +544,10 @@ body .excalidraw .pizarra-colores__otro:hover {
   line-height: 1.4;
   white-space: nowrap;
   pointer-events: none;
+}
+/* encima de lo que se señala, 6 px */
+.pizarra-nombre-flotante {
+  transform: translate(-50%, calc(-100% - 6px));
 }
 .pizarra-estuche__selector {
   position: absolute;
@@ -530,7 +560,7 @@ body .excalidraw .pizarra-colores__otro:hover {
 }
 .pizarra-estuche__vacio {
   font-size: 11px;
-  color: var(--color-gray-40, #b0b0b8);
+  color: var(--color-gray-50, #8a8a93);
 }
 .pizarra-estuche__grosores {
   display: flex;
@@ -574,16 +604,7 @@ body .excalidraw .pizarra-estuche__grosor[aria-pressed="true"] {
   accent-color: var(--color-primary);
 }
 body .excalidraw .pizarra-estuche__numero {
-  box-sizing: border-box;
   width: 46px;
-  height: 28px;
-  padding: 0 4px;
-  border: 1px solid var(--default-border-color);
-  border-radius: 6px;
-  background-color: var(--island-bg-color);
-  color: inherit;
-  font: inherit;
-  font-size: 12px;
   text-align: center;
 }
 /* Mientras se pinta, el estuche se aparta y vuelve al soltar (a prueba, Plan 5:
@@ -651,7 +672,7 @@ body .excalidraw .pizarra-estuche__numero {
   margin-top: 3px;
   font-size: 11px;
   line-height: 1.35;
-  color: var(--color-gray-50, #6b6b74);
+  color: var(--color-gray-50, #8a8a93);
 }
 /* «Pasar a texto»: cómo sale el texto (maqueta aprobada: opción A + «primero
    eliges cómo sale»). Dos botones, y con «A mi gusto», letra y tamaño. */
@@ -686,20 +707,7 @@ body .excalidraw .pizarra-estuche__segmento button[aria-pressed="true"] {
   display: block;
   margin: 8px 0 4px;
   font-size: 11px;
-  color: var(--color-gray-50, #6b6b74);
-}
-body .excalidraw .pizarra-estuche__lista {
-  box-sizing: border-box;
-  width: 100%;
-  height: 28px;
-  padding: 0 6px;
-  border: 1px solid var(--default-border-color);
-  border-radius: 6px;
-  background-color: var(--island-bg-color);
-  color: inherit;
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
+  color: var(--color-gray-50, #8a8a93);
 }
 /* «Saldría: hola», con la letra, el tamaño y el color con que saldrá. */
 .pizarra-estuche__salida {
@@ -718,7 +726,7 @@ body .excalidraw .pizarra-estuche__lista {
 .pizarra-estuche__salida-tamano {
   flex: none;
   font-size: 11px;
-  color: var(--color-gray-50, #6b6b74);
+  color: var(--color-gray-50, #8a8a93);
 }
 .pizarra-estuche__salida-tamano {
   margin-left: auto;
@@ -739,15 +747,7 @@ body .excalidraw .pizarra-estuche__lista {
    cuadrícula de 12 dibujos (1 B) y una forma seleccionada lleva encima una
    barra como la de Miro (2 A). Calcado de la barra nueva y del estuche: sus
    islas, sus botones (40 en la cuadrícula; 32 en la barra de encima, que es más
-   densa) y el blanco y negro. Mientras salen, el panel de Excalidraw sobra. */
-body .excalidraw:has(.pizarra-formas) .App-menu__left,
-body .excalidraw:has(.pizarra-barra-forma:not(.pizarra-barra-agrupar)) .App-menu__left,
-/* con «Texto» elegido, tampoco (2026-09-28, opción 3 B): su tamaño ya no manda
-   (un texto nuevo sale del mismo tamaño en pantalla con cualquier zoom) y la
-   letra y el color se eligen en la barra de encima, que sale al hacer clic */
-body .excalidraw:has(.pizarra-barra[data-herramienta="text"]) .App-menu__left {
-  display: none;
-}
+   densa) y el blanco y negro. */
 .pizarra-formas {
   position: absolute;
   z-index: 3;
@@ -818,21 +818,6 @@ body .excalidraw .pizarra-formas__forma[aria-disabled="true"]:hover {
    8 colores por fila (15 = 8 + 7, sin uno suelto en la tercera). */
 .pizarra-formas__estilo .pizarra-estuche__colores {
   gap: 4px;
-}
-/* El nombre de la forma, debajo del botón, como el de la barra. */
-.pizarra-formas__nombre {
-  position: absolute;
-  z-index: var(--zIndex-popup);
-  transform: translateX(-50%);
-  padding: 4px 8px;
-  border-radius: 6px;
-  background-color: var(--color-primary);
-  color: var(--island-bg-color);
-  font-family: var(--ui-font);
-  font-size: 12px;
-  line-height: 1.4;
-  white-space: nowrap;
-  pointer-events: none;
 }
 /* La forma de dibujo mientras se arrastra: su contorno, en gris. */
 .pizarra-formas__previa {
@@ -963,25 +948,6 @@ body .excalidraw .pizarra-estuche__color--sin::before {
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
   filter: var(--theme-filter);
 }
-body .excalidraw .pizarra-barra-forma__lista {
-  box-sizing: border-box;
-  height: 32px;
-  margin: 0;
-  padding: 0 4px;
-  border: none;
-  border-radius: var(--border-radius-lg);
-  background-color: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-body .excalidraw .pizarra-barra-forma__lista:hover {
-  background-color: var(--button-hover-bg);
-}
-body .excalidraw .pizarra-barra-forma__lista--letra {
-  width: 112px;
-}
 /* El tamaño: lista PROPIA hacia abajo (un clic) y casilla para escribirlo
    (doble clic). Pedido por Alejandro el 2026-09-27: la del sistema salía con
    el azul de Windows. */
@@ -1014,18 +980,8 @@ body .excalidraw .pizarra-tamano__boton[aria-expanded="true"] {
   height: 12px;
 }
 body .excalidraw .pizarra-tamano__campo {
-  box-sizing: border-box;
   width: 48px;
-  height: 28px;
   margin: 2px 0;
-  padding: 0 6px;
-  border: 1px solid var(--color-primary);
-  border-radius: 6px;
-  background-color: var(--island-bg-color);
-  color: inherit;
-  font: inherit;
-  font-size: 13px;
-  outline: none;
 }
 .pizarra-tamano__lista {
   position: absolute;
@@ -1083,6 +1039,50 @@ body .excalidraw .pizarra-tamano__lista button[aria-selected="true"] {
   display: flex;
   gap: 6px;
 }
+/* «Alinear y repartir» (Plan 13, components/formas/VentanitaAlinear.tsx): las
+   6 de alinear en una fila, y las 2 de repartir debajo, del mismo ancho. */
+.pizarra-alinear__fila {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.pizarra-alinear__fila:last-child {
+  margin-bottom: 0;
+}
+.pizarra-alinear__fila .pizarra-estuche__grosor {
+  color: var(--icon-fill-color);
+}
+.pizarra-alinear__fila .pizarra-estuche__grosor[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.pizarra-alinear__icono {
+  width: 18px;
+  height: 18px;
+}
+/* «Hueco para foto» (Plan 13, components/formas/FilasFoto.tsx): las filas,
+   con el aspecto de «Otro color…» y sin partirse. */
+body .excalidraw .pizarra-foto__fila {
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.pizarra-foto__icono {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+/* El hueco donde caerá la imagen que se arrastra (SoltarEnHueco.tsx). */
+.pizarra-foto__resaltado {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 2px solid #3859ff;
+  border-radius: 4px;
+  background-color: rgba(56, 89, 255, 0.08);
+  pointer-events: none;
+  transform-origin: center;
+}
 .pizarra-barra-forma__opciones .pizarra-estuche__grosor {
   min-width: 30px;
   color: var(--icon-fill-color);
@@ -1099,10 +1099,12 @@ body .excalidraw .pizarra-tamano__lista button[aria-selected="true"] {
   flex: none;
 }
 .pizarra-estuche__barra[data-apagada] {
-  opacity: 0.4;
+  /* lo apagado, al 35 % en toda la Pizarra (2026-09-29) */
+  opacity: 0.35;
 }
 .pizarra-barra-forma__enlace {
-  width: 220px;
+  /* 206 + 20 de relleno = 226, como las demás ventanitas (antes, 240) */
+  width: 206px;
 }
 .pizarra-barra-forma__enlace .pizarra-barra-forma__opciones {
   margin-top: 8px;
@@ -1151,21 +1153,28 @@ body .excalidraw .pizarra-barra-forma__menu button:hover {
   flex-direction: column;
   gap: 2px;
 }
+/* El panel de Flecha, con el formato de todos (2026-09-29): 226 de ancho,
+   relleno 10 y filas de 34 como las de Adjuntar (antes, 36 y sin título). */
+.pizarra-formas.pizarra-flechas {
+  box-sizing: border-box;
+  width: 226px;
+  padding: 10px;
+}
 body .excalidraw .pizarra-flechas__tipo {
   box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  height: 36px;
+  height: 34px;
   margin: 0;
-  padding: 0 12px 0 8px;
+  padding: 0 8px;
   border: none;
   border-radius: var(--border-radius-lg);
   background-color: transparent;
   color: var(--icon-fill-color);
   font-family: var(--ui-font);
-  font-size: 13px;
+  font-size: 14px;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
@@ -1194,17 +1203,8 @@ body .excalidraw .pizarra-flechas__tipo[aria-disabled="true"]:hover {
 }
 /* El nombre del botón, encima de la barra. */
 .pizarra-barra-forma__nombre {
-  position: absolute;
   bottom: calc(100% + 6px);
   transform: translateX(-50%);
-  padding: 4px 8px;
-  border-radius: 6px;
-  background-color: var(--color-primary);
-  color: var(--island-bg-color);
-  font-size: 12px;
-  line-height: 1.4;
-  white-space: nowrap;
-  pointer-events: none;
 }
 /* Los «+» de los lados de una forma. `left`/`top` son su centro. */
 body .excalidraw .pizarra-formas__mas {
@@ -1371,18 +1371,7 @@ body .excalidraw .pizarra-unir__misma:hover {
 /* El nombre al pasar el ratón, 8 px a la derecha de la barra. Por encima de
    todo (también del panel de colores, que queda a esa altura). */
 .pizarra-barra__nombre {
-  position: absolute;
-  z-index: var(--zIndex-popup);
   transform: translateY(-50%);
-  padding: 4px 8px;
-  border-radius: 6px;
-  background-color: var(--color-primary);
-  color: var(--island-bg-color);
-  font-family: var(--ui-font);
-  font-size: 12px;
-  line-height: 1.4;
-  white-space: nowrap;
-  pointer-events: none;
 }
 /* Con la barra en horizontal (el móvil, o una ventana estrecha con ratón),
    8 px encima de ella y centrado en el botón. */
@@ -1682,4 +1671,284 @@ body .excalidraw .pizarra-volver[data-movil] .pizarra-volver__boton {
 /* En ventanas estrechas el nombre pisaría la barra de herramientas. */
 @media (max-width: 1000px) {
   .excalidraw .pizarra-volver__nombre { display: none; }
+}
+
+/* ── LAS PIEZAS COMUNES (2026-09-29, auditoría de coherencia: «un control que
+   hace lo mismo se ve y funciona igual»). Antes de hacer un control nuevo, se
+   usa uno de estos; si hace falta otra cosa, se añade AQUÍ, no aparte. ── */
+
+/* La palanca del estuche también fuera de su tarjeta (decisión 1 A) */
+.pizarra-estuche__palanca[data-encendido] {
+  background-color: var(--color-primary);
+}
+.pizarra-estuche__palanca[data-encendido]::after {
+  left: 15px;
+}
+/* pequeña, dentro de un botón de la barra («Modo datos») */
+.pizarra-estuche__palanca--pequena {
+  width: 26px;
+  height: 15px;
+  margin-left: 6px;
+}
+.pizarra-estuche__palanca--pequena::after {
+  width: 11px;
+  height: 11px;
+}
+.pizarra-estuche__palanca--pequena[data-encendido]::after {
+  left: 13px;
+}
+/* una fila con su nombre y la palanca (en una ventanita) */
+.pizarra-interruptor-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: var(--border-radius-lg);
+  background-color: var(--color-surface-low);
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+.pizarra-interruptor-fila:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-highlight-color);
+}
+
+/* La lista desplegable (components/comunes/ListaDesplegable.tsx): la de
+   «Tamaño», con grupos y más ancha */
+body .excalidraw .pizarra-lista__boton {
+  justify-content: space-between;
+  min-width: 0;
+}
+.pizarra-lista__texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pizarra-lista__lista {
+  width: auto;
+  min-width: 140px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+body .excalidraw .pizarra-lista__lista button {
+  width: 100%;
+  white-space: nowrap;
+}
+.pizarra-lista__grupo {
+  padding: 8px 10px 4px;
+  color: var(--color-gray-60, #7a7a7a);
+  font-size: 12px;
+}
+
+/* Los botones: el principal (relleno oscuro) y el secundario (blanco con borde) */
+body .excalidraw .pizarra-boton {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--default-border-color);
+  border-radius: var(--border-radius-lg);
+  background-color: var(--island-bg-color);
+  color: var(--icon-fill-color);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+body .excalidraw .pizarra-boton:hover {
+  background-color: var(--button-hover-bg);
+}
+body .excalidraw .pizarra-boton--principal {
+  border-color: transparent;
+  background-color: var(--color-primary);
+  color: var(--island-bg-color);
+  font-weight: 600;
+}
+body .excalidraw .pizarra-boton--principal:hover {
+  background-color: var(--color-primary);
+  opacity: 0.88;
+}
+body .excalidraw .pizarra-boton:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* La casilla de escribir: 28 de alto, esquina de 6, letra de 13, borde negro
+   al escribir y sin flechitas (el ancho lo pone cada sitio) */
+body .excalidraw .pizarra-casilla {
+  box-sizing: border-box;
+  height: 28px;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid var(--default-border-color);
+  border-radius: 6px;
+  background-color: var(--island-bg-color);
+  color: var(--text-primary-color);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  box-shadow: none;
+}
+body .excalidraw .pizarra-casilla:focus {
+  border-color: var(--color-primary);
+  box-shadow: none;
+}
+body .excalidraw .pizarra-casilla::-webkit-outer-spin-button,
+body .excalidraw .pizarra-casilla::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+body .excalidraw .pizarra-casilla:disabled {
+  opacity: 0.35;
+}
+
+/* Los menús (el de la barra): lo elegido con el fondo negro de «Tamaño», y
+   «Eliminar» en rojo en todos (decisión 2 A) */
+body .excalidraw .pizarra-barra-forma__menu button[aria-checked="true"] {
+  background-color: var(--color-primary);
+  color: var(--island-bg-color);
+}
+body .excalidraw .pizarra-barra-forma__menu .pizarra-menu__peligro,
+body .excalidraw .pizarra-barra-forma__menu .pizarra-menu__peligro svg {
+  color: var(--color-danger, #c92a2a);
+}
+.pizarra-barra-forma__menu .pizarra-menu__raya {
+  height: 1px;
+  margin: 4px 2px;
+  background-color: var(--default-border-color);
+}
+.pizarra-barra-forma__menu .pizarra-menu__titulo {
+  padding: 6px 8px 4px;
+  color: var(--color-gray-60, #7a7a7a);
+  font-size: 12px;
+}
+
+/* Lo que no se puede usar: apagado, con su motivo al pasar el ratón (decisión
+   4 A), igual en todas las barras */
+body .excalidraw .pizarra-barra-forma__boton[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+body .excalidraw .pizarra-barra-forma__boton[aria-disabled="true"]:hover {
+  background-color: transparent;
+}
+/* La lista y el «Tamaño» dentro de un panel: con borde y a todo el ancho, como
+   una casilla (en la barra van sin borde) */
+.pizarra-tamano--caja {
+  width: 100%;
+}
+body .excalidraw .pizarra-tamano--caja .pizarra-tamano__boton {
+  width: 100%;
+  height: 28px;
+  justify-content: space-between;
+  padding: 0 6px;
+  border: 1px solid var(--default-border-color);
+  border-radius: 6px;
+  background-color: var(--island-bg-color);
+}
+body .excalidraw .pizarra-tamano--caja .pizarra-tamano__boton[aria-expanded="true"] {
+  border-color: var(--color-primary);
+}
+body .excalidraw .pizarra-tamano--caja .pizarra-tamano__campo {
+  width: 100%;
+  margin: 0;
+}
+.pizarra-tamano--caja .pizarra-tamano__lista {
+  width: 100%;
+}
+
+/* Los botones del final de una ventanita (Quitar · Poner), uno al lado del otro */
+.pizarra-barra-forma__botones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+body .excalidraw .pizarra-barra-forma__enlace-campo {
+  width: 100%;
+}
+
+/* «Automático» (2026-09-29, decisión 3 A de Alejandro): la muestra de «el color
+   que se lea»: el círculo mitad blanco y mitad negro, y encima una «A» al
+   revés (negra sobre lo blanco, blanca sobre lo negro). En «Color del texto»
+   de los textos, las formas, las notas y la tabla. */
+body .excalidraw .pizarra-estuche__color--auto::before {
+  background: linear-gradient(90deg, #ffffff 50%, #1b1b1f 50%);
+}
+.pizarra-estuche__color--auto > span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 12px/1 Assistant, system-ui, sans-serif;
+  background: linear-gradient(90deg, #1b1b1f 50%, #ffffff 50%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: var(--theme-filter);
+  pointer-events: none;
+}
+
+/* EL título de todos los paneles de la barra (2026-09-29, auditoría de
+   coherencia): Dibujo, Formas, Flecha, Adjuntar, Notas, Láser, Redes sociales,
+   Más elementos, Iconos y Tema de colores. Antes, cinco clases que hacían lo
+   mismo, y cuatro paneles sin título. */
+.pizarra-panel__titulo {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--color-gray-60, #7a7a7a);
+}
+
+/* EL botón de cerrar (la X) y de volver («‹») de toda la Pizarra (2026-09-29,
+   auditoría de coherencia): los iconos de Tabler en un botón de 28. Temas,
+   Apuntes, Iconos y «Quitar un dato» (antes, cuatro tamaños y tres dibujos). */
+body .excalidraw .pizarra-boton-icono {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--icon-fill-color);
+  cursor: pointer;
+}
+body .excalidraw .pizarra-boton-icono:hover:not(:disabled) {
+  background-color: var(--button-hover-bg);
+}
+body .excalidraw .pizarra-boton-icono:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.pizarra-boton-icono svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Lo apagado en un menú (el «⋯», el de fila y columna de la tabla): como un
+   botón apagado de la barra, al 35 % y sin reaccionar (decisión 4 A) */
+body .excalidraw .pizarra-barra-forma__menu button[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+body .excalidraw .pizarra-barra-forma__menu button[aria-disabled="true"]:hover {
+  background-color: transparent;
+}
+body .excalidraw .pizarra-boton[aria-disabled="true"],
+body .excalidraw .pizarra-boton:disabled,
+body .excalidraw .pizarra-boton-icono[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: not-allowed;
 }

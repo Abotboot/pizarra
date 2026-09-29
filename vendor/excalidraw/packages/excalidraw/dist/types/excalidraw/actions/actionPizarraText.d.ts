@@ -18,6 +18,20 @@ export type RichTextChange = {
     link: string | null;
 };
 export declare const applyRichTextChange: (elements: readonly ExcalidrawElement[], appState: AppState, app: AppClassProperties, change: RichTextChange) => ActionResult;
+/**
+ * PIZARRA (2026-09-29, auditoría de coherencia): lo que tiene puesto el texto
+ * (negrita, cursiva, subrayado, tachado, la lista y el resaltado), para que «Formato» de la
+ * barra de encima lo MARQUE. Escribiendo, lo de las palabras elegidas; si no,
+ * lo que tienen TODAS las palabras de los textos elegidos. `null`: sin textos.
+ */
+export declare const getPizarraFormato: (elements: readonly ExcalidrawElement[], appState: Pick<AppState, "editingTextElement" | "selectedElementIds">) => {
+    list: RichTextList | null;
+    highlight: string | null | undefined;
+    bold: boolean;
+    strike: boolean;
+    italic: boolean;
+    underline: boolean;
+} | null;
 export declare const actionChangeRichText: {
     name: "changeRichText";
     label: string;

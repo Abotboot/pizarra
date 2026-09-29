@@ -23,8 +23,10 @@ es UNA sola pieza; lo que se ve como cosas separadas, piezas separadas.
   agrupados = «un puzle», rechazado.
 - La «semana tipo» (7 cuadraditos de días) se ve como piezas sueltas → 7 rectángulos sueltos.
 
-**El MCP (Plan 14), HECHO el 2026-09-29 en el worktree `.claude/worktrees/mcp` (rama
-`worktree-mcp`, puerto 3200), SIN commit ni subir; pendiente de que Alejandro lo pruebe.**
+**El MCP (Plan 14), HECHO el 2026-09-29 en el worktree `.claude/worktrees/mcp` y JUNTADO en
+main ese mismo día (después del Plan 13 y 15); pendiente de que Alejandro lo pruebe. Las piezas
+del Plan 13 (iconos, gráficos, tabla…) el MCP todavía NO las sabe poner («todavía no
+disponible»): es lo siguiente.**
 - Arquitectura (plan aprobado): **quien dibuja es la PESTAÑA abierta** (el servidor no puede:
   Excalidraw no arranca sin `window`, medir texto necesita lienzo, y guardar desde el servidor con
   la pizarra abierta chocaría con un 409). MCP stdio (`mcp/servidor.mjs`, con su propio
@@ -39,10 +41,10 @@ es UNA sola pieza; lo que se ve como cosas separadas, piezas separadas.
 - **Probado con Codex de verdad** (`codex exec`): montó «la fotosíntesis en 5 fases» solo (buscar →
   añadir → ver → corregir → encajar). `claude -p` desde una sesión NO: la terminal no tiene
   sesión (401).
-- **Al juntar con main**: `.mcp.json` y el bloque de Codex, del 3200 al 3000 (y la ruta del
-  worktree, a la carpeta principal); la llave también en el `.env.local` de la carpeta
-  principal; `probar:mcp` a los scripts de la raíz. Esta nota y `decision-piezas-nuevas.md`
-  están sin commit en la carpeta principal: al juntar, quedarse con esta versión.
+- **Juntado con main**: `.mcp.json` al 3000, `npm run probar:mcp` en la raíz. En la carpeta
+  principal hacen falta, fuera de git: `PIZARRA_MCP_LLAVE` en su `.env.local` (y reiniciar el
+  3000 por el puerto), `cd mcp && npm install`, y el bloque de Codex apuntando a la carpeta
+  principal y al 3000.
 - Plantillas (cerebro, fases…): NO hechas; siguiente plan, sobre maqueta con él.
 
 **Why:** «no quiero que esto se convierta en un puzzle»; y al revés, no inventar piezas

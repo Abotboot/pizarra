@@ -629,6 +629,8 @@ export interface ExcalidrawImperativeAPI {
     pizarraCrearNodoEnlazado: InstanceType<typeof App>["pizarraCrearNodoEnlazado"];
     /** PIZARRA (Plan 6): cambiar entre rectángulo, óvalo y rombo. */
     pizarraCambiarTipo: InstanceType<typeof App>["pizarraCambiarTipo"];
+    pizarraPonerFoto: InstanceType<typeof App>["pizarraPonerFoto"];
+    pizarraAdmiteFoto: InstanceType<typeof App>["pizarraAdmiteFoto"];
     /** PIZARRA (notas): terminar de escribir como un Escape (el Tab de las notas). */
     pizarraTerminarTexto: InstanceType<typeof App>["pizarraTerminarTexto"];
     pizarraDondeNodoEnlazado: InstanceType<typeof App>["pizarraDondeNodoEnlazado"];

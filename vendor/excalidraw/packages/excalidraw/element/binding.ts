@@ -78,8 +78,8 @@ import {
 } from "@excalidraw/math";
 import { intersectElementWithLineSegment } from "./collision";
 import { distanceToBindableElement } from "./distance";
-import { isPizarraFormaCerrada } from "./pizarraFormaCerrada";
 import {
+  pizarraConContorno,
   pizarraBordeEnEje,
   pizarraCentroForma,
   pizarraComoCaja,
@@ -971,7 +971,7 @@ export const bindPointToSnapToElementOutline = (
     );
     // PIZARRA (Plan 7): una forma de dibujo puede ser cóncava (la nube, el
     // corazón) y cruzarse más de una vez: el borde que vale es el de la punta
-    const intersection: GlobalPoint = isPizarraFormaCerrada(bindableElement)
+    const intersection: GlobalPoint = pizarraConContorno(bindableElement)
       ? (pizarraMasCercano(cortes, p) as GlobalPoint | null) ?? cortes[0]
       : cortes[0];
     const currentDistance = pointDistance(p, center);
@@ -1017,7 +1017,7 @@ const headingToMidBindPoint = (
 
   // PIZARRA (Plan 7): en una forma de dibujo, el medio del lado es donde su
   // CONTORNO corta ese eje (el lado inclinado del triángulo, no su caja)
-  if (isPizarraFormaCerrada(bindableElement)) {
+  if (pizarraConContorno(bindableElement)) {
     return pizarraBordeEnEje(bindableElement, heading[0], heading[1]);
   }
 
@@ -1154,7 +1154,7 @@ export const snapToMid = (
 ): GlobalPoint => {
   // PIZARRA (Plan 7): una forma de dibujo, con su caja de verdad y los puntos
   // medios en su contorno
-  const forma = isPizarraFormaCerrada(element);
+  const forma = pizarraConContorno(element);
   element = pizarraComoCaja(element);
   const enBorde = (dx: number, dy: number) =>
     pizarraBordeEnEje(element, dx, dy, FIXED_BINDING_DISTANCE);
@@ -1340,7 +1340,7 @@ const updateBoundPoint = (
     // recta no tocarla: entonces, hacia su centro. Si no, la punta se quedaría
     // quieta en el aire al mover la forma.
     let apuntado = focusPointAbsolute;
-    if (!intersections.length && isPizarraFormaCerrada(bindableElement)) {
+    if (!intersections.length && pizarraConContorno(bindableElement)) {
       apuntado = pizarraCentroForma(bindableElement);
       intersections = cortarHacia(apuntado);
     }
@@ -1624,7 +1624,7 @@ export const bindingBorderTest = (
 
   // PIZARRA (Plan 7): una forma de dibujo, cerca de su contorno de verdad o,
   // con `fullShape`, dentro de él (no en las esquinas vacías de su caja)
-  if (isPizarraFormaCerrada(element)) {
+  if (pizarraConContorno(element)) {
     const punto = pointFrom<GlobalPoint>(x, y);
     return (
       pizarraDistanciaForma(element, punto) <= threshold ||

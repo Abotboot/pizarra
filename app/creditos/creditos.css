@@ -1,0 +1,75 @@
+/* «Créditos» (app/creditos/page.tsx): una columna de texto con los tokens del
+   panel (--p-*, claro y oscuro). El body no se desplaza (layout.tsx): se
+   desplaza esta caja. */
+
+.panel.creditos {
+  display: block;
+  overflow-y: auto;
+}
+.creditos__caja {
+  box-sizing: border-box;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 32px 16px 48px;
+  line-height: 1.5;
+}
+.creditos__volver {
+  display: inline-block;
+  margin-bottom: 16px;
+  color: var(--p-suave);
+  font-size: 13px;
+  text-decoration: none;
+}
+.creditos__volver:hover {
+  color: var(--p-texto);
+}
+.creditos h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+}
+.creditos h2 {
+  margin: 28px 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.creditos p {
+  margin: 0 0 12px;
+}
+.creditos__intro {
+  color: var(--p-suave);
+}
+.creditos__lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--p-borde);
+}
+.creditos__lista li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--p-borde);
+}
+.creditos__fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.creditos a {
+  color: var(--p-texto);
+  font-weight: 600;
+}
+.creditos__para {
+  color: var(--p-suave);
+  font-size: 13px;
+}
+.creditos__licencia {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--p-borde);
+  border-radius: 999px;
+  background: var(--p-marcado);
+  color: var(--p-texto);
+  font-size: 12px;
+  white-space: nowrap;
+}

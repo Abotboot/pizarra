@@ -18,6 +18,7 @@ const eslintConfig = defineConfig([
     // pdf.js copiado de node_modules (scripts/copiar-pdfjs.mjs): código ajeno
     // y minificado, como el de node_modules
     "public/pdfjs/**",
+    "public/iconos/**",
     // Las copias de los worktrees de otras sesiones de Claude (con su propio
     // .next): sin esto, sus miles de avisos taparían los de verdad
     ".claude/**",

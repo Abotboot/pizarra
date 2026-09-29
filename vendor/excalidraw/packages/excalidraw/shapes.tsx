@@ -5,8 +5,10 @@ import {
   pointFromPair,
   pointRotateRads,
   pointsEqual,
+  polygon,
   type GlobalPoint,
   type LocalPoint,
+  type Polygon,
 } from "@excalidraw/math";
 import {
   getClosedCurveShape,
@@ -40,7 +42,11 @@ import type { Bounds } from "./element/bounds";
 import { shouldTestInside } from "./element/collision";
 import { LinearElementEditor } from "./element/linearElementEditor";
 import { getBoundTextElement } from "./element/textElement";
-import { pizarraComoCaja } from "./element/pizarraFormaCerradaGeometria";
+import {
+  pizarraComoCaja,
+  pizarraPoligonoForma,
+} from "./element/pizarraFormaCerradaGeometria";
+import { pizarraSiluetaDe } from "./element/pizarraSilueta";
 import type {
   ElementsMap,
   ExcalidrawElement,
@@ -146,6 +152,16 @@ export const getElementShape = <Point extends GlobalPoint | LocalPoint>(
   element: ExcalidrawElement,
   elementsMap: ElementsMap,
 ): GeometricShape<Point> => {
+  // PIZARRA (Plan 13): una forma de silueta, por su silueta (un clic en la
+  // esquina vacía de la píldora o del trapecio no la coge)
+  if (pizarraSiluetaDe(element)) {
+    return {
+      type: "polygon",
+      data: polygon(
+        ...(pizarraPoligonoForma(element) as unknown as Point[]),
+      ) as Polygon<Point>,
+    };
+  }
   switch (element.type) {
     case "rectangle":
     case "diamond":

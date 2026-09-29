@@ -20,6 +20,13 @@ export type RichTextEditorHandle = {
     toggleMark: (mark: RichTextToggleMark) => void;
     getColor: () => string | null;
     setColor: (color: string | null) => void;
+    /**
+     * PIZARRA (Plan 13): el tamaño de lo elegido, como proporción del de la caja
+     * (1 = el de la caja), o `null` si hay varios.
+     */
+    getFontSize: () => number | null;
+    /** PIZARRA (Plan 13): ese tamaño a lo elegido (1 = el de la caja). */
+    setFontSize: (size: number) => void;
     /** quita el color de todas las palabras (al cambiar el de la caja entera) */
     clearColors: () => void;
     getHighlight: () => string | null;
@@ -54,4 +61,11 @@ export declare const getActiveRichTextEditorVersion: () => number;
 /** Ctrl+K: el panel abre su recuadro de enlace (escribiendo o no). */
 export declare const requestRichTextLinkEditor: () => void;
 export declare const getRichTextLinkRequests: () => number;
+/**
+ * PIZARRA (Plan 13): el tamaño de las palabras ELEGIDAS en el editor activo,
+ * como proporción del de la caja (1 = el de la caja); `null` si hay varios; y
+ * `undefined` si no se está escribiendo con palabras elegidas. Para que la
+ * barra de encima enseñe el tamaño de lo elegido.
+ */
+export declare const getPizarraTamanoElegido: () => number | null | undefined;
 export {};

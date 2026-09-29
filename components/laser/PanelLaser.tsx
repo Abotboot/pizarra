@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore } from "react";
-import { Interruptor } from "../EstucheDibujo";
+import { Interruptor } from "../comunes/Interruptor";
 import { BarraYCasilla } from "../formas/BarraForma";
 import { Colores, colorBase } from "../formas/Colores";
 import { useNombreAlPasar } from "../formas/NombreAlPasar";
@@ -49,6 +49,7 @@ export function PanelLaser({ contenedor, barra }: { contenedor: HTMLElement; bar
       style={estilo}
       {...nombres.props}
     >
+      <div className="pizarra-panel__titulo">Láser</div>
       <div className="pizarra-estuche__titulo">Color</div>
       <Colores
         colores={COLORES}
@@ -143,7 +144,7 @@ function BarraSegundos({
       <input
         type="text"
         inputMode="decimal"
-        className="pizarra-estuche__numero"
+        className="pizarra-casilla pizarra-estuche__numero"
         disabled={apagada}
         aria-label="Segundos exactos"
         value={texto ?? segundos(valor)}
