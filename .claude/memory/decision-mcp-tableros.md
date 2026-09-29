@@ -37,14 +37,16 @@ disponible»): es lo siguiente.**
 - 11 herramientas (listar, crear, abrir, leer, página nueva, añadir en tanda, cambiar, borrar,
   Mermaid, ver = PNG, encajar) y una guía de estilo (`mcp/guia.md`) que lee la IA.
 - Conectado: `.mcp.json` del proyecto (Claude Code; «pendiente de aprobar» la primera vez) y
-  `[mcp_servers.pizarra]` en `~/.codex/config.toml` (Codex; apunta al worktree y al 3200).
+  `[mcp_servers.pizarra]` en `~/.codex/config.toml` (Codex; desde el 2026-09-29 apunta a la
+  carpeta principal y al 3000).
 - **Probado con Codex de verdad** (`codex exec`): montó «la fotosíntesis en 5 fases» solo (buscar →
   añadir → ver → corregir → encajar). `claude -p` desde una sesión NO: la terminal no tiene
   sesión (401).
-- **Juntado con main**: `.mcp.json` al 3000, `npm run probar:mcp` en la raíz. En la carpeta
-  principal hacen falta, fuera de git: `PIZARRA_MCP_LLAVE` en su `.env.local` (y reiniciar el
-  3000 por el puerto), `cd mcp && npm install`, y el bloque de Codex apuntando a la carpeta
-  principal y al 3000.
+- **Juntado con main** (`2de074e`, traído a la carpeta principal con `--ff-only` y SUBIDO el
+  2026-09-29): `.mcp.json` al 3000, `npm run probar:mcp` en la raíz (9 de 9). Lo de fuera de git,
+  HECHO en la carpeta principal: `PIZARRA_MCP_LLAVE` en su `.env.local` y el 3000 reiniciado por
+  el puerto (la ruta del MCP: sin llave 401, con ella 200), `cd mcp && npm install` y el bloque de
+  Codex apuntando a la carpeta principal y al 3000. El worktree `mcp` y su rama, ya borrados.
 - Plantillas (cerebro, fases…): NO hechas; siguiente plan, sobre maqueta con él.
 
 **Why:** «no quiero que esto se convierta en un puzzle»; y al revés, no inventar piezas
