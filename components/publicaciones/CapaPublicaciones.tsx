@@ -20,6 +20,7 @@ import "../adjuntar/adjuntar.css";
 import { estaEscondido, gruposPlegados } from "../grupos/catalogo";
 import { paginaBloqueada } from "../paginas/eventos";
 import { alSonarOtro, avisarQueSuena } from "../reproduciendo";
+import { alAbrirFicha } from "../abrirFicha";
 import { insertarPublicacion } from "./insertar";
 import "./redes.css";
 
@@ -167,6 +168,15 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
 
   // Si empieza a sonar un adjunto, se para
   useEffect(() => alSonarOtro("publicaciones", parar), [parar]);
+
+  // «Abrir» en la barra de encima de la ficha: lo mismo que el ▶ o Enter
+  useEffect(() => {
+    if (!api) return;
+    return alAbrirFicha((id) => {
+      const e = api.getSceneElements().find((el) => el.id === id);
+      if (e && publicacionDe(e)) reproducir(e);
+    });
+  }, [api, reproducir]);
 
   // ── Lo que cambia en la pizarra ───────────────────────────────────────────
   useEffect(() => {

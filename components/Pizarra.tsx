@@ -20,6 +20,13 @@ import { BotonMisPizarras } from "./BotonMisPizarras";
 import { BarraForma } from "./formas/BarraForma";
 import { HerramientaForma } from "./formas/HerramientaForma";
 import { UnirFormas } from "./formas/UnirFormas";
+import { SoltarEnHueco } from "./formas/SoltarEnHueco";
+import { BarraPieza } from "./piezas/BarraPieza";
+import { CapaPiezas } from "./piezas/CapaPiezas";
+import { CapaTabla } from "./tabla/CapaTabla";
+import { EditorTabla } from "./tabla/EditorTabla";
+import { setPizarraDelTema } from "./temas/eleccion";
+import { PanelTemas } from "./temas/PanelTemas";
 import { IndicadorGuardado } from "./IndicadorGuardado";
 import { MenuPrincipal } from "./MenuPrincipal";
 import { Minimapa } from "./minimapa/Minimapa";
@@ -162,6 +169,11 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
   // el puntero láser: mantener la L (y sus ajustes, a Excalidraw desde el principio)
   useAtajoLaser(api);
 
+  // Plan 13: el tema de colores de ESTA pizarra (se recuerda en este navegador,
+  // por pizarra). Antes de pintar lo de dentro: sus paletas lo leen. Repetirlo
+  // no hace nada (misma pizarra)
+  setPizarraDelTema(pizarra.id);
+
   // Un texto suelto nuevo (clic con «Texto», doble clic, pegar) se ve igual de
   // grande en pantalla con cualquier zoom (opción 3 B): 24 ÷ zoom, redondeado a
   // la lista. Lo pide Excalidraw al crearlo (vendor element/pizarraTexto.ts)
@@ -269,6 +281,9 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
       <BotonMisPizarras nombre={pizarra.nombre} estado={estado} alSalir={salir} />
       {/* El minimapa (traído de AI Studio): su botón, junto al zoom de la franja */}
       <Minimapa api={api} />
+      {/* Plan 13: una imagen soltada encima de un hueco para foto va dentro.
+          ANTES que los adjuntos: sus escuchas de `window` van primero */}
+      <SoltarEnHueco api={api} />
       {/* Vídeos, audios y documentos: soltar, pegar, reproducir y subir. */}
       <CapaAdjuntos api={api} pizarraId={pizarra.id} />
       <CapaPublicaciones api={api} pizarraId={pizarra.id} />
@@ -278,6 +293,14 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
           dibujo) y la barra que sale encima de una forma seleccionada. */}
       <HerramientaForma api={api} />
       <BarraForma api={api} />
+      {/* Plan 13: las piezas del «+» (icono, gráfico, tabla): su barra de
+          encima, el doble clic y Enter, y escribir en una tabla */}
+      <BarraPieza api={api} />
+      <CapaPiezas api={api} />
+      <EditorTabla api={api} />
+      <CapaTabla api={api} />
+      {/* Plan 13: «Tema de colores» (se abre desde el menú ☰) */}
+      <PanelTemas api={api} cambiarTodas={paginas.cambiarTodas} />
       {/* botón «Texto» (opción A): al pasar por un enlace, su dirección y «Abrir» */}
       <EnlaceAlPasar api={api} />
       {/* siempre montado: la barra se esconde mientras se arrastra un «+» */}

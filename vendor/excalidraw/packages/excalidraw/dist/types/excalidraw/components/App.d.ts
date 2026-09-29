@@ -17,6 +17,7 @@ import { Store } from "../store";
 import { AnimationFrameHandler } from "../animation-frame-handler";
 import { AnimatedTrail } from "../animated-trail";
 import { LaserTrails } from "../laser-trails";
+import type { PizarraSiluetaId } from "../element/pizarraSilueta";
 import { FlowChartCreator, getLinkDirectionFromKey } from "../element/flowchart";
 import { type PizarraLado } from "../element/pizarraUnir";
 import type { LocalPoint, Radians } from "@excalidraw/math";
@@ -401,7 +402,7 @@ declare class App extends React.Component<AppProps, AppState> {
      * al cargar sus letras), descarta el cambio que se le hace y lo sustituye por
      * la copia vieja. Lo usan las «formas perfectas» y el subrayado inteligente.
      */
-    pizarraReemplazarConHistorial: (elements: readonly ExcalidrawElement[]) => void;
+    pizarraReemplazarConHistorial: (elements: readonly ExcalidrawElement[], appState?: Pick<AppState, "viewBackgroundColor">) => void;
     /**
      * PIZARRA (Plan 6): lanzar una acción de Excalidraw desde fuera (la barra de
      * las formas), con TODA su lógica: deshacer, texto de dentro, flechas. Solo
@@ -975,7 +976,21 @@ declare class App extends React.Component<AppProps, AppState> {
      * nuevo (distinto en cada forma) y las flechas enganchadas se recolocan en el
      * borde nuevo. En UN paso de deshacer.
      */
-    pizarraCambiarTipo: (ids: readonly string[], type: "rectangle" | "ellipse" | "diamond", rounded: boolean) => boolean;
+    pizarraCambiarTipo: (ids: readonly string[], type: "rectangle" | "ellipse" | "diamond", rounded: boolean, silueta?: PizarraSiluetaId | null) => boolean;
+    /**
+     * PIZARRA (Plan 13): ¿esta forma puede llevar foto dentro? Rectángulos
+     * (también los de silueta), círculos, rombos y las formas de dibujo; no las
+     * notas, las piezas (icono, gráfico, tabla) ni lo bloqueado.
+     */
+    pizarraAdmiteFoto: (element: ExcalidrawElement | null | undefined) => boolean;
+    /**
+     * PIZARRA (Plan 13): una FOTO dentro de esas formas (element/pizarraFoto.ts),
+     * en UN paso de deshacer. Con `imageFile`, esa foto (reducida y con su id,
+     * como una imagen normal: `initializeImage`); con `null`, el hueco vacío
+     * («Una foto», «Quitar foto»). El relleno pasa a gris liso: así el hueco se
+     * ve, se coge por dentro y sale en la miniatura aunque la foto no esté.
+     */
+    pizarraPonerFoto: (ids: readonly string[], imageFile: File | null) => Promise<boolean>;
     /**
      * PIZARRA (Plan 7): ¿el punto cae en el texto de esa flecha?
      */

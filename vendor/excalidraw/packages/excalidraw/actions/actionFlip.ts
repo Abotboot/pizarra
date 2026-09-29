@@ -27,6 +27,11 @@ import {
 import { mutateElement, newElementWith } from "../element/mutateElement";
 import { deepCopyElement } from "../element/newElement";
 import { getCommonBoundingBox } from "../element/bounds";
+import {
+  computeBoundTextPosition,
+  getBoundTextElement,
+} from "../element/textElement";
+import { pizarraSiluetaDe, pizarraVolteoDe } from "../element/pizarraSilueta";
 
 export const actionFlipHorizontal = register({
   name: "flipHorizontal",
@@ -152,6 +157,29 @@ const flipElements = (
       shouldMaintainAspectRatio: true,
     },
   );
+
+  // PIZARRA (Plan 13): una forma de silueta (un rectángulo) se voltea dándole
+  // la vuelta a su silueta; su texto sigue derecho
+  for (const element of selectedElements) {
+    if (pizarraSiluetaDe(element)) {
+      const { h, v } = pizarraVolteoDe(element);
+      const volteo = {
+        h: flipDirection === "horizontal" ? !h : h,
+        v: flipDirection === "vertical" ? !v : v,
+      };
+      mutateElement(element, {
+        customData: { ...element.customData, pizarraSiluetaVolteo: volteo },
+      });
+      // su texto, a la caja interior nueva (la tapa del cilindro, abajo…)
+      const texto = getBoundTextElement(element, elementsMap);
+      if (texto) {
+        mutateElement(
+          texto,
+          computeBoundTextPosition(element, texto, elementsMap),
+        );
+      }
+    }
+  }
 
   bindOrUnbindLinearElements(
     selectedElements.filter(isLinearElement),

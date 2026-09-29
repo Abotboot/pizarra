@@ -1,6 +1,12 @@
 "use client";
 
-import { duplicateElements, exportToBlob, restoreElements, serializeAsJSON } from "@excalidraw/excalidraw";
+import {
+  duplicateElements,
+  exportToBlob,
+  newElementWith,
+  restoreElements,
+  serializeAsJSON,
+} from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type {
   AppState,
@@ -52,7 +58,18 @@ function leerCopiada(): Copiada | null {
 
 export type AvisoPaginas =
   | { tipo: "eliminada"; paginaId: string; titulo: string }
-  | { tipo: "borrada-fuera"; paginaId: string };
+  | { tipo: "borrada-fuera"; paginaId: string }
+  // Plan 13: «Tema aplicado · Deshacer» (lo quita de todas las páginas)
+  | { tipo: "tema"; paginaId: "tema"; mensaje: string };
+
+/**
+ * Plan 13: un cambio a TODAS las páginas (un tema de colores): de sus
+ * elementos y su fondo, a los nuevos.
+ */
+export type CambioTodas = (
+  elementos: readonly ExcalidrawElement[],
+  fondo: string,
+) => { elementos: ExcalidrawElement[]; fondo: string };
 
 /** Un respiro para que Excalidraw asiente lo último (sin el freno de las pestañas ocultas). */
 const respiro = () =>
@@ -724,6 +741,100 @@ export function usePaginas({
     [api, elementosDe, guardado],
   );
 
+  // ── Plan 13: un cambio a TODAS las páginas (un tema de colores) ─────────────
+  /** Lo de antes de cada página, para «Deshacer» del aviso. */
+  const antesDeTodas = useRef<{
+    paginas: { id: string; antes: readonly ExcalidrawElement[]; despues: readonly ExcalidrawElement[]; fondo: string }[];
+    alDeshacer?: () => void;
+  } | null>(null);
+
+  /**
+   * Aplica `cambio` a todas las páginas: en la de la vista, en UN paso de
+   * deshacer (con su fondo); en las demás, a su dibujo (se pide antes al
+   * servidor si esta pestaña no lo tenía) y se suben solas. Una página en
+   * conflicto o borrada en otra pestaña se salta. Deja el aviso con «Deshacer».
+   */
+  const cambiarTodas = useCallback(
+    async (cambio: CambioTodas, mensaje: string, alDeshacer?: () => void) => {
+      if (!api) return false;
+      const ids = listaRef.current.map((p) => p.id);
+      for (const id of ids) {
+        if (id !== guardado.paginaActual()) await asegurarDibujo(id);
+      }
+      const registro: NonNullable<typeof antesDeTodas.current>["paginas"] = [];
+      const actualId = guardado.paginaActual();
+      const escena = api.getSceneElementsIncludingDeleted();
+      const fondoVista = api.getAppState().viewBackgroundColor;
+      const vista = cambio(escena, fondoVista);
+      api.pizarraReemplazarConHistorial(vista.elementos, { viewBackgroundColor: vista.fondo });
+      registro.push({ id: actualId, antes: escena, despues: vista.elementos, fondo: fondoVista });
+      for (const id of ids) {
+        if (id === actualId) continue;
+        const m = memoria.get(id);
+        if (!m?.documento) continue;
+        const elementos = (m.elementos ?? (m.documento.elements as ExcalidrawElement[])) as readonly ExcalidrawElement[];
+        const fondo = String((m.documento.appState as { viewBackgroundColor?: string }).viewBackgroundColor ?? "#ffffff");
+        const hecho = cambio(elementos, fondo);
+        const documento = {
+          ...m.documento,
+          elements: JSON.parse(JSON.stringify(hecho.elementos)),
+          appState: { ...m.documento.appState, viewBackgroundColor: hecho.fondo },
+        } as Documento;
+        if (!guardado.cambiarFuera(id, documento, m.vista)) continue;
+        registro.push({ id, antes: elementos, despues: hecho.elementos, fondo });
+        m.documento = documento;
+        m.elementos = hecho.elementos;
+      }
+      antesDeTodas.current = { paginas: registro, alDeshacer };
+      tocarDibujos();
+      setAviso({ tipo: "tema", paginaId: "tema", mensaje });
+      return true;
+    },
+    [api, asegurarDibujo, guardado, memoria, tocarDibujos],
+  );
+
+  /**
+   * «Deshacer» del aviso: cada página vuelve a como estaba. Lo que se cambió
+   * DESPUÉS (un elemento con otra versión que la del tema), se queda.
+   */
+  const deshacerTodas = useCallback(() => {
+    const hecho = antesDeTodas.current;
+    antesDeTodas.current = null;
+    setAviso(null);
+    if (!api || !hecho) return;
+    const registro = hecho.paginas;
+    hecho.alDeshacer?.();
+    const volver = (actuales: readonly ExcalidrawElement[], r: (typeof registro)[number]) => {
+      const antes = new Map(r.antes.map((e) => [e.id, e] as const));
+      const despues = new Map(r.despues.map((e) => [e.id, e.version] as const));
+      return actuales.map((e) => {
+        const previo = antes.get(e.id);
+        return previo && despues.get(e.id) === e.version && previo.version !== e.version
+          ? newElementWith(previo, {})
+          : e;
+      });
+    };
+    for (const r of registro) {
+      if (r.id === guardado.paginaActual()) {
+        api.pizarraReemplazarConHistorial(volver(api.getSceneElementsIncludingDeleted(), r), { viewBackgroundColor: r.fondo });
+        continue;
+      }
+      const m = memoria.get(r.id);
+      if (!m?.documento) continue;
+      const elementos = volver((m.elementos ?? (m.documento.elements as ExcalidrawElement[])) as readonly ExcalidrawElement[], r);
+      const documento = {
+        ...m.documento,
+        elements: JSON.parse(JSON.stringify(elementos)),
+        appState: { ...m.documento.appState, viewBackgroundColor: r.fondo },
+      } as Documento;
+      if (guardado.cambiarFuera(r.id, documento, m.vista)) {
+        m.documento = documento;
+        m.elementos = elementos;
+      }
+    }
+    tocarDibujos();
+  }, [api, guardado, memoria, tocarDibujos]);
+
   const bloqueada = lista.find((p) => p.id === actual)?.bloqueada ?? false;
 
   return {
@@ -754,6 +865,8 @@ export function usePaginas({
     mover: (id: string, posicion: number) => cambiar(id, { posicion }),
     descargar,
     copiarEnlace,
+    cambiarTodas,
+    deshacerTodas,
   };
 }
 

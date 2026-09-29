@@ -55,6 +55,8 @@ import { getCornerRadius, isPathALoop } from "../shapes";
 import { getUncroppedWidthAndHeight } from "../element/cropElement";
 import { getLineHeightInPx } from "../element/textMeasurements";
 import { hasRichText, renderRichTextToSvg } from "../element/richText";
+import { pizarraFotoDe } from "../element/pizarraFoto";
+import { pizarraPiezaEnSvg } from "./pizarraPiezas";
 
 const roughSVGDrawWithPrecision = (
   rsvg: RoughSVG,
@@ -70,6 +72,94 @@ const roughSVGDrawWithPrecision = (
     options: { ...drawable.options, fixedDecimalPlaceDigits: precision },
   };
   return rsvg.draw(pshape);
+};
+
+/**
+ * PIZARRA (Plan 13): una forma con FOTO dentro (element/pizarraFoto.ts), en el
+ * SVG: su relleno, la foto recortada con ese mismo relleno («cubrir») y su
+ * borde encima. `null` si no tiene foto (un hueco vacío sale como una forma
+ * gris: «Suelta aquí tu foto» solo se ve en pantalla).
+ */
+const pizarraFotoEnSvg = (
+  element: NonDeletedExcalidrawElement,
+  drawable: Drawable,
+  rsvg: RoughSVG,
+  svgRoot: SVGElement,
+  files: BinaryFiles,
+  renderConfig: SVGRenderConfig,
+  opacity: number,
+): SVGElement | null => {
+  const foto = pizarraFotoDe(element);
+  const archivo = foto?.fileId ? files[foto.fileId] : null;
+  if (!foto || !archivo) {
+    return null;
+  }
+  const documento = svgRoot.ownerDocument!;
+  const g = documento.createElementNS(SVG_NS, "g");
+  const rellenos = drawable.sets.filter(
+    (set) => set.type === "fillPath" || set.type === "fillSketch",
+  );
+  const trazos = drawable.sets.filter((set) => set.type === "path");
+  const contorno =
+    drawable.sets.find((set) => set.type === "fillPath") ??
+    drawable.sets.find((set) => set.type === "path");
+  g.appendChild(
+    roughSVGDrawWithPrecision(
+      rsvg,
+      { ...drawable, sets: rellenos },
+      MAX_DECIMALS_FOR_SVG_EXPORT,
+    ),
+  );
+  if (contorno) {
+    let x = 0;
+    let y = 0;
+    let ancho = element.width;
+    let alto = element.height;
+    if (element.type === "line") {
+      const xs = element.points.map((p) => p[0]);
+      const ys = element.points.map((p) => p[1]);
+      x = Math.min(...xs);
+      y = Math.min(...ys);
+      ancho = Math.max(...xs) - x;
+      alto = Math.max(...ys) - y;
+    }
+    const id = `pizarra-foto-${element.id}`;
+    const recorte = documento.createElementNS(SVG_NS, "clipPath");
+    recorte.setAttribute("id", id);
+    const ruta = documento.createElementNS(SVG_NS, "path");
+    ruta.setAttribute(
+      "d",
+      rsvg.generator.opsToPath(contorno, MAX_DECIMALS_FOR_SVG_EXPORT),
+    );
+    recorte.appendChild(ruta);
+    const imagen = documento.createElementNS(SVG_NS, "image");
+    imagen.setAttribute("href", archivo.dataURL);
+    imagen.setAttribute("x", `${x}`);
+    imagen.setAttribute("y", `${y}`);
+    imagen.setAttribute("width", `${ancho}`);
+    imagen.setAttribute("height", `${alto}`);
+    imagen.setAttribute("preserveAspectRatio", "xMidYMid slice");
+    imagen.setAttribute("clip-path", `url(#${id})`);
+    if (opacity !== 1) {
+      imagen.setAttribute("opacity", `${opacity}`);
+    }
+    // en oscuro, la foto no se invierte (como una imagen)
+    if (
+      renderConfig.exportWithDarkMode &&
+      archivo.mimeType !== MIME_TYPES.svg
+    ) {
+      imagen.setAttribute("filter", IMAGE_INVERT_FILTER);
+    }
+    g.append(recorte, imagen);
+  }
+  g.appendChild(
+    roughSVGDrawWithPrecision(
+      rsvg,
+      { ...drawable, sets: trazos },
+      MAX_DECIMALS_FOR_SVG_EXPORT,
+    ),
+  );
+  return g;
 };
 
 const maybeWrapNodesInFrameClipPath = (
@@ -158,11 +248,19 @@ const renderElementToSvg = (
     case "diamond":
     case "ellipse": {
       const shape = ShapeCache.generateElementShape(element, null);
-      const node = roughSVGDrawWithPrecision(
-        rsvg,
-        shape,
-        MAX_DECIMALS_FOR_SVG_EXPORT,
-      );
+      // PIZARRA (Plan 13): una pieza (icono, gráfico, tabla) o con foto dentro
+      const node =
+        pizarraPiezaEnSvg(element, svgRoot.ownerDocument!) ??
+        pizarraFotoEnSvg(
+          element,
+          shape,
+          rsvg,
+          svgRoot,
+          files,
+          renderConfig,
+          opacity,
+        ) ??
+        roughSVGDrawWithPrecision(rsvg, shape, MAX_DECIMALS_FOR_SVG_EXPORT);
       if (opacity !== 1) {
         node.setAttribute("stroke-opacity", `${opacity}`);
         node.setAttribute("fill-opacity", `${opacity}`);
@@ -341,12 +439,21 @@ const renderElementToSvg = (
       group.setAttribute("stroke-linecap", "round");
 
       const shapes = ShapeCache.generateElementShape(element, renderConfig);
-      shapes.forEach((shape) => {
-        const node = roughSVGDrawWithPrecision(
-          rsvg,
-          shape,
-          MAX_DECIMALS_FOR_SVG_EXPORT,
-        );
+      shapes.forEach((shape, i) => {
+        // PIZARRA (Plan 13): una forma de dibujo con foto dentro
+        const node =
+          (i === 0 && element.type === "line"
+            ? pizarraFotoEnSvg(
+                element,
+                shape,
+                rsvg,
+                svgRoot,
+                files,
+                renderConfig,
+                opacity,
+              )
+            : null) ??
+          roughSVGDrawWithPrecision(rsvg, shape, MAX_DECIMALS_FOR_SVG_EXPORT);
         if (opacity !== 1) {
           node.setAttribute("stroke-opacity", `${opacity}`);
           node.setAttribute("fill-opacity", `${opacity}`);

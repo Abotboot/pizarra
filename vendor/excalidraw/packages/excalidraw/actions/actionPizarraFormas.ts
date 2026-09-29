@@ -35,11 +35,21 @@ export const actionPizarraRelleno = register({
       return false;
     }
     return {
-      elements: changeProperty(elements, appState, (el) =>
-        isTextElement(el)
-          ? el
-          : newElementWith(el, { backgroundColor: color, fillStyle: "solid" }),
-      ),
+      elements: changeProperty(elements, appState, (el) => {
+        if (isTextElement(el)) {
+          return el;
+        }
+        // PIZARRA (Plan 13): elegir un color quita la foto (y el hueco), en
+        // el mismo paso de deshacer
+        const { pizarraFoto, ...resto } = el.customData ?? {};
+        return newElementWith(el, {
+          backgroundColor: color,
+          fillStyle: "solid",
+          ...(pizarraFoto
+            ? { customData: Object.keys(resto).length ? resto : undefined }
+            : {}),
+        });
+      }),
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     };
   },

@@ -19,9 +19,9 @@ var labels = {
   sendToBack: "Enviar al fondo",
   bringToFront: "Traer al frente",
   sendBackward: "Enviar atr\xE1s",
-  delete: "Borrar",
-  copyStyles: "Copiar estilos",
-  pasteStyles: "Pegar estilos",
+  delete: "Eliminar",
+  copyStyles: "Copiar estilo",
+  pasteStyles: "Pegar estilo",
   stroke: "Trazo",
   changeStroke: "Cambiar el color del trazo",
   background: "Fondo",
@@ -714,4 +714,4 @@ export {
   userList,
   welcomeScreen
 };
-//# sourceMappingURL=es-ES-C4Q4UAKP.js.map
+//# sourceMappingURL=es-ES-YX6HR66M.js.map

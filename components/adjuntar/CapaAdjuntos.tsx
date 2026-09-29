@@ -15,6 +15,7 @@ import { BARRAS_ONDA } from "./leer";
 import { estadoSubida, reintentarSubida, suscribirSubidas, urlLocal, versionSubidas } from "./subidas";
 import { paginaBloqueada } from "../paginas/eventos";
 import { alSonarOtro, avisarQueSuena } from "../reproduciendo";
+import { alAbrirFicha } from "../abrirFicha";
 
 /**
  * Todo lo que pasa ALREDEDOR de las fichas de adjuntos (components/adjuntar),
@@ -143,6 +144,16 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
 
   // Y si empieza a sonar una publicación (Plan 11)
   useEffect(() => alSonarOtro("adjuntos", parar), [parar]);
+
+  // «Abrir» en la barra de encima de la ficha: lo mismo que el ▶ o Enter
+  useEffect(() => {
+    if (!api) return;
+    return alAbrirFicha((id) => {
+      const e = api.getSceneElements().find((el) => el.id === id);
+      const d = fichaDe(e);
+      if (e && d) accion(e, d);
+    });
+  }, [api, accion]);
 
   // ── Lo que cambia en la pizarra ───────────────────────────────────────────
   useEffect(() => {

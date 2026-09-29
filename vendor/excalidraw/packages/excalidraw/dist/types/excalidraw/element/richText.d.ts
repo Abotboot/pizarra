@@ -38,6 +38,25 @@ export declare const getRichTextListEverywhere: (richText: RichText | null | und
 export declare const setRichTextMarkEverywhere: (richText: RichText | null | undefined, plainText: string, mark: RichTextToggleMark | RichTextValueMark, value: boolean | string | null) => RichText | null;
 export declare const setRichTextListEverywhere: (richText: RichText | null | undefined, plainText: string, list: RichTextList | null) => RichText | null;
 export declare const getRichTextFontString: (element: Pick<TextProps, "fontSize" | "fontFamily">, marks: RichTextMarks) => FontString;
+/** PIZARRA (Plan 13): la letra de unas palabras, en px (la de la caja × su proporción). */
+export declare const getRichTextRunFontSize: (element: Pick<TextProps, "fontSize">, marks: RichTextMarks) => number;
+/**
+ * PIZARRA (Plan 13): las proporciones de tamaño que usa un texto (sin
+ * repetir, sin el 1). Vacío = todo con la letra de la caja.
+ */
+export declare const getRichTextSizes: (richText: RichText | null | undefined) => number[];
+/**
+ * PIZARRA (Plan 13): si TODAS las palabras tienen el mismo tamaño (distinto
+ * del de la caja), ese pasa a ser el de la caja y las palabras se quedan sin
+ * el suyo: `{ fontSize, richText }` nuevos, o `null` si no hay nada que hacer.
+ * Se ve igual (misma letra y mismas líneas).
+ */
+export declare const unifyRichTextSizes: (richText: RichText | null | undefined, fontSize: number) => {
+    fontSize: number;
+    richText: RichText | null;
+} | null;
+/** PIZARRA (Plan 13): el texto sin tamaños por palabra (en una nota no hay). */
+export declare const stripRichTextSizes: (richText: RichText) => RichText | null;
 /** Sangría de los párrafos de lista (ahí va la viñeta o el número). */
 export declare const getRichTextListIndent: (fontSize: number) => number;
 /**
@@ -65,6 +84,8 @@ export type RichTextLayoutSegment = {
     /** desde el borde izquierdo de la caja */
     x: number;
     width: number;
+    /** PIZARRA (Plan 13): su letra, en px */
+    fontSize: number;
 };
 export type RichTextLayoutLine = {
     /** texto de la viñeta o del número, solo en la primera línea del párrafo */
@@ -74,9 +95,21 @@ export type RichTextLayoutLine = {
     width: number;
     indent: number;
     segments: RichTextLayoutSegment[];
+    /**
+     * PIZARRA (Plan 13): dónde empieza, cuánto mide, dónde va su renglón (con
+     * el `verticalOffset` que se le pase a `layoutRichText`) y cuánto mide
+     * respecto a una línea normal (element/pizarraLineas.ts)
+     */
+    top: number;
+    height: number;
+    baseline: number;
+    scale: number;
 };
-/** Las líneas listas para dibujar (o `null` si no casan: sin formato). */
-export declare const layoutRichText: (element: LayoutProps) => RichTextLayoutLine[] | null;
+/**
+ * Las líneas listas para dibujar (o `null` si no casan: sin formato).
+ * `verticalOffset`: dónde va el renglón de una línea normal (para dibujar).
+ */
+export declare const layoutRichText: (element: LayoutProps, verticalOffset?: number) => RichTextLayoutLine[] | null;
 /**
  * `measureText` con formato. Si el reparto no casa con el formato, se mide
  * como texto plano (lo mismo que se dibujaría).
@@ -93,6 +126,11 @@ export declare const measureTextElementText: (element: TextProps & Pick<Excalidr
     height: number;
 };
 export declare const setRichTextFontLoadedListener: (listener: ((fontFaces: readonly FontFace[]) => void) | null) => void;
+/**
+ * PIZARRA (Plan 13): también para las letras de los gráficos y las tablas
+ * (renderer/pizarraPiezas.ts): al llegar, se vuelven a dibujar.
+ */
+export declare const pizarraAsegurarLetra: (font: string, text: string) => void;
 /**
  * Dibuja el texto con formato. Devuelve `false` si no puede (sin formato o
  * sin casar): entonces Excalidraw lo dibuja como siempre.

@@ -21,7 +21,11 @@ import {
 } from "./typeChecks";
 import { getBoundTextShape, isPathALoop } from "../shapes";
 import { isPizarraFormaCerrada } from "./pizarraFormaCerrada";
-import { pizarraCortesForma } from "./pizarraFormaCerradaGeometria";
+import { esPizarraPieza } from "./pizarraPiezas";
+import {
+  pizarraConContorno,
+  pizarraCortesForma,
+} from "./pizarraFormaCerradaGeometria";
 import type {
   GlobalPoint,
   LineSegment,
@@ -60,7 +64,10 @@ export const pizarraAgarreSoloInterior = (element: ExcalidrawElement) =>
     element.type === "diamond" ||
     isPizarraFormaCerrada(element)) &&
   isTransparent(element.backgroundColor) &&
-  !hasBoundTextElement(element);
+  !hasBoundTextElement(element) &&
+  // PIZARRA (Plan 13): una pieza (icono, gráfico, tabla) es maciza, como una
+  // imagen: gana a lo de debajo
+  !esPizarraPieza(element);
 
 export const shouldTestInside = (element: ExcalidrawElement) => {
   if (element.type === "arrow") {
@@ -75,6 +82,8 @@ export const shouldTestInside = (element: ExcalidrawElement) => {
 
   const isDraggableFromInside =
     !isTransparent(element.backgroundColor) ||
+    // PIZARRA (Plan 13): las piezas, macizas
+    esPizarraPieza(element) ||
     hasBoundTextElement(element) ||
     isIframeLikeElement(element) ||
     isTextElement(element) ||
@@ -187,7 +196,7 @@ export const intersectElementWithLineSegment = (
   offset: number = 0,
 ): GlobalPoint[] => {
   // PIZARRA (Plan 7): las formas de dibujo, por su contorno de verdad
-  if (isPizarraFormaCerrada(element)) {
+  if (pizarraConContorno(element)) {
     return pizarraCortesForma(element, line, offset);
   }
   switch (element.type) {

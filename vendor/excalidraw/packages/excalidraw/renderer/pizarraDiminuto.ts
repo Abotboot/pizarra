@@ -6,6 +6,12 @@ import { isTransparent } from "../utils";
 import type { NonDeletedExcalidrawElement } from "../element/types";
 import type { StaticCanvasRenderConfig } from "../scene/types";
 import type { StaticCanvasAppState } from "../types";
+import {
+  pizarraSiluetaDe,
+  pizarraSiluetaPoligono,
+  pizarraVolteoDe,
+} from "../element/pizarraSilueta";
+import { esPizarraPieza, pizarraPiezaDe } from "../element/pizarraPiezas";
 
 /**
  * PIZARRA (2026-09-28): lo DIMINUTO se pinta en SENCILLO.
@@ -115,7 +121,10 @@ export const pizarraAplazar = (
     !pintando ||
     gastado < PIZARRA_TURNO_MS ||
     appState.selectedElementIds[element.id] ||
-    !PIZARRA_CON_SILUETA.has(element.type)
+    !PIZARRA_CON_SILUETA.has(element.type) ||
+    // PIZARRA (Plan 13): las piezas no se aplazan (su silueta sería un
+    // rectángulo que parpadea); son pocas
+    esPizarraPieza(element)
   ) {
     return false;
   }
@@ -253,7 +262,31 @@ export const pizarraPintarDiminuto = (
     return true;
   }
 
-  if (type === "rectangle") {
+  // PIZARRA (Plan 13): una pieza diminuta: un icono, un borrón de su color;
+  // un gráfico o una tabla, un recuadro gris claro
+  const pieza = type === "rectangle" ? pizarraPiezaDe(element) : null;
+  if (pieza) {
+    context.globalAlpha = alfa * (pieza === "icono" ? 0.6 : 1);
+    context.fillStyle = pieza === "icono" ? element.strokeColor : "#e9ecef";
+    context.fillRect(x, y, w, h);
+    context.restore();
+    return true;
+  }
+  // PIZARRA (Plan 13): una forma de silueta, con su silueta (si no, al
+  // aplazarse su dibujo se vería un momento como un rectángulo)
+  const silueta = type === "rectangle" ? pizarraSiluetaDe(element) : null;
+  if (silueta) {
+    pizarraSiluetaPoligono(
+      silueta,
+      w,
+      h,
+      pizarraVolteoDe(element),
+      4,
+    ).forEach(([px, py], i) =>
+      i ? context.lineTo(x + px, y + py) : context.moveTo(x + px, y + py),
+    );
+    context.closePath();
+  } else if (type === "rectangle") {
     const radio = element.roundness
       ? getCornerRadius(Math.min(w, h), element)
       : 0;

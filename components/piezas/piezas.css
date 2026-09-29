@@ -1,0 +1,226 @@
+/* ── La barra de encima de las piezas (Plan 13, components/piezas/BarraPieza.tsx)
+   Usa las clases de la barra de las formas (app/globals.css, «pizarra-barra-
+   forma»): aquí solo lo que no tiene aquella. */
+
+.pizarra-barra-pieza__texto {
+  /* sin relleno propio: el del botón, como «Agrupar» (2026-09-29) */
+  padding: 0;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* Las paletas de un gráfico: una fila por paleta (sus muestras y su nombre) */
+.pizarra-paletas {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+body .excalidraw .pizarra-paletas__fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--border-radius-lg);
+  background: transparent;
+  color: var(--icon-fill-color);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+body .excalidraw .pizarra-paletas__fila:hover {
+  background-color: var(--button-hover-bg);
+}
+/* la elegida, con fondo, como un lápiz elegido del estuche (2026-09-29) */
+body .excalidraw .pizarra-paletas__fila[aria-pressed="true"] {
+  background-color: var(--color-surface-primary-container);
+}
+.pizarra-paletas__muestras {
+  display: inline-flex;
+  gap: 2px;
+  filter: var(--theme-filter);
+}
+.pizarra-paletas__muestras i {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.pizarra-paletas__muestras--boton i {
+  width: 7px;
+  height: 16px;
+  border-radius: 2px;
+}
+
+/* «Datos» de un gráfico */
+.pizarra-datos__filas {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+.pizarra-datos__fila {
+  display: grid;
+  grid-template-columns: 1fr 64px 28px;
+  gap: 4px;
+  align-items: center;
+}
+body .excalidraw .pizarra-datos__casilla {
+  width: 100%;
+  min-width: 0;
+}
+.pizarra-datos__casilla--numero {
+  text-align: right;
+}
+.pizarra-datos__maximo {
+  display: grid;
+  grid-template-columns: auto 64px;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.pizarra-datos__nota {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--color-gray-50, #8a8a93);
+}
+
+
+/* «Colores» de un gráfico: las paletas propias (2026-09-29) */
+.pizarra-colores-grafico__guardar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.pizarra-colores-grafico__guardar .pizarra-datos__casilla {
+  flex: 1;
+  min-width: 0;
+}
+.pizarra-paletas__propia {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+body .excalidraw .pizarra-paletas__propia .pizarra-paletas__fila {
+  flex: 1;
+  min-width: 0;
+}
+.pizarra-paletas__nombre {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+/* «Datos»: el color de cada dato al principio de su fila, y sus colores debajo
+   (2026-09-29, opción B) */
+.pizarra-datos__fila--color {
+  grid-template-columns: 22px 1fr 64px 28px;
+  /* el aro del círculo elegido sale 3 px: que la lista (con su barra de
+     desplazar) no lo corte */
+  padding-left: 3px;
+}
+body .excalidraw .pizarra-datos__color {
+  width: 20px;
+  height: 20px;
+}
+.pizarra-datos__colores {
+  margin: 2px 0 6px 26px;
+  padding: 8px;
+  border: 1px solid var(--default-border-color);
+  border-radius: var(--border-radius-lg);
+}
+body .excalidraw .pizarra-datos__linea {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  margin: 0 0 6px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--border-radius-lg);
+  background: transparent;
+  color: var(--icon-fill-color);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+body .excalidraw .pizarra-datos__linea:hover {
+  background-color: var(--button-hover-bg);
+}
+.pizarra-datos__punto {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: var(--pizarra-color);
+  filter: var(--theme-filter);
+}
+.pizarra-datos .pizarra-colores-grafico {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--default-border-color);
+}
+
+/* «Borde» de una tabla: los ocho de Google Sheets, en 4 × 2 (2026-09-29) */
+.pizarra-bordes-tabla {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.pizarra-bordes-tabla .pizarra-estuche__grosor {
+  width: auto;
+}
+
+/* «Datos» con varias líneas (2026-09-29): una columna por serie, con su color,
+   su nombre y su ×; la ventanita se ensancha lo que haga falta */
+.pizarra-barra-forma__ventanita[data-ancha]:has(.pizarra-datos[data-series]) {
+  width: auto;
+  max-width: 560px;
+}
+.pizarra-datos__series {
+  margin-bottom: 4px;
+}
+.pizarra-datos__serie {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+body .excalidraw .pizarra-datos__serie .pizarra-datos__color {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+body .excalidraw .pizarra-casilla.pizarra-datos__nombre-serie {
+  min-width: 0;
+  padding: 0 3px;
+  font-size: 11px;
+}
+body .excalidraw .pizarra-datos__quitar-serie {
+  width: 14px;
+  flex: none;
+}
+.pizarra-datos__anadir {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pizarra-datos__anadir {
+  margin-top: 8px;
+}
+
+body .excalidraw .pizarra-colores-grafico__guardar .pizarra-boton {
+  width: auto;
+  height: 28px;
+}
+body .excalidraw .pizarra-colores-grafico > .pizarra-boton {
+  margin-bottom: 4px;
+}

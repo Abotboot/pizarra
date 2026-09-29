@@ -1,6 +1,7 @@
 "use client";
 
 import type { ExcalidrawElement, ExcalidrawLinearElement } from "@excalidraw/excalidraw/element/types";
+import { pizarraSiluetaRuta, pizarraSiluetaTramos, type PizarraVolteo } from "@excalidraw/excalidraw";
 import type { ReactNode } from "react";
 import { contornoForma, FORMA_POR_ID, formaDe, type IdForma, type IdFormaDibujo } from "./catalogo";
 import { cajaDe } from "./construirForma";
@@ -42,6 +43,12 @@ export function CapaUnir({ children }: { children: ReactNode }) {
   );
 }
 
+/** Cómo está volteada una forma de silueta (Plan 13). */
+const volteoDe = (e: ExcalidrawElement): PizarraVolteo => ({
+  h: !!e.customData?.pizarraSiluetaVolteo?.h,
+  v: !!e.customData?.pizarraSiluetaVolteo?.v,
+});
+
 type Trazo = { stroke: string; fill: string; strokeWidth: number; strokeDasharray?: string };
 
 /** Una forma de la cuadrícula en una caja de la PANTALLA (sin girar). */
@@ -50,15 +57,23 @@ function Figura({
   caja,
   trazo,
   redondeada = false,
+  volteo,
 }: {
   forma: IdForma | null;
   caja: Caja;
   trazo: Trazo;
   /** Esquinas redondeadas (las de «Borde» → Esquinas del elemento). */
   redondeada?: boolean;
+  /** Cómo está volteada una de silueta (Plan 13). */
+  volteo?: PizarraVolteo;
 }) {
   const { x, y, ancho, alto } = caja;
   const nativa = forma ? FORMA_POR_ID.get(forma)?.nativa : { tipo: "rectangle" as const, redondeada: false };
+  // Plan 13: las de silueta, con su silueta
+  if (nativa && "silueta" in nativa && nativa.silueta) {
+    const { contorno } = pizarraSiluetaTramos(nativa.silueta, ancho, alto, volteo);
+    return <path d={pizarraSiluetaRuta(contorno)} transform={`translate(${x} ${y})`} {...trazo} />;
+  }
   if (!nativa && forma) {
     const puntos = contornoForma(forma as IdFormaDibujo, x, y, ancho, alto);
     return <polygon points={puntos.map(([px, py]) => `${px},${py}`).join(" ")} {...trazo} />;
@@ -89,17 +104,21 @@ export function Silueta({
   caja,
   vista,
   redondeada,
+  modelo,
 }: {
   forma: IdForma | null;
   caja: Caja;
   vista: Vista;
   redondeada?: boolean;
+  /** La forma de la que sale (una de silueta, volteada como ella: Plan 13). */
+  modelo?: ExcalidrawElement;
 }) {
   const [x, y] = aPantalla(vista, [caja.x, caja.y]);
   return (
     <Figura
       forma={forma}
       redondeada={redondeada}
+      volteo={modelo ? volteoDe(modelo) : undefined}
       caja={{ x, y, ancho: caja.ancho * vista.zoom, alto: caja.alto * vista.zoom }}
       trazo={{ stroke: GRIS, fill: "rgba(138, 138, 147, 0.12)", strokeWidth: 1.5, strokeDasharray: "6 4" }}
     />
@@ -162,8 +181,8 @@ export function ContornoDestino({
       })()
     ) : (
       <>
-        <Figura forma={forma} redondeada={!!elemento.roundness} caja={{ x, y, ancho, alto }} trazo={halo} />
-        <Figura forma={forma} redondeada={!!elemento.roundness} caja={{ x, y, ancho, alto }} trazo={trazo} />
+        <Figura forma={forma} redondeada={!!elemento.roundness} caja={{ x, y, ancho, alto }} trazo={halo} volteo={volteoDe(elemento)} />
+        <Figura forma={forma} redondeada={!!elemento.roundness} caja={{ x, y, ancho, alto }} trazo={trazo} volteo={volteoDe(elemento)} />
       </>
     );
   return (

@@ -96,11 +96,17 @@ function elementosVivos(documento: unknown): Record<string, unknown>[] {
   );
 }
 
-/** Las imágenes (su `fileId`) que usa un documento de página, sin repetir. */
+/**
+ * Las imágenes (su `fileId`) que usa un documento de página, sin repetir: las
+ * de las imágenes y las FOTOS de dentro de las formas (Plan 13,
+ * `customData.pizarraFoto.fileId`), que se guardan igual.
+ */
 export function imagenesDe(documento: unknown): string[] {
   const ids = new Set<string>();
   for (const e of elementosVivos(documento)) {
     if (e.type === "image" && typeof e.fileId === "string" && ID_IMAGEN.test(e.fileId)) ids.add(e.fileId);
+    const foto = (e.customData as { pizarraFoto?: { fileId?: unknown } } | undefined)?.pizarraFoto;
+    if (foto && typeof foto.fileId === "string" && ID_IMAGEN.test(foto.fileId)) ids.add(foto.fileId);
   }
   return [...ids];
 }

@@ -223,6 +223,37 @@ const offsetElementAfterFontResize = (
   );
 };
 
+/**
+ * PIZARRA (Plan 13): escribiendo con unas palabras elegidas, el tamaño es solo
+ * el de ESAS palabras (como el color), guardado como proporción del de la caja.
+ * `nuevo` recibe la letra que tienen ahora (en px) y da la que tendrán. En una
+ * nota no (su letra se ajusta sola): `null`, y sigue lo de siempre.
+ */
+const pizarraTamanoDePalabras = (
+  appState: AppState,
+  app: AppClassProperties,
+  nuevo: (actual: number) => number,
+) => {
+  const handle = getEditingRichTextHandle(appState);
+  const editing = appState.editingTextElement;
+  if (!handle?.hasSelection() || !editing) {
+    return null;
+  }
+  const element = (app.scene.getElement(editing.id) ??
+    editing) as ExcalidrawTextElement;
+  if (esPizarraNota(app.scene.getContainerElement(element))) {
+    return null;
+  }
+  const base = element.fontSize;
+  const actual = (handle.getFontSize() ?? 1) * base;
+  const px = nuevo(actual);
+  if (!Number.isFinite(px) || px <= 0) {
+    return null;
+  }
+  handle.setFontSize(px / base);
+  return { captureUpdate: CaptureUpdateAction.EVENTUALLY };
+};
+
 const changeFontSize = (
   elements: readonly ExcalidrawElement[],
   appState: AppState,
@@ -700,7 +731,11 @@ export const actionChangeFontSize = register({
   label: "labels.fontSize",
   trackEvent: false,
   perform: (elements, appState, value, app) => {
-    return changeFontSize(elements, appState, app, () => value, value);
+    // PIZARRA (Plan 13): escribiendo con palabras elegidas, solo a esas
+    return (
+      pizarraTamanoDePalabras(appState, app, () => value) ??
+      changeFontSize(elements, appState, app, () => value, value)
+    );
   },
   // PIZARRA: casilla para el número + lista con los tamaños de Miro, en vez de
   // los 4 botones (16, 20, 28 y 36).
@@ -747,12 +782,18 @@ export const actionDecreaseFontSize = register({
   icon: fontSizeIcon,
   trackEvent: false,
   perform: (elements, appState, value, app) => {
-    return changeFontSize(elements, appState, app, (element) =>
-      Math.round(
-        // get previous value before relative increase (doesn't work fully
-        // due to rounding and float precision issues)
-        (1 / (1 + FONT_SIZE_RELATIVE_INCREASE_STEP)) * element.fontSize,
-      ),
+    // PIZARRA (Plan 13): escribiendo con palabras elegidas, solo a esas
+    return (
+      pizarraTamanoDePalabras(appState, app, (actual) =>
+        Math.round((1 / (1 + FONT_SIZE_RELATIVE_INCREASE_STEP)) * actual),
+      ) ??
+      changeFontSize(elements, appState, app, (element) =>
+        Math.round(
+          // get previous value before relative increase (doesn't work fully
+          // due to rounding and float precision issues)
+          (1 / (1 + FONT_SIZE_RELATIVE_INCREASE_STEP)) * element.fontSize,
+        ),
+      )
     );
   },
   keyTest: (event) => {
@@ -771,8 +812,14 @@ export const actionIncreaseFontSize = register({
   icon: fontSizeIcon,
   trackEvent: false,
   perform: (elements, appState, value, app) => {
-    return changeFontSize(elements, appState, app, (element) =>
-      Math.round(element.fontSize * (1 + FONT_SIZE_RELATIVE_INCREASE_STEP)),
+    // PIZARRA (Plan 13): escribiendo con palabras elegidas, solo a esas
+    return (
+      pizarraTamanoDePalabras(appState, app, (actual) =>
+        Math.round(actual * (1 + FONT_SIZE_RELATIVE_INCREASE_STEP)),
+      ) ??
+      changeFontSize(elements, appState, app, (element) =>
+        Math.round(element.fontSize * (1 + FONT_SIZE_RELATIVE_INCREASE_STEP)),
+      )
     );
   },
   keyTest: (event) => {

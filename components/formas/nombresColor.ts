@@ -67,7 +67,14 @@ const NOMBRES: Record<string, string> = {
   "#e6f1fb": "Azul muy claro",
   "#eeedfe": "Lila muy claro",
   "#fbeaf0": "Rosa muy claro",
-  // resaltado del texto
+  // los fuertes del tema y los de los gráficos (vendor pizarraGrafico.ts):
+  // por su tono saldrían dos «Naranja» y dos «Rojo» en la misma fila
+  "#f59f00": "Ámbar",
+  "#f08c00": "Ámbar",
+  "#e8590c": "Naranja rojizo",
+  "#0c8599": "Turquesa oscuro",
+  "#c2255c": "Frambuesa",
+  // resaltado del texto (los de antes: siguen en tableros viejos)
   "#ffec99": "Amarillo",
   "#b2f2bb": "Verde",
   "#a5d8ff": "Azul",
@@ -119,4 +126,34 @@ export const nombreColor = (color: string) => {
   if (!/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(color)) return color;
   const base = color.slice(0, 7).toLowerCase();
   return NOMBRES[base] ?? nombrePorTono(base);
+};
+
+/** La luz de un color (0 negro, 1 blanco). */
+const luzDe = (color: string) => {
+  const v = parseInt(color.slice(1, 7), 16);
+  return (0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255)) / 255;
+};
+
+/**
+ * Los nombres de una FILA de colores, sin dos iguales (2026-09-29, auditoría
+ * de coherencia: en un tema, dos azules salían los dos «Azul»). Los repetidos
+ * se distinguen por su luz: «Azul (más claro)» y «Azul (más oscuro)»; si son
+ * tres o más, o casi igual de claros, por orden: «Azul 1», «Azul 2»…
+ */
+export const nombresDeFila = (colores: readonly string[]) => {
+  const nombres = colores.map(nombreColor);
+  const posiciones = new Map<string, number[]>();
+  nombres.forEach((n, i) => posiciones.set(n, [...(posiciones.get(n) ?? []), i]));
+  for (const [nombre, sitios] of posiciones) {
+    if (sitios.length < 2) continue;
+    const orden = [...sitios].sort((a, b) => luzDe(colores[b]) - luzDe(colores[a]));
+    const parecidos = Math.abs(luzDe(colores[orden[0]]) - luzDe(colores[orden[orden.length - 1]])) < 0.03;
+    orden.forEach((i, k) => {
+      nombres[i] =
+        orden.length === 2 && !parecidos
+          ? `${nombre} (${k === 0 ? "más claro" : "más oscuro"})`
+          : `${nombre} ${k + 1}`;
+    });
+  }
+  return nombres;
 };

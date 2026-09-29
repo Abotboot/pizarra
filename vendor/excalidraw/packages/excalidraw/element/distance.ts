@@ -16,15 +16,17 @@ import {
   deconstructDiamondElement,
   deconstructRectanguloidElement,
 } from "./utils";
-import { isPizarraFormaCerrada } from "./pizarraFormaCerrada";
-import { pizarraDistanciaForma } from "./pizarraFormaCerradaGeometria";
+import {
+  pizarraConContorno,
+  pizarraDistanciaForma,
+} from "./pizarraFormaCerradaGeometria";
 
 export const distanceToBindableElement = (
   element: ExcalidrawBindableElement,
   p: GlobalPoint,
 ): number => {
   // PIZARRA (Plan 7): las formas de dibujo, hasta su contorno de verdad
-  if (isPizarraFormaCerrada(element)) {
+  if (pizarraConContorno(element)) {
     return pizarraDistanciaForma(element, p);
   }
   switch (element.type) {

@@ -8,9 +8,11 @@ import {
 } from "@excalidraw/excalidraw";
 
 /**
- * Las listas Letra y Tamaño, las mismas que el panel de Excalidraw. Las usan el
- * estuche de Dibujo («Pasar a texto» → «A mi gusto») y la barra de las formas
- * (Plan 6).
+ * Las letras y los tamaños de la Pizarra (los grupos del panel de Excalidraw y
+ * los 12 de Miro). Las listas que los enseñan son las propias:
+ * components/comunes/ListaDesplegable.tsx (`ListaLetra`) y
+ * components/formas/SelectorTamano.tsx (desde el 2026-09-29: ya no las del
+ * sistema, que salían con el azul de Windows).
  */
 
 export const NOMBRE_LETRA = Object.fromEntries(
@@ -52,38 +54,3 @@ export const LETRAS = new Set(GRUPOS_LETRA.flatMap((g) => g.letras));
 
 /** Los 12 tamaños de Miro. */
 export const TAMANOS: readonly number[] = PIZARRA_FONT_SIZES;
-
-/** Las opciones de una lista de letras, agrupadas como en el panel. */
-export function OpcionesLetra({ extra }: { extra?: number | null }) {
-  return (
-    <>
-      {extra != null && !LETRAS.has(extra) && (
-        <option value={extra}>{NOMBRE_LETRA[extra] ?? String(extra)}</option>
-      )}
-      {GRUPOS_LETRA.map((g) => (
-        <optgroup key={g.titulo} label={g.titulo}>
-          {g.letras.map((l) => (
-            <option key={l} value={l}>
-              {NOMBRE_LETRA[l]}
-            </option>
-          ))}
-        </optgroup>
-      ))}
-    </>
-  );
-}
-
-/** Las opciones de una lista de tamaños (con el de ahora si no es de Miro). */
-export function OpcionesTamano({ extra }: { extra?: number | null }) {
-  const tamanos =
-    extra != null && !TAMANOS.includes(extra) ? [...TAMANOS, extra].sort((a, b) => a - b) : TAMANOS;
-  return (
-    <>
-      {tamanos.map((t) => (
-        <option key={t} value={t}>
-          {t}
-        </option>
-      ))}
-    </>
-  );
-}

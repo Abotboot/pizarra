@@ -72,8 +72,19 @@ su zoom y su deshacer, guardada aparte en Supabase (`wb_paginas`), y su menú «
 copiar y pegar también a otra pizarra, duplicar, eliminar con «Deshacer», bloquear, descargar
 y el enlace). Y junto al zoom de la franja, traídos de AI Studio: el **minimapa** (la página en
 pequeño con un recuadro de lo que se ve: pinchar, arrastrar y la rueda) y **«Encajar todo»**
-(lo que ya hacía Mayús+1, que además dejaba vacía la mitad de arriba: arreglado). El detalle y
-lo verificado, en `.claude/memory/project_status.md`. **Un mapa inventado es peor
+(lo que ya hacía Mayús+1, que además dejaba vacía la mitad de arriba: arreglado). Y el **Plan
+13** (piezas para tableros profesionales, elegidas sobre maqueta): un **«+»** al final de la
+barra con «Más elementos» (**Tabla** con «Modo datos», **Gráfico** de 6 tipos e **Iconos**
+Phosphor: ~1.400 en 6 grosores, buscables en español), **6 formas de silueta** en «Formas»
+(píldora, paralelogramo, cilindro, documento, trapecio, flecha de proceso: con texto dentro),
+**«Alinear y repartir»** junto a «Agrupar», **foto dentro de una forma** (hueco «Suelta aquí tu
+foto», recortada con su silueta), **tamaño por palabra** y **«Tema de colores»** en el ☰ (8 y el
+tuyo, en todas las páginas). Y **sin el panel de estilo de Excalidraw** en el ordenador
+(2026-09-29, maqueta A): cada cosa elegida lleva su barra encima (también un trazo a mano,
+una imagen y una ficha) y una mezcla, su barrita (Relleno, Borde, Agrupar, Alinear, candado,
+«⋯»). Y todo **coherente** (Plan 15, 2026-09-29): lo que hace lo mismo se ve y
+funciona igual en todas partes (Tamaño, Letra, Formato, colores, interruptores, casillas, menús
+«⋯», Escape), con las piezas de `components/comunes/`. El detalle y lo verificado, en `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
 
 ---
@@ -218,6 +229,11 @@ Lo que vale para cualquier tarea de este repo (el caso completo, en el historial
   ancho, el alto o los puntos. Pasar el tamaño aunque sea el mismo. Y probarlo con el repintado
   en marcha: en una pestaña oculta no se pinta mientras se arrastra y el fallo no sale.
 
+- **Una propiedad nueva de una pieza la ven TODOS sus tipos y todos sus botones.** Al añadir
+  algo (varias líneas, bordes por casilla…), repasar la matriz: cada tipo, cada ventanita,
+  varias elegidas, girada, deshacer y lo tecleado sin salir de la casilla. Y si es grande, un
+  revisor aparte antes de entregar (2026-09-29: encontró 11 fallos de este tipo).
+
 *(Lo genérico —compilar ≠ funcionar, el lint con ruido, las pestañas ocultas— está en el
 CLAUDE.md universal.)*
 
@@ -238,6 +254,7 @@ propósito: dos proyectos con el mismo stack significa que lo aprendido en uno s
 | Texto con formato | TipTap (MIT, sobre ProseMirror), dentro de la copia de Excalidraw, y en los «Apuntes» (con `@tiptap/extension-list` y `@tiptap/extensions`, de la misma versión) | **3.31.3** exacta |
 | BD y archivos | Supabase — **el proyecto de AI Studio**, tablas `wb_` y espacio `wb-archivos` (Golden Rule #7) | `@supabase/supabase-js` 2.x |
 | Portada de los PDF adjuntos | pdf.js (`pdfjs-dist`, Apache-2.0), **servido desde `public/pdfjs`** y cargado solo cuando llega un PDF (`components/adjuntar/leer.ts`) | **6.3.289** exacta |
+| Iconos de «Más elementos» (Plan 13) | Phosphor (`@phosphor-icons/core`, MIT, `devDependencies`), **servido desde `public/iconos`** (`scripts/preparar-iconos.mjs`: un JSON por grosor, ~600 KB, sin la categoría de marcas). Aviso de licencia en `/creditos` y `THIRD-PARTY-NOTICES.md` | **2.1.1** exacta |
 | Validación | Zod | 4.x |
 | IA de «Pasar a texto» | Gemini **3.1 Flash-Lite** por su API REST, **solo desde el servidor** (`lib/escritura.ts`), clave `GEMINI_API_KEY` en `.env.local` | `gemini-3.1-flash-lite` (cambiable con `GEMINI_MODEL`) |
 | Guardado | Automático, 1 s después del último cambio, vía el servidor de la Pizarra | — |
@@ -318,6 +335,9 @@ Y con las publicaciones de las redes (Plan 11): la portada la baja el SERVIDOR y
 una imagen más; abrir una pizarra con 10 fichas, 54 peticiones y 0 externas (medido el
 2026-09-28). ⚠️ La excepción, aceptada por Alejandro: **al darle al ▶, el navegador se conecta a
 esa red** (su reproductor oficial). Hasta entonces, nada.
+Y con los iconos (Plan 13): el índice y los trazos de cada grosor salen de `/iconos`; una
+pizarra con fotos, iconos, gráfico y tabla y el panel de iconos abierto, 49 peticiones y 0
+externas (medido el 2026-09-29). `scripts/preparar-iconos.mjs` va en `predev` y `prebuild`.
 
 **Descartado y por qué** (el detalle, en `.claude/memory/base-excalidraw.md`):
 
@@ -343,6 +363,8 @@ app/
                     título de la pestaña); sus páginas las pide el lienzo, sin caché
   p/[id]/not-found.tsx  «Esta pizarra no está» (no existe o está en la papelera)
   not-found.tsx     «Esta página no existe» (sin esto, Next la da en inglés)
+  creditos/         «Créditos» (Plan 13): lo de otros que usa la Pizarra y su licencia
+                    (Phosphor lo pide; la enlaza el panel de iconos). Con creditos.css
   (panel)/carpetas/[id]/not-found.tsx  «Esta carpeta no está», dentro del panel
   api/pizarras/[id]/route.ts                    PUT guardar la de ANTES de las páginas (las
                     pestañas viejas; entra por el espejo). 409 otra pestaña, 404 papelera
@@ -608,8 +630,8 @@ components/
                       a Excalidraw (`setPizarraTamanoTextoNuevo`, vendor
                       element/pizarraTexto.ts): vale al hacer clic con «Texto», con doble
                       clic en vacío y al pegar texto; NO en formas, flechas ni notas.
-                      Con «Texto» elegido, el panel de Excalidraw se esconde (su tamaño ya
-                      no manda): `data-herramienta` en la barra nueva + globals.css
+                      (El panel de Excalidraw, que enseñaba su tamaño, ya no sale nunca
+                      en el ordenador: 2026-09-29, globals.css)
     EnlaceAlPasar.tsx (en Pizarra.tsx) el LETRERITO de un enlace (opción A): al pasar el
                       ratón por una palabra con enlace, encima su dirección y «Abrir»
                       (se va 300 ms después de salir, para poder llegar a él; debajo si
@@ -653,7 +675,10 @@ components/
     dibujar.ts        lo dibujado, en SENCILLO (formas con su color, textos sueltos como
                       raya, imágenes en gris; el texto de dentro de una forma, no). NO con
                       `exportToCanvas`: con 1.855 cosas paraba la pizarra 0,6 s por cambio;
-                      así, 2-8 ms (`performance.getEntriesByName("pizarra-minimapa")`)
+                      así, 2-8 ms (`performance.getEntriesByName("pizarra-minimapa")`).
+                      Plan 13: las siluetas con su contorno, las fotos en gris, el icono un
+                      borrón de su color, el gráfico franjas de sus colores, la tabla blanca
+                      con su cabecera
     geometria.ts      PURO (`npm run probar:minimapa`): vista, encuadre, mapa ↔ pizarra,
                       centrar y la rueda (la cuenta de vendor `pizarraZoom.ts`)
     estado.ts         encendido o apagado (`pizarra-minimapa` en localStorage)
@@ -661,6 +686,100 @@ components/
                     «Encajar todo» es vendor `pizarraEncajarTodo` (Mayús+1, animado 200 ms);
                     los márgenes de la interfaz, `pizarraMargenes` (la barra nueva y los
                     Apuntes llevan `data-pizarra-izquierda` para que los aparte)
+  masElementos/     ⭐ el «+» del final de la barra (Plan 13, maqueta: tras una raya; en el
+                    móvil, antes de «Bloquear»). PanelMas.tsx: Tabla, Gráfico e Iconos,
+                    como el de Adjuntar (226, filas de 34, `useSitioPanel`); Iconos cambia
+                    el panel al de iconos con «‹» para volver. Sus estilos, masElementos.css
+  PIEZAS (Plan 13): icono, gráfico y tabla son RECTÁNGULOS de Excalidraw con
+                    `customData.pizarraIcono`/`pizarraGrafico`/`pizarraTabla` que dibuja la
+                    Pizarra (vendor renderer/pizarraPiezas.ts, con las cuentas PURAS de
+                    element/pizarraDibujo.ts, pizarraGrafico.ts y pizarraTabla.ts): mover,
+                    copiar, deshacer, guardar, exportar y miniatura son los de siempre. Sin
+                    texto dentro, sin «+» y macizas al tocarlas. Letra: Inter (17)
+  piezas/           lo común: insertar.ts (`meterPieza`: en el centro, del mismo tamaño en
+                    pantalla, elegida, UN paso de deshacer; `cambiarPiezas`: cambiar una en
+                    UN paso), BarraPieza.tsx (la barra de encima: la del icono, la del
+                    gráfico, la de la tabla, candado y «⋯»), CapaPiezas.tsx (doble clic y
+                    Enter abren el editor de la tabla o los datos del gráfico), pedido.ts,
+                    piezas.css
+  iconos/           Iconos Phosphor: PanelIconos.tsx (buscador, categorías, 4 grosores,
+                    rejilla; un clic pone uno de 48 px en pantalla y el panel sigue abierto),
+                    buscar.ts (PURO, `npm run probar:iconos`: inglés + ~230 palabras en
+                    español), categorias.ts (17, sin marcas), datos.ts (pide `public/iconos`
+                    una vez por grosor), insertar.ts, iconos.css. El grosor elegido, en
+                    `pizarra-iconos`. En su barra, «Relleno» y «Borde» COMO UNA FORMA
+                    (2026-09-29, opción 1 A): el borde = sus líneas (`strokeColor`), con los
+                    4 grosores dentro (Phosphor no trae más: sin barra); el relleno = su
+                    parte de dentro (`backgroundColor` con opacidad; los caminos, en
+                    `pizarraIcono.dentro`, sacados de sus «Dos tonos»). relleno.ts: la parte
+                    de dentro y los iconos de antes en «Relleno»/«Dos tonos», que se ven
+                    igual y se pasan solos a Normal + relleno (100 % / 20 %) al tocarlos.
+                    Sin parte de dentro (2 de 1.434), «Relleno» apagado con su motivo
+  graficos/         Gráficos: insertar.ts (uno de barras de ejemplo, 360 × 240),
+                    VentanitaDatos.tsx (etiqueta y valor, hasta 12, en UN paso cada cambio;
+                    también en «Progreso»: una barra por dato, y el gráfico crece o encoge
+                    una franja al añadir o quitar; VARIAS LÍNEAS, en Líneas y Barras, hasta
+                    5: una columna por serie con su color, su nombre y su ×, y la leyenda
+                    abajo; y los COLORES, opción B de Alejandro: un
+                    círculo por fila con el color de ese dato, que abre sus colores debajo
+                    de la fila; en «Líneas», un solo «Color de la línea»; quitar un dato se
+                    lleva su color), PaletasGrafico.tsx (al final de «Datos»: «Guardar como
+                    paleta» y las paletas; la barra ya no tiene botón de colores),
+                    IconosGrafico.tsx (los 6 tipos), paletas.ts (las de siempre, del tema,
+                    y las PROPIAS: `pizarra-paletas-propias` en este navegador, hasta 20)
+  tabla/            La tabla: insertar.ts (3 × 3, 360 × 120), EditorTabla.tsx (la rejilla
+                    HTML ENCIMA de la tabla, con zoom, desplazamiento y giro: Tab, Enter,
+                    flechas, pegar varias casillas de una hoja de cálculo, arrastrar la raya
+                    de una columna, «+» de fila y de columna; al cerrar, UN paso de deshacer
+                    y las filas crecen con su texto; una fila nueva, del alto de la más
+                    baja), ControlesTabla.tsx (la barra, 2026-09-29 sobre propuesta
+                    visual: Relleno, Borde y Color del texto a las casillas ELEGIDAS o, sin
+                    ninguna, a todas; el Borde con los ocho de Google Sheets, opción B:
+                    todas, fuera, dentro, cada lado o ninguna, más grosor y color; Tamaño;
+                    «Modo datos» con su interruptor. Fuera Escribir, Estilo y Filas y
+                    columnas), CapaTabla.tsx (encima de la tabla ELEGIDA: elegir casillas
+                    con clic, arrastrar, Mayús + clic y Ctrl + clic, sin coger los 8 px del
+                    borde, que siguen moviendo la tabla; Supr las vacía y Escape las suelta;
+                    los «+» de la derecha y de abajo como Notion, clic = una, arrastrar =
+                    varias más o menos; el asa ⋮⋮ de la fila y la columna bajo el ratón con
+                    su menú; en Modo datos, la ▾ de cada cabecera: tipo, ordenar, filtrar),
+                    seleccion.ts (las casillas elegidas), datos.ts (PURO, `npm run
+                    probar:tabla-datos`: tipos texto/número/estado/fecha, ordenar y filtrar
+                    APAGANDO filas), cambios.ts (también insertar, duplicar y quitar filas y
+                    columnas en cualquier sitio), editando.ts, tabla.css. En Modo datos la
+                    cabecera DIBUJA el tipo (Aa, #, ●, calendario) y la flecha del orden
+                    (vendor element/pizarraTabla.ts)
+  temas/            «Tema de colores» (en el ☰, MenuPrincipal.tsx): PanelTemas.tsx (8 temas
+                    y «Crear el tuyo»: fondo, tinta y 6 colores; los claros y medios salen
+                    solos), catalogo.ts (cada color con su PAPEL: fondo, tinta, gris, 6
+                    claros, 6 medios, 6 fuertes), recolorear.ts (PURO, `npm run
+                    probar:temas`: cada color al de su mismo papel, si no es de ninguno al
+                    más parecido; la letra de dentro, legible), aplicar.ts (formas, notas,
+                    grupos, palabras de color, resaltados, iconos, gráficos y tablas),
+                    eleccion.ts (`pizarra-tema:<pizarra>` en localStorage), paletas.ts (las
+                    de las barras salen del tema). Se aplica a TODAS las páginas
+                    (`usePaginas.cambiarTodas` + `guardado.cambiarFuera`): en la de la vista,
+                    UN Ctrl+Z; el aviso «Tema «X» aplicado · Deshacer» (8 s) lo quita de
+                    todas (`deshacerTodas`, sin pisar lo cambiado después)
+  comunes/          ⭐ LOS CONTROLES DE TODA LA PIZARRA (Plan 15, coherencia): se reutilizan,
+                    no se copian (ver Convenciones)
+    Interruptor.tsx   el interruptor del estuche (`Interruptor`, la tarjeta; `Palanca`, la
+                      palanca sola, también pequeña para la barra; `InterruptorFila`)
+    ListaDesplegable.tsx  LA lista propia (no la de Windows), con grupos y lo elegido en
+                      negro; `ListaLetra`: la «Letra» de la barra, la tabla, el gráfico y el
+                      estuche. La del «Tamaño» es `formas/SelectorTamano.tsx` (con «Auto»
+                      opcional y su propia lista de tamaños)
+    Formato.tsx       B I U S (+ listas) y Alinear, que MARCAN lo puesto (vendor
+                      `getPizarraFormato`); `iconoAlinear`
+    menuMas.tsx       lo que lleva cada «⋯» (mismos nombres que el clic derecho), «Eliminar»
+                      en rojo y al final
+    escape.ts         la regla de Escape: en una casilla, el primero deshace lo tecleado y
+                      sale; el segundo cierra la ventanita
+                    Y en `app/globals.css` (al final, «LAS PIEZAS COMUNES»): `pizarra-boton`
+                    (+ `--principal`), `pizarra-casilla`, `pizarra-panel__titulo` (el título
+                    de los 10 paneles), `pizarra-boton-icono` (cerrar X y volver ‹, 28 px),
+                    la muestra «Automático» y `pizarra-menu__peligro`. Los paneles, 226 de
+                    ancho; lo apagado, al 35 %; el gris de ayuda, `--color-gray-50`
   panelesIzquierda.ts  ⭐ DÓNDE VAN los 7 paneles de las herramientas (Plan 12,
                     `useSitioPanel`): junto a la barra a la altura de su botón (o a la
                     derecha de los «Apuntes»: `bordePaneles`) y, en el móvil, una HOJA a
@@ -702,6 +821,10 @@ components/
                       devuelve el clic); Ctrl+Mayús+V pega texto
     redes.css         el panel y el reproductor
   reproduciendo.ts  una sola cosa sonando: CapaAdjuntos y CapaPublicaciones se avisan
+  abrirFicha.ts     «Abrir» en la barra de una ficha: avisa y la abre su capa (CapaAdjuntos
+                    o CapaPublicaciones), lo mismo que el ▶, el doble clic o Enter
+  lapices.ts        los 3 lápices del estuche (colores, 4 grosores, de fábrica): los
+                    comparten el estuche y la barra de encima de un trazo
   laser/            ⭐ el botón «Láser» (2026-09-28, sobre maqueta: 1 A debajo de Selección;
                     icono B dado la vuelta). La estela la pinta Excalidraw (vendor:
                     laser-trails.ts, animated-trail.ts y pizarraLaser.ts). Aquí:
@@ -732,9 +855,8 @@ components/
                     La barra de encima de un grupo, en formas/BarraForma.tsx (rama
                     `grupo`: Cambiar el nombre, Color, Plegar/Desplegar, Desagrupar,
                     candado y «⋯» con Duplicar y Eliminar). Y «Agrupar»: un botón más en
-                    las barras de formas, notas y flechas con 2 o más elegidas; con una
-                    MEZCLA, una barrita solo con él (`pizarra-barra-agrupar`), y el
-                    panel de Excalidraw sigue a la vista
+                    las barras de formas, notas y flechas con 2 o más elegidas, y en la
+                    barrita de las MEZCLAS (2026-09-29: ya sin el panel de Excalidraw)
   formas/           ⭐ el botón «Formas», como Miro (Plan 6, aprobado sobre maqueta: 1 B
                     cuadrícula, 2 A barra encima). Solo en el ordenador:
     catalogo.ts       las 12 (orden de la cuadrícula, tamaño de un clic). 4 NATIVAS de
@@ -744,7 +866,13 @@ components/
                       2026-09-28: las esquinas, con «Borde» → Esquinas) y 8 DE DIBUJO =
                       líneas cerradas con
                       `customData.pizarraForma` (sin texto dentro; flechas y «+» SÍ,
-                      desde el Plan 7)
+                      desde el Plan 7). Y desde el Plan 13, 18 en 3 × 6: las 6 DE SILUETA
+                      (píldora, paralelogramo, cilindro, documento, trapecio, flecha de
+                      proceso) = rectángulos con `customData.pizarraSilueta` que se DIBUJAN
+                      con su silueta (vendor element/pizarraSilueta.ts, `npm run
+                      probar:siluetas`): texto dentro (en su caja interior), «+», flechas
+                      a su contorno y «Cambiar forma» entre todas. `esPieza`: un icono, un
+                      gráfico o una tabla NO son formas
     poligonos.ts      PURO (se prueba con node): el contorno de las de dibujo, que llena
                       su caja. El corazón es el de formasPerfectas/reconocer.ts
     IconoForma.tsx    los dibujos de la cuadrícula: el MISMO contorno que sale
@@ -779,7 +907,17 @@ components/
                       de lo siguiente que se dibuje. El grosor y la opacidad del
                       relleno se ven EN DIRECTO al arrastrar su barra (`provisional`) y
                       al soltar son UN paso de deshacer. Con algo BLOQUEADO elegido (lo
-                      que sea: forma, texto, dibujo, flecha, imagen), solo el candado
+                      que sea: forma, texto, dibujo, flecha, imagen), solo el candado.
+                      SIN EL PANEL DE EXCALIDRAW (2026-09-29, maqueta A): una MEZCLA lleva
+                      su barrita (Relleno solo a formas y notas, Borde solo a formas,
+                      flechas y líneas; «Sin relleno» no toca notas y «Sin borde» no toca
+                      flechas; Agrupar, Alinear, candado y «⋯» corto); un TRAZO a mano,
+                      Color, Grosor y Opacidad con los colores y grosores de SU lápiz
+                      (components/lapices.ts; la opacidad se cambia por fuera: su acción no
+                      está en `PIZARRA_ACCIONES`); una IMAGEN, Recortar
+                      (`croppingElementId`); una FICHA, Abrir (components/abrirFicha.ts
+                      avisa a su capa); escribiendo el texto de una FLECHA, su barra + Letra,
+                      Tamaño, Formato, Alinear, enlace y Color del texto (`controlesTexto`)
     Colores.tsx       muestras, «Otro color…» y «Ya usados en esta pizarra» (los comparte
                       el estuche); dos colores que se ven igual cuentan como uno
     nombresColor.ts   el NOMBRE de cada color («Rojo claro»): los de las paletas, puestos;
@@ -808,6 +946,25 @@ components/
                       (y apartada del origen), dónde van el menú y el letrero
     VistaUnir.tsx     lo que se DIBUJA (SVG, con el filtro del tema): la silueta gris, la
                       guía discontinua y el contorno azul del destino con su punto
+    alinear.ts        PURO (`npm run probar:alinear`, Plan 13): cuándo sale «Alinear y
+                      repartir» (alinear con 2, repartir con 3; un grupo invisible cuenta
+                      como una; nunca con un Grupo, algo bloqueado o escribiendo) y sus 8
+                      acciones (las de Excalidraw, en vendor `PIZARRA_ACCIONES`)
+    VentanitaAlinear.tsx  su ventanita (6 + 2, lo apagado con su motivo al pasar). El
+                      botón, junto a «Agrupar» en la barra; el de texto se llama ahora
+                      «Alinear el texto»
+    FilasFoto.tsx     «Hueco para foto» dentro de la ventanita «Relleno» (Plan 13, 3 B):
+                      «Una foto: «Suelta aquí tu foto»» → hueco gris; «Elegir foto…»,
+                      «Cambiar foto…», «Quitar foto». La foto: `customData.pizarraFoto`,
+                      recortada con la silueta de verdad (vendor element/pizarraFoto.ts,
+                      `pizarraPonerFoto`, `npm run probar:foto`); un color de relleno la quita
+    SoltarEnHueco.tsx (en Pizarra.tsx) soltar una imagen ENCIMA de un hueco la mete dentro,
+                      con el hueco resaltado mientras se arrastra; fuera, lo de siempre
+                    Y el TAMAÑO POR PALABRA (Plan 13): escribiendo con palabras elegidas,
+                    «Tamaño» (y Ctrl+Mayús+&lt;/&gt;) cambia solo esas; se guarda como
+                    proporción del de la caja (vendor, marca `size` de richText y
+                    element/pizarraLineas.ts, `npm run probar:lineas`); con varias, «—». En
+                    las notas no hay: ahí «Tamaño» es el tope
 scripts/
   probar-formas.mjs   las pruebas del reconocedor (`npm run probar:formas`): formas con
                     temblor, tamaños y giros, y letras que NO se pueden convertir
@@ -824,6 +981,13 @@ scripts/
                     `npm run probar:texto`): 24 en pantalla con cualquier zoom
   probar-giro.mjs   las del imán al girar (vendor pizarraGiro.ts, `npm run probar:giro`):
                     dónde se pega, con varias cosas, con Mayúsculas y los grados
+  probar-siluetas.mjs, probar-alinear.mjs, probar-foto.mjs, probar-lineas.mjs,
+  probar-graficos.mjs, probar-tabla.mjs, probar-tabla-datos.mjs, probar-temas.mjs,
+  probar-iconos.mjs  las del Plan 13 (`npm run probar:<nombre>`), una por pieza nueva
+  cargador-ts.mjs   para las pruebas de node: un import sin extensión busca el «.ts» (lo
+                    registra `probar-temas.mjs` para probar components/temas/paletas.ts)
+  preparar-iconos.mjs  Phosphor → public/iconos (índice + un JSON por grosor, sin marcas;
+                    falla si Phosphor trae una categoría que no conoce). predev + prebuild
   copiar-fuentes.mjs  copia las fuentes a public/ (privacidad). predev + prebuild
   copiar-pdfjs.mjs  copia pdf.js a public/pdfjs (privacidad). predev + prebuild
   usar-excalidraw-propio.mjs  pone el dist/ de vendor/excalidraw encima del paquete
@@ -861,11 +1025,20 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
                     multiplica un giro de la rueda y un botón (los topes, en constants.ts)
   packages/excalidraw/renderer/pizarraDiminuto.ts  lo diminuto en sencillo (≤ 8 px en
                     pantalla, calibrado contra la exportación) y rehacer por turnos de 12 ms
+  Plan 13 (lo puro, sin imports): element/pizarraSilueta.ts (las 6 siluetas),
+                    pizarraFoto.ts (la foto de una forma y `pizarraArchivoDe`),
+                    pizarraLineas.ts (líneas de alto distinto: tamaño por palabra),
+                    pizarraPiezas.ts (qué pieza es), pizarraDibujo.ts (los trazos de una
+                    pieza), pizarraGrafico.ts y pizarraTabla.ts (sus cuentas); y
+                    renderer/pizarraPiezas.ts (las pinta en el lienzo y en SVG). La lista
+                    de enganches, en PIZARRA.md
   packages/excalidraw/dist/  COMPILADO y en el repo. No se edita a mano
 types/global.d.ts   declara window.EXCALIDRAW_ASSET_PATH, __pizarra, __pizarraHerramientas y
                     __pizarraPaginas (las páginas, solo en `npm run dev`)
 public/fonts/       GENERADO por el script. No se edita a mano
 public/pdfjs/       GENERADO por el script. No se edita a mano
+public/iconos/      GENERADO por preparar-iconos.mjs (fuera de git y del lint)
+THIRD-PARTY-NOTICES.md  las licencias de lo de otros (también en /creditos)
 db/migrations/      0001_wb_guardado.sql, 0002_wb_adjuntos.sql, 0003_wb_notas.sql y
                     0004_wb_paginas.sql (+ .deshacer.sql; el de la 0004 pierde las páginas 2
                     y siguientes). Aplicadas vía MCP
@@ -1002,6 +1175,14 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    comparte el estuche: repetir E-5). Los colores por
                                    separado, en vendor/…/actions/actionPizarraFormas.ts.
                                    Pruebas BF-…
+"Sale el panel viejo de Excalidraw
+ (Trazo, Fondo, Rellenar…), o una
+ mezcla / un trazo / una imagen /
+ una ficha sin su barra"        → el panel se esconde en el ordenador con UNA regla (globals.css,
+                                   «El panel de estilo de Excalidraw, FUERA»; en el móvil se
+                                   queda: es la paleta). Qué barra sale para cada cosa:
+                                   `leerInfo` en components/formas/BarraForma.tsx (las
+                                   piezas, en piezas/BarraPieza.tsx). Pruebas SP-…
 "Los «+» de los lados: el clic,
  la silueta gris, el letrero"   → BotonesMas en BarraForma.tsx y `pizarraCrearNodoEnlazado` /
                                    `pizarraDondeNodoEnlazado` (vendor: App.tsx y
@@ -1151,6 +1332,66 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
  algo debajo de una barra"      → vendor `pizarraMargenes` (App.tsx): lo que tapa la interfaz
                                    por cada lado. Algo NUEVO fijo a la izquierda, con
                                    `data-pizarra-izquierda`. Pruebas MM-7 y MM-8
+"El «+» de la barra, el panel
+ «Más elementos»"               → components/masElementos/ y el botón en
+                                   BarraHerramientas.tsx (13 botones: `--pb-alto` y los cortes de
+                                   la barra compacta en globals.css). Pruebas MS-…
+"Una forma de silueta (píldora,
+ cilindro…): se ve, el texto
+ dentro, las flechas"           → vendor element/pizarraSilueta.ts (`npm run probar:siluetas`) y
+                                   sus enganches (PIZARRA.md, Plan 13); fuera, formas/catalogo.ts
+                                   y construirForma.ts. Pruebas FS-…
+"Alinear y repartir"            → components/formas/alinear.ts (cuándo), VentanitaAlinear.tsx y
+                                   el botón en BarraForma.tsx. Pruebas AL-…
+"La foto de una forma: no se
+ recorta bien, no se guarda,
+ soltarla encima"               → vendor element/pizarraFoto.ts, `pizarraPintarConFoto`
+                                   (renderElement.ts), `pizarraFotoEnSvg` (staticSvgScene.ts),
+                                   `pizarraPonerFoto` (App.tsx); fuera, FilasFoto.tsx,
+                                   SoltarEnHueco.tsx y `imagenesDe` (lib/paginas.ts). Pruebas FT-…
+"Una palabra de otro tamaño:
+ salta, se corta, no se guarda" → vendor element/pizarraLineas.ts y richText.ts (marca `size`),
+                                   richTextEditor.ts (`PizarraFontSize`), actionProperties.tsx
+                                   (`pizarraTamanoDePalabras`). ANTES de cambiar nada, la prueba
+                                   T-11 (texto sin tamaños idéntico al de antes). Pruebas TP-…
+"Un icono, un gráfico o una
+ tabla se ve mal (o no sale al
+ exportar)"                     → vendor renderer/pizarraPiezas.ts (pintar) y element/
+                                   pizarraDibujo.ts, pizarraGrafico.ts, pizarraTabla.ts (cuentas;
+                                   `npm run probar:graficos`, `probar:tabla`). Sus letras en el
+                                   SVG: fonts/Fonts.ts. Pruebas IC-, GF-, TB-…
+"Los iconos: buscar, grosores,
+ el panel"                      → components/iconos/ (buscar.ts: `npm run probar:iconos`).
+                                   Los datos: scripts/preparar-iconos.mjs → public/iconos. IC-…
+"El relleno o el borde de un
+ icono; los colores o las paletas
+ de un gráfico; la barra de
+ progreso con varios datos"     → icono: components/iconos/relleno.ts y su rama en
+                                   piezas/BarraPieza.tsx; su pintado, vendor
+                                   renderer/pizarraPiezas.ts. Gráfico: graficos/
+                                   VentanitaDatos.tsx, PaletasGrafico.tsx y paletas.ts; el
+                                   progreso, vendor element/pizarraGrafico.ts. Pruebas CI-…
+"Editar la tabla (casillas, Tab,
+ pegar, anchos) o Modo datos"   → components/tabla/ (EditorTabla.tsx; datos.ts: `npm run
+                                   probar:tabla-datos`). Pruebas TB-…
+"Elegir casillas, su relleno o
+ color, los «+» o el asa ⋮⋮ de
+ la tabla, la ▾ de Modo datos"  → components/tabla/CapaTabla.tsx (gestos y menús),
+                                   seleccion.ts, ControlesTabla.tsx (la barra) y cambios.ts.
+                                   Lo dibujado (grosor, letra legible, marcas del tipo): vendor
+                                   element/pizarraTabla.ts (`npm run probar:tabla`). Pruebas TC-…
+"Tema de colores: un color mal,
+ no cambia otra página, el
+ «Deshacer» del aviso"          → components/temas/ (recolorear.ts: `npm run probar:temas`) y
+                                   `cambiarTodas`/`deshacerTodas` en paginas/usePaginas.ts +
+                                   `cambiarFuera` en paginas/guardado.ts. Pruebas TM-…
+"Un control se ve o funciona
+ distinto en otra barra o panel
+ (Tamaño, Letra, un interruptor,
+ una casilla, el «⋯», Escape)"   → components/comunes/ (y formas/SelectorTamano.tsx,
+                                   formas/Colores.tsx): se arregla AHÍ, una vez, y lo coge todo.
+                                   La paleta de un color que no sigue el tema: temas/paletas.ts.
+                                   Pruebas CO-…
 "Se ve mal en el móvil"         → panel: el bloque «Móvil» al final de panel.css (≤720 px).
                                    Pizarra: la fila de arriba (bloque «MÓVIL: la fila del
                                    menú, ARRIBA» de globals.css y BotonMisPizarras.tsx), la
@@ -1479,7 +1720,7 @@ los `pizarra*` de la API en `App.tsx`, se repiten:
 | FO-14 | Arrastrando, igual que con un clic (2026-09-28) | Rectángulo, rombo y óvalo arrastrados: `roughness 0` y sin esquinas redondeadas YA a mitad del arrastre y al soltar, y en PANTALLA rectos (se mide con el repintado en marcha: en una pestaña oculta, `requestAnimationFrame` cambiado por `MessageChannel` durante el arrastre; sin eso no se pinta mientras se arrastra y el fallo no sale). Antes: datos rectos y en pantalla redondeado y a mano hasta recargar. Redondear después con «Borde» → «Esquinas» sigue funcionando |
 | FO-8 | El cuadrado (2026-09-28) | La cuadrícula empieza por Cuadrado, Rectángulo, Círculo, sin «Redondeado»; un clic → 120 × 120 centrado y escribiendo; «Cambiar forma» cuadrado → rectángulo → cuadrado: 120 → 120 × 75 → 120, mismo centro, con su texto; la cuadrícula marca la que es; con esquinas redondeadas, las conserva y UN Ctrl+Z lo devuelve; el «+» de un cuadrado crea otro igual |
 | BF-1 | Sale y se coloca | Centrada 48 px encima (desde el Plan 7: por encima del «+» de arriba; antes 40); se mueve con el tablero y el zoom; se esconde al arrastrar, estirar y girar, y al arrastrar un «+» |
-| BF-2 | Dónde no sale | Selección mezclada (forma + flecha, forma + texto…) → el panel de Excalidraw a la vista y encima SOLO «Agrupar» (Plan 8); móvil (375, en `<iframe>`): ni barra ni «+» |
+| BF-2 | Dónde no sale | Selección mezclada (forma + flecha, forma + texto…) → la barrita de las mezclas (desde el 2026-09-29: pruebas SP-); móvil (375, en `<iframe>`): ni barra ni «+» |
 | BF-3 | Relleno | «Color de dentro» → `backgroundColor` y `fillStyle` liso; «Sin relleno» → `transparent` y la opacidad apagada; opacidad 50 (barra al soltar o casilla al salir) → `#rrggbb80` con `opacity` 100; en el PNG, rojo al 50 % sobre blanco = (255,127,127); el SVG lleva `#rrggbbaa`; no cambia el `currentItem*` |
 | BF-4 | Borde | Estilo (continuo, rayitas, puntos: se ven distintos), 4 grosores + barra (al soltar) y casilla (al salir, 45 → 20); esquinas (solo rectángulo y rombo); el color cambia el borde y NO el texto; no cambia el `currentItem*` |
 | BF-9 | Nombres y colores | Al pasar el ratón, la etiqueta negra 6 px encima y centrada: «Rojo», «Sin borde», «Discontinuo», «Amarillo claro»; también en el estuche; «Otro color…» abre el selector; en «Ya usados», #1b1b1f y #1e1e1e salen como UN negro |
@@ -1622,6 +1863,10 @@ Miro, Canva y Poppy, es de otra sesión: desde aquí no se ve). Si al crear el g
 abre ahí y queda a la vista; si no, sale en una ventana nueva, detrás, y cuenta como oculta.
 **No hace falta el control de la pantalla** (Alejandro, 2026-09-27: «solamente tienes que
 tomar el control de la pestaña»): se le pide que ponga la ventana delante.
+⚠️ **Desde aquí NO se puede poner una pestaña delante** (comprobado el 2026-09-29): ni una
+pestaña nueva (`tabs_create_mcp`) ni `window.focus()` sacan la ventana del grupo de Claude si
+Alejandro tiene otra delante (siguen `hidden`). Para enseñarle una página (una guía, una
+maqueta): darle el ENLACE en el chat y decirle en qué ventana está la pestaña.
 
 ⚠️ **Con la pestaña OCULTA no se puede probar lo que necesita cargar el vídeo o el audio**
 (sacar el fotograma, reproducir y saltar, el audio sonando): Chrome no los carga hasta que la
@@ -1695,7 +1940,7 @@ o el «Agrupar» de `BarraForma.tsx`, `useClicBloqueado.ts` o lo de los grupos e
 |---|---|---|
 | GR-1 | Botón | El último de la barra nueva, debajo de «Adjuntar», y la barra mide 48 × 457 (N-1) |
 | GR-2 | Crear | «Grupo» marcado y herramienta `frame`; arrastrar de (380,280) a (740,420) → marco 360 × 140, fondo `#ffffff`, borde `#1b1b1f` de 1,5, opacidad 100, «Grupo · 2 cosas»: las 2 formas enteras dentro, la que queda a medias FUERA; vuelve a Selección |
-| GR-3 | Agrupar | Dos formas → «Agrupar lo elegido (Ctrl+G)» en su barra. Forma + elipse + texto → barrita SOLO con «Agrupar» (85 × 32) y el panel de Excalidraw a la vista (`display: block`); al pulsar, grupo a 24 de ellas (376, 576, 386 × 108) con las 3 dentro, elegido y el último de la lista; UN Ctrl+Z lo quita; Ctrl+G igual y sin grupos invisibles (`groupIds` vacíos) |
+| GR-3 | Agrupar | Dos formas → «Agrupar lo elegido (Ctrl+G)» en su barra. Forma + elipse + texto → la barrita de las mezclas (desde el 2026-09-29; antes, solo «Agrupar» y el panel de Excalidraw); al pulsar, grupo a 24 de ellas (376, 576, 386 × 108) con las 3 dentro, elegido y el último de la lista; UN Ctrl+Z lo quita; Ctrl+G igual y sin grupos invisibles (`groupIds` vacíos) |
 | GR-4 | Nombre | El lápiz abre la casilla (`editingFrame`); «Ideas» → «Ideas · 2 cosas»; a zoom 0,25, 1 y 2 mide 14 px y 18 de alto EN PANTALLA, peso 500, `#1b1b1f`; ancho máximo 200 / 360 / 720 px (el del grupo en pantalla, mínimo 200) |
 | GR-5 | Color | La barra: Cambiar el nombre, Color del grupo, Plegar, Desagrupar, candado, «⋯»; 48 px encima y centrada. Los 9 en UNA fila con su nombre («Azul muy claro»…) → `#e6f1fb` sólido, pintado DEBAJO de lo de dentro y de lo de al lado; UN Ctrl+Z → `#ffffff`, rehacer → azul |
 | GR-6 | Elegir | Clic en un hueco → el grupo elegido; arrastrar desde un hueco (sin nada elegido) → el tablero se mueve (60, 40) y el grupo no (desde el 2026-09-28, como Miro: el recuadro de selección); arrastrar desde el nombre 50/50 → grupo y lo de dentro +50/+50 |
@@ -1909,6 +2154,124 @@ así se ven los datos y la portada de cada red sin tocar la pizarra.
 ⚠️ **Dar Ctrl+Z justo al aparecer una ficha en una pestaña oculta no la quita**: el historial se
 apunta un momento después. Esperar un segundo (medido: con 1 s, sí).
 
+**Las pruebas de «sin el panel de Excalidraw»** (2026-09-29, maqueta A, en una pizarra de
+pruebas del 3000 con la pestaña oculta y los botones pulsados desde la consola). Si se toca
+`leerInfo` o las barras nuevas de `BarraForma.tsx`, `abrirFicha.ts`, `lapices.ts` o la regla
+del panel en `globals.css`, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| SP-1 | El panel, nunca (ordenador) | `.App-menu__left` con `display: none` (ancho 0) en las 20 selecciones de SP-2, moviendo, estirando, girando (`isResizing`, `isRotating`, arrastrando) y con el clic derecho abierto |
+| SP-2 | Qué barra sale | forma + tabla, forma + texto, forma + flecha, trazo + forma, imagen + forma, ficha + forma → «Varias cosas»: Relleno, Borde, Agrupar, Alinear, candado, «⋯». Texto + flecha → sin Relleno. Icono + gráfico → sin colores. Nota + rombo → la de las formas. Grupo + texto → solo candado y «⋯». Un trazo → Color, Grosor, Opacidad; dos, con Agrupar y Alinear. Una imagen → Recortar; una ficha (documento, vídeo, YouTube) → Abrir; dos fichas → sin Abrir. Tabla, icono y gráfico → su barra de siempre |
+| SP-3 | El color en una mezcla | Rombo + tabla + flecha + nota + texto: rosa → rombo y nota (tabla y texto igual); «Sin relleno» → el rombo sí, la nota no; rojo de borde → rombo y flecha (texto no); «Sin borde» → el rombo sí, la flecha no; Grosor 4 → rombo y flecha (texto 2, tabla 1). 5 Ctrl+Z → uno por cambio, hasta los colores de antes |
+| SP-4 | El trazo | Bolígrafo: sus 6 colores y 2/4*/6/10; rojo → `#d42f2f`; Grosor 10 → `strokeWidth × 4,25` = 10; Opacidad a 70 y 40 arrastrando → se ve 40 y, al soltar, UN paso. 3 Ctrl+Z → opacidad, grosor, color; rehacer. Subrayador: sus 6 colores, 20/36*/48/64 y opacidad 50 |
+| SP-5 | Recortar y Abrir | Recortar → `croppingElementId` de la imagen, sin barra encima; Escape lo termina. Abrir: documento → `window.open` a `/api/pizarras/<id>/adjuntos/…pdf`; vídeo → lo mismo que Enter (aviso «adjuntos»); YouTube → su reproductor (aviso «publicaciones» y `<iframe>` de youtube-nocookie; en la prueba, bloqueado para no cargar nada de fuera) |
+| SP-6 | Texto de una flecha | Escribiéndolo: barra «Flecha» con Tipo, puntas, Color, Estilo + Letra, Tamaño (20), Formato, Alinear, enlace, Color del texto; sin «Texto en la flecha». Negrita y rojo a lo elegido → `bold` y `#e03131` en su `richText`, y se sigue escribiendo |
+| SP-7 | Móvil (375, en `<iframe>`) | Sin `.App-menu__left`; la paleta de arriba («Editar») abre Trazo, Fondo… (68 → 679) y `scrollWidth` 375 |
+| SP-8 | Lo de siempre | Las 20 de node, tipos, lint y `next build` sin errores; 0 errores en la consola |
+
+⚠️ **Para probar una ficha sin subir nada**: una imagen con `customData.pizarraAdjunto` (o
+`pizarraPublicacion`) válido y un `fileId` que no existe. No se ve ni suena (sin archivo), pero
+su barra y su «Abrir» sí se prueban: el aviso `pizarra-reproduce` dice que llegó a su capa.
+⚠️ **Los trazos metidos con `convertToExcalidrawElements` salen sin `pressures`**: completarlos
+(`pressures: []`, `simulatePressure: true`) antes de tocarlos (ver más arriba, el candado).
+
+**Las pruebas del Plan 13** (piezas nuevas; pasadas el 2026-09-28 y 29 en pizarras de pruebas
+del 3000, pestaña oculta, gestos fabricados y la base de datos mirada). Si se toca lo de cada
+fila (ver el árbol de decisión), se repite su fila; si se toca `richText.ts`, TAMBIÉN la T-11:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| MS-1 | El «+» | 13 botones de 40 e iconos de 24; la barra 48 × 602, centrada (596 = 596 en un lienzo de 1192); dos rayas. Su panel a la altura del «+» (853 = 853), 226 de ancho, Tabla, Gráfico, Iconos; Escape lo cierra. 1366 × 657: compacta 40 × 462 (botones de 32). Lienzo de 499: se desliza (454 de 411) y al final se ve el «+». Móvil 375: barra 359 × 48 abajo, acaba en Grupo, «+», Bloquear; su hoja 359 de ancho, 8 px encima de la barra; nada se sale (375) |
+| FS-1 | 6 siluetas | Se dibujan con su silueta y el texto dentro de su caja interior; un clic con el cilindro, 120 × 140 escribiendo; «Cambiar forma» con su texto; voltear en vertical; una flecha acaba en su CONTORNO (5346 = 5340 + 6); el minimapa las dibuja con su forma |
+| AL-1 | Alinear y repartir | Con 2 elegidas, el botón junto a «Agrupar» y «Repartir» apagado (`aria-disabled`, «elige 3 o más»); «Alinear arriba» → 345 y 345; UN Ctrl+Z (345, 496) y rehacer; el de texto, «Alinear el texto» |
+| FT-1 | Foto | «Una foto» → hueco gris con letrero; recortada en círculo y cilindro; SVG con 2 imágenes recortadas y sin letrero; PNG: amarillo en el centro, blanco en la esquina; un color la quita; el «+» da un hueco vacío; al recargar y al copiar la página a otra pizarra sigue (el archivo se copia: 200); en oscuro NO se invierte (como una imagen). Soltar una imagen encima: resaltado exacto (500, 300, 200 × 130) que se va al salir, la foto dentro (sin imagen suelta), UN Ctrl+Z, subida (200, PNG) |
+| TP-1 | Tamaño por palabra | «18» a 44 con el resto a 24: líneas 54,97 + 30 = la caja (84,99); la barra dice 44; el SVG lleva un `font-size` por trozo; se guarda y se copia (85); en las notas no hay tamaños (NT-3) |
+| T-11 | Texto de antes, idéntico | 6 textos con formato SIN tamaños (5 letras, listas, enlace, resaltado, uno dentro de una caja) con la versión anterior (el `dist` de HEAD) y la nueva: el MISMO resultado (e85a3c7e) y 0 de 6.300 bloques distintos. Control: una píldora sale rectángulo en la de antes y píldora en la nueva |
+| IC-1 | Iconos | «casa» y «house» dan la casa; 48 px en pantalla; color y grosor en su barra (cambiar de grosor cambia el dibujo); UN Ctrl+Z; SVG con su trazo; sin marcas (`probar:iconos`); 49 peticiones y 0 fuera; `/creditos` 200 |
+| GF-1 | Gráficos | Barras 360 × 240; cambiar un dato (1250,5 → 77), UN Ctrl+Z y rehacer; tipo anillo; añadir dato; el SVG con sus letras (Inter con `@font-face`) y cortadas con «…» |
+| TB-1 | Tabla | 3 × 3 de 360 × 120; el editor justo encima (644, 784, 360 × 120); Tab, Enter, fila nueva sola; una fila crece con su texto (141) y la nueva sale de 40; pegar 2 × 4 de una hoja → 6 × 5 y las columnas nuevas «Columna N»; arrastrar la raya (120 → 180 / 60); TODO lo del editor, UN Ctrl+Z y rehacer; la barra: «Con rayas», «+ Fila», «− Columna», letra 18, cada uno un paso; Modo datos: tipos solos [texto, número, estado], ordenar (40, 12, 3,5), filtrar apaga; SVG con 24 textos, PNG con la cabecera (27, 27, 31) |
+| TM-1 | Temas | «Océano»: fondo `#f5fafc` y cada color al de su papel; volver a «Pizarra» deja los colores EXACTOS de antes. Con 2 páginas: «Bosque» cambia las dos (la 2.ª, también en la BD); el «Deshacer» del aviso (8 s) devuelve las dos (BD: versión 4); Ctrl+Z quita el tema SOLO de la página que se ve, y rehacer. «Crear el tuyo»: relleno claro → letra oscura, relleno oscuro → blanca; las paletas de la barra salen del tema |
+| — | Lo de siempre | Las 20 de node (142 comprobaciones), tipos, lint y `npm run build`; FO-2 (rombo 140 × 110 recto, escribiendo), NT-3, MA-2, I-3, BH-3/4/6, PG (duplicar, copiar a otra pizarra, crear), G-1 (recargar), MM, zoom del 1 al 500 % sin errores, tema oscuro |
+
+**Las pruebas del color de los iconos y de los gráficos** (2026-09-29, en una pizarra de
+pruebas del 3000, pestaña oculta y botones pulsados desde la consola). Si se toca
+`iconos/relleno.ts`, las barras de `BarraPieza.tsx`, `graficos/PaletasGrafico.tsx`,
+`paletas.ts`, `VentanitaDatos.tsx` o, en vendor, el pintado del icono o el «Progreso»:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| CI-1 | Barra del icono | Relleno, Borde, candado, «⋯». «Relleno»: «Color de dentro» y «Opacidad del relleno» (sin «Una foto»); «Borde»: «Grosor» (Fino, Ligero, Normal*, Grueso) y «Color del borde», sin «Sin borde» |
+| CI-2 | Pintar | Casa roja + Amarillo claro → `backgroundColor #fff6b6` y `dentro` (1 camino); Grueso → `bold`; Morado → `strokeColor #7048e8` con el relleno igual. Se ve: dentro amarillo, líneas moradas; el SVG, un `<path>` `#fff6b6` debajo del de `#7048e8` |
+| CI-3 | Los de antes | Un «Dos tonos» enseña el relleno `#e0313133`; Fino → `thin` con relleno `#e0313133` y `dentro`. Un «Relleno» + Azul claro → `regular` con `#c6dcff` |
+| CI-4 | Sin parte de dentro | `wifi-none`: «Relleno» apagado, «este icono no tiene parte de dentro» |
+| CI-5 | Deshacer | 5 cambios → 5 Ctrl+Z, uno por cambio, hasta como estaban; 5 rehacer, los devuelven. Al recargar, todo igual |
+| CI-6 | Progreso | «+ Añadir un dato» ×2 → 3 datos y el gráfico 80 → 160 → 240; quitar el 2.º → 160. «De cuánto (para todas)». Dibujo: una barra por franja con su color (`probar:graficos`) |
+| CI-7 | Colores en «Datos» (opción B) | Barra del gráfico: Tipo, Datos, candado, «⋯» (sin colores). En «Datos», un círculo por fila con su color (4 datos y 3 colores: el 4.º repite el 1.º); «Color de «Mar»» → Azul: solo «Mar» cambia y se cierra; quitar «Feb» → «Mar» sigue azul y «Abr» con el suyo. «Líneas»: sin círculos y un «Color de la línea» (Rojo → el 1.º). Al final, «Paletas»: «Guardar como paleta» (propone «Mi paleta»; `pizarra-paletas-propias`, sale la primera con su ×) y las 6 de siempre |
+| CI-8 | Lo de siempre | Las 20 de node, tipos, lint y `next build` sin errores |
+
+**Las pruebas de la tabla nueva** (2026-09-29, sobre propuesta visual; pizarra de pruebas del
+3000, pestaña oculta, `PointerEvent` fabricados sobre `canvas.interactive`). Si se toca
+`CapaTabla.tsx`, `seleccion.ts`, `ControlesTabla.tsx`, `cambios.ts` o el dibujo de la tabla:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| TC-1 | Barra | Relleno, Borde, Color del texto, Tamaño, «Modo datos» + interruptor, candado, «⋯»; sin Escribir, Estilo ni Filas y columnas |
+| TC-2 | Elegir casillas | Tabla elegida: arrastrar de (1,0) a (2,1) → 4 casillas y la tabla QUIETA y elegida; Mayús + clic en (2,2) → 6 (desde el ancla); clic → 1; Ctrl + clic suma otra → 2 y la tabla sigue elegida |
+| TC-3 | A las elegidas | Amarillo claro → solo esas 4 casillas; rojo de letra → solo la elegida; sin ninguna, Azul claro → las 9. Borde: grosor 4 y rojo, a toda la tabla |
+| TC-4 | Teclas | Supr vacía las elegidas y la tabla sigue (un Ctrl+Z las devuelve); Escape las suelta |
+| TC-5 | «+» de los bordes | Clic en el de la derecha → 4 columnas (360 → 480); arrastrar 250 px → «+2 columnas» y 6 (720); el de abajo hacia arriba → «−1 fila» y 2 filas (120 → 80); 3 Ctrl+Z → 3 × 3 de 360 × 120 |
+| TC-6 | Asa ⋮⋮ | El ratón en la fila 3 y la columna 1 → sus dos asas; menú de la fila (encima, debajo, duplicar, eliminar): Duplicar → «Plan pro» dos veces; el de la columna: Añadir a la izquierda → «Columna 4» en su sitio |
+| TC-7 | Modo datos | El interruptor lo enciende (tipos solos: texto, número, estado) y se ve encendido; una ▾ por cabecera; su menú: Tipo (4), Ordenar (2), Filtrar, y los de la columna; «de mayor a menor» en Precio → 49, 19 y la flecha dibujada. La cabecera dibuja Aa / # / ● y deja sitio a la ▾ (el nombre, cortado con «…») |
+| TC-8 | Dibujo | `probar:tabla`: letra oscura sobre una casilla de cabecera blanca y sobre un negro al 10 %; el grosor en rayas y borde; las marcas del tipo y la flecha |
+| TC-9 | Lo de siempre | Recargar: todo igual; las 20 de node, tipos, lint y `next build` sin errores |
+| TC-10 | Bordes por casilla (opción B) | Primera fila elegida (arrastrando): «Qué rayas de lo elegido» con los 8; Grosor 4 + Rojo → solo esa fila (sus 4 lados y el de arriba de la fila 2, que comparten), la tabla sin tocar (`#ced4da`); «Sin borde» → 0 en esas; «Bordes de fuera» → 4 fuera y las de dentro siguen en 0. Se ve: fila de arriba con marco rojo. En el editor, las mismas rayas (`pizarraTablaRaya`) |
+| TC-11 | Varias líneas | «+ Añadir una línea» → 2 series («Línea 1» gris, «Línea 2» azul) y la nueva con la mitad de cada dato (6, 10, 8, 12); cambiar un número, el nombre («Gastos») y el color (naranja) de la 2.ª; una 3.ª y su × → 2. Se ve: dos líneas de su color y la leyenda abajo. `probar:graficos`: líneas y barras juntas por dato |
+
+- **T-11 para el Plan 13, cómo se mide** (el `dist` de antes está en git): una página
+  temporal que solo carga `exportToCanvas` (así no compila el resto, que importa lo nuevo);
+  exportar con la nueva y guardar su firma en `localStorage`; parar el 3000, poner
+  `git archive HEAD vendor/excalidraw/packages/excalidraw/dist` en
+  `node_modules/@excalidraw/excalidraw/dist` y arrancar `npx next dev` (SIN `predev`, que la
+  volvería a cambiar); exportar y comparar; parar y `npm run dev` (el `predev` pone la nueva).
+  Borrar la página y las claves. ⚠️ **La pestaña de Alejandro se reconecta a ese servidor y
+  enseña «Build Error»**: al acabar, recargarla con la herramienta (`navigate` a su misma
+  dirección, con su guardado en «guardado»); un `location.reload` con `setTimeout` en una
+  pestaña oculta no llega a hacerse (Chrome frena el reloj).
+- ⚠️ **El aviso «Tema aplicado · Deshacer» dura 8 s**: entre dos llamadas de la herramienta se
+  va. Aplicar y pulsar «Deshacer» en el MISMO script.
+- ⚠️ **Un `updateScene` con `captureUpdate` en la pestaña oculta puede no guardarse como paso
+  propio** y juntarse con la siguiente acción en el deshacer. Para probar un Ctrl+Z, que lo
+  anterior venga de otra acción (o esperar con `setTimeout` y una captura).
+- ⚠️ **Mira los ajustes de Alejandro antes de «devolverlos»**: `pizarra-formas` pasó de
+  «cilindro» (de la prueba) a «rombo» a mitad de la sesión: lo había cambiado él. Ese no se toca.
+
+**Las pruebas de coherencia** (Plan 15, pasadas el 2026-09-29 en una pizarra de pruebas del
+3000, pestaña oculta y botones pulsados desde la consola). Si se toca `components/comunes/*`,
+`SelectorTamano`, `Colores`, `temas/paletas.ts`, una barra o un panel, se repiten las que tocan:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| CO-1 | Tamaño y Letra | En textos, formas, notas, flechas con texto, mezclas con texto, tabla y gráfico: la MISMA lista de Tamaño (Miro: 10…288, la elegida en negro, doble clic para escribir) y la misma Letra (30 letras en sus grupos). Tabla: 24 → las filas crecen (120 → 196,8); Excalifont; subrayado dibujado. Gráfico: «Auto», 24 y vuelta a «Auto»; UN Ctrl+Z por cambio |
+| CO-2 | Progreso | Pasar a progreso crece lo que pide su letra (4 datos, 360: 240 se queda; con 24, 320); en «Auto» la letra es la de un gráfico de barras de ese ancho (14,4); el letrero, entero (captura) |
+| CO-3 | Formato y Alinear | Marcan lo puesto (negrita en una flecha: false → true; tabla: subrayado 9 de 9, Centro marcado) |
+| CO-4 | Flecha con texto y mezclas | Una flecha con texto elegida: Letra, Tamaño, Formato, Alinear, enlace y Color del texto sin escribir. Forma + texto + flecha: Letra y Tamaño comunes; 36 → los tres a 36 |
+| CO-5 | «⋯» y clic derecho | «Duplicar, (Copiar estilo, Pegar estilo), Traer al frente, Enviar al fondo, Eliminar» (rojo, 219·105·101); el clic derecho dice «Copiar estilo», «Pegar estilo» y «Eliminar» |
+| CO-6 | Apagado con su motivo | Dos gráficos: «Datos: elige un solo gráfico», `aria-disabled`, opacidad 0,35 |
+| CO-7 | Escape | En la casilla del enlace: el 1.º borra lo tecleado y sale (la ventanita sigue); el 2.º la cierra |
+| CO-8 | Colores | «Automático» en una forma oscura → letra `#ffffff`; el resaltado, los 6 del subrayador al 50 % (amarillo `#fff0a6`) y el puesto, marcado; «Borde» con nota + forma → la forma roja, la nota sin borde; el color de la flecha y del trazo, un aro. Con «Pizarra», las paletas idénticas a las de antes y, con los 8 temas, sin colores ni nombres repetidos (`npm run probar:temas`) |
+| CO-9 | Varias tablas | La barra sale con dos tablas; Tamaño 18 y Modo datos → las dos |
+| CO-10 | Paneles | Los 8 de la barra a 226 con el mismo título (12 px, 122·122·122); las filas de Flecha, 34 |
+| CO-11 | Doble clic y Enter | Nota encima de una tabla: se escribe en la nota y la tabla NO se abre; en un hueco de la tabla, su editor. En una estrella: 0 textos nuevos. Enter en una carpeta: se abre. Cambiar el nombre de un grupo: UN Ctrl+Z vuelve al de antes y rehacer lo devuelve. El DOBLE TOQUE con el dedo en una pieza **(sin medir: un `TouchEvent` fabricado no llega a Excalidraw, ni en la prueba de control)** |
+| CO-12 | Lo de siempre | Las 20 de node, tipos, lint y `next build` sin errores |
+
+⚠️ **Al simular un doble clic, elegir antes lo de encima**: `getTextBindableContainerAtPosition`
+de Excalidraw usa lo ELEGIDO si hay una sola cosa elegida. Con la tabla elegida y un `dblclick`
+fabricado encima de una nota, sale un texto suelto; con el ratón de verdad, el primer clic ya
+elige la nota. ⚠️ Y **un `contextmenu` fabricado deja el menú abierto** (`contextMenu` en el
+estado) y ninguna barra de encima sale hasta cerrarlo (`updateScene({ appState: { contextMenu:
+null } })`).
+
 **Las pruebas del texto con formato** (todas pasadas el 2026-09-27). Si se toca algo del
 texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:
 
@@ -1975,6 +2338,14 @@ están en `../CLAUDE.md` y NO se repiten. Aquí solo irá lo propio de Pizarra: 
 tokens de color, dónde vive cada tipo de fichero.)*
 
 - **Prefijo `wb_`** en toda tabla (Golden Rule #4).
+- **Un control que ya existe se REUTILIZA** (Plan 15, 2026-09-29: Alejandro, «busco
+  coherencia»). Tamaño, Letra, Formato, Alinear, colores, interruptores, casillas, botones,
+  menús «⋯», cerrar y volver: las piezas de `components/comunes/` (y `formas/SelectorTamano.tsx`,
+  `formas/Colores.tsx`) y las clases comunes del final de `app/globals.css`. Si una pieza nueva
+  lo necesita distinto, se le añade una opción a la pieza común; si de verdad tiene que ser otra
+  cosa, el MOTIVO va escrito en su comentario. Antes de entregar una pieza nueva, repasar la
+  tabla CO- de abajo. *(Origen: una auditoría encontró 47 incoherencias, todas por lo mismo:
+  cada pieza nueva se hizo con sus propios controles. Ficha 2 de `docs/auditorias.md`.)*
 
 ---
 
@@ -1997,6 +2368,16 @@ npm run probar:paginas    # lib/paginas.ts: orden, mover, ids repetibles, nombre
 npm run probar:publicaciones  # lib/publicaciones.ts: enlaces de las 4 redes, fichas, portadas
 npm run probar:minimapa   # las cuentas del minimapa (vista, encuadre, rueda)
 npm run probar:giro       # el imán al girar (dónde se pega, varias cosas, los grados)
+npm run probar:siluetas   # Plan 13: las 6 formas de silueta (contorno, píldora, caja interior)
+npm run probar:alinear    # cuándo sale «Alinear y repartir»
+npm run probar:foto       # la foto de una forma (cubrir, letrero, su archivo)
+npm run probar:lineas     # el tamaño por palabra (y que sin tamaños mide lo de antes)
+npm run probar:graficos   # los 6 gráficos y los números en español
+npm run probar:tabla      # la tabla: medidas, partir el texto, altos
+npm run probar:tabla-datos  # Modo datos: tipos, ordenar, filtrar
+npm run probar:temas      # recolorear por papel y la letra legible
+npm run probar:iconos     # el buscador de iconos (español, inglés, sin marcas)
+npm run iconos            # rehace public/iconos a mano, si hiciera falta
 npm run excalidraw:construir  # compila vendor/excalidraw y lo pone en node_modules.
                               # ANTES, parar `npm run dev` (por el puerto: ver arriba);
                               # con la Pizarra abierta puede subir un dibujo viejo.

@@ -394,6 +394,31 @@ export class GuardadoPaginas {
     this.avisar();
   }
 
+  /**
+   * Plan 13: una página que NO está a la vista cambió desde fuera (un tema de
+   * colores se aplica a todas): se sube su documento nuevo, como si se hubiera
+   * dejado con esos cambios. Una página en conflicto o borrada fuera, no (y
+   * devuelve `false`).
+   */
+  cambiarFuera(id: string, documento: Documento, vista: Vista | null) {
+    const p = this.paginas.get(id);
+    if (!p || this.parado || p.borrada || p.conflicto || id === this.actual) return false;
+    const suVista: Vista = vista ?? p.foto?.vista ?? { scrollX: 0, scrollY: 0, zoom: 1 };
+    const foto: Foto = {
+      documento,
+      vista: suVista,
+      dibujo: huellaEscena(documento.elements as ExcalidrawElement[], documento.appState as Partial<Ajustes>),
+      vistaTexto: JSON.stringify(suVista),
+    };
+    p.sucia = true;
+    p.foto = foto;
+    if (p.dibujo === null) p.dibujo = "sin-subir";
+    this.copiar(id, p, foto);
+    this.encolar(id);
+    this.avisar();
+    return true;
+  }
+
   /** Una página nueva (creada, duplicada, pegada o recuperada) que ya está en el servidor. */
   anadirPagina(id: string, version: number, documento: Documento) {
     this.paginas.set(id, nuevoEstado(version, huellaDocumento(documento)));

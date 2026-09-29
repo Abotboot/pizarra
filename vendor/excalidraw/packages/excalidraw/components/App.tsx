@@ -204,6 +204,8 @@ import {
   getRichTextLinkSegmentAt,
   hasRichText,
   setRichTextFontLoadedListener,
+  stripRichTextSizes,
+  unifyRichTextSizes,
 } from "../element/richText";
 // PIZARRA: las notas adhesivas (y terminar de escribir desde fuera, su Tab)
 import { getActiveRichTextEditor } from "../element/richTextEditor";
@@ -463,6 +465,13 @@ import {
   pizarraAgarreSoloInterior,
 } from "../element/collision";
 import { isPizarraFormaCerrada } from "../element/pizarraFormaCerrada";
+import type { PizarraSiluetaId } from "../element/pizarraSilueta";
+import {
+  PIZARRA_FOTO_RELLENO,
+  pizarraArchivoDe,
+  pizarraFotoDe,
+} from "../element/pizarraFoto";
+import { esPizarraPieza, pizarraPiezaDe } from "../element/pizarraPiezas";
 
 /** PIZARRA (Plan 6): las acciones que puede lanzar la barra de las formas. */
 const PIZARRA_ACCIONES: ReadonlySet<ActionName> = new Set<ActionName>([
@@ -497,6 +506,15 @@ const PIZARRA_ACCIONES: ReadonlySet<ActionName> = new Set<ActionName>([
   "pizarraTamanoNota",
   // PIZARRA (Plan 8): «Agrupar» encima de lo elegido y Ctrl+G
   "wrapSelectionInFrame",
+  // PIZARRA (Plan 13): «Alinear y repartir» junto a «Agrupar»
+  "alignTop",
+  "alignBottom",
+  "alignLeft",
+  "alignRight",
+  "alignVerticallyCentered",
+  "alignHorizontallyCentered",
+  "distributeHorizontally",
+  "distributeVertically",
   // PIZARRA (páginas): el zoom y el deshacer de la franja de abajo, y terminar
   // una línea de varios puntos antes de cambiar de página
   "undo",
@@ -897,6 +915,9 @@ class App extends React.Component<AppProps, AppState> {
         pizarraBloqueadoEn: this.pizarraBloqueadoEn,
         pizarraCrearNodoEnlazado: this.pizarraCrearNodoEnlazado,
         pizarraCambiarTipo: this.pizarraCambiarTipo,
+        // PIZARRA (Plan 13): la foto dentro de una forma
+        pizarraPonerFoto: this.pizarraPonerFoto,
+        pizarraAdmiteFoto: this.pizarraAdmiteFoto,
         // PIZARRA (notas): el Tab que pasa a la nota siguiente
         pizarraTerminarTexto: this.pizarraTerminarTexto,
         // PIZARRA (Plan 7): unir formas (el «+» arrastrado y su menú)
@@ -1514,6 +1535,10 @@ class App extends React.Component<AppProps, AppState> {
 
   private resetEditingFrame = (frame: ExcalidrawFrameLikeElement | null) => {
     if (frame) {
+      // PIZARRA (2026-09-29, auditoría de coherencia): cambiar el nombre de un
+      // grupo es UN paso de deshacer propio (antes iba pegado a lo siguiente).
+      // Si no cambió nada, el paso sale vacío y no se apunta
+      this.store.shouldCaptureIncrement();
       mutateElement(frame, { name: frame.name?.trim() || null });
     }
     this.setState({ editingFrame: null });
@@ -2733,8 +2758,10 @@ class App extends React.Component<AppProps, AppState> {
   private clearImageShapeCache(filesMap?: BinaryFiles) {
     const files = filesMap ?? this.files;
     this.scene.getNonDeletedElements().forEach((element) => {
-      if (isInitializedImageElement(element) && files[element.fileId]) {
-        this.imageCache.delete(element.fileId);
+      // PIZARRA (Plan 13): las imágenes y las formas con foto
+      const fileId = pizarraArchivoDe(element) as FileId | null;
+      if (fileId && files[fileId]) {
+        this.imageCache.delete(fileId);
         ShapeCache.delete(element);
       }
     });
@@ -4276,10 +4303,16 @@ class App extends React.Component<AppProps, AppState> {
    */
   public pizarraReemplazarConHistorial = (
     elements: readonly ExcalidrawElement[],
+    // PIZARRA (Plan 13): y el fondo del lienzo, en el MISMO paso (un tema)
+    appState?: Pick<AppState, "viewBackgroundColor">,
   ) => {
     this.store.shouldCaptureIncrement();
     this.scene.replaceAllElements(syncInvalidIndices(elements));
-    this.setState({});
+    if (appState) {
+      this.setState({ viewBackgroundColor: appState.viewBackgroundColor });
+    } else {
+      this.setState({});
+    }
   };
 
   /**
@@ -4808,6 +4841,9 @@ class App extends React.Component<AppProps, AppState> {
     ids: readonly string[],
     type: "rectangle" | "ellipse" | "diamond",
     rounded: boolean,
+    // PIZARRA (Plan 13): la silueta del rectángulo (píldora, cilindro…) o
+    // `null` para un rectángulo normal
+    silueta: PizarraSiluetaId | null = null,
   ) => {
     const elementsMap = this.scene.getNonDeletedElementsMap();
     const wanted = new Set(ids);
@@ -4829,9 +4865,35 @@ class App extends React.Component<AppProps, AppState> {
         : type === "diamond"
         ? { type: ROUNDNESS.PROPORTIONAL_RADIUS }
         : null;
+      // PIZARRA (Plan 13): la silueta, solo en un rectángulo; sin ella, fuera
+      // también cómo estaba volteada
+      const {
+        pizarraSilueta: _silueta,
+        pizarraSiluetaVolteo,
+        ...restoDatos
+      } = element.customData ?? {};
+      const conSilueta = type === "rectangle" && silueta;
+      const customData =
+        conSilueta
+          ? {
+              ...restoDatos,
+              pizarraSilueta: silueta,
+              ...(pizarraSiluetaVolteo ? { pizarraSiluetaVolteo } : {}),
+            }
+          : Object.keys(restoDatos).length
+          ? restoDatos
+          : undefined;
       copies.set(
         element.id,
-        newElementWith(element, { type, roundness } as any, true),
+        newElementWith(
+          element,
+          {
+            type,
+            roundness: conSilueta ? null : roundness,
+            customData,
+          } as any,
+          true,
+        ),
       );
       const boundText = getBoundTextElement(element, elementsMap);
       if (boundText) {
@@ -4865,6 +4927,110 @@ class App extends React.Component<AppProps, AppState> {
       updateBoundElements(container, sceneMap);
     }
     this.setState({});
+    return true;
+  };
+
+  /**
+   * PIZARRA (Plan 13): ¿esta forma puede llevar foto dentro? Rectángulos
+   * (también los de silueta), círculos, rombos y las formas de dibujo; no las
+   * notas, las piezas (icono, gráfico, tabla) ni lo bloqueado.
+   */
+  public pizarraAdmiteFoto = (element: ExcalidrawElement | null | undefined) =>
+    !!element &&
+    !element.isDeleted &&
+    !element.locked &&
+    (element.type === "rectangle" ||
+      element.type === "ellipse" ||
+      element.type === "diamond" ||
+      isPizarraFormaCerrada(element)) &&
+    !esPizarraNota(element) &&
+    !esPizarraPieza(element);
+
+  /**
+   * PIZARRA (Plan 13): una FOTO dentro de esas formas (element/pizarraFoto.ts),
+   * en UN paso de deshacer. Con `imageFile`, esa foto (reducida y con su id,
+   * como una imagen normal: `initializeImage`); con `null`, el hueco vacío
+   * («Una foto», «Quitar foto»). El relleno pasa a gris liso: así el hueco se
+   * ve, se coge por dentro y sale en la miniatura aunque la foto no esté.
+   */
+  public pizarraPonerFoto = async (
+    ids: readonly string[],
+    imageFile: File | null,
+  ) => {
+    const wanted = new Set(
+      ids.filter((id) =>
+        this.pizarraAdmiteFoto(this.scene.getElement(id)),
+      ),
+    );
+    if (!wanted.size) {
+      return false;
+    }
+    let fileId: FileId | null = null;
+    if (imageFile) {
+      if (!isSupportedImageFile(imageFile)) {
+        this.setState({ errorMessage: t("errors.unsupportedFileType") });
+        return false;
+      }
+      try {
+        let file: File = imageFile;
+        const mimeType = imageFile.type;
+        if (mimeType === MIME_TYPES.svg) {
+          file = SVGStringToFile(normalizeSVG(await file.text()), file.name);
+        }
+        fileId = await ((this.props.generateIdForFile?.(
+          file,
+        ) as Promise<FileId>) || generateIdFromFile(file));
+        if (!this.files[fileId]?.dataURL) {
+          try {
+            file = await resizeImageFile(file, {
+              maxWidthOrHeight: DEFAULT_MAX_IMAGE_WIDTH_OR_HEIGHT,
+            });
+          } catch (error: any) {
+            console.error(error);
+          }
+          if (file.size > MAX_ALLOWED_FILE_BYTES) {
+            this.setState({
+              errorMessage: t("errors.fileTooBig", {
+                maxSize: `${Math.trunc(MAX_ALLOWED_FILE_BYTES / 1024 / 1024)}MB`,
+              }),
+            });
+            return false;
+          }
+        }
+        const dataURL =
+          this.files[fileId]?.dataURL || (await getDataURL(file));
+        this.addMissingFiles([
+          {
+            mimeType,
+            id: fileId,
+            dataURL,
+            created: Date.now(),
+            lastRetrieved: Date.now(),
+          },
+        ]);
+      } catch (error: any) {
+        console.error(error);
+        this.setState({ errorMessage: t("errors.imageInsertError") });
+        return false;
+      }
+    }
+    const next = this.scene.getElementsIncludingDeleted().map((element) =>
+      wanted.has(element.id)
+        ? newElementWith(element, {
+            backgroundColor: PIZARRA_FOTO_RELLENO,
+            fillStyle: "solid",
+            customData: {
+              ...element.customData,
+              pizarraFoto: fileId ? { hueco: true, fileId } : { hueco: true },
+            },
+          })
+        : element,
+    );
+    this.store.shouldCaptureIncrement();
+    this.scene.replaceAllElements(next);
+    if (fileId) {
+      await this.addNewImagesToImageCache();
+    }
     return true;
   };
 
@@ -6015,6 +6181,14 @@ class App extends React.Component<AppProps, AppState> {
             event.preventDefault();
             return;
           } else if (isFrameLikeElement(selectedElement)) {
+            // PIZARRA (2026-09-29, auditoría de coherencia): Enter en una
+            // CARPETA (grupo plegado) la abre, como el doble clic; el nombre
+            // se cambia con el lápiz de su barra
+            if (esGrupoPlegado(selectedElement)) {
+              this.pizarraPlegarGrupo(selectedElement.id, false);
+              event.preventDefault();
+              return;
+            }
             this.setState({
               editingFrame: selectedElement.id,
             });
@@ -6437,19 +6611,36 @@ class App extends React.Component<AppProps, AppState> {
       nextOriginalText: string,
       isDeleted: boolean,
       nextRichText: RichText | null,
+      // PIZARRA (Plan 13): al terminar de escribir
+      alTerminar = false,
     ) => {
       this.scene.replaceAllElements([
         // Not sure why we include deleted elements as well hence using deleted elements map
         ...this.scene.getElementsIncludingDeleted().map((_element) => {
           if (_element.id === element.id && isTextElement(_element)) {
+            const container = getContainerElement(_element, elementsMap);
+            // PIZARRA (Plan 13): en una nota no hay tamaños por palabra (su
+            // letra se ajusta sola); y al terminar, si todas las palabras
+            // tienen el mismo, ese pasa a ser el de la caja (se ve igual)
+            let richText = nextRichText;
+            let fontSize = _element.fontSize;
+            if (richText && esPizarraNota(container)) {
+              richText = stripRichTextSizes(richText);
+            } else if (alTerminar) {
+              const unificado = unifyRichTextSizes(richText, fontSize);
+              if (unificado) {
+                ({ richText, fontSize } = unificado);
+              }
+            }
             return newElementWith(_element, {
               originalText: nextOriginalText,
-              richText: nextRichText,
+              richText,
+              fontSize,
               isDeleted: isDeleted ?? _element.isDeleted,
               // returns (wrapped) text and new dimensions
               ...refreshTextDimensions(
-                { ..._element, richText: nextRichText },
-                getContainerElement(_element, elementsMap),
+                { ..._element, richText, fontSize },
+                container,
                 elementsMap,
                 nextOriginalText,
               ),
@@ -6488,7 +6679,7 @@ class App extends React.Component<AppProps, AppState> {
       onSubmit: withBatchedUpdates(
         ({ viaKeyboard, nextOriginalText, nextRichText }) => {
         const isDeleted = !nextOriginalText.trim();
-        updateElement(nextOriginalText, isDeleted, nextRichText);
+        updateElement(nextOriginalText, isDeleted, nextRichText, true);
         // PIZARRA (Plan 8): un texto largo dentro de un grupo lo hace crecer
         if (!isDeleted) {
           this.pizarraCrecerGrupos([element.id]);
@@ -7038,6 +7229,14 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
+    // PIZARRA (2026-09-29, auditoría de coherencia): el DOBLE TOQUE con el dedo
+    // (no lanza `dblclick`: llega directo aquí) en un icono, un gráfico o una
+    // tabla → nada, como el doble clic del ratón (que atiende la Pizarra,
+    // CapaPiezas.tsx). Antes ponía un texto encima. En el móvil no se editan
+    if (pizarraCarpetaTocada && esPizarraPieza(pizarraCarpetaTocada)) {
+      return;
+    }
+
     // PIZARRA (candado): doble clic en algo BLOQUEADO → nada. Antes, como para
     // Excalidraw ahí no había nada, empezaba un texto nuevo encima.
     if (
@@ -7176,6 +7375,14 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       const container = this.getTextBindableContainerAtPosition(sceneX, sceneY);
+
+      // PIZARRA (2026-09-29, auditoría de coherencia): doble clic ENCIMA de
+      // algo que no admite texto dentro (una forma de dibujo: estrella,
+      // corazón…) → nada. Antes ponía un texto suelto encima. Los iconos, los
+      // gráficos y las tablas los atiende la Pizarra (CapaPiezas.tsx)
+      if (!container && hitElement && isPizarraFormaCerrada(hitElement)) {
+        return;
+      }
 
       if (container) {
         if (
@@ -12017,17 +12224,21 @@ class App extends React.Component<AppProps, AppState> {
   /** updates image cache, refreshing updated elements and/or setting status
       to error for images that fail during <img> element creation */
   private updateImageCache = async (
-    elements: readonly InitializedExcalidrawImageElement[],
+    // PIZARRA (Plan 13): imágenes y formas con foto (`pizarraArchivoDe`)
+    elements: readonly ExcalidrawElement[],
     files = this.files,
   ) => {
     const { updatedFiles, erroredFiles } = await _updateImageCache({
       imageCache: this.imageCache,
-      fileIds: elements.map((element) => element.fileId),
+      fileIds: elements
+        .map((element) => pizarraArchivoDe(element) as FileId | null)
+        .filter((fileId): fileId is FileId => !!fileId),
       files,
     });
     if (updatedFiles.size || erroredFiles.size) {
       for (const element of elements) {
-        if (updatedFiles.has(element.fileId)) {
+        const fileId = pizarraArchivoDe(element) as FileId | null;
+        if (fileId && updatedFiles.has(fileId)) {
           ShapeCache.delete(element);
         }
       }
@@ -12053,14 +12264,19 @@ class App extends React.Component<AppProps, AppState> {
 
   /** adds new images to imageCache and re-renders if needed */
   private addNewImagesToImageCache = async (
-    imageElements: InitializedExcalidrawImageElement[] = getInitializedImageElements(
-      this.scene.getNonDeletedElements(),
-    ),
+    // PIZARRA (Plan 13): también las formas con foto
+    imageElements: readonly ExcalidrawElement[] = [
+      ...getInitializedImageElements(this.scene.getNonDeletedElements()),
+      ...this.scene
+        .getNonDeletedElements()
+        .filter((element) => pizarraFotoDe(element)?.fileId),
+    ],
     files: BinaryFiles = this.files,
   ) => {
-    const uncachedImageElements = imageElements.filter(
-      (element) => !element.isDeleted && !this.imageCache.has(element.fileId),
-    );
+    const uncachedImageElements = imageElements.filter((element) => {
+      const fileId = pizarraArchivoDe(element) as FileId | null;
+      return !element.isDeleted && !!fileId && !this.imageCache.has(fileId);
+    });
 
     if (uncachedImageElements.length) {
       const { updatedFiles } = await this.updateImageCache(
@@ -12765,7 +12981,12 @@ class App extends React.Component<AppProps, AppState> {
         this.scene,
         shouldRotateWithDiscreteAngle(event),
         shouldResizeFromCenter(event),
-        selectedElements.some((element) => isImageElement(element))
+        selectedElements.some(
+          (element) =>
+            isImageElement(element) ||
+            // PIZARRA (Plan 13): un icono, como una imagen: proporcionado
+            pizarraPiezaDe(element) === "icono",
+        )
           ? !shouldMaintainAspectRatio(event)
           : shouldMaintainAspectRatio(event) ||
               // PIZARRA (Plan 9): una carpeta, siempre proporcionada (si no,

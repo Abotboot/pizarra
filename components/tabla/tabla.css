@@ -1,0 +1,248 @@
+/* ── Escribir en una TABLA (Plan 13, components/tabla/EditorTabla.tsx) ─────────
+   Una rejilla HTML exactamente encima de la tabla: sus casillas con los mismos
+   colores, letra, relleno y rayas que la dibujada (vendor
+   element/pizarraTabla.ts), para que al cerrarla no salte nada. */
+
+.pizarra-tabla-editor {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  border: 1px solid;
+  box-shadow: 0 0 0 2px #3859ff;
+  color: #1b1b1f;
+}
+.pizarra-tabla-editor__celda {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  border-right: 1px solid;
+  border-bottom: 1px solid;
+  overflow: hidden;
+}
+.pizarra-tabla-editor__celda:focus-within {
+  box-shadow: inset 0 0 0 2px #3859ff;
+}
+.pizarra-tabla-editor__texto {
+  width: 100%;
+  min-height: 1lh;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.pizarra-tabla-editor__raya {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  width: 6px;
+  cursor: col-resize;
+}
+.pizarra-tabla-editor__raya:hover {
+  background-color: rgba(56, 89, 255, 0.35);
+}
+body .excalidraw .pizarra-tabla-editor__mas {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: #3859ff;
+  color: #ffffff;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+.pizarra-tabla-editor__mas--columna {
+  top: 50%;
+  right: -30px;
+  transform: translateY(-50%);
+}
+.pizarra-tabla-editor__mas--fila {
+  left: 50%;
+  bottom: -30px;
+  transform: translateX(-50%);
+}
+
+/* ── Encima de una tabla ELEGIDA (2026-09-29, components/tabla/CapaTabla.tsx):
+   las casillas elegidas, los «+» de los bordes y el asa ⋮⋮ (como Notion), y la
+   ▾ de la cabecera en Modo datos. La caja no coge el ratón: solo sus botones. */
+
+.pizarra-capa-tabla {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+.pizarra-capa-tabla__elegida {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #3859ff;
+  background-color: rgba(56, 89, 255, 0.08);
+}
+body .excalidraw .pizarra-capa-tabla button {
+  pointer-events: auto;
+  margin: 0;
+  font: inherit;
+  cursor: pointer;
+}
+/* los «+»: una franja a la derecha y otra abajo, pasado el asa de estirar */
+body .excalidraw .pizarra-capa-tabla__mas {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background-color: var(--color-surface-low);
+  color: var(--color-gray-50, #8a8a93);
+}
+body .excalidraw .pizarra-capa-tabla__mas:hover {
+  background-color: var(--button-hover-bg);
+  color: var(--icon-fill-color);
+}
+body .excalidraw .pizarra-capa-tabla__mas svg {
+  width: 14px;
+  height: 14px;
+}
+.pizarra-capa-tabla__mas--columnas {
+  top: 0;
+  right: -38px;
+  width: 16px;
+  cursor: ew-resize !important;
+}
+.pizarra-capa-tabla__mas--filas {
+  left: 0;
+  bottom: -38px;
+  height: 16px;
+  cursor: ns-resize !important;
+}
+/* su aviso, al pasar el ratón: el MISMO letrero que el del «+» de las formas
+   (`.pizarra-unir__letrero` de globals.css), en dos renglones */
+.pizarra-capa-tabla__aviso {
+  position: absolute;
+  display: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background-color: var(--color-primary);
+  color: var(--island-bg-color);
+  font-family: var(--ui-font);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-align: left;
+  pointer-events: none;
+}
+.pizarra-capa-tabla__mas:hover .pizarra-capa-tabla__aviso {
+  display: block;
+}
+.pizarra-capa-tabla__mas--columnas .pizarra-capa-tabla__aviso {
+  top: 50%;
+  left: 24px;
+  transform: translateY(-50%);
+}
+.pizarra-capa-tabla__mas--filas .pizarra-capa-tabla__aviso {
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.pizarra-capa-tabla__cuantas {
+  position: absolute;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background-color: #3859ff;
+  color: #ffffff;
+  font-size: 12px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.pizarra-capa-tabla__mas--columnas ~ .pizarra-capa-tabla__cuantas {
+  transform: none;
+}
+/* el asa ⋮⋮ de una fila (a la izquierda) y de una columna (arriba) */
+body .excalidraw .pizarra-capa-tabla__asa {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--default-border-color, #e3e3e8);
+  border-radius: 5px;
+  background-color: var(--island-bg-color, #ffffff);
+  color: var(--color-gray-50, #8a8a93);
+  font-size: 11px;
+  letter-spacing: -2px;
+  line-height: 1;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+body .excalidraw .pizarra-capa-tabla__asa:hover,
+body .excalidraw .pizarra-capa-tabla__asa[aria-expanded="true"] {
+  color: var(--icon-fill-color);
+  background-color: var(--button-hover-bg, #f1f1f4);
+}
+.pizarra-capa-tabla__asa--fila {
+  left: -34px;
+}
+.pizarra-capa-tabla__asa--columna {
+  top: -34px;
+  transform: rotate(90deg);
+}
+/* Modo datos: la ▾ de cada casilla de la cabecera */
+body .excalidraw .pizarra-capa-tabla__abrir {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.85);
+  color: #1b1b1f;
+}
+body .excalidraw .pizarra-capa-tabla__abrir:hover,
+body .excalidraw .pizarra-capa-tabla__abrir[aria-expanded="true"] {
+  background-color: #ffffff;
+  box-shadow: 0 0 0 1px #3859ff;
+}
+body .excalidraw .pizarra-capa-tabla__abrir svg {
+  width: 14px;
+  height: 14px;
+}
+/* el menú de una fila o columna: una caja flotante con EL menú de la barra
+   dentro (sus filas, iconos, lo elegido y «Eliminar» en rojo: globals.css) */
+.pizarra-capa-tabla__menu {
+  position: absolute;
+  z-index: 1;
+  min-width: 220px;
+  /* 10, como las ventanitas de la barra: su «⋯» y este, el mismo borde */
+  padding: 10px;
+  border-radius: var(--border-radius-lg, 8px);
+  background-color: var(--island-bg-color, #ffffff);
+  box-shadow: var(--shadow-island);
+  pointer-events: auto;
+}
+.pizarra-capa-tabla__marca {
+  width: 18px;
+  color: var(--color-gray-50, #8a8a93);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+button[aria-checked="true"] .pizarra-capa-tabla__marca {
+  color: inherit;
+}
+body .excalidraw .pizarra-casilla.pizarra-capa-tabla__filtro {
+  width: calc(100% - 8px);
+  margin: 0 4px 2px;
+}

@@ -205,6 +205,8 @@ export const textWysiwyg = ({
           const targetContainerHeight = computeContainerDimensionForBoundText(
             height,
             container.type,
+            // PIZARRA (Plan 13): una forma de silueta crece lo que pide su silueta
+            { contenedor: container, eje: "alto" },
           );
 
           mutateElement(container, { height: targetContainerHeight });
@@ -220,6 +222,8 @@ export const textWysiwyg = ({
           const targetContainerHeight = computeContainerDimensionForBoundText(
             height,
             container.type,
+            // PIZARRA (Plan 13): una forma de silueta crece lo que pide su silueta
+            { contenedor: container, eje: "alto" },
           );
           mutateElement(container, { height: targetContainerHeight });
         } else {

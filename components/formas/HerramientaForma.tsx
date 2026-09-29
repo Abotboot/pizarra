@@ -56,6 +56,14 @@ const cajaDeClic = (forma: Forma, [x, y]: readonly [number, number], zoom: numbe
   return { x: x - ancho / 2, y: y - alto / 2, ancho, alto };
 };
 
+/**
+ * Plan 13: una forma de silueta (píldora, cilindro…) es el rectángulo de
+ * Excalidraw con su `customData.pizarraSilueta`: se le pone en cuanto nace, y
+ * así se ve con su silueta también mientras se arrastra.
+ */
+const conSilueta = (forma: Forma, nueva: { customData?: Record<string, unknown> }) =>
+  forma.nativa?.silueta ? { customData: { ...nueva.customData, pizarraSilueta: forma.nativa.silueta } } : {};
+
 /** De la escena a la pantalla (relativo al contenedor de Excalidraw). */
 const aPantalla = (s: AppState, x: number, y: number) => ({
   left: (x + s.scrollX) * s.zoom.value,
@@ -81,6 +89,7 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
         roughness: 0,
         roundness: redondez(forma),
         ...estiloDeLaNueva(),
+        ...conSilueta(forma, nueva),
         // el tamaño, aunque no cambie: que Excalidraw rehaga su dibujo (ver arriba)
         width: nueva.width,
         height: nueva.height,
@@ -116,6 +125,7 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
         roughness: 0,
         roundness: redondez(forma),
         ...estiloDeLaNueva(),
+        ...conSilueta(forma, nueva),
         // el tamaño, aunque no cambie: que Excalidraw rehaga su dibujo (ver arriba)
         width: nueva.width,
         height: nueva.height,

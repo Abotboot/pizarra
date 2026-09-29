@@ -4,9 +4,9 @@
   "private": true,
   "scripts": {
     "postinstall": "node scripts/usar-excalidraw-propio.mjs",
-    "predev": "node scripts/usar-excalidraw-propio.mjs && node scripts/copiar-fuentes.mjs && node scripts/copiar-pdfjs.mjs",
+    "predev": "node scripts/usar-excalidraw-propio.mjs && node scripts/copiar-fuentes.mjs && node scripts/copiar-pdfjs.mjs && node scripts/preparar-iconos.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/usar-excalidraw-propio.mjs && node scripts/copiar-fuentes.mjs && node scripts/copiar-pdfjs.mjs",
+    "prebuild": "node scripts/usar-excalidraw-propio.mjs && node scripts/copiar-fuentes.mjs && node scripts/copiar-pdfjs.mjs && node scripts/preparar-iconos.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -21,7 +21,17 @@
     "probar:publicaciones": "node --experimental-strip-types --no-warnings --test scripts/probar-publicaciones.mjs",
     "probar:minimapa": "node --experimental-strip-types --no-warnings --test scripts/probar-minimapa.mjs",
     "probar:giro": "node --experimental-strip-types --no-warnings --test scripts/probar-giro.mjs",
+    "probar:siluetas": "node --experimental-strip-types --no-warnings --test scripts/probar-siluetas.mjs",
+    "probar:alinear": "node --experimental-strip-types --no-warnings --test scripts/probar-alinear.mjs",
+    "probar:foto": "node --experimental-strip-types --no-warnings --test scripts/probar-foto.mjs",
+    "probar:lineas": "node --experimental-strip-types --no-warnings --test scripts/probar-lineas.mjs",
+    "probar:graficos": "node --experimental-strip-types --no-warnings --test scripts/probar-graficos.mjs",
+    "probar:tabla": "node --experimental-strip-types --no-warnings --test scripts/probar-tabla.mjs",
+    "probar:tabla-datos": "node --experimental-strip-types --no-warnings --test scripts/probar-tabla-datos.mjs",
+    "probar:temas": "node --experimental-strip-types --no-warnings --test scripts/probar-temas.mjs",
+    "probar:iconos": "node --experimental-strip-types --no-warnings --test scripts/probar-iconos.mjs",
     "fuentes": "node scripts/copiar-fuentes.mjs",
+    "iconos": "node scripts/preparar-iconos.mjs",
     "excalidraw:construir": "npm --prefix vendor/excalidraw run construir && node scripts/usar-excalidraw-propio.mjs"
   },
   "dependencies": {
@@ -42,6 +52,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@phosphor-icons/core": "2.1.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

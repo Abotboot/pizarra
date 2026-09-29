@@ -303,6 +303,21 @@ const getPanelState = (
   };
 };
 
+/**
+ * PIZARRA (2026-09-29, auditoría de coherencia): lo que tiene puesto el texto
+ * (negrita, cursiva, subrayado, tachado, la lista y el resaltado), para que «Formato» de la
+ * barra de encima lo MARQUE. Escribiendo, lo de las palabras elegidas; si no,
+ * lo que tienen TODAS las palabras de los textos elegidos. `null`: sin textos.
+ */
+export const getPizarraFormato = (
+  elements: readonly ExcalidrawElement[],
+  appState: Pick<AppState, "editingTextElement" | "selectedElementIds">,
+) => {
+  const estado = getPanelState(elements, appState as AppState);
+  // y el resaltado (undefined = varios distintos), para marcarlo en su paleta
+  return estado ? { ...estado.marks, list: estado.list, highlight: estado.highlight } : null;
+};
+
 /** Un botón del panel que NO quita el foco al texto que se está escribiendo. */
 const FormatButton = ({
   label,

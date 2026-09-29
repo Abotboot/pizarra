@@ -274,6 +274,85 @@ export { setPizarraTamanoTextoNuevo } from "./element/pizarraTexto";
 // sus grupos, textos de dentro, flechas enganchadas y marcos)
 export { duplicateElements } from "./element/newElement";
 export type { PizarraTamanoTextoNuevo } from "./element/pizarraTexto";
+// PIZARRA (Plan 13): las 6 formas de silueta (los dibujos de la cuadrícula)
+export {
+  PIZARRA_SILUETAS,
+  esPizarraSiluetaId,
+  pizarraSiluetaDe,
+  pizarraSiluetaPoligono,
+  pizarraSiluetaRuta,
+  pizarraSiluetaTramos,
+  pizarraVolteoDe,
+} from "./element/pizarraSilueta";
+export type {
+  PizarraSiluetaId,
+  PizarraVolteo,
+} from "./element/pizarraSilueta";
+// PIZARRA (Plan 13): las piezas de «Más elementos» (icono, gráfico, tabla):
+// qué es cada una y sus cuentas (las mismas que las dibujan)
+export {
+  esPizarraPieza,
+  pizarraPiezaDe,
+  pizarraIconoDe,
+  PIZARRA_LETRA_PIEZAS,
+} from "./element/pizarraPiezas";
+export type { PizarraPieza, PizarraIcono } from "./element/pizarraPiezas";
+export {
+  PIZARRA_TIPOS_GRAFICO,
+  PIZARRA_GRAFICO_COLORES,
+  PIZARRA_GRAFICO_MAX_DATOS,
+  PIZARRA_GRAFICO_MAX_SERIES,
+  pizarraGraficoDe,
+  pizarraNumero,
+  pizarraValoresDe,
+  pizarraTamGrafico,
+  pizarraAltoProgreso,
+} from "./element/pizarraGrafico";
+export type {
+  PizarraGrafico,
+  PizarraTipoGrafico,
+  PizarraDatoGrafico,
+  PizarraSerie,
+} from "./element/pizarraGrafico";
+export {
+  PIZARRA_ESTILO_TABLA,
+  PIZARRA_TABLA_INTERLINEADO,
+  PIZARRA_TABLA_MAX,
+  PIZARRA_TIPOS_COLUMNA,
+  pizarraColorEstado,
+  pizarraTablaAltosNecesarios,
+  pizarraTablaDe,
+  pizarraTablaMedidas,
+  pizarraTablaOscuro,
+  pizarraTablaRaya,
+  pizarraTablaRelleno,
+} from "./element/pizarraTabla";
+export type {
+  PizarraTabla,
+  PizarraCelda,
+  PizarraEstiloTabla,
+  PizarraDatosTabla,
+  PizarraTipoColumna,
+  PizarraAlinear,
+  PizarraLado,
+  PizarraRaya,
+} from "./element/pizarraTabla";
+export { pizarraLetraDeFamilia } from "./renderer/pizarraPiezas";
+// PIZARRA (2026-09-29): lo que tiene puesto un texto, para marcarlo en «Formato»
+export { getPizarraFormato } from "./actions/actionPizarraText";
+// la foto dentro de una forma
+export {
+  PIZARRA_FOTO_RELLENO,
+  pizarraFotoDe,
+  pizarraArchivoDe,
+} from "./element/pizarraFoto";
+// PIZARRA (Plan 13): el tamaño de las palabras elegidas mientras se escribe
+// (la barra de encima lo enseña), y cuándo cambia
+export {
+  getActiveRichTextEditorVersion,
+  getPizarraTamanoElegido,
+  subscribeActiveRichTextEditor,
+} from "./element/richTextEditor";
 export { mergeLibraryItems, getLibraryItemsHash } from "./data/library";
 export { isLinearElement } from "./element/typeChecks";
 

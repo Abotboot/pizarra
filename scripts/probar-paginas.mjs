@@ -120,6 +120,22 @@ test("imágenes y adjuntos de una página: sin borrados, sin repetir, lo raro fu
   assert.deepEqual(adjuntosDe({ elements: "no" }), []);
 });
 
+test("imágenes: también las FOTOS de dentro de las formas (Plan 13)", () => {
+  const documento = {
+    elements: [
+      { type: "rectangle", customData: { pizarraFoto: { hueco: true, fileId: "foto-1" } } },
+      { type: "ellipse", customData: { pizarraFoto: { hueco: true, fileId: "foto-1" } } },
+      // un hueco vacío no tiene archivo
+      { type: "diamond", customData: { pizarraFoto: { hueco: true } } },
+      // una borrada no cuenta, ni un id raro
+      { type: "rectangle", isDeleted: true, customData: { pizarraFoto: { hueco: true, fileId: "foto-2" } } },
+      { type: "rectangle", customData: { pizarraFoto: { hueco: true, fileId: "../fuera" } } },
+      { type: "image", fileId: "img-1" },
+    ],
+  };
+  assert.deepEqual(imagenesDe(documento).sort(), ["foto-1", "img-1"]);
+});
+
 test("título limpio: espacios, largo y lo que no es texto", () => {
   assert.equal(tituloLimpio("  Mapa   del  cliente "), "Mapa del cliente");
   assert.equal(tituloLimpio("x".repeat(500)).length, TITULO_MAX);

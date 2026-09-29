@@ -1,5 +1,6 @@
 "use client";
 
+import { useNombreAlPasar } from "../formas/NombreAlPasar";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useRef } from "react";
 import { FLECHAS, type IdFlecha } from "./catalogo";
@@ -39,7 +40,7 @@ export function ListaFlechas({
             className="pizarra-flechas__tipo"
             aria-pressed={opcion.id === elegida}
             aria-disabled={motivo ? true : undefined}
-            title={motivo ?? undefined}
+            data-nombre={motivo ?? undefined}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               if (!motivo) alElegir(opcion.id);
@@ -67,6 +68,7 @@ export function PanelFlechas({
 }) {
   const caja = useRef<HTMLDivElement>(null);
 
+  const nombres = useNombreAlPasar();
   // Como todos (components/panelesIzquierda.ts); en el móvil, una hoja
   const { estilo, hoja } = useSitioPanel(contenedor, barra, "Flecha", caja);
 
@@ -77,7 +79,10 @@ export function PanelFlechas({
       className="pizarra-formas pizarra-flechas"
       data-hoja={hoja || undefined}
       style={estilo}
+      {...nombres.props}
     >
+      {/* el formato de todos los paneles (2026-09-29): 226, relleno 10, título y filas de 34 */}
+      <div className="pizarra-panel__titulo">Flecha</div>
       <ListaFlechas
         opciones={FLECHAS}
         elegida={elegida}
@@ -86,6 +91,7 @@ export function PanelFlechas({
           contenedor.focus({ preventScroll: true });
         }}
       />
+      {nombres.etiqueta}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { IconX } from "@tabler/icons-react";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -200,20 +201,12 @@ export function Apuntes({
               <span>Apuntes</span>
               <button
                 type="button"
-                className="pizarra-apuntes__cerrar"
+                className="pizarra-boton-icono"
                 aria-label="Cerrar los apuntes"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setApuntesAbiertos(false)}
               >
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                  <path
-                    d="M6 6l12 12M18 6L6 18"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                <IconX aria-hidden="true" />
               </button>
             </div>
             <EditorApuntes inicial={inicial} alCambiar={alCambiar} alContar={setCaracteres} />

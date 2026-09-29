@@ -1,8 +1,40 @@
 # Project Status
 
-**Última actualización:** 2026-09-28 (PÁGINAS como Canva HECHAS, probadas (PG-1…PG-24), revisadas por un agente aparte (19 hallazgos: 13 arreglados), juntadas con los «Apuntes», probadas por él («me parece bien») y SUBIDAS en baea2d3, con el 3000 reiniciado con ellas; botón «Texto» como Miro HECHO y SUBIDO en el mismo empuje (76c72bd); «Apuntes» (Plan 10) HECHOS, probados por él («me gustan») y SUBIDOS en 68f64e1, migración 0003 aplicada; puntero LÁSER HECHO, probado por él («está genial») y SUBIDO en 3c6171c; interruptores «Relleno» y «Borde» de las formas nuevas HECHOS, probados por él («se ve bien») y SUBIDOS en 73cc0fd; zoom como Canva y AI Studio HECHO, probado por él («funciona, me gusta») y SUBIDO en abf290b; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-29 (TODO LO DE HOY SUBIDO a `main` en un commit: coherencia, tabla nueva, color de iconos y gráficos, sin el panel de Excalidraw y Plan 13; falta que lo pruebe él. COHERENCIA, Plan 15, HECHA y probada desde aquí: [[decision-coherencia]]; LA TABLA NUEVA HECHA y probada desde aquí: [[decision-tabla-nueva]]; COLOR DE LOS ICONOS COMO UNA FORMA, «PROGRESO» CON VARIOS DATOS Y PALETAS PROPIAS HECHOS y probados desde aquí: [[decision-iconos-color]]; SIN EL PANEL DE EXCALIDRAW HECHO y probado desde aquí; PLAN 13 HECHO y probado desde aquí; antes, 2026-09-28: PÁGINAS como Canva HECHAS, probadas (PG-1…PG-24), revisadas por un agente aparte (19 hallazgos: 13 arreglados), juntadas con los «Apuntes», probadas por él («me parece bien») y SUBIDAS en baea2d3, con el 3000 reiniciado con ellas; botón «Texto» como Miro HECHO y SUBIDO en el mismo empuje (76c72bd); «Apuntes» (Plan 10) HECHOS, probados por él («me gustan») y SUBIDOS en 68f64e1, migración 0003 aplicada; puntero LÁSER HECHO, probado por él («está genial») y SUBIDO en 3c6171c; interruptores «Relleno» y «Borde» de las formas nuevas HECHOS, probados por él («se ve bien») y SUBIDOS en 73cc0fd; zoom como Canva y AI Studio HECHO, probado por él («funciona, me gusta») y SUBIDO en abf290b; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
 
 ## Dónde estamos
+
+**HECHO el 2026-09-29 y SUBIDO a `main` (sin probar por él): COHERENCIA (Plan 15,
+[[decision-coherencia]]).** Las 47 incoherencias de la auditoría (ficha 2 de
+`docs/auditorias.md`), en 6 fases: piezas comunes (`components/comunes/`), tamaño y letra
+(también tabla y gráfico, y la letra del progreso), colores (todas las paletas siguen el tema,
+«Automático», un solo resaltado), barras y menús («⋯» y clic derecho con los mismos nombres,
+rayas, atajos, varias tablas), aspecto (paneles de 226 con título, cerrar y volver iguales) y
+comportamiento (el doble clic respeta lo de encima, renombrar un grupo = un paso, Enter abre la
+carpeta, la estrella sin texto encima). Excalidraw recompilado dos veces y el 3000 reiniciado con
+él. Pruebas CO-1…CO-12 en `CLAUDE.md`. Un revisor aparte encontró 21 que quedaban (4 de
+funcionamiento): arregladas y comprobadas. 20 de node, tipos, lint y `next build` sin errores;
+pizarra de pruebas borrada (0 filas, 0 archivos). **Pendiente de él:** probarlo (se le dijo que recargue). Sin
+medir desde aquí: el doble toque con el dedo.
+
+**HECHO el 2026-09-29 y SUBIDO (sin probar por él): SIN EL PANEL DE EXCALIDRAW**
+([[decision-sin-panel-excalidraw]]). El panel viejo (Trazo, Fondo…) ya no sale en el ordenador;
+barrita A para las mezclas, barras del trazo, la imagen y la ficha, y la del texto de una flecha.
+Todo por fuera (sin recompilar Excalidraw). Probado en una pizarra de pruebas (SP-1…SP-8), las
+20 de node, lint, tipos y `next build`; la pizarra de pruebas, borrada (0 filas, 0 archivos).
+
+**HECHO el 2026-09-29 y SUBIDO (sin probar por él): el PLAN 13, piezas para tableros
+profesionales** ([[decision-piezas-nuevas]]). En 3 fases: el «+» con «Más elementos»; 6 formas de
+silueta; «Alinear y repartir»; foto dentro de una forma; tamaño por palabra; iconos Phosphor; 6
+gráficos; «Tema de colores» en todas las páginas; tabla con «Modo datos». Vendor recompilado y el
+3000 reiniciado con él. Todas las pruebas pasadas: 20 de node (142), tipos, lint, build y el
+navegador (tablas del Plan 13 en `CLAUDE.md`, y T-11: el texto de antes, idéntico píxel a píxel).
+Pizarras de pruebas borradas (0 filas y 0 archivos, mirado con SQL). **Pendiente de él:**
+probarlo, y la limpieza de lo de prueba que quedó en su diseño de Canva y en su
+tablero de Miro (de antes del plan; se le ofreció y no contestó). **A la vez**, otra sesión monta
+el MCP (Plan 14) en el worktree `mcp` y el puerto 3200: al juntar, su catálogo de piezas recibe
+las de este plan. Aviso: durante la T-11 la pestaña de Alejandro enseñó «Build Error» y se la
+recargó (su dibujo, intacto: `docs/auto-blindaje.md`).
 
 **HECHO el 2026-09-28, probado por él («me gusta, está bien hecho») y SUBIDO: UNA SOLA BARRA
 (Plan 12, [[decision-barra]]).** La de Excalidraw ya no se ve (CSS); la nuestra, centrada a la

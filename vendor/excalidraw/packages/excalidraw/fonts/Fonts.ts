@@ -42,6 +42,10 @@ import {
   getRichTextExtraCharacters,
   getRichTextFontVariants,
 } from "../element/richText";
+import {
+  pizarraLetraDePieza,
+  pizarraTextoDePieza,
+} from "../element/pizarraPiezas";
 
 export class Fonts {
   // it's ok to track fonts across multiple instances only once, so let's use
@@ -126,6 +130,12 @@ export class Fonts {
     const elementsMap = this.scene.getNonDeletedElementsMap();
 
     for (const element of this.scene.getNonDeletedElements()) {
+      // PIZARRA (Plan 13): los gráficos y las tablas también escriben
+      if (pizarraLetraDePieza(element) !== null) {
+        didUpdate = true;
+        ShapeCache.delete(element);
+        continue;
+      }
       if (isTextElement(element)) {
         didUpdate = true;
         ShapeCache.delete(element);
@@ -446,6 +456,11 @@ export class Fonts {
         if (isTextElement(element)) {
           families.add(element.fontFamily);
         }
+        // PIZARRA (Plan 13): la letra de los gráficos y las tablas
+        const pieza = pizarraLetraDePieza(element);
+        if (pieza !== null) {
+          families.add(pieza);
+        }
         return families;
       }, new Set<number>()),
     );
@@ -460,6 +475,15 @@ export class Fonts {
     const charsPerFamily: Record<number, Set<string>> = {};
 
     for (const element of elements) {
+      // PIZARRA (Plan 13): las letras que escriben los gráficos y las tablas
+      const pieza = pizarraLetraDePieza(element);
+      if (pieza !== null) {
+        charsPerFamily[pieza] ??= new Set();
+        for (const char of pizarraTextoDePieza(element)) {
+          charsPerFamily[pieza].add(char);
+        }
+        continue;
+      }
       if (!isTextElement(element)) {
         continue;
       }
@@ -488,6 +512,15 @@ export class Fonts {
   ): Record<number, Set<string>> {
     const variantsPerFamily: Record<number, Set<string>> = {};
     for (const element of elements) {
+      // PIZARRA (Plan 13): los gráficos y las tablas escriben en negrita (la
+      // cabecera, la cifra del progreso) y las tablas, en cursiva
+      const pieza = pizarraLetraDePieza(element);
+      if (pieza !== null) {
+        variantsPerFamily[pieza] ??= new Set();
+        variantsPerFamily[pieza].add("bold ");
+        variantsPerFamily[pieza].add("italic ");
+        continue;
+      }
       if (!isTextElement(element)) {
         continue;
       }

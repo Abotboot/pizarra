@@ -134,11 +134,22 @@ import {
   PIZARRA_CARPETA_MIN_ALTO,
   PIZARRA_CARPETA_MIN_ANCHO,
   PIZARRA_COLOR_NOMBRE_CARPETA,
+  PIZARRA_ESTILO_TABLA,
   PIZARRA_FONT_CATEGORY,
+  PIZARRA_FOTO_RELLENO,
+  PIZARRA_GRAFICO_COLORES,
+  PIZARRA_GRAFICO_MAX_DATOS,
+  PIZARRA_GRAFICO_MAX_SERIES,
   PIZARRA_GRUPO_MARGEN,
   PIZARRA_GRUPO_MARGEN_CRECER,
   PIZARRA_LETRA_CARPETA,
+  PIZARRA_LETRA_PIEZAS,
   PIZARRA_NOTA_TINTA,
+  PIZARRA_SILUETAS,
+  PIZARRA_TABLA_INTERLINEADO,
+  PIZARRA_TABLA_MAX,
+  PIZARRA_TIPOS_COLUMNA,
+  PIZARRA_TIPOS_GRAFICO,
   POINTER_BUTTON,
   POINTER_EVENTS,
   PenModeIcon,
@@ -282,6 +293,8 @@ import {
   embeddableURLValidator,
   esGrupoPlegado,
   esPizarraNota,
+  esPizarraPieza,
+  esPizarraSiluetaId,
   excludeElementsInFramesFromSelection,
   exportToBlob,
   exportToCanvas,
@@ -548,23 +561,46 @@ import {
   parseElementLinkFromURL,
   parseLibraryJSON,
   pizarraAgarreSoloInterior,
+  pizarraAltoProgreso,
+  pizarraArchivoDe,
   pizarraBordeEnEje,
   pizarraCarpeta,
+  pizarraColorEstado,
   pizarraComoCaja,
+  pizarraConContorno,
   pizarraCosasPorGrupo,
   pizarraEscondido,
+  pizarraFotoDe,
   pizarraFraccionGuardada,
   pizarraFraccionMasCercana,
   pizarraGradosGiro,
+  pizarraGraficoDe,
+  pizarraIconoDe,
+  pizarraLetraDeFamilia,
   pizarraLetraMaximaDeNota,
   pizarraLimitarFraccion,
+  pizarraNumero,
+  pizarraPiezaDe,
   pizarraPlegado,
   pizarraPoligonoForma,
   pizarraPuntoEnFraccion,
+  pizarraSiluetaDe,
+  pizarraSiluetaPoligono,
+  pizarraSiluetaRuta,
+  pizarraSiluetaTramos,
   pizarraSinEscondidos,
+  pizarraTablaAltosNecesarios,
+  pizarraTablaDe,
+  pizarraTablaMedidas,
+  pizarraTablaOscuro,
+  pizarraTablaRaya,
+  pizarraTablaRelleno,
+  pizarraTamGrafico,
   pizarraTamanoDeNota,
   pizarraTextoCosas,
   pizarraTextosCarpeta,
+  pizarraValoresDe,
+  pizarraVolteoDe,
   pngIcon,
   pointDistance,
   pointFrom,
@@ -639,6 +675,7 @@ import {
   snapDraggedElements,
   snapNewElement,
   snapResizingElements,
+  stripRichTextSizes,
   supportsResizeObserver,
   suppportsHorizontalAlign,
   svgIcon,
@@ -651,6 +688,7 @@ import {
   toolIsArrow,
   transformElements,
   tupleToCoors,
+  unifyRichTextSizes,
   upIcon,
   updateActiveTool,
   updateBoundElements,
@@ -673,7 +711,7 @@ import {
   wrapText,
   youtubeIcon,
   zoomAreaIcon
-} from "./chunk-3I62CB4N.js";
+} from "./chunk-DB262ID6.js";
 import {
   define_import_meta_env_default
 } from "./chunk-XVLJCLW2.js";
@@ -715,7 +753,7 @@ var globImport_locales_json = __glob({
   "./locales/de-DE.json": () => import("./locales/de-DE-DMRXZ2SZ.js"),
   "./locales/el-GR.json": () => import("./locales/el-GR-HIKPLEXI.js"),
   "./locales/en.json": () => import("./locales/en-OZCJJ2HN.js"),
-  "./locales/es-ES.json": () => import("./locales/es-ES-C4Q4UAKP.js"),
+  "./locales/es-ES.json": () => import("./locales/es-ES-YX6HR66M.js"),
   "./locales/eu-ES.json": () => import("./locales/eu-ES-3TOEU5DE.js"),
   "./locales/fa-IR.json": () => import("./locales/fa-IR-527GAKUP.js"),
   "./locales/fi-FI.json": () => import("./locales/fi-FI-M3WLVDFP.js"),
@@ -4543,7 +4581,7 @@ import { useSyncExternalStore } from "react";
 // element/richTextEditor.ts
 import { Editor, Extension } from "@tiptap/core";
 import { Highlight } from "@tiptap/extension-highlight";
-import { Color, TextStyle } from "@tiptap/extension-text-style";
+import { Color, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import { StarterKit } from "@tiptap/starter-kit";
 var MARK_NAME = {
   bold: "bold",
@@ -4551,6 +4589,34 @@ var MARK_NAME = {
   underline: "underline",
   strike: "strike"
 };
+var sizeToEm = (size) => `${Math.round(size * 1e4) / 1e4}em`;
+var emToSize = (value) => {
+  if (typeof value !== "string") {
+    return void 0;
+  }
+  const match = /^\s*(\d+(?:\.\d+)?|\.\d+)em\s*$/.exec(value);
+  const size = match ? Number(match[1]) : NaN;
+  return Number.isFinite(size) && size > 0 ? size : void 0;
+};
+var PizarraFontSize2 = FontSize.extend({
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["textStyle"],
+        attributes: {
+          fontSize: {
+            default: null,
+            parseHTML: (element) => {
+              const size = emToSize(element.style.fontSize);
+              return size ? sizeToEm(size) : null;
+            },
+            renderHTML: (attributes) => attributes.fontSize ? { style: `font-size: ${attributes.fontSize}` } : {}
+          }
+        }
+      }
+    ];
+  }
+});
 var runToNode = (run) => {
   const marks = [];
   Object.keys(MARK_NAME).forEach((mark) => {
@@ -4558,8 +4624,14 @@ var runToNode = (run) => {
       marks.push({ type: MARK_NAME[mark] });
     }
   });
-  if (run.color) {
-    marks.push({ type: "textStyle", attrs: { color: run.color } });
+  if (run.color || run.size) {
+    marks.push({
+      type: "textStyle",
+      attrs: {
+        ...run.color && { color: run.color },
+        ...run.size && { fontSize: sizeToEm(run.size) }
+      }
+    });
   }
   if (run.highlight) {
     marks.push({ type: "highlight", attrs: { color: run.highlight } });
@@ -4601,11 +4673,16 @@ var nodeToRun = (node) => {
       case "strike":
         run[mark.type] = true;
         break;
-      case "textStyle":
+      case "textStyle": {
         if (mark.attrs?.color) {
           run.color = mark.attrs.color;
         }
+        const size = emToSize(mark.attrs?.fontSize);
+        if (size) {
+          run.size = size;
+        }
         break;
+      }
       case "highlight":
         if (mark.attrs?.color) {
           run.highlight = mark.attrs.color;
@@ -4699,6 +4776,8 @@ var createRichTextEditor = ({
       }),
       TextStyle,
       Color,
+      // PIZARRA (Plan 13): el tamaño de unas palabras
+      PizarraFontSize2,
       Highlight.configure({ multicolor: true }),
       PizarraKeys
     ],
@@ -4760,13 +4839,51 @@ var createRichTextEditor = ({
         chain().unsetColor().run();
       }
     },
+    // PIZARRA (Plan 13): SOLO el color: el tamaño de las palabras va en la
+    // misma marca y se queda
     clearColors: () => {
       const { state, schema } = editor;
       const textStyle = schema.marks.textStyle;
-      if (textStyle) {
-        editor.view.dispatch(
-          state.tr.removeMark(0, state.doc.content.size, textStyle)
-        );
+      if (!textStyle) {
+        return;
+      }
+      const tr = state.tr;
+      state.doc.descendants((node, pos) => {
+        const mark = node.isText ? node.marks.find((m) => m.type === textStyle) : void 0;
+        if (!mark?.attrs.color) {
+          return;
+        }
+        const to = pos + node.nodeSize;
+        tr.removeMark(pos, to, textStyle);
+        const attrs = { ...mark.attrs, color: null };
+        if (Object.values(attrs).some((value) => value != null)) {
+          tr.addMark(pos, to, textStyle.create(attrs));
+        }
+      });
+      if (tr.docChanged) {
+        editor.view.dispatch(tr);
+      }
+    },
+    getFontSize: () => {
+      const { state } = editor;
+      const { from, to, empty } = state.selection;
+      if (empty) {
+        return emToSize(editor.getAttributes("textStyle").fontSize) ?? 1;
+      }
+      const sizes = /* @__PURE__ */ new Set();
+      state.doc.nodesBetween(from, to, (node) => {
+        if (node.isText) {
+          const mark = node.marks.find((m) => m.type.name === "textStyle");
+          sizes.add(emToSize(mark?.attrs.fontSize) ?? 1);
+        }
+      });
+      return sizes.size === 1 ? [...sizes][0] : sizes.size ? null : 1;
+    },
+    setFontSize: (size) => {
+      if (Math.abs(size - 1) < 5e-4) {
+        chain().unsetFontSize().run();
+      } else {
+        chain().setFontSize(sizeToEm(size)).run();
       }
     },
     getHighlight: () => editor.isActive("highlight") ? editor.getAttributes("highlight").color ?? null : null,
@@ -4845,6 +4962,13 @@ var requestRichTextLinkEditor = () => {
   notifyActiveEditor();
 };
 var getRichTextLinkRequests = () => linkRequests;
+var getPizarraTamanoElegido = () => {
+  const handle = activeEditor?.handle;
+  if (!handle || handle.editor.isDestroyed || !handle.hasSelection()) {
+    return void 0;
+  }
+  return handle.getFontSize();
+};
 
 // actions/pizarraTextTargets.ts
 var getRichTextTargets = (elements, appState) => appState.editingTextElement ? [] : getSelectedElements(elements, appState, {
@@ -4909,6 +5033,25 @@ var offsetElementAfterFontResize = (prevElement, nextElement) => {
     },
     false
   );
+};
+var pizarraTamanoDePalabras = (appState, app, nuevo) => {
+  const handle = getEditingRichTextHandle(appState);
+  const editing = appState.editingTextElement;
+  if (!handle?.hasSelection() || !editing) {
+    return null;
+  }
+  const element = app.scene.getElement(editing.id) ?? editing;
+  if (esPizarraNota(app.scene.getContainerElement(element))) {
+    return null;
+  }
+  const base = element.fontSize;
+  const actual = (handle.getFontSize() ?? 1) * base;
+  const px = nuevo(actual);
+  if (!Number.isFinite(px) || px <= 0) {
+    return null;
+  }
+  handle.setFontSize(px / base);
+  return { captureUpdate: CaptureUpdateAction.EVENTUALLY };
 };
 var changeFontSize = (elements, appState, app, getNewFontSize, fallbackValue) => {
   const newFontSizes = /* @__PURE__ */ new Set();
@@ -5342,7 +5485,7 @@ var actionChangeFontSize = register({
   label: "labels.fontSize",
   trackEvent: false,
   perform: (elements, appState, value, app) => {
-    return changeFontSize(elements, appState, app, () => value, value);
+    return pizarraTamanoDePalabras(appState, app, () => value) ?? changeFontSize(elements, appState, app, () => value, value);
   },
   // PIZARRA: casilla para el número + lista con los tamaños de Miro, en vez de
   // los 4 botones (16, 20, 28 y 36).
@@ -5384,7 +5527,11 @@ var actionDecreaseFontSize = register({
   icon: fontSizeIcon,
   trackEvent: false,
   perform: (elements, appState, value, app) => {
-    return changeFontSize(
+    return pizarraTamanoDePalabras(
+      appState,
+      app,
+      (actual) => Math.round(1 / (1 + FONT_SIZE_RELATIVE_INCREASE_STEP) * actual)
+    ) ?? changeFontSize(
       elements,
       appState,
       app,
@@ -5406,7 +5553,11 @@ var actionIncreaseFontSize = register({
   icon: fontSizeIcon,
   trackEvent: false,
   perform: (elements, appState, value, app) => {
-    return changeFontSize(
+    return pizarraTamanoDePalabras(
+      appState,
+      app,
+      (actual) => Math.round(actual * (1 + FONT_SIZE_RELATIVE_INCREASE_STEP))
+    ) ?? changeFontSize(
       elements,
       appState,
       app,
@@ -6407,6 +6558,10 @@ var getPanelState = (elements, appState) => {
     link: getCommonValue(targets, "link")
   };
 };
+var getPizarraFormato = (elements, appState) => {
+  const estado = getPanelState(elements, appState);
+  return estado ? { ...estado.marks, list: estado.list, highlight: estado.highlight } : null;
+};
 var FormatButton = ({
   label,
   icon,
@@ -6717,11 +6872,17 @@ var actionPizarraRelleno = register({
       return false;
     }
     return {
-      elements: changeProperty(
-        elements,
-        appState,
-        (el) => isTextElement(el) ? el : newElementWith(el, { backgroundColor: color, fillStyle: "solid" })
-      ),
+      elements: changeProperty(elements, appState, (el) => {
+        if (isTextElement(el)) {
+          return el;
+        }
+        const { pizarraFoto, ...resto } = el.customData ?? {};
+        return newElementWith(el, {
+          backgroundColor: color,
+          fillStyle: "solid",
+          ...pizarraFoto ? { customData: Object.keys(resto).length ? resto : void 0 } : {}
+        });
+      }),
       captureUpdate: CaptureUpdateAction.IMMEDIATELY
     };
   }
@@ -7718,7 +7879,7 @@ var exportCanvas = async (type, elements, appState, files, {
     let blob = canvasToBlob(tempCanvas);
     if (appState.exportEmbedScene) {
       blob = blob.then(
-        (blob2) => import("./data/image-ZQ3KMN4L.js").then(
+        (blob2) => import("./data/image-23MTHNNH.js").then(
           ({ encodePngMetadata }) => encodePngMetadata({
             blob: blob2,
             metadata: serializeAsJSON(elements, appState, files, "local")
@@ -9380,6 +9541,25 @@ var flipElements = (selectedElements, elementsMap, appState, flipDirection, app)
       shouldMaintainAspectRatio: true
     }
   );
+  for (const element of selectedElements) {
+    if (pizarraSiluetaDe(element)) {
+      const { h, v } = pizarraVolteoDe(element);
+      const volteo = {
+        h: flipDirection === "horizontal" ? !h : h,
+        v: flipDirection === "vertical" ? !v : v
+      };
+      mutateElement(element, {
+        customData: { ...element.customData, pizarraSiluetaVolteo: volteo }
+      });
+      const texto = getBoundTextElement(element, elementsMap);
+      if (texto) {
+        mutateElement(
+          texto,
+          computeBoundTextPosition(element, texto, elementsMap)
+        );
+      }
+    }
+  }
   bindOrUnbindLinearElements(
     selectedElements.filter(isLinearElement),
     elementsMap,
@@ -16058,7 +16238,11 @@ var pizarraNuevoNodo = (modelo, x, y) => {
         (p) => pointFrom(p[0], p[1])
       ),
       ...estilo,
-      customData: { pizarraForma: modelo.customData?.pizarraForma }
+      customData: {
+        pizarraForma: modelo.customData?.pizarraForma,
+        // PIZARRA (Plan 13): desde una con foto, otro hueco vacío
+        ...pizarraFotoDe(modelo) ? { pizarraFoto: { hueco: true } } : {}
+      }
     });
   }
   return newElement({
@@ -16071,8 +16255,21 @@ var pizarraNuevoNodo = (modelo, x, y) => {
     ...estilo,
     // PIZARRA (notas): desde una nota, otra nota (su `customData`, también el
     // tamaño de letra elegido)
-    customData: esPizarraNota(modelo) ? modelo.customData : void 0
+    customData: esPizarraNota(modelo) ? modelo.customData : pizarraDatosDelNodoNuevo(modelo)
   });
+};
+var pizarraDatosDelNodoNuevo = (modelo) => {
+  const silueta = pizarraSiluetaDe(modelo);
+  const foto = pizarraFotoDe(modelo);
+  if (!silueta && !foto) {
+    return void 0;
+  }
+  const volteo = modelo.customData?.pizarraSiluetaVolteo;
+  return {
+    ...silueta ? { pizarraSilueta: silueta } : {},
+    ...silueta && volteo ? { pizarraSiluetaVolteo: volteo } : {},
+    ...foto ? { pizarraFoto: { hueco: true } } : {}
+  };
 };
 var VERTICAL_OFFSET = 100;
 var HORIZONTAL_OFFSET = 100;
@@ -16308,7 +16505,7 @@ var createBindingArrow = (startBindingElement, endBindingElement, elementsMap, d
       break;
     }
   }
-  if (isPizarraFormaCerrada(startBindingElement)) {
+  if (pizarraConContorno(startBindingElement)) {
     const [dx, dy] = PIZARRA_RUMBO[direction];
     [startX, startY] = pizarraBordeEnEje(startBindingElement, dx, dy, PADDING);
   }
@@ -16336,7 +16533,7 @@ var createBindingArrow = (startBindingElement, endBindingElement, elementsMap, d
       break;
     }
   }
-  if (isPizarraFormaCerrada(endBindingElement)) {
+  if (pizarraConContorno(endBindingElement)) {
     const [dx, dy] = PIZARRA_RUMBO[direction];
     const [finX, finY] = pizarraBordeEnEje(
       endBindingElement,
@@ -21068,7 +21265,7 @@ var handleFontSizeChange = ({
     }
   }
 };
-var FontSize = ({ element, scene, appState, property }) => {
+var FontSize2 = ({ element, scene, appState, property }) => {
   const _element = isTextElement(element) ? element : hasBoundTextElement(element) ? getBoundTextElement(element, scene.getNonDeletedElementsMap()) : null;
   if (!_element) {
     return null;
@@ -21087,7 +21284,7 @@ var FontSize = ({ element, scene, appState, property }) => {
     }
   );
 };
-var FontSize_default = FontSize;
+var FontSize_default = FontSize2;
 
 // components/Stats/MultiDimension.tsx
 import { useMemo as useMemo7 } from "react";
@@ -24065,7 +24262,7 @@ var renderBindingHighlightForBindableElement = (context, element, elementsMap, z
     Math.min(element.width, element.height),
     element
   );
-  if (isPizarraFormaCerrada(element)) {
+  if (pizarraConContorno(element)) {
     const contorno = pizarraPoligonoForma(element, padding);
     context.save();
     context.lineJoin = "round";
@@ -25673,7 +25870,9 @@ var textWysiwyg = ({
         if (!esNota && !isArrowElement(container) && height > maxHeight) {
           const targetContainerHeight = computeContainerDimensionForBoundText(
             height,
-            container.type
+            container.type,
+            // PIZARRA (Plan 13): una forma de silueta crece lo que pide su silueta
+            { contenedor: container, eje: "alto" }
           );
           mutateElement(container, { height: targetContainerHeight });
           return;
@@ -25684,7 +25883,9 @@ var textWysiwyg = ({
         ) {
           const targetContainerHeight = computeContainerDimensionForBoundText(
             height,
-            container.type
+            container.type,
+            // PIZARRA (Plan 13): una forma de silueta crece lo que pide su silueta
+            { contenedor: container, eje: "alto" }
           );
           mutateElement(container, { height: targetContainerHeight });
         } else {
@@ -26157,7 +26358,7 @@ var RUMBO = {
 var PIZARRA_SEPARACION_FLECHA = 6;
 var pizarraPuntoDeLado = (elemento, lado, separacion = 0) => {
   const [dx, dy] = RUMBO[lado];
-  if (isPizarraFormaCerrada(elemento)) {
+  if (pizarraConContorno(elemento)) {
     return pizarraBordeEnEje(elemento, dx, dy, separacion);
   }
   const cx = elemento.x + elemento.width / 2;
@@ -26304,6 +26505,15 @@ var PIZARRA_ACCIONES = /* @__PURE__ */ new Set([
   "pizarraTamanoNota",
   // PIZARRA (Plan 8): «Agrupar» encima de lo elegido y Ctrl+G
   "wrapSelectionInFrame",
+  // PIZARRA (Plan 13): «Alinear y repartir» junto a «Agrupar»
+  "alignTop",
+  "alignBottom",
+  "alignLeft",
+  "alignRight",
+  "alignVerticallyCentered",
+  "alignHorizontallyCentered",
+  "distributeHorizontally",
+  "distributeVertically",
   // PIZARRA (páginas): el zoom y el deshacer de la franja de abajo, y terminar
   // una línea de varios puntos antes de cambiar de página
   "undo",
@@ -26528,6 +26738,7 @@ var App = class _App extends React43.Component {
     });
     __publicField(this, "resetEditingFrame", (frame) => {
       if (frame) {
+        this.store.shouldCaptureIncrement();
         mutateElement(frame, { name: frame.name?.trim() || null });
       }
       this.setState({ editingFrame: null });
@@ -27741,10 +27952,14 @@ var App = class _App extends React43.Component {
      * al cargar sus letras), descarta el cambio que se le hace y lo sustituye por
      * la copia vieja. Lo usan las «formas perfectas» y el subrayado inteligente.
      */
-    __publicField(this, "pizarraReemplazarConHistorial", (elements) => {
+    __publicField(this, "pizarraReemplazarConHistorial", (elements, appState) => {
       this.store.shouldCaptureIncrement();
       this.scene.replaceAllElements(syncInvalidIndices(elements));
-      this.setState({});
+      if (appState) {
+        this.setState({ viewBackgroundColor: appState.viewBackgroundColor });
+      } else {
+        this.setState({});
+      }
     });
     /**
      * PIZARRA (Plan 6): lanzar una acción de Excalidraw desde fuera (la barra de
@@ -28194,7 +28409,7 @@ var App = class _App extends React43.Component {
      * nuevo (distinto en cada forma) y las flechas enganchadas se recolocan en el
      * borde nuevo. En UN paso de deshacer.
      */
-    __publicField(this, "pizarraCambiarTipo", (ids, type, rounded) => {
+    __publicField(this, "pizarraCambiarTipo", (ids, type, rounded, silueta = null) => {
       const elementsMap = this.scene.getNonDeletedElementsMap();
       const wanted = new Set(ids);
       const copies = /* @__PURE__ */ new Map();
@@ -28205,9 +28420,28 @@ var App = class _App extends React43.Component {
           continue;
         }
         const roundness = !rounded ? null : type === "rectangle" ? { type: ROUNDNESS.ADAPTIVE_RADIUS } : type === "diamond" ? { type: ROUNDNESS.PROPORTIONAL_RADIUS } : null;
+        const {
+          pizarraSilueta: _silueta,
+          pizarraSiluetaVolteo,
+          ...restoDatos
+        } = element.customData ?? {};
+        const conSilueta = type === "rectangle" && silueta;
+        const customData = conSilueta ? {
+          ...restoDatos,
+          pizarraSilueta: silueta,
+          ...pizarraSiluetaVolteo ? { pizarraSiluetaVolteo } : {}
+        } : Object.keys(restoDatos).length ? restoDatos : void 0;
         copies.set(
           element.id,
-          newElementWith(element, { type, roundness }, true)
+          newElementWith(
+            element,
+            {
+              type,
+              roundness: conSilueta ? null : roundness,
+              customData
+            },
+            true
+          )
         );
         const boundText = getBoundTextElement(element, elementsMap);
         if (boundText) {
@@ -28236,6 +28470,93 @@ var App = class _App extends React43.Component {
         updateBoundElements(container, sceneMap);
       }
       this.setState({});
+      return true;
+    });
+    /**
+     * PIZARRA (Plan 13): ¿esta forma puede llevar foto dentro? Rectángulos
+     * (también los de silueta), círculos, rombos y las formas de dibujo; no las
+     * notas, las piezas (icono, gráfico, tabla) ni lo bloqueado.
+     */
+    __publicField(this, "pizarraAdmiteFoto", (element) => !!element && !element.isDeleted && !element.locked && (element.type === "rectangle" || element.type === "ellipse" || element.type === "diamond" || isPizarraFormaCerrada(element)) && !esPizarraNota(element) && !esPizarraPieza(element));
+    /**
+     * PIZARRA (Plan 13): una FOTO dentro de esas formas (element/pizarraFoto.ts),
+     * en UN paso de deshacer. Con `imageFile`, esa foto (reducida y con su id,
+     * como una imagen normal: `initializeImage`); con `null`, el hueco vacío
+     * («Una foto», «Quitar foto»). El relleno pasa a gris liso: así el hueco se
+     * ve, se coge por dentro y sale en la miniatura aunque la foto no esté.
+     */
+    __publicField(this, "pizarraPonerFoto", async (ids, imageFile) => {
+      const wanted = new Set(
+        ids.filter(
+          (id) => this.pizarraAdmiteFoto(this.scene.getElement(id))
+        )
+      );
+      if (!wanted.size) {
+        return false;
+      }
+      let fileId = null;
+      if (imageFile) {
+        if (!isSupportedImageFile(imageFile)) {
+          this.setState({ errorMessage: t("errors.unsupportedFileType") });
+          return false;
+        }
+        try {
+          let file = imageFile;
+          const mimeType = imageFile.type;
+          if (mimeType === MIME_TYPES.svg) {
+            file = SVGStringToFile(normalizeSVG(await file.text()), file.name);
+          }
+          fileId = await (this.props.generateIdForFile?.(
+            file
+          ) || generateIdFromFile(file));
+          if (!this.files[fileId]?.dataURL) {
+            try {
+              file = await resizeImageFile(file, {
+                maxWidthOrHeight: DEFAULT_MAX_IMAGE_WIDTH_OR_HEIGHT
+              });
+            } catch (error) {
+              console.error(error);
+            }
+            if (file.size > MAX_ALLOWED_FILE_BYTES) {
+              this.setState({
+                errorMessage: t("errors.fileTooBig", {
+                  maxSize: `${Math.trunc(MAX_ALLOWED_FILE_BYTES / 1024 / 1024)}MB`
+                })
+              });
+              return false;
+            }
+          }
+          const dataURL = this.files[fileId]?.dataURL || await getDataURL(file);
+          this.addMissingFiles([
+            {
+              mimeType,
+              id: fileId,
+              dataURL,
+              created: Date.now(),
+              lastRetrieved: Date.now()
+            }
+          ]);
+        } catch (error) {
+          console.error(error);
+          this.setState({ errorMessage: t("errors.imageInsertError") });
+          return false;
+        }
+      }
+      const next = this.scene.getElementsIncludingDeleted().map(
+        (element) => wanted.has(element.id) ? newElementWith(element, {
+          backgroundColor: PIZARRA_FOTO_RELLENO,
+          fillStyle: "solid",
+          customData: {
+            ...element.customData,
+            pizarraFoto: fileId ? { hueco: true, fileId } : { hueco: true }
+          }
+        }) : element
+      );
+      this.store.shouldCaptureIncrement();
+      this.scene.replaceAllElements(next);
+      if (fileId) {
+        await this.addNewImagesToImageCache();
+      }
       return true;
     });
     /**
@@ -29076,6 +29397,11 @@ var App = class _App extends React43.Component {
               event.preventDefault();
               return;
             } else if (isFrameLikeElement(selectedElement)) {
+              if (esGrupoPlegado(selectedElement)) {
+                this.pizarraPlegarGrupo(selectedElement.id, false);
+                event.preventDefault();
+                return;
+              }
               this.setState({
                 editingFrame: selectedElement.id
               });
@@ -29520,6 +29846,9 @@ var App = class _App extends React43.Component {
         this.pizarraPlegarGrupo(pizarraCarpetaTocada.id, false);
         return;
       }
+      if (pizarraCarpetaTocada && esPizarraPieza(pizarraCarpetaTocada)) {
+        return;
+      }
       if (selectedElements.length > 0 && selectedElements.every((element) => element.locked) || this.pizarraBloqueadoEn(sceneX, sceneY)) {
         return;
       }
@@ -29618,6 +29947,9 @@ var App = class _App extends React43.Component {
           return;
         }
         const container = this.getTextBindableContainerAtPosition(sceneX, sceneY);
+        if (!container && hitElement && isPizarraFormaCerrada(hitElement)) {
+          return;
+        }
         if (container) {
           if (hasBoundTextElement(container) || !isTransparent(container.backgroundColor) || hitElementItself({
             x: sceneX,
@@ -31584,12 +31916,13 @@ var App = class _App extends React43.Component {
     __publicField(this, "updateImageCache", async (elements, files = this.files) => {
       const { updatedFiles, erroredFiles } = await updateImageCache({
         imageCache: this.imageCache,
-        fileIds: elements.map((element) => element.fileId),
+        fileIds: elements.map((element) => pizarraArchivoDe(element)).filter((fileId) => !!fileId),
         files
       });
       if (updatedFiles.size || erroredFiles.size) {
         for (const element of elements) {
-          if (updatedFiles.has(element.fileId)) {
+          const fileId = pizarraArchivoDe(element);
+          if (fileId && updatedFiles.has(fileId)) {
             ShapeCache.delete(element);
           }
         }
@@ -31609,12 +31942,14 @@ var App = class _App extends React43.Component {
       return { updatedFiles, erroredFiles };
     });
     /** adds new images to imageCache and re-renders if needed */
-    __publicField(this, "addNewImagesToImageCache", async (imageElements = getInitializedImageElements(
-      this.scene.getNonDeletedElements()
-    ), files = this.files) => {
-      const uncachedImageElements = imageElements.filter(
-        (element) => !element.isDeleted && !this.imageCache.has(element.fileId)
-      );
+    __publicField(this, "addNewImagesToImageCache", async (imageElements = [
+      ...getInitializedImageElements(this.scene.getNonDeletedElements()),
+      ...this.scene.getNonDeletedElements().filter((element) => pizarraFotoDe(element)?.fileId)
+    ], files = this.files) => {
+      const uncachedImageElements = imageElements.filter((element) => {
+        const fileId = pizarraArchivoDe(element);
+        return !element.isDeleted && !!fileId && !this.imageCache.has(fileId);
+      });
       if (uncachedImageElements.length) {
         const { updatedFiles } = await this.updateImageCache(
           uncachedImageElements,
@@ -32103,7 +32438,10 @@ var App = class _App extends React43.Component {
         this.scene,
         shouldRotateWithDiscreteAngle(event),
         shouldResizeFromCenter(event),
-        selectedElements.some((element) => isImageElement(element)) ? !shouldMaintainAspectRatio(event) : shouldMaintainAspectRatio(event) || // PIZARRA (Plan 9): una carpeta, siempre proporcionada (si no,
+        selectedElements.some(
+          (element) => isImageElement(element) || // PIZARRA (Plan 13): un icono, como una imagen: proporcionado
+          pizarraPiezaDe(element) === "icono"
+        ) ? !shouldMaintainAspectRatio(event) : shouldMaintainAspectRatio(event) || // PIZARRA (Plan 9): una carpeta, siempre proporcionada (si no,
         // la pestaña y el «+» se deforman)
         selectedElements.every((element) => esGrupoPlegado(element)),
         resizeX,
@@ -32405,6 +32743,9 @@ var App = class _App extends React43.Component {
         pizarraBloqueadoEn: this.pizarraBloqueadoEn,
         pizarraCrearNodoEnlazado: this.pizarraCrearNodoEnlazado,
         pizarraCambiarTipo: this.pizarraCambiarTipo,
+        // PIZARRA (Plan 13): la foto dentro de una forma
+        pizarraPonerFoto: this.pizarraPonerFoto,
+        pizarraAdmiteFoto: this.pizarraAdmiteFoto,
         // PIZARRA (notas): el Tab que pasa a la nota siguiente
         pizarraTerminarTexto: this.pizarraTerminarTexto,
         // PIZARRA (Plan 7): unir formas (el «+» arrastrado y su menú)
@@ -33175,8 +33516,9 @@ var App = class _App extends React43.Component {
   clearImageShapeCache(filesMap) {
     const files = filesMap ?? this.files;
     this.scene.getNonDeletedElements().forEach((element) => {
-      if (isInitializedImageElement(element) && files[element.fileId]) {
-        this.imageCache.delete(element.fileId);
+      const fileId = pizarraArchivoDe(element);
+      if (fileId && files[fileId]) {
+        this.imageCache.delete(fileId);
         ShapeCache.delete(element);
       }
     });
@@ -33680,19 +34022,31 @@ var App = class _App extends React43.Component {
     isExistingElement = false
   }) {
     const elementsMap = this.scene.getElementsMapIncludingDeleted();
-    const updateElement = (nextOriginalText, isDeleted, nextRichText) => {
+    const updateElement = (nextOriginalText, isDeleted, nextRichText, alTerminar = false) => {
       this.scene.replaceAllElements([
         // Not sure why we include deleted elements as well hence using deleted elements map
         ...this.scene.getElementsIncludingDeleted().map((_element) => {
           if (_element.id === element.id && isTextElement(_element)) {
+            const container = getContainerElement(_element, elementsMap);
+            let richText = nextRichText;
+            let fontSize = _element.fontSize;
+            if (richText && esPizarraNota(container)) {
+              richText = stripRichTextSizes(richText);
+            } else if (alTerminar) {
+              const unificado = unifyRichTextSizes(richText, fontSize);
+              if (unificado) {
+                ({ richText, fontSize } = unificado);
+              }
+            }
             return newElementWith(_element, {
               originalText: nextOriginalText,
-              richText: nextRichText,
+              richText,
+              fontSize,
               isDeleted: isDeleted ?? _element.isDeleted,
               // returns (wrapped) text and new dimensions
               ...refreshTextDimensions(
-                { ..._element, richText: nextRichText },
-                getContainerElement(_element, elementsMap),
+                { ..._element, richText, fontSize },
+                container,
                 elementsMap,
                 nextOriginalText
               )
@@ -33729,7 +34083,7 @@ var App = class _App extends React43.Component {
       onSubmit: withBatchedUpdates(
         ({ viaKeyboard, nextOriginalText, nextRichText }) => {
           const isDeleted = !nextOriginalText.trim();
-          updateElement(nextOriginalText, isDeleted, nextRichText);
+          updateElement(nextOriginalText, isDeleted, nextRichText, true);
           if (!isDeleted) {
             this.pizarraCrecerGrupos([element.id]);
           }
@@ -36054,7 +36408,7 @@ var getPizarraSubrayadoTexto = (texto, puntos, elementos, color) => {
   let hasta = -Infinity;
   for (const punto of densos) {
     const [x, y] = aLocal(punto);
-    const indice = Math.floor(y / alto);
+    const indice = lineas.findIndex((l) => y >= l.top && y < l.top + l.height);
     const linea = lineas[indice];
     const rango = rangos[indice];
     if (!linea || !rango || linea.width <= 0) {
@@ -36327,10 +36681,21 @@ export {
   MIME_TYPES,
   MainMenu_default as MainMenu,
   PIZARRA_ANCHO_POR_STROKE_WIDTH,
+  PIZARRA_ESTILO_TABLA,
   PIZARRA_FONT_CATEGORY,
   PIZARRA_FONT_SIZES,
   PIZARRA_FONT_SIZE_MAX,
   PIZARRA_FONT_SIZE_MIN,
+  PIZARRA_FOTO_RELLENO,
+  PIZARRA_GRAFICO_COLORES,
+  PIZARRA_GRAFICO_MAX_DATOS,
+  PIZARRA_GRAFICO_MAX_SERIES,
+  PIZARRA_LETRA_PIEZAS,
+  PIZARRA_SILUETAS,
+  PIZARRA_TABLA_INTERLINEADO,
+  PIZARRA_TABLA_MAX,
+  PIZARRA_TIPOS_COLUMNA,
+  PIZARRA_TIPOS_GRAFICO,
   ROUNDNESS,
   Sidebar,
   Stats,
@@ -36345,18 +36710,23 @@ export {
   duplicateElements,
   elementPartiallyOverlapsWithOrContainsBBox,
   elementsOverlappingBBox,
+  esPizarraPieza,
+  esPizarraSiluetaId,
   exportToBlob,
   exportToCanvas2 as exportToCanvas,
   exportToClipboard,
   exportToSvg2 as exportToSvg,
+  getActiveRichTextEditorVersion,
   getCommonBounds,
   getDataURL,
   getFreeDrawSvgPath,
   getLibraryItemsHash,
   getNonDeletedElements,
+  getPizarraFormato,
   getPizarraLapiz,
   getPizarraLaser,
   getPizarraSubrayadoTexto,
+  getPizarraTamanoElegido,
   getPizarraTrazoMuestra,
   getSceneVersion,
   getTextFromElements,
@@ -36376,7 +36746,29 @@ export {
   newElementWith,
   normalizeLink,
   parseLibraryTokensFromUrl,
+  pizarraAltoProgreso,
+  pizarraArchivoDe,
+  pizarraColorEstado,
   pizarraEngancharFlecha,
+  pizarraFotoDe,
+  pizarraGraficoDe,
+  pizarraIconoDe,
+  pizarraLetraDeFamilia,
+  pizarraNumero,
+  pizarraPiezaDe,
+  pizarraSiluetaDe,
+  pizarraSiluetaPoligono,
+  pizarraSiluetaRuta,
+  pizarraSiluetaTramos,
+  pizarraTablaAltosNecesarios,
+  pizarraTablaDe,
+  pizarraTablaMedidas,
+  pizarraTablaOscuro,
+  pizarraTablaRaya,
+  pizarraTablaRelleno,
+  pizarraTamGrafico,
+  pizarraValoresDe,
+  pizarraVolteoDe,
   reconcileElements,
   restore,
   restoreAppState,
@@ -36389,6 +36781,7 @@ export {
   setPizarraLapiz,
   setPizarraLaser,
   setPizarraTamanoTextoNuevo,
+  subscribeActiveRichTextEditor,
   useDevice,
   useHandleLibrary,
   useI18n,

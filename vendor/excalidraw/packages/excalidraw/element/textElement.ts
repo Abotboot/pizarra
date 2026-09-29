@@ -42,6 +42,27 @@ import {
   PIZARRA_NOTA_LETRA_MINIMA,
   PIZARRA_NOTA_PASOS,
 } from "./pizarraNota";
+import { esPizarraPieza } from "./pizarraPiezas";
+// PIZARRA (Plan 13): las formas de silueta (su texto, en su caja interior)
+import {
+  pizarraSiluetaCrecer,
+  pizarraSiluetaDe,
+  pizarraSiluetaInterior,
+  pizarraVolteoDe,
+} from "./pizarraSilueta";
+
+/** PIZARRA (Plan 13): la caja interior de una forma de silueta, o `null`. */
+const pizarraInteriorDe = (container: ExcalidrawElement) => {
+  const silueta = pizarraSiluetaDe(container);
+  return silueta
+    ? pizarraSiluetaInterior(
+        silueta,
+        container.width,
+        container.height,
+        pizarraVolteoDe(container),
+      )
+    : null;
+};
 
 /**
  * PIZARRA: la LETRA que cabe en una nota: el tope (el tamaño elegido en la
@@ -182,6 +203,7 @@ export const redrawTextBoundingBox = (
       const nextHeight = computeContainerDimensionForBoundText(
         metrics.height,
         container.type,
+        { contenedor: container, eje: "alto" },
       );
       mutateElement(container, { height: nextHeight }, informMutation);
       updateOriginalContainerCache(container.id, nextHeight);
@@ -190,6 +212,7 @@ export const redrawTextBoundingBox = (
       const nextWidth = computeContainerDimensionForBoundText(
         metrics.width,
         container.type,
+        { contenedor: container, eje: "ancho" },
       );
       mutateElement(container, { width: nextWidth }, informMutation);
     }
@@ -303,6 +326,7 @@ export const handleBindTextResize = (
       containerHeight = computeContainerDimensionForBoundText(
         nextHeight,
         container.type,
+        { contenedor: container, eje: "alto" },
       );
 
       const diff = containerHeight - container.height;
@@ -470,6 +494,12 @@ export const getContainerCoords = (container: NonDeletedExcalidrawElement) => {
     ? pizarraMargenNota(container)
     : BOUND_TEXT_PADDING;
   let offsetY = offsetX;
+  // PIZARRA (Plan 13): en una forma de silueta, dentro de su caja interior
+  const interior = pizarraInteriorDe(container);
+  if (interior) {
+    offsetX += interior.x;
+    offsetY += interior.y;
+  }
 
   if (container.type === "ellipse") {
     // The derivation of coordinates is explained in https://github.com/excalidraw/excalidraw/pull/6172
@@ -553,14 +583,30 @@ const VALID_CONTAINER_TYPES = new Set([
 
 export const isValidTextContainer = (element: {
   type: ExcalidrawElementType;
-}) => VALID_CONTAINER_TYPES.has(element.type);
+  customData?: Record<string, any>;
+}) =>
+  VALID_CONTAINER_TYPES.has(element.type) &&
+  // PIZARRA (Plan 13): un icono, un gráfico o una tabla no llevan texto dentro
+  !esPizarraPieza(element);
 
 export const computeContainerDimensionForBoundText = (
   dimension: number,
   containerType: ExtractSetType<typeof VALID_CONTAINER_TYPES>,
+  // PIZARRA (Plan 13): la forma y el lado que crece, si es de silueta
+  pizarra?: { contenedor: ExcalidrawElement; eje: "ancho" | "alto" },
 ) => {
   dimension = Math.ceil(dimension);
   const padding = BOUND_TEXT_PADDING * 2;
+  const silueta = pizarra && pizarraSiluetaDe(pizarra.contenedor);
+  if (pizarra && silueta) {
+    return pizarraSiluetaCrecer(
+      silueta,
+      pizarra.eje,
+      dimension + padding,
+      pizarra.contenedor.width,
+      pizarra.contenedor.height,
+    );
+  }
 
   if (containerType === "ellipse") {
     return Math.round(((dimension + padding) / Math.sqrt(2)) * 2);
@@ -600,6 +646,11 @@ export const getBoundTextMaxWidth = (
   if (esPizarraNota(container)) {
     return width - pizarraMargenNota(container) * 2;
   }
+  // PIZARRA (Plan 13): una forma de silueta, su caja interior
+  const interior = pizarraInteriorDe(container);
+  if (interior) {
+    return interior.ancho - BOUND_TEXT_PADDING * 2;
+  }
   return width - BOUND_TEXT_PADDING * 2;
 };
 
@@ -629,6 +680,11 @@ export const getBoundTextMaxHeight = (
   // PIZARRA: el margen de una nota
   if (esPizarraNota(container)) {
     return height - pizarraMargenNota(container) * 2;
+  }
+  // PIZARRA (Plan 13): una forma de silueta, su caja interior
+  const interior = pizarraInteriorDe(container);
+  if (interior) {
+    return interior.alto - BOUND_TEXT_PADDING * 2;
   }
   return height - BOUND_TEXT_PADDING * 2;
 };

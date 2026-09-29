@@ -47,8 +47,9 @@ export function CuadriculaFormas({
               if (!c) return;
               setNombre({
                 texto: motivo ? `${forma.nombre}: ${motivo}` : forma.nombre,
+                // encima del botón, como en todas partes (la etiqueta común)
                 left: b.left - c.left + b.width / 2,
-                top: b.bottom - c.top + 6,
+                top: b.top - c.top,
               });
             }}
             onPointerLeave={() => setNombre(null)}
@@ -61,7 +62,7 @@ export function CuadriculaFormas({
         );
       })}
       {nombre && (
-        <span className="pizarra-formas__nombre" style={{ left: nombre.left, top: nombre.top }} aria-hidden="true">
+        <span className="pizarra-nombre-flotante" style={{ left: nombre.left, top: nombre.top }} aria-hidden="true">
           {nombre.texto}
         </span>
       )}
@@ -103,6 +104,8 @@ export function PanelFormas({
       data-hoja={hoja || undefined}
       style={estilo}
     >
+      {/* el título de todos los paneles (2026-09-29) */}
+      <div className="pizarra-panel__titulo">Formas</div>
       <CuadriculaFormas
         elegida={elegida}
         alElegir={(id) => {
