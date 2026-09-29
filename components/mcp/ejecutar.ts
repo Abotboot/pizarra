@@ -12,15 +12,28 @@ import type { ControlPaginas } from "../paginas/usePaginas";
 import {
   comprobarPieza,
   COLORES_NOTA_MCP,
+  conFormatoDeTodo,
   LETRAS,
+  pideFormatoDeTodo,
   type Cambio,
   type Orden,
   type Pieza,
   type PiezaFlecha,
 } from "@/lib/mcp/esquemas";
-import { centro, ladoHacia, opuesto, pisadas, puntoDeBorde, redondear, type Caja, type Punto } from "@/lib/mcp/geometria";
+import {
+  cajaDePuntos,
+  centro,
+  ladoHacia,
+  opuesto,
+  pisadas,
+  puntoDeBorde,
+  redondear,
+  type Caja,
+  type Punto,
+} from "@/lib/mcp/geometria";
 import {
   cajaDeElemento,
+  cajaSinPartir,
   construirFlechaMcp,
   construirFormaMcp,
   construirGrupoMcp,
@@ -29,6 +42,7 @@ import {
   rehacerTextoDentro,
   rehacerTextoSuelto,
   siluetaDe,
+  textoRicoDe,
   type ExtremoResuelto,
 } from "./construir";
 
@@ -473,11 +487,15 @@ function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
       tamano: esNota(e) ? undefined : c.tamano,
       letra: c.letra,
     };
-    const cambiaTexto = !!(deTexto.texto || deTexto.colorTexto || deTexto.tamano || deTexto.letra);
+    // negrita, cursiva… a TODO el texto (el nuevo o el que ya tiene)
+    const formato = pideFormatoDeTodo(c);
+    const cambiaTexto = !!(deTexto.texto || deTexto.colorTexto || deTexto.tamano || deTexto.letra || formato);
+    const conFormato = (actual: ExcalidrawTextElement) =>
+      formato ? { ...deTexto, texto: conFormatoDeTodo(c.texto ?? textoRicoDe(actual), c) } : deTexto;
 
     if (e.type === "text" && !(e as ExcalidrawTextElement).containerId) {
       // un texto suelto: medido otra vez
-      if (cambiaTexto) cambiada = rehacerTextoSuelto(cambiada as ExcalidrawTextElement, deTexto);
+      if (cambiaTexto) cambiada = rehacerTextoSuelto(cambiada as ExcalidrawTextElement, conFormato(e as ExcalidrawTextElement));
       copias.set(e.id, cambiada);
       continue;
     }
@@ -486,7 +504,7 @@ function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
     const t = idTexto ? get(idTexto) : undefined;
     if (t && t.type === "text" && (cambiaTexto || redimensionar)) {
       // el texto de dentro, rehecho como al crearla (medido, partido y centrado; la forma crece si no cabe)
-      const [forma, nuevo, viejo] = rehacerTextoDentro(cambiada, t as ExcalidrawTextElement, deTexto);
+      const [forma, nuevo, viejo] = rehacerTextoDentro(cambiada, t as ExcalidrawTextElement, conFormato(t as ExcalidrawTextElement));
       copias.set(e.id, forma);
       copias.set(t.id, viejo);
       detras.set(e.id, nuevo);
@@ -567,6 +585,74 @@ function borrar(ctx: Contexto, ids: readonly string[]) {
 // ── Mermaid ──────────────────────────────────────────────────────────────────
 
 /**
+ * Hace sitio a una caja del diagrama que crece `extra` a lo ancho (por su
+ * centro) SIN pisar a nadie: lo que está entero a su derecha se aparta la mitad
+ * a la derecha y lo de su izquierda, la mitad a la izquierda; también cada punto
+ * de las flechas, así que la que llegaba a un lado de la caja llega al lado
+ * nuevo. Lo de su columna (encima y debajo), quieto. Los huecos del diagrama
+ * no cambian.
+ */
+function abrirHueco(lista: readonly ExcalidrawElement[], caja: ExcalidrawElement, extra: number): ExcalidrawElement[] {
+  const izquierda = caja.x;
+  const derecha = caja.x + caja.width;
+  const mitad = extra / 2;
+  const cuanto = (x0: number, x1: number) => (x0 >= derecha - 0.5 ? mitad : x1 <= izquierda + 0.5 ? -mitad : 0);
+  return lista.map((e) => {
+    if (e.id === caja.id) return newElementWith(e, { x: e.x - mitad, width: e.width + extra });
+    if (e.type === "arrow" || e.type === "line") {
+      const linea = e as ExcalidrawArrowElement;
+      const puntos: Punto[] = linea.points.map(([px, py]) => {
+        const x = linea.x + px;
+        return [x + cuanto(x, x), linea.y + py];
+      });
+      const [x0, y0] = puntos[0];
+      const envolvente = cajaDePuntos(puntos);
+      return newElementWith(linea, {
+        x: x0,
+        y: y0,
+        points: puntos.map(([px, py]) => [px - x0, py - y0]) as never,
+        width: envolvente.ancho,
+        height: envolvente.alto,
+      });
+    }
+    const dx = cuanto(e.x, e.x + e.width);
+    return dx ? newElementWith(e, { x: e.x + dx }) : e;
+  });
+}
+
+/**
+ * Que ninguna palabra se parta dentro de una caja del diagrama (medido el
+ * 2026-09-29: el rombo «MCP» salió «MC / P»). mermaid-to-excalidraw coloca con
+ * SUS medidas: otra letra, y un rombo que deja cruzar el texto por el medio,
+ * cuando Excalidraw lo quiere en el rectángulo de dentro (la mitad). La caja
+ * que no deja caber su palabra más ancha crece a lo ancho y el resto se aparta
+ * (`abrirHueco`): la letra, la MISMA en todo el diagrama.
+ */
+function sinPartirPalabras(elementos: readonly ExcalidrawElement[]) {
+  let lista: ExcalidrawElement[] = [...elementos];
+  const crecidas = new Set<string>();
+  const avisos: string[] = [];
+  for (const e of elementos) {
+    if (e.type !== "text" || !e.containerId) continue;
+    const t = e as ExcalidrawTextElement;
+    const c = lista.find((x) => x.id === t.containerId);
+    if (!c || c.type === "arrow" || c.type === "line") continue;
+    const caja = cajaSinPartir(c.type, cajaDeElemento(c), t.originalText, t.richText ?? null, t.fontSize, t.fontFamily);
+    if (!caja) {
+      avisos.push(`«${t.originalText}»: una palabra es tan larga que no cabe ni ensanchando la caja: se parte`);
+      continue;
+    }
+    if (caja.ancho <= c.width) continue;
+    lista = abrirHueco(lista, c, caja.ancho - c.width);
+    crecidas.add(c.id);
+    avisos.push(
+      `«${t.originalText}»: la caja, de ${Math.round(c.width)} a ${Math.round(caja.ancho)} de ancho para no partir una palabra (lo de los lados se ha apartado)`,
+    );
+  }
+  return { elementos: lista, crecidas, avisos };
+}
+
+/**
  * Lo mismo que pegar Mermaid (el colocador de `mermaid-to-excalidraw`, Golden
  * Rule #2), pero con el estilo de la Pizarra: trazo recto y la letra elegida;
  * con su esquina arriba a la izquierda en x, y (o en el centro de lo que se ve).
@@ -597,13 +683,30 @@ async function mermaid(ctx: Contexto, codigo: string, x?: number, y?: number, le
       x: e.x - minX + destino[0],
       y: e.y - minY + destino[1],
       roughness: 0,
-      ...(e.type === "text" ? { fontFamily: familia } : {}),
+      // con la letra nueva; el de una caja o una flecha, SIN partir (lo parte otra vez `restoreElements`, a su ancho)
+      ...(e.type === "text" ? { fontFamily: familia, ...(e.containerId ? { text: e.originalText } : {}) } : {}),
       ...(e.strokeColor === "#000000" || e.strokeColor === "#1e1e1e" ? { strokeColor: "#1b1b1f" } : {}),
     } as never),
   );
-  // la letra nueva mide distinto: los textos, medidos otra vez con su forma
-  const medidos = restoreElements(estilados, null, { refreshDimensions: true, repairBindings: true });
+  // la letra nueva mide distinto: ninguna palabra partida, y los textos, medidos otra vez con su forma
+  const { elementos: sinPartir, crecidas, avisos } = sinPartirPalabras(estilados);
+  const porId = new Map(sinPartir.map((e) => [e.id, e] as const));
+  const medidos = restoreElements(sinPartir, null, { refreshDimensions: true, repairBindings: true }).map((e) => {
+    // el texto de una caja, en su centro (con su letra y su ancho nuevos)
+    const c = e.type === "text" && e.containerId ? porId.get(e.containerId) : undefined;
+    const centrado = c && c.type !== "arrow" && e.type === "text" && e.textAlign === "center" && e.verticalAlign === "middle";
+    return centrado ? newElementWith(e, { x: c.x + (c.width - e.width) / 2, y: c.y + (c.height - e.height) / 2 }) : e;
+  });
   api.pizarraReemplazarConHistorial([...api.getSceneElementsIncludingDeleted(), ...medidos]);
+  // una caja que creció puede pisar a su vecina: se avisa, para moverla
+  const nombre = (id: string) => {
+    const t = medidos.find((e) => e.type === "text" && e.containerId === id) as ExcalidrawTextElement | undefined;
+    return t?.originalText ?? id;
+  };
+  const formas = medidos.filter((e) => e.type !== "text" && e.type !== "arrow" && e.type !== "line");
+  for (const [a, b] of pisadas(formas.map((e) => ({ id: e.id, caja: cajaDeElemento(e) })))) {
+    if (crecidas.has(a) || crecidas.has(b)) avisos.push(`«${nombre(a)}» y «${nombre(b)}» se pisan`);
+  }
   const cajas = medidos.filter((e) => !(e.type === "text" && e.containerId)).map(cajaDeElemento);
   const x0 = Math.min(...cajas.map((c) => c.x));
   const y0 = Math.min(...cajas.map((c) => c.y));
@@ -613,6 +716,7 @@ async function mermaid(ctx: Contexto, codigo: string, x?: number, y?: number, le
     piezas: medidos.length,
     ids: medidos.filter((e) => !(e.type === "text" && e.containerId)).map((e) => e.id),
     caja: redondear({ x: x0, y: y0, ancho: x1 - x0, alto: y1 - y0 }),
+    avisos,
   };
 }
 

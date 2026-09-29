@@ -4,8 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { _reiniciar, conectar, desconectar, mandar, pestanasDe, responder } from "../lib/mcp/relevo.ts";
-import { cajaDeGrupo, ladoHacia, pisadas, puntoDeBorde, puntoDeCurva } from "../lib/mcp/geometria.ts";
-import { comprobarPieza, Orden, textoPlano } from "../lib/mcp/esquemas.ts";
+import { anchoParaPalabra, cajaDeGrupo, ladoHacia, pisadas, puntoDeBorde, puntoDeCurva } from "../lib/mcp/geometria.ts";
+import { campoParecido, camposDeMas, comprobarPieza, conFormatoDeTodo, Orden, Pieza, textoPlano, z } from "../lib/mcp/esquemas.ts";
 
 const cerca = (a, b, margen = 0.01) => Math.abs(a - b) <= margen;
 
@@ -134,3 +134,69 @@ test("esquemas: texto plano y órdenes", () => {
   assert.equal(Orden.safeParse({ tipo: "borrarPizarra" }).success, false);
   assert.equal(Orden.safeParse({ tipo: "leer", pagina: "no-es-un-id" }).success, false);
 });
+
+test("formato de TODO el texto: la negrita en la pieza llega a cada trozo", () => {
+  // lo que mandó Codex el 2026-09-29 (antes se perdía sin aviso)
+  const r = Pieza.safeParse({ tipo: "texto", x: 0, y: 0, texto: "Hecho por Codex", tamano: 32, negrita: true });
+  assert.equal(r.success, true);
+  assert.equal(r.data.negrita, true);
+  assert.deepEqual(conFormatoDeTodo("Hola\n\nmundo", { negrita: true }), {
+    parrafos: [{ trozos: [{ texto: "Hola", negrita: true }] }, { trozos: [] }, { trozos: [{ texto: "mundo", negrita: true }] }],
+  });
+  assert.equal(textoPlano(conFormatoDeTodo("Hola\n\nmundo", { negrita: true })), "Hola\n\nmundo");
+  // lo que dice un trozo manda
+  const rico = conFormatoDeTodo({ parrafos: [{ lista: "puntos", trozos: [{ texto: "a", negrita: false }, { texto: "b" }] }] }, { negrita: true, cursiva: true });
+  assert.deepEqual(rico.parrafos[0].trozos, [{ texto: "a", negrita: false, cursiva: true }, { texto: "b", negrita: true, cursiva: true }]);
+  assert.equal(rico.parrafos[0].lista, "puntos");
+  // sin nada que poner, el mismo texto
+  assert.equal(conFormatoDeTodo("x", {}), "x");
+});
+
+test("campos que no existen: se avisan, con el parecido", () => {
+  const esquema = z.object({ pizarra: z.string(), piezas: z.array(Pieza) });
+  const fuera = camposDeMas(esquema, {
+    pizarra: "p",
+    piezas: [
+      { tipo: "texto", ref: "titulo", x: 0, y: 0, texto: "Hecho por Codex", negrita: true, alineacion: "centro" },
+      { tipo: "forma", forma: "rombo", x: 0, y: 0, texto: { parrafos: [{ trozos: [{ texto: "x", bold: true }] }] }, colorDeFondo: "#fff" },
+      { tipo: "nota", x: 0, y: 0, texto: "ok" },
+    ],
+    paginaId: "x",
+  });
+  assert.deepEqual(
+    fuera.map((d) => [d.ruta, d.campo, d.parecido]),
+    [
+      ["piezas[0] («titulo»)", "alineacion", "alinear"],
+      ["piezas[1].texto.parrafos[0].trozos[0]", "bold", "negrita"],
+      ["piezas[1]", "colorDeFondo", undefined],
+      ["(raíz)", "paginaId", undefined],
+    ].map(([ruta, campo, parecido]) => [ruta, campo, parecido]),
+  );
+  // en una forma, «alineacion» se parece a «alinearTexto»
+  assert.equal(campoParecido("alineacion", ["alinearTexto", "letra"]), "alinearTexto");
+  assert.equal(campoParecido("tamaño", ["tamano", "letra"]), "tamano");
+  assert.equal(campoParecido("zzz", ["tamano", "letra"]), undefined);
+  assert.equal(campoParecido("paginaId", ["pagina", "pizarra"]), "pagina");
+  assert.equal(campoParecido("colorDeFondo", ["colorTexto", "relleno"]), undefined);
+  // con otro nombre: lo que mandó Codex a una nota, y el inglés
+  assert.equal(campoParecido("ancho", ["lado", "color", "texto"]), "lado");
+  assert.equal(campoParecido("width", ["ancho", "alto"]), "ancho");
+  assert.equal(campoParecido("fontSize", ["tamano", "letra"]), "tamano");
+  assert.equal(campoParecido("bold", ["negrita"]), "negrita");
+  // todo bien: nada que avisar (tampoco la «esquinas» en palabras, ni un texto sin formato)
+  assert.deepEqual(camposDeMas(esquema, { pizarra: "p", piezas: [{ tipo: "forma", forma: "rectangulo", x: 0, y: 0, esquinas: "redondeadas", texto: "a" }] }), []);
+});
+
+test("ancho para que una palabra no se parta (lo contrario de Excalidraw)", () => {
+  // Excalidraw: rectángulo ancho − 10; óvalo round(ancho/2·√2) − 10; rombo round(ancho/2) − 10
+  for (const palabra of [20, 45.3, 100]) {
+    const r = anchoParaPalabra("rectangle", palabra);
+    assert.ok(r - 10 >= palabra);
+    const o = anchoParaPalabra("ellipse", palabra);
+    assert.ok(Math.round((o / 2) * Math.SQRT2) - 10 >= palabra);
+    const d = anchoParaPalabra("diamond", palabra);
+    assert.ok(Math.round(d / 2) - 10 >= palabra);
+    assert.ok(d < 2 * (palabra + 14));
+  }
+});
+

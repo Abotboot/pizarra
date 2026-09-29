@@ -47,6 +47,12 @@ disponible»): es lo siguiente.**
   HECHO en la carpeta principal: `PIZARRA_MCP_LLAVE` en su `.env.local` y el 3000 reiniciado por
   el puerto (la ruta del MCP: sin llave 401, con ella 200), `cd mcp && npm install` y el bloque de
   Codex apuntando a la carpeta principal y al 3000. El worktree `mcp` y su rama, ya borrados.
+- **Probado en SU pizarra** (2026-09-29, a petición suya, con el cliente oficial y con Codex):
+  todo funciona (11 cosas en 2,9 s, cambiar, Mermaid, ver; 0 choques). Dos fallos, ARREGLADOS,
+  medidos y SUBIDOS: la negrita en la propia pieza se perdía sin aviso (ahora vale, y
+  todo campo que no existe vuelve en los `avisos`) y Mermaid partía palabras («MC / P»; ahora la
+  caja crece y lo de los lados se aparta). Pruebas MCP-13 y MCP-14 de `CLAUDE.md`. Él borra lo de
+  la prueba de su pizarra.
 - Plantillas (cerebro, fases…): NO hechas; siguiente plan, sobre maqueta con él.
 
 **Why:** «no quiero que esto se convierta en un puzzle»; y al revés, no inventar piezas

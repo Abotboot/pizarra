@@ -80,6 +80,20 @@ export const puntoDeBorde = (s: Silueta, hacia: Punto, aparte = 0): Punto => {
   return [c[0] + ux * (t + aparte), c[1] + uy * (t + aparte)];
 };
 
+/**
+ * El ancho que necesita una forma para que su palabra más ancha quepa en UNA
+ * línea: lo contrario de `getBoundTextMaxWidth` de Excalidraw (5 de margen por
+ * lado; el óvalo deja su rectángulo inscrito, ancho · √2 / 2; el rombo, la
+ * mitad), con 1 de más por su redondeo. Así una palabra nunca se parte
+ * (medido el 2026-09-29: «MCP» en un rombo de Mermaid salió «MC / P»).
+ */
+export const anchoParaPalabra = (tipo: string, palabra: number): number => {
+  const conMargen = palabra + 10 + 1;
+  if (tipo === "ellipse") return Math.ceil(conMargen * Math.SQRT2);
+  if (tipo === "diamond") return Math.ceil(conMargen * 2);
+  return Math.ceil(conMargen);
+};
+
 /** Por qué lado sale una flecha en codo de `a` hacia `b` (el que mira más a la otra). */
 export const ladoHacia = (a: Caja, b: Caja): Lado => {
   const [ax, ay] = centro(a);

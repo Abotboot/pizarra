@@ -2212,7 +2212,9 @@ lo que usan (`construirForma`, `crearNota`, el guardado de las páginas), se rep
 | MCP-9 | Leer y ver | `pizarra_leer`: cada pieza con id, tipo (`forma:rombo`, `nota`…), caja, texto, colores, grupo y qué une cada flecha; `pizarra_ver`: el PNG de la página (50-75 KB) |
 | MCP-10 | Mermaid | Un flowchart de 5 nodos: 16 piezas, trazo recto, letra Inter, flechas con texto, en su esquina pedida |
 | MCP-11 | Cambiar | Mover una forma: su flecha la sigue y el grupo CRECE; texto nuevo dentro de una forma: partido, centrado, en negrita y la forma crece; tamaño nuevo de un rombo: su flecha curva, a su borde nuevo; la flecha en codo se REHACE (`pizarraConectar`); texto y color de un título y de una nota |
-| MCP-12 | Lo de siempre | `node --experimental-strip-types --no-warnings --test scripts/probar-mcp.mjs` (9 de 9), tipos y lint sin errores |
+| MCP-13 | Lo que la IA manda mal (2026-09-29, con Codex de verdad) | `negrita: true` en la propia pieza (texto, forma, nota o cambio) → todo el texto en negrita; un campo que no existe (`alineacion`, `ancho` en una nota) → sigue la tanda y vuelve en los `avisos` con su parecido («¿querías «alinear»?», «lado») |
+| MCP-14 | Ninguna palabra partida (2026-09-29) | Rombo de 120 con «Fotosíntesis», óvalo de 100 con «Clorofila», rectángulo de 100 con «Supercalifragilístico» a 24 y cambiar un texto a «Electroencefalograma»: cada forma crece lo justo (con su aviso) y la palabra va en una línea. Mermaid horizontal y vertical con «MCP» en un rombo, «Guardado» en un óvalo y «Electroencefalograma»: 0 palabras partidas, la misma letra (20) en todo y lo de los lados apartado (0 cajas pisadas; las flechas, a su borde) |
+| MCP-12 | Lo de siempre | `npm run probar:mcp` (12 de 12), tipos y lint sin errores |
 
 ⚠️ **Con dos pestañas de la misma pizarra, el MCP le habla a la ÚLTIMA que se conectó.** La otra
 no se entera de lo nuevo: si luego se le manda una orden (al cerrar la última), contesta
@@ -2333,6 +2335,7 @@ pruebas del 3000, pestaña oculta y botones pulsados desde la consola). Si se to
 | CO-9 | Varias tablas | La barra sale con dos tablas; Tamaño 18 y Modo datos → las dos |
 | CO-10 | Paneles | Los 8 de la barra a 226 con el mismo título (12 px, 122·122·122); las filas de Flecha, 34 |
 | CO-11 | Doble clic y Enter | Nota encima de una tabla: se escribe en la nota y la tabla NO se abre; en un hueco de la tabla, su editor. En una estrella: 0 textos nuevos. Enter en una carpeta: se abre. Cambiar el nombre de un grupo: UN Ctrl+Z vuelve al de antes y rehacer lo devuelve. El DOBLE TOQUE con el dedo en una pieza **(sin medir: un `TouchEvent` fabricado no llega a Excalidraw, ni en la prueba de control)** |
+| CO-13 | La lista ABIERTA en la barra (2026-09-29, lo vio Alejandro) | «Letra» de un rectángulo, abierta: 30 opciones UNA DEBAJO DE OTRA (26 de alto cada una), 135 × 320, sin nada de lado (`scrollWidth` = `clientWidth`); la pizarra sin correrse (`.excalidraw-container` con `overflow: clip` y `scrollLeft` 0; la barra de herramientas en x 16); los «+» de la forma escondidos mientras está abierta. Se mide la lista ABIERTA dentro de la barra, no solo cuántas opciones tiene |
 | CO-12 | Lo de siempre | Las 20 de node, tipos, lint y `next build` sin errores |
 
 ⚠️ **Al simular un doble clic, elegir antes lo de encima**: `getTextBindableContainerAtPosition`

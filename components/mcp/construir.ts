@@ -18,6 +18,7 @@ import { ESQUINA_NOTA, TINTA_NOTA } from "../notas/catalogo";
 import {
   COLORES_GRUPO_MCP,
   COLORES_NOTA_MCP,
+  conFormatoDeTodo,
   FORMAS_CON_TEXTO,
   LETRAS,
   textoPlano,
@@ -30,6 +31,7 @@ import {
   type TextoRico,
 } from "@/lib/mcp/esquemas";
 import {
+  anchoParaPalabra,
   cajaDeGrupo,
   cajaDePuntos,
   centro,
@@ -100,6 +102,77 @@ export function textoConFormato(t: TextoRico): { texto: string; rico: RichText |
   return { texto, rico: conFormato ? rico : null };
 }
 
+/** Lo contrario: el texto de un elemento de la pizarra como `TextoRico` (para cambiarle el formato). */
+export function textoRicoDe(t: ExcalidrawTextElement): TextoRico {
+  if (!t.richText) return t.originalText;
+  const LISTA = { bullet: "puntos", ordered: "numeros" } as const;
+  return {
+    parrafos: t.richText.paragraphs.map((p) => ({
+      ...(p.list === "bullet" || p.list === "ordered" ? { lista: LISTA[p.list] } : {}),
+      trozos: p.runs.map((r) => ({
+        texto: r.text,
+        ...(r.bold ? { negrita: true } : {}),
+        ...(r.italic ? { cursiva: true } : {}),
+        ...(r.underline ? { subrayado: true } : {}),
+        ...(r.strike ? { tachado: true } : {}),
+        ...(r.color ? { color: r.color } : {}),
+        ...(r.highlight ? { resaltado: r.highlight } : {}),
+        ...(r.link ? { enlace: r.link } : {}),
+      })),
+    })),
+  } as TextoRico;
+}
+
+/** Lo más ancho que puede llegar a crecer una forma para que no se parta una palabra. */
+const TOPE_ANCHO_PALABRA = 1200;
+
+/**
+ * El ancho de la palabra más ancha de un texto, MEDIDO por Excalidraw (con su
+ * letra, su tamaño, su negrita o cursiva y la sangría de una lista). Las
+ * palabras se cortan en los espacios y detrás de un guion, que es donde
+ * Excalidraw puede partir una línea sin romper una palabra.
+ */
+export function palabraMasAncha(texto: string, rico: RichText | null, fontSize: number, fontFamily: number): number {
+  const palabras = (s: string) =>
+    s
+      .split(/\s+/)
+      .flatMap((w) => w.split(/(?<=-)/))
+      .filter(Boolean);
+  const esqueletos: Record<string, unknown>[] = [];
+  const base = { type: "text", x: 0, y: 0, fontSize, fontFamily };
+  if (rico) {
+    for (const p of rico.paragraphs) {
+      for (const r of p.runs) {
+        for (const w of palabras(r.text)) {
+          const parrafo = { ...(p.list ? { list: p.list } : {}), runs: [{ ...r, text: w }] };
+          esqueletos.push({ ...base, text: w, originalText: w, richText: { paragraphs: [parrafo] } });
+        }
+      }
+    }
+  } else for (const w of new Set(palabras(texto))) esqueletos.push({ ...base, text: w, originalText: w });
+  if (!esqueletos.length) return 0;
+  return Math.max(...convertToExcalidrawElements(esqueletos as unknown as Esqueleto[], { regenerateIds: true }).map((e) => e.width));
+}
+
+/**
+ * La caja de una forma con texto dentro, más ancha (por su centro) si su
+ * palabra más ancha no cabía en una línea: así Excalidraw no parte la palabra.
+ * Hasta `TOPE_ANCHO_PALABRA`; más allá, `null` (se parte: una dirección web larga).
+ */
+export function cajaSinPartir(
+  tipo: string,
+  caja: Caja,
+  texto: string,
+  rico: RichText | null,
+  fontSize: number,
+  fontFamily: number,
+): Caja | null {
+  const necesita = anchoParaPalabra(tipo, palabraMasAncha(texto, rico, fontSize, fontFamily));
+  if (necesita <= caja.ancho) return caja;
+  if (necesita > Math.max(TOPE_ANCHO_PALABRA, caja.ancho)) return null;
+  return { ...caja, x: caja.x - (necesita - caja.ancho) / 2, ancho: necesita };
+}
+
 /** La silueta de un elemento de la pizarra, para cortar las flechas en su borde. */
 export function siluetaDe(e: ExcalidrawElement): Silueta {
   const caja: Caja = { x: e.x, y: e.y, ancho: e.width, alto: e.height };
@@ -155,14 +228,21 @@ export function construirFormaMcp(p: PiezaForma): { elementos: ExcalidrawElement
     roundness: p.esquinas && tipo !== "ellipse" ? { type: tipo === "rectangle" ? 3 : 2 } : null,
   };
   if (p.texto && FORMAS_CON_TEXTO.has(p.forma)) {
-    const { texto, rico } = textoConFormato(p.texto);
+    const { texto, rico } = textoConFormato(conFormatoDeTodo(p.texto, p));
     const oscuro = relleno !== "transparent" && luz(relleno) < 0.3;
+    const fontSize = p.tamano ?? TAMANO_POR_DEFECTO;
+    const fontFamily = LETRAS[p.letra ?? "Inter"] ?? LETRA_POR_DEFECTO;
+    // una palabra nunca se parte: la forma se ensancha antes (el aviso de que
+    // creció lo da `anadir`, comparando con lo pedido)
+    const sinPartir = cajaSinPartir(tipo, { x: p.x, y: p.y, ancho, alto }, texto, rico, fontSize, fontFamily);
+    if (!sinPartir) avisos.push("una palabra es tan larga que no cabe ni ensanchando la forma: se parte");
+    else Object.assign(esqueleto, { x: sinPartir.x, width: sinPartir.ancho });
     esqueleto.label = {
       text: texto,
       originalText: texto,
       ...(rico ? { richText: rico } : {}),
-      fontSize: p.tamano ?? TAMANO_POR_DEFECTO,
-      fontFamily: LETRAS[p.letra ?? "Inter"] ?? LETRA_POR_DEFECTO,
+      fontSize,
+      fontFamily,
       strokeColor: (p.colorTexto ?? (oscuro ? "#ffffff" : TINTA)).toLowerCase(),
       textAlign: p.alinearTexto === "izquierda" ? "left" : p.alinearTexto === "derecha" ? "right" : "center",
       verticalAlign: "middle",
@@ -174,7 +254,7 @@ export function construirFormaMcp(p: PiezaForma): { elementos: ExcalidrawElement
 // ── Texto suelto ─────────────────────────────────────────────────────────────
 
 export function construirTextoMcp(p: PiezaTexto): ExcalidrawElement[] {
-  const { texto, rico } = textoConFormato(p.texto);
+  const { texto, rico } = textoConFormato(conFormatoDeTodo(p.texto, p));
   const [base] = convertToExcalidrawElements(
     [
       {
@@ -196,7 +276,12 @@ export function construirTextoMcp(p: PiezaTexto): ExcalidrawElement[] {
   );
   const alinear = p.alinear === "centro" ? "center" : p.alinear === "derecha" ? "right" : "left";
   let el = newElementWith(base as ExcalidrawTextElement, { textAlign: alinear });
-  if (p.ancho) el = partirAlAncho(newElementWith(el, { autoResize: false, width: p.ancho }));
+  if (p.ancho) {
+    // una palabra nunca se parte: el ancho pedido, o el de la palabra más ancha si no cabía
+    const palabra = Math.ceil(palabraMasAncha(texto, rico, el.fontSize, el.fontFamily)) + 1;
+    const ancho = Math.max(p.ancho, Math.min(palabra, TOPE_ANCHO_PALABRA));
+    el = partirAlAncho(newElementWith(el, { autoResize: false, width: ancho }));
+  }
   return [el];
 }
 
@@ -259,12 +344,22 @@ export function rehacerTextoDentro(
   c: CambiosDeTexto,
 ): ExcalidrawElement[] {
   const nuevo = c.texto ? textoConFormato(c.texto) : { texto: viejo.originalText, rico: viejo.richText ?? null };
+  const fontSize = c.tamano ?? viejo.fontSize;
+  const fontFamily = c.letra ? LETRAS[c.letra] : viejo.fontFamily;
+  // una palabra nunca se parte: la forma se ensancha por su centro. Una nota no
+  // (su letra se encoge sola) ni una silueta (su hueco para el texto es otro)
+  const conHuecoPropio = !!(forma.customData as { pizarraNota?: unknown; pizarraSilueta?: unknown } | undefined)?.pizarraNota ||
+    !!(forma.customData as { pizarraSilueta?: unknown } | undefined)?.pizarraSilueta;
+  const caja =
+    (!conHuecoPropio &&
+      cajaSinPartir(forma.type, { x: forma.x, y: forma.y, ancho: forma.width, alto: forma.height }, nuevo.texto, nuevo.rico, fontSize, fontFamily)) ||
+    { x: forma.x, y: forma.y, ancho: forma.width, alto: forma.height };
   const esqueleto = {
     type: forma.type,
     id: forma.id,
-    x: forma.x,
+    x: caja.x,
     y: forma.y,
-    width: forma.width,
+    width: caja.ancho,
     height: forma.height,
     strokeColor: forma.strokeColor,
     backgroundColor: forma.backgroundColor,
@@ -280,8 +375,8 @@ export function rehacerTextoDentro(
       text: nuevo.texto,
       originalText: nuevo.texto,
       ...(nuevo.rico ? { richText: nuevo.rico } : {}),
-      fontSize: c.tamano ?? viejo.fontSize,
-      fontFamily: c.letra ? LETRAS[c.letra] : viejo.fontFamily,
+      fontSize,
+      fontFamily,
       strokeColor: (c.colorTexto ?? viejo.strokeColor).toLowerCase(),
       textAlign: viejo.textAlign,
       verticalAlign: viejo.verticalAlign,
@@ -293,7 +388,7 @@ export function rehacerTextoDentro(
   if (!hecha || !texto) throw new Error("no se pudo rehacer el texto");
   const unidas = [...(forma.boundElements ?? []).filter((b) => b.type !== "text"), { type: "text" as const, id: texto.id }];
   return [
-    newElementWith(forma, { width: hecha.width, height: hecha.height, boundElements: unidas }),
+    newElementWith(forma, { x: hecha.x, width: hecha.width, height: hecha.height, boundElements: unidas }),
     newElementWith(texto, { frameId: forma.frameId, groupIds: forma.groupIds }),
     newElementWith(viejo, { isDeleted: true }),
   ];
@@ -321,7 +416,7 @@ export function construirNotaMcp(p: PiezaNota): ExcalidrawElement[] {
     customData: { pizarraNota: { v: 1, ...(p.tamanoMax ? { tamano: p.tamanoMax } : {}) } },
   };
   if (p.texto) {
-    const { texto, rico } = textoConFormato(p.texto);
+    const { texto, rico } = textoConFormato(conFormatoDeTodo(p.texto, p));
     esqueleto.label = {
       text: texto,
       originalText: texto,

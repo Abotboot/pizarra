@@ -17,6 +17,8 @@ COORDENADAS Y MEDIDAS (px de la pizarra; x crece a la derecha, y hacia abajo; x,
 PIEZAS
 - forma: cuadrado, rectangulo, circulo, rombo (admiten `texto` dentro), y triangulo, pentagono, hexagono, estrella, corazon, flechaGruesa, bocadillo, nube (SIN texto dentro: pon un «texto» encima o al lado). Relleno, borde, grosor, trazo, esquinas redondeadas.
 - texto: suelto, con formato por palabra (negrita, cursiva, subrayado, tachado, color, resaltado, enlace) y listas de puntos o números. Con `ancho` se parte en líneas.
+- Formato de TODO el texto (en un texto, una forma, una nota o un cambio): `negrita`, `cursiva`, `subrayado` o `tachado` en la propia pieza. Por palabra: `texto` con `parrafos` y `trozos`.
+- Una palabra nunca se parte: si no cabe, la forma se ensancha (te llega en los `avisos`). Un campo que no existe se ignora y también te llega en los `avisos`: corrígelo.
 - nota: adhesiva de 12 colores con nombre (amarillo, verde, azul, rosa…).
 - flecha: entre dos piezas (`ref` o id) o puntos; recta (por defecto), curva, codo o linea; puntas; texto encima. Se ENGANCHAN: si el usuario mueve una pieza, la flecha la sigue.
 - grupo: una zona con nombre y color claro que contiene piezas (como una «sección» de Canva). No se meten grupos dentro de grupos.

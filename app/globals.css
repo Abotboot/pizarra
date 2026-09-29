@@ -69,6 +69,19 @@ body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .layer-ui__wrapper__to
 body .excalidraw:not(.excalidraw--mobile) .App-menu__left {
   display: none;
 }
+/* La pizarra NUNCA se desplaza como una página. Con `overflow: hidden` el
+   navegador la corre si algo de dentro pide verse (`scrollIntoView`, `focus`) y
+   se queda corrida: medido el 2026-09-29, 115 px a la izquierda al abrir la
+   «Letra» (la barra de herramientas fuera, «Mis pizarras» cortado y una franja
+   blanca a la derecha). `clip` recorta igual, pero no deja desplazarla. */
+body .excalidraw.excalidraw-container {
+  overflow: clip;
+}
+/* Con una lista de la barra abierta («Letra», «Tamaño»), los «+» de la forma
+   se esconden, como con una ventanita (si no, se pintan ENCIMA de la lista). */
+body .excalidraw:has(.pizarra-barra-forma .pizarra-tamano__boton[aria-expanded="true"]) .pizarra-formas__mas {
+  visibility: hidden;
+}
 body .excalidraw.excalidraw--mobile .App-toolbar--mobile,
 body .excalidraw.excalidraw--mobile .mobile-misc-tools-container .ToolIcon__lock {
   display: none;
@@ -1733,7 +1746,17 @@ body .excalidraw .pizarra-lista__boton {
   max-height: 320px;
   overflow-y: auto;
 }
+/* Una opción DEBAJO de otra, siempre. La barra de encima de una forma lleva
+   `white-space: nowrap` (sus botones en una fila) y, heredado, ponía en fila las
+   opciones de cada grupo: medido el 2026-09-29, la «Letra» de un rectángulo, 30
+   letras de 720 de ancho una al lado de otra (6.485 de ancho). */
+.pizarra-lista__lista [role="group"] {
+  display: flex;
+  flex-direction: column;
+}
 body .excalidraw .pizarra-lista__lista button {
+  display: block;
+  flex: none;
   width: 100%;
   white-space: nowrap;
 }

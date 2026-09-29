@@ -61,8 +61,12 @@ export function ListaDesplegable<T extends string | number | null>({
     };
     document.addEventListener("pointerdown", fuera, true);
     document.addEventListener("keydown", tecla, true);
-    // lo elegido, a la vista
-    lista.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    // lo elegido, a la vista, moviendo SOLO la lista: `scrollIntoView` corre
+    // también todo lo de fuera que se pueda correr (el 2026-09-29, la pizarra
+    // entera, 115 px). La lista es su `offsetParent` (va con `position: absolute`)
+    const l = lista.current;
+    const elegida = l?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (l && elegida) l.scrollTop = Math.max(0, elegida.offsetTop - (l.clientHeight - elegida.offsetHeight) / 2);
     return () => {
       document.removeEventListener("pointerdown", fuera, true);
       document.removeEventListener("keydown", tecla, true);

@@ -163,6 +163,161 @@ export type TextoRico = z.infer<typeof TextoRico>;
 export const textoPlano = (t: TextoRico): string =>
   typeof t === "string" ? t : t.parrafos.map((p) => p.trozos.map((x) => x.texto).join("")).join("\n");
 
+/**
+ * Formato para TODO el texto de una pieza, con un campo en la propia pieza
+ * («negrita: true»): es como lo pide una IA sin pensar (medido con Codex el
+ * 2026-09-29: lo mandó así y se perdía sin aviso). Por palabra, con `parrafos`
+ * y `trozos`; lo que diga un trozo manda sobre esto.
+ */
+const FormatoDeTodo = {
+  negrita: z.boolean().optional().describe("TODO el texto en negrita (por palabra: `texto` con `parrafos` y `trozos`)"),
+  cursiva: z.boolean().optional().describe("TODO el texto en cursiva"),
+  subrayado: z.boolean().optional().describe("TODO el texto subrayado"),
+  tachado: z.boolean().optional().describe("TODO el texto tachado"),
+};
+export type FormatoDeTodo = { negrita?: boolean; cursiva?: boolean; subrayado?: boolean; tachado?: boolean };
+const MARCAS_DE_TODO = ["negrita", "cursiva", "subrayado", "tachado"] as const;
+
+/** ¿Pide algo de `FormatoDeTodo`? */
+export const pideFormatoDeTodo = (f: FormatoDeTodo): boolean => MARCAS_DE_TODO.some((k) => f[k] !== undefined);
+
+/** Un `TextoRico` con el formato de TODO puesto en cada trozo (sin pisar lo que ya diga el trozo). */
+export const conFormatoDeTodo = (t: TextoRico, f: FormatoDeTodo): TextoRico => {
+  const marcas = MARCAS_DE_TODO.filter((k) => f[k] !== undefined);
+  if (!marcas.length) return t;
+  // un texto sin formato: un párrafo por línea (la vacía, sin trozos: `textoPlano` sigue igual)
+  type ParrafoMcp = z.infer<typeof Parrafo>;
+  const parrafos: ParrafoMcp[] =
+    typeof t === "string"
+      ? t.split("\n").map((linea) => ({ trozos: linea ? [{ texto: linea }] : [] }))
+      : t.parrafos;
+  return {
+    parrafos: parrafos.map((p) => ({
+      ...p,
+      trozos: p.trozos.map((x) => {
+        const hecho = { ...x };
+        for (const k of marcas) if (x[k] === undefined) hecho[k] = f[k];
+        return hecho;
+      }),
+    })),
+  } as TextoRico;
+};
+
+// ── Lo que llega y no existe ─────────────────────────────────────────────────
+
+const sinTildes = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+const distancia = (a: string, b: string): number => {
+  const fila = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let diagonal = fila[0];
+    fila[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const arriba = fila[j];
+      fila[j] = Math.min(fila[j] + 1, fila[j - 1] + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diagonal = arriba;
+    }
+  }
+  return fila[b.length];
+};
+
+/**
+ * Los que una IA manda con OTRO nombre (medido con Codex el 2026-09-29: `ancho`
+ * y `alto` en una nota, que es `lado`), y los de inglés más comunes.
+ */
+const SINONIMOS: Readonly<Record<string, readonly string[]>> = {
+  ancho: ["lado"],
+  alto: ["lado"],
+  width: ["ancho", "lado"],
+  height: ["alto", "lado"],
+  text: ["texto"],
+  bold: ["negrita"],
+  italic: ["cursiva"],
+  underline: ["subrayado"],
+  fontsize: ["tamano"],
+  size: ["tamano", "lado"],
+  font: ["letra"],
+  fill: ["relleno"],
+  background: ["relleno"],
+  stroke: ["borde"],
+  align: ["alinear", "alinearTexto"],
+  from: ["desde"],
+  to: ["hasta"],
+};
+
+/** El campo que existe y más se le parece («alineacion» → «alinear»), si alguno se parece de verdad. */
+export const campoParecido = (campo: string, conocidos: readonly string[]): string | undefined => {
+  const sinonimo = SINONIMOS[sinTildes(campo)]?.find((s) => conocidos.includes(s));
+  if (sinonimo) return sinonimo;
+  const c = sinTildes(campo);
+  let mejor: { nombre: string; puntos: number } | undefined;
+  for (const nombre of conocidos) {
+    const n = sinTildes(nombre);
+    let prefijo = 0;
+    while (prefijo < Math.min(c.length, n.length) && c[prefijo] === n[prefijo]) prefijo++;
+    const d = distancia(c, n);
+    // mismo principio largo («alineacion» → «alinear»), pero no solo «color» («colorDeFondo» no es «colorTexto»)
+    const largo = prefijo >= 4 && prefijo >= 0.6 * Math.min(c.length, n.length);
+    const puntos = largo ? prefijo * 2 - d : d <= 2 ? 6 - d : -1;
+    if (puntos > 0 && (!mejor || puntos > mejor.puntos)) mejor = { nombre, puntos };
+  }
+  return mejor?.nombre;
+};
+
+export type CampoDeMas = { ruta: string; campo: string; parecido?: string };
+
+const desenvolver = (e: z.ZodType): z.ZodType => {
+  let x = e;
+  for (let i = 0; i < 10; i++) {
+    if (x instanceof z.ZodOptional || x instanceof z.ZodNullable || x instanceof z.ZodDefault) x = x.unwrap() as z.ZodType;
+    else if (x instanceof z.ZodPipe) x = x.in as z.ZodType;
+    else break;
+  }
+  return x;
+};
+
+/**
+ * Los campos que llegan y NO existen (p. ej. «alineacion» en vez de «alinear»):
+ * zod los quita sin decir nada, y la IA cree que se han aplicado. Se devuelven
+ * para avisarla, con el que se le parece. Recorre objetos, listas y uniones.
+ */
+export function camposDeMas(esquema: z.ZodType, valor: unknown, ruta = ""): CampoDeMas[] {
+  const e = desenvolver(esquema);
+  if (Array.isArray(valor)) {
+    if (!(e instanceof z.ZodArray)) return [];
+    return valor.flatMap((v, i) => {
+      const ref =
+        v && typeof v === "object" && typeof (v as { ref?: unknown }).ref === "string" ? ` («${(v as { ref: string }).ref}»)` : "";
+      return camposDeMas(e.element as z.ZodType, v, `${ruta}[${i}]${ref}`);
+    });
+  }
+  if (!valor || typeof valor !== "object") return [];
+  if (e instanceof z.ZodUnion) {
+    const opciones = (e.options as readonly z.ZodType[]).map(desenvolver).filter((o) => o instanceof z.ZodObject) as z.ZodObject[];
+    const disc = (e.def as { discriminator?: string }).discriminator;
+    const elegida =
+      (disc &&
+        opciones.find((o) => (o.shape[disc] as z.ZodType | undefined)?.safeParse((valor as Record<string, unknown>)[disc]).success)) ||
+      opciones.find((o) => o.safeParse(valor).success) ||
+      opciones[0];
+    return elegida ? camposDeMas(elegida, valor, ruta) : [];
+  }
+  if (!(e instanceof z.ZodObject)) return [];
+  const forma = e.shape as Record<string, z.ZodType>;
+  const conocidos = Object.keys(forma);
+  const fuera: CampoDeMas[] = [];
+  for (const [campo, v] of Object.entries(valor as Record<string, unknown>)) {
+    const hijo = forma[campo];
+    if (!hijo) fuera.push({ ruta: ruta || "(raíz)", campo, parecido: campoParecido(campo, conocidos) });
+    else fuera.push(...camposDeMas(hijo, v, ruta ? `${ruta}.${campo}` : campo));
+  }
+  return fuera;
+}
+
+/** El aviso de un campo que no existe, para la IA. */
+export const avisoDeCampo = (d: CampoDeMas): string =>
+  `${d.ruta}: «${d.campo}» no existe y se ha ignorado${d.parecido ? ` (¿querías «${d.parecido}»?)` : ""}`;
+
 // ── Las piezas ───────────────────────────────────────────────────────────────
 
 const Sitio = {
@@ -192,6 +347,7 @@ export const PiezaForma = z.object({
   tamano: Tamano.optional(),
   colorTexto: Color.optional(),
   alinearTexto: Alinear.optional(),
+  ...FormatoDeTodo,
   opacidad: z.number().min(0).max(100).optional(),
 });
 
@@ -210,6 +366,7 @@ export const PiezaTexto = z.object({
   tamano: Tamano.optional(),
   color: Color.optional(),
   alinear: Alinear.optional(),
+  ...FormatoDeTodo,
 });
 
 export const PiezaNota = z.object({
@@ -223,6 +380,7 @@ export const PiezaNota = z.object({
   lado: z.number().min(40).max(4000).optional().describe("Lado de la nota (cuadrada), por defecto 200"),
   texto: TextoRico.optional().describe("La letra se encoge sola para que quepa"),
   tamanoMax: Tamano.optional().describe("Tope de la letra (si no, la mayor que quepa)"),
+  ...FormatoDeTodo,
 });
 
 /** Un extremo de una flecha: una pieza (su `ref` en esta tanda o su id en la pizarra) o un punto suelto. */
@@ -286,6 +444,7 @@ export const Cambio = z.object({
   colorTexto: Color.optional(),
   tamano: Tamano.optional(),
   letra: Letra.optional(),
+  ...FormatoDeTodo,
   nombre: z.string().min(1).max(120).optional().describe("Solo grupos"),
 });
 export type Cambio = z.infer<typeof Cambio>;

@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { avisoDeCampo, camposDeMas } from "../lib/mcp/esquemas.ts";
 import { esquemaJson, HERRAMIENTAS } from "./herramientas.mjs";
 
 const guia = readFileSync(new URL("./guia.md", import.meta.url), "utf8");
@@ -22,6 +23,28 @@ const servidor = new Server(
 );
 
 const porNombre = new Map(HERRAMIENTAS.map((h) => [h.nombre, h]));
+
+/**
+ * La respuesta con los avisos de los campos que no existen (zod los quita sin
+ * decir nada: la IA creería que se aplicaron). Dentro de sus `avisos` si la
+ * respuesta los tiene; si no, en un texto más.
+ */
+function conAvisos(respuesta, avisos) {
+  if (!avisos.length) return respuesta;
+  const [primero, ...resto] = respuesta.content ?? [];
+  if (primero?.type === "text") {
+    try {
+      const datos = JSON.parse(primero.text);
+      if (datos && typeof datos === "object" && !Array.isArray(datos)) {
+        datos.avisos = [...avisos, ...(Array.isArray(datos.avisos) ? datos.avisos : [])];
+        return { ...respuesta, content: [{ type: "text", text: JSON.stringify(datos, null, 1) }, ...resto] };
+      }
+    } catch {
+      // no es JSON: va aparte
+    }
+  }
+  return { ...respuesta, content: [...(respuesta.content ?? []), { type: "text", text: `Avisos:\n${avisos.join("\n")}` }] };
+}
 
 servidor.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: HERRAMIENTAS.map((h) => ({ name: h.nombre, description: h.descripcion, inputSchema: esquemaJson(h.esquema) })),
@@ -35,10 +58,11 @@ servidor.setRequestHandler(CallToolRequestSchema, async (peticion) => {
     const fallos = args.error.issues.slice(0, 5).map((i) => `${i.path.join(".") || "(raíz)"}: ${i.message}`);
     return { isError: true, content: [{ type: "text", text: `Datos que no valen:\n${fallos.join("\n")}` }] };
   }
+  const deMas = camposDeMas(h.esquema, peticion.params.arguments ?? {}).map(avisoDeCampo);
   try {
-    return await h.hacer(args.data);
+    return conAvisos(await h.hacer(args.data), deMas);
   } catch (error) {
-    return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }] };
+    return conAvisos({ isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }] }, deMas);
   }
 });
 
