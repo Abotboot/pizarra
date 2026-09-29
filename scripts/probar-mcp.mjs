@@ -1,0 +1,136 @@
+// Pruebas del MCP de la Pizarra (Plan 14): el relevo de órdenes, las cuentas
+// de las flechas y lo que vale como pieza. Sin navegador ni servidor:
+//   node --experimental-strip-types --no-warnings --test scripts/probar-mcp.mjs
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { _reiniciar, conectar, desconectar, mandar, pestanasDe, responder } from "../lib/mcp/relevo.ts";
+import { cajaDeGrupo, ladoHacia, pisadas, puntoDeBorde, puntoDeCurva } from "../lib/mcp/geometria.ts";
+import { comprobarPieza, Orden, textoPlano } from "../lib/mcp/esquemas.ts";
+
+const cerca = (a, b, margen = 0.01) => Math.abs(a - b) <= margen;
+
+test("relevo: sin pestaña, «sin-pestana» al momento", async () => {
+  _reiniciar();
+  assert.deepEqual(await mandar("p1", { tipo: "estado" }, 1000), { ok: false, motivo: "sin-pestana" });
+});
+
+test("relevo: la orden llega a la pestaña y su respuesta vuelve", async () => {
+  _reiniciar();
+  const recibidas = [];
+  conectar("p1", (evento, datos) => recibidas.push({ evento, datos: JSON.parse(datos) }));
+  const promesa = mandar("p1", { tipo: "leer" }, 1000);
+  assert.equal(recibidas.length, 1);
+  assert.equal(recibidas[0].evento, "orden");
+  assert.deepEqual(recibidas[0].datos.orden, { tipo: "leer" });
+  assert.equal(responder("p1", recibidas[0].datos.id, { ok: true, resultado: { piezas: 3 } }), true);
+  assert.deepEqual(await promesa, { ok: true, resultado: { piezas: 3 } });
+  // una segunda respuesta a la misma orden ya no se entrega
+  assert.equal(responder("p1", recibidas[0].datos.id, { ok: true, resultado: 1 }), false);
+});
+
+test("relevo: con dos pestañas, la orden va a la ÚLTIMA; al cerrarla, a la otra", async () => {
+  _reiniciar();
+  const a = [];
+  const b = [];
+  conectar("p1", (_e, d) => a.push(JSON.parse(d)));
+  const idB = conectar("p1", (_e, d) => b.push(JSON.parse(d)));
+  assert.equal(pestanasDe("p1"), 2);
+  void mandar("p1", { tipo: "estado" }, 50);
+  assert.equal(a.length, 0);
+  assert.equal(b.length, 1);
+  desconectar("p1", idB);
+  void mandar("p1", { tipo: "estado" }, 50);
+  assert.equal(a.length, 1);
+});
+
+test("relevo: se pasa de tiempo, y la pestaña que se cierra falla sus órdenes al momento", async () => {
+  _reiniciar();
+  conectar("p1", () => {});
+  assert.deepEqual(await mandar("p1", { tipo: "estado" }, 30), { ok: false, motivo: "tiempo" });
+  const id = conectar("p2", () => {});
+  const promesa = mandar("p2", { tipo: "estado" }, 5000);
+  desconectar("p2", id);
+  assert.deepEqual(await promesa, { ok: false, motivo: "pestana-cerrada" });
+  assert.equal(pestanasDe("p2"), 0);
+});
+
+test("relevo: una respuesta con la pizarra equivocada no se entrega", async () => {
+  _reiniciar();
+  let id = "";
+  conectar("p1", (_e, d) => (id = JSON.parse(d).id));
+  const promesa = mandar("p1", { tipo: "estado" }, 200);
+  assert.equal(responder("otra", id, { ok: true, resultado: 1 }), false);
+  assert.equal((await promesa).motivo, "tiempo");
+});
+
+test("geometría: el borde de una caja, un óvalo, un rombo y un polígono", () => {
+  const caja = { x: 0, y: 0, ancho: 200, alto: 100 };
+  // hacia la derecha: sale por el lado derecho (x 200), a su altura
+  let p = puntoDeBorde({ tipo: "caja", caja }, [1000, 50]);
+  assert.ok(cerca(p[0], 200) && cerca(p[1], 50));
+  // con 6 de hueco
+  p = puntoDeBorde({ tipo: "caja", caja }, [1000, 50], 6);
+  assert.ok(cerca(p[0], 206));
+  // hacia abajo del óvalo: su punto de abajo
+  p = puntoDeBorde({ tipo: "ovalo", caja }, [100, 900]);
+  assert.ok(cerca(p[0], 100) && cerca(p[1], 100));
+  // rombo en diagonal: sobre su lado (x/100 + y/50 = 1 desde el centro)
+  p = puntoDeBorde({ tipo: "rombo", caja }, [300, 150]);
+  const dx = Math.abs(p[0] - 100) / 100;
+  const dy = Math.abs(p[1] - 50) / 50;
+  assert.ok(cerca(dx + dy, 1, 0.001));
+  // triángulo (punta arriba): hacia arriba, sale por la punta
+  const tri = { tipo: "poligono", puntos: [[50, 0], [100, 100], [0, 100], [50, 0]] };
+  p = puntoDeBorde(tri, [50, -500]);
+  assert.ok(cerca(p[0], 50) && cerca(p[1], 0));
+});
+
+test("geometría: lado de un codo, curva, pisadas y caja de grupo", () => {
+  const a = { x: 0, y: 0, ancho: 100, alto: 100 };
+  assert.equal(ladoHacia(a, { x: 300, y: 10, ancho: 100, alto: 100 }), "right");
+  assert.equal(ladoHacia(a, { x: 0, y: 400, ancho: 100, alto: 100 }), "down");
+  assert.equal(ladoHacia(a, { x: -300, y: 0, ancho: 100, alto: 100 }), "left");
+  const c = puntoDeCurva([0, 0], [100, 0]);
+  assert.ok(cerca(c[0], 50) && cerca(Math.abs(c[1]), 15));
+  assert.deepEqual(
+    pisadas([
+      { id: "a", caja: a },
+      { id: "b", caja: { x: 50, y: 50, ancho: 100, alto: 100 } },
+      { id: "c", caja: { x: 500, y: 0, ancho: 10, alto: 10 } },
+      { id: "g", caja: { x: -10, y: -10, ancho: 700, alto: 700 }, esGrupo: true },
+    ]),
+    [["a", "b"]],
+  );
+  assert.deepEqual(cajaDeGrupo([a, { x: 200, y: 0, ancho: 50, alto: 50 }]), { x: -24, y: -24, ancho: 298, alto: 148 });
+});
+
+test("esquemas: piezas que valen, que no y las del Plan 13", () => {
+  assert.equal(comprobarPieza({ tipo: "forma", forma: "rombo", x: 0, y: 0, texto: "¿Sí?" }).ok, true);
+  assert.equal(comprobarPieza({ tipo: "nota", x: 0, y: 0, color: "verde", texto: "Idea" }).ok, true);
+  assert.equal(comprobarPieza({ tipo: "flecha", desde: "a", hasta: { x: 5, y: 5 }, estilo: "codo" }).ok, true);
+  assert.equal(comprobarPieza({ tipo: "grupo", contiene: ["a", "b"], color: "azul" }).ok, true);
+  const texto = comprobarPieza({
+    tipo: "texto",
+    x: 0,
+    y: 0,
+    texto: { parrafos: [{ lista: "puntos", trozos: [{ texto: "hola ", negrita: true }, { texto: "mundo", color: "#e03131" }] }] },
+  });
+  assert.equal(texto.ok, true);
+  const malo = comprobarPieza({ tipo: "forma", forma: "trapecio", x: 0, y: 0 });
+  assert.equal(malo.ok, false);
+  assert.match(malo.motivo, /forma/);
+  const espera = comprobarPieza({ tipo: "tabla", x: 0, y: 0 });
+  assert.equal(espera.ok, false);
+  assert.match(espera.motivo, /todavía no disponible/);
+  assert.equal(comprobarPieza({ tipo: "nota", x: 0, y: 0, color: "#ff0000" }).ok, false);
+  assert.equal(comprobarPieza({ tipo: "texto", x: 0, y: 0, texto: { parrafos: [{ trozos: [{ texto: "x", enlace: "javascript:alert(1)" }] }] } }).ok, false);
+});
+
+test("esquemas: texto plano y órdenes", () => {
+  assert.equal(textoPlano("a\nb"), "a\nb");
+  assert.equal(textoPlano({ parrafos: [{ trozos: [{ texto: "a" }, { texto: "b" }] }, { trozos: [{ texto: "c" }] }] }), "ab\nc");
+  assert.equal(Orden.safeParse({ tipo: "anadir", piezas: [{}] }).success, true);
+  assert.equal(Orden.safeParse({ tipo: "anadir", piezas: [] }).success, false);
+  assert.equal(Orden.safeParse({ tipo: "borrarPizarra" }).success, false);
+  assert.equal(Orden.safeParse({ tipo: "leer", pagina: "no-es-un-id" }).success, false);
+});

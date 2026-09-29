@@ -1,0 +1,2 @@
+# las dependencias del MCP (se instalan con `npm install` dentro de mcp/)
+node_modules/

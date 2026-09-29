@@ -1,0 +1,14 @@
+{
+  "name": "pizarra-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "El MCP de la Pizarra (Plan 14): Claude Code y Codex montan tableros pieza a pieza. Se arranca con: node --experimental-strip-types --no-warnings mcp/servidor.mjs",
+  "scripts": {
+    "arrancar": "node --experimental-strip-types --no-warnings servidor.mjs",
+    "probar": "node --experimental-strip-types --no-warnings --test ../scripts/probar-mcp.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.31.0"
+  }
+}

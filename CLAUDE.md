@@ -72,8 +72,12 @@ su zoom y su deshacer, guardada aparte en Supabase (`wb_paginas`), y su menú «
 copiar y pegar también a otra pizarra, duplicar, eliminar con «Deshacer», bloquear, descargar
 y el enlace). Y junto al zoom de la franja, traídos de AI Studio: el **minimapa** (la página en
 pequeño con un recuadro de lo que se ve: pinchar, arrastrar y la rueda) y **«Encajar todo»**
-(lo que ya hacía Mayús+1, que además dejaba vacía la mitad de arriba: arreglado). El detalle y
-lo verificado, en `.claude/memory/project_status.md`. **Un mapa inventado es peor
+(lo que ya hacía Mayús+1, que además dejaba vacía la mitad de arriba: arreglado). Y el **MCP de
+la Pizarra** (Plan 14, el objetivo de fondo): Claude Code y Codex montan tableros PIEZA A PIEZA
+(formas con texto, textos con formato, notas, flechas enganchadas, grupos, páginas y diagramas
+Mermaid) mientras el usuario lo ve; quien dibuja es la PESTAÑA abierta, con las funciones de
+siempre, y lo guarda por el camino de siempre (sin choques); si no está abierta, el MCP la abre.
+El detalle y lo verificado, en `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
 
 ---
@@ -702,6 +706,27 @@ components/
                       devuelve el clic); Ctrl+Mayús+V pega texto
     redes.css         el panel y el reproductor
   reproduciendo.ts  una sola cosa sonando: CapaAdjuntos y CapaPublicaciones se avisan
+  mcp/              ⭐ el MCP en la PESTAÑA (Plan 14): quien dibuja lo que pide Claude Code
+                    o Codex es la pestaña abierta de esa pizarra (Excalidraw no arranca en el
+                    servidor, medir un texto necesita su lienzo, y un guardado del servidor
+                    con la pizarra abierta chocaría con un 409)
+    CanalMcp.tsx      (en Pizarra.tsx) escucha `/api/mcp/canal/:id` (SSE, también con la
+                      pestaña oculta), hace las órdenes de una en una y contesta a
+                      `/api/mcp/respuesta`. No pinta nada
+    ejecutar.ts       cada orden: esperar si estás escribiendo o arrastrando (5 s, si no
+                      «estás editando»), no escribir en una página bloqueada, comprobar que la
+                      copia de la página está AL DÍA (con dos pestañas, una puede tenerla vieja:
+                      su guardado chocaría), montar la tanda en UN paso de deshacer
+                      (`pizarraReemplazarConHistorial`), esperar al guardado de siempre
+                      (`paginas.salir()`) y contestar el estado DE VERDAD. Leer, añadir,
+                      cambiar (las flechas siguen a la pieza; las de codo se rehacen; un grupo
+                      crece), borrar, página nueva, Mermaid con el estilo de la Pizarra, ver
+                      (PNG) y encajar
+    construir.ts      cada pieza del MCP → elementos, con lo que ya hay: `construirForma`,
+                      `convertToExcalidrawElements` (el `label` mide y centra el texto de una
+                      forma o nota), el rectángulo de `crearNota`, el marco de «Agrupar» y
+                      `pizarraEngancharFlecha`. Rehacer un texto de dentro: con el MISMO
+                      `label` (restore no vuelve a medir sin reparar las uniones)
   laser/            ⭐ el botón «Láser» (2026-09-28, sobre maqueta: 1 A debajo de Selección;
                     icono B dado la vuelta). La estela la pinta Excalidraw (vendor:
                     laser-trails.ts, animated-trail.ts y pizarraLaser.ts). Aquí:
@@ -1156,6 +1181,20 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    menú, ARRIBA» de globals.css y BotonMisPizarras.tsx), la
                                    barra de abajo y las hojas (BarraHerramientas.tsx,
                                    panelesIzquierda.ts). Medir con las pruebas M-… y BH-6…BH-9
+"El MCP: una herramienta nueva,
+ qué recibe, lo que lee la IA"  → mcp/herramientas.mjs (las herramientas), lib/mcp/esquemas.ts
+                                   (qué vale: lo comparten MCP, servidor y pestaña) y
+                                   mcp/guia.md (la guía de estilo que lee la IA). Una pieza del
+                                   Plan 13: una entrada más en `Pieza` y su constructor en
+                                   components/mcp/construir.ts (hoy, «todavía no disponible»)
+"El MCP no llega a la pizarra /
+ «sin pestaña» / 401 / 504"     → mcp/cliente.mjs (dónde está la Pizarra: `PIZARRA_URL`; la
+                                   llave de `.env.local`), las rutas app/api/mcp/ y
+                                   lib/mcp/relevo.ts. ¿La Pizarra arrancada en ese puerto?
+                                   ¿La pestaña conectada (`/api/mcp/canal`)? Pruebas MCP-…
+"Una pieza del MCP sale mal"    → components/mcp/construir.ts (cómo se hace) y ejecutar.ts
+                                   (cómo se mete y se guarda). Mirarla con `pizarra_ver` y con
+                                   `window.__pizarra` en la pestaña
 ```
 
 ### Cómo se prueba desde aquí (comprobado, no volver a descubrirlo)
@@ -1909,6 +1948,37 @@ así se ven los datos y la portada de cada red sin tocar la pizarra.
 ⚠️ **Dar Ctrl+Z justo al aparecer una ficha en una pestaña oculta no la quita**: el historial se
 apunta un momento después. Esperar un segundo (medido: con 1 s, sí).
 
+**Las pruebas del MCP** (Plan 14, 2026-09-29, en pizarras de pruebas en el 3200 con la pestaña
+OCULTA; las órdenes a mano con un `fetch` a `/api/mcp/orden` y el programa MCP con el cliente
+oficial del SDK por stdio). Si se toca `mcp/`, `lib/mcp/`, `app/api/mcp/`, `components/mcp/` o
+lo que usan (`construirForma`, `crearNota`, el guardado de las páginas), se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| MCP-1 | Conexión | El cliente del SDK por stdio: 11 herramientas y la guía en `instructions`. `claude mcp list` (en la carpeta): «pizarra … Pending approval» hasta aprobarlo; `codex mcp list`: «pizarra … enabled» |
+| MCP-2 | Llave | Sin cabecera o con otra: 401; el canal y la respuesta sin ser del mismo sitio: 403; desde otra web (otro origen), el navegador bloquea (`Failed to fetch`: el `OPTIONS` no da permiso) |
+| MCP-3 | Crear y abrir | `pizarra_crear` → sale en el panel con su nombre, se abre sola en el navegador y conecta (3,9 s); una orden sin pestaña: 409 `sin-pestana` y el MCP la abre |
+| MCP-4 | Cada pieza | Las 12 formas (las 4 nativas con texto centrado), las 12 notas (letra que cabe, `customData.pizarraNota`), texto con 2 trozos de formato (`richText`), flechas recta/curva/codo/línea con sus puntas y ENGANCHADAS por los dos lados (`startBinding`/`endBinding`), una suelta con texto, y un grupo con nombre y color con sus hijos (y sus textos) dentro; `roughness 0`; letra blanca sobre relleno oscuro |
+| MCP-5 | En directo, sin choques | Una tanda de 11 piezas: 4,2 s con el guardado; en la BD versión 1 y 15 elementos; 0 PUT con 409 |
+| MCP-6 | Deshacer | Una tanda (16 piezas de Mermaid): UN Ctrl+Z → 0 (guardado, versión 5); rehacer → 16 (versión 6) |
+| MCP-7 | Pestaña oculta | Todas las de esta tabla, con la pestaña oculta: 0,2-4 s por orden |
+| MCP-8 | Casos raros | Página bloqueada → «la página está bloqueada», nada cambia; escribiendo en una forma → espera 5 s y «estás editando»; «tabla» → «todavía no disponible (Plan 13)»; dos pestañas → solo la ÚLTIMA la hace; una pestaña con la copia VIEJA de la página → «recarga la pizarra», nada tocado y 0 PUT con 409 |
+| MCP-9 | Leer y ver | `pizarra_leer`: cada pieza con id, tipo (`forma:rombo`, `nota`…), caja, texto, colores, grupo y qué une cada flecha; `pizarra_ver`: el PNG de la página (50-75 KB) |
+| MCP-10 | Mermaid | Un flowchart de 5 nodos: 16 piezas, trazo recto, letra Inter, flechas con texto, en su esquina pedida |
+| MCP-11 | Cambiar | Mover una forma: su flecha la sigue y el grupo CRECE; texto nuevo dentro de una forma: partido, centrado, en negrita y la forma crece; tamaño nuevo de un rombo: su flecha curva, a su borde nuevo; la flecha en codo se REHACE (`pizarraConectar`); texto y color de un título y de una nota |
+| MCP-12 | Lo de siempre | `node --experimental-strip-types --no-warnings --test scripts/probar-mcp.mjs` (9 de 9), tipos y lint sin errores |
+
+⚠️ **Con dos pestañas de la misma pizarra, el MCP le habla a la ÚLTIMA que se conectó.** La otra
+no se entera de lo nuevo: si luego se le manda una orden (al cerrar la última), contesta
+«recarga la pizarra» en vez de escribir encima de su copia vieja.
+⚠️ **`claude -p` desde una sesión de Claude Code no sirve para probarlo**: la versión de la
+terminal no tiene la sesión iniciada (401). Codex sí: `codex exec` con
+`-c mcp_servers.pizarra.default_tools_approval_mode='"approve"'` (sin eso, cancela las
+herramientas porque no hay nadie para aprobarlas).
+⚠️ **Tocar un archivo que usa la pizarra con una pestaña abierta en `npm run dev` la vuelve a
+cargar y puede subir su dibujo viejo** (el fallo ya conocido de `docs/auto-blindaje.md`):
+parecía un fallo del deshacer del MCP y no lo era. Probar sin tocar código entre medias.
+
 **Las pruebas del texto con formato** (todas pasadas el 2026-09-27). Si se toca algo del
 texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:
 
@@ -1997,6 +2067,10 @@ npm run probar:paginas    # lib/paginas.ts: orden, mover, ids repetibles, nombre
 npm run probar:publicaciones  # lib/publicaciones.ts: enlaces de las 4 redes, fichas, portadas
 npm run probar:minimapa   # las cuentas del minimapa (vista, encuadre, rueda)
 npm run probar:giro       # el imán al girar (dónde se pega, varias cosas, los grados)
+npm --prefix mcp run probar   # el MCP: relevo de órdenes, flechas, piezas (Plan 14)
+(cd mcp && npm install)       # las dependencias del MCP (su SDK), la primera vez.
+                              # ⚠️ DESDE DENTRO de mcp/: `npm --prefix mcp install` desde la
+                              # raíz le añade `"pizarra": "file:.."` (medido)
 npm run excalidraw:construir  # compila vendor/excalidraw y lo pone en node_modules.
                               # ANTES, parar `npm run dev` (por el puerto: ver arriba);
                               # con la Pizarra abierta puede subir un dibujo viejo.

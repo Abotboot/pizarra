@@ -1,0 +1,694 @@
+import { convertToExcalidrawElements, exportToBlob, newElementWith, restoreElements } from "@excalidraw/excalidraw";
+import type {
+  ExcalidrawArrowElement,
+  ExcalidrawElement,
+  ExcalidrawTextElement,
+} from "@excalidraw/excalidraw/element/types";
+import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { contornoForma, formaDe, type IdFormaDibujo } from "../formas/catalogo";
+import { esGrupo, nombreGrupo } from "../grupos/catalogo";
+import { esNota } from "../notas/catalogo";
+import type { ControlPaginas } from "../paginas/usePaginas";
+import {
+  comprobarPieza,
+  COLORES_NOTA_MCP,
+  LETRAS,
+  type Cambio,
+  type Orden,
+  type Pieza,
+  type PiezaFlecha,
+} from "@/lib/mcp/esquemas";
+import { centro, ladoHacia, opuesto, pisadas, puntoDeBorde, redondear, type Caja, type Punto } from "@/lib/mcp/geometria";
+import {
+  cajaDeElemento,
+  construirFlechaMcp,
+  construirFormaMcp,
+  construirGrupoMcp,
+  construirNotaMcp,
+  construirTextoMcp,
+  rehacerTextoDentro,
+  rehacerTextoSuelto,
+  siluetaDe,
+  type ExtremoResuelto,
+} from "./construir";
+
+/**
+ * Lo que hace la PESTAÑA con cada orden del MCP (Plan 14). La recibe
+ * `CanalMcp.tsx` y contesta lo que devuelva `ejecutar`.
+ *
+ * - Antes de tocar nada: si estás a mitad de un gesto o escribiendo, espera
+ *   hasta 5 s (con `MessageChannel`, que Chrome no frena en una pestaña oculta);
+ *   si sigues, contesta «estás editando». Con la página bloqueada, no escribe.
+ * - Cada tanda entra en UN paso de deshacer (`pizarraReemplazarConHistorial`).
+ *   Las flechas «codo» salen con `pizarraConectar` (su paso cada una).
+ * - Después espera al guardado de siempre (`paginas.salir()`: sube lo que falte
+ *   y rehace la miniatura) y contesta con lo que quedó.
+ */
+
+export type Contexto = {
+  api: ExcalidrawImperativeAPI;
+  pizarraId: string;
+  /** El control de páginas AL DÍA (cambia en cada pintado: se lee de una ref). */
+  paginas: () => ControlPaginas;
+};
+
+export class ErrorMcp extends Error {}
+
+const respiro = () =>
+  new Promise<void>((r) => {
+    const canal = new MessageChannel();
+    canal.port1.onmessage = () => r();
+    canal.port2.postMessage(0);
+  });
+
+const esperarMs = async (ms: number) => {
+  const fin = performance.now() + ms;
+  while (performance.now() < fin) await respiro();
+};
+
+/** ¿A mitad de algo que no se puede cortar? (lo mismo que mira usePaginas) */
+const ocupado = (s: AppState) =>
+  !!(
+    s.newElement ||
+    s.multiElement ||
+    s.selectionElement ||
+    s.editingTextElement ||
+    s.editingLinearElement ||
+    s.isResizing ||
+    s.isRotating ||
+    s.selectedElementsAreBeingDragged ||
+    s.cursorButton === "down"
+  );
+
+async function esperarLibre(api: ExcalidrawImperativeAPI) {
+  const fin = performance.now() + 5000;
+  while (ocupado(api.getAppState())) {
+    if (performance.now() > fin) throw new ErrorMcp("estás editando en la pizarra (escribiendo o arrastrando): termina y repítelo");
+    await esperarMs(100);
+  }
+}
+
+/** Se pone en la página pedida (si no es la que se ve). */
+async function irAPagina(ctx: Contexto, pagina: string | undefined) {
+  const p = ctx.paginas();
+  if (!pagina || pagina === p.actual) return;
+  if (!p.lista.some((x) => x.id === pagina)) throw new ErrorMcp(`la página ${pagina} no existe en esta pizarra`);
+  await esperarLibre(ctx.api);
+  const ok = await p.irA(pagina);
+  if (!ok) throw new ErrorMcp("no se pudo cambiar de página (inténtalo otra vez)");
+  for (let i = 0; i < 20 && ctx.paginas().actual !== pagina; i++) await respiro();
+}
+
+function comprobarEscribible(ctx: Contexto) {
+  const p = ctx.paginas();
+  if (p.bloqueada) throw new ErrorMcp("la página está bloqueada (menú «⋯» de la página → Desbloquear)");
+  if (p.estado === "papelera") throw new ErrorMcp("la pizarra está en la papelera");
+  if (p.estado === "conflicto") throw new ErrorMcp("esta página se cambió en otra pestaña: recárgala antes de seguir");
+}
+
+/**
+ * ¿La página que se ve está AL DÍA? Con dos pestañas (o ventanas) de la misma
+ * pizarra, una puede tener una copia vieja: si escribiera encima, su guardado
+ * chocaría (409) y lo del MCP no llegaría a la base de datos. Se compara la
+ * versión que conoce esta pestaña con la del servidor (medido: pasó con dos
+ * pestañas, 2026-09-29).
+ */
+async function comprobarAlDia(ctx: Contexto) {
+  const p = ctx.paginas();
+  let r: Response;
+  try {
+    r = await fetch(`/api/pizarras/${ctx.pizarraId}/paginas/${p.actual}`, { cache: "no-store" });
+  } catch {
+    return; // sin conexión: se guardará al volver (y el guardado lo dirá)
+  }
+  if (r.status === 410) throw new ErrorMcp("esta página se borró en otra pestaña");
+  if (!r.ok) return;
+  const { pagina } = (await r.json()) as { pagina: { version: number } };
+  // la lista de esta pestaña se pone al día al pintar: un momento de margen
+  for (let i = 0; i < 6; i++) {
+    const local = ctx.paginas().lista.find((x) => x.id === ctx.paginas().actual)?.version;
+    if (local === undefined || pagina.version <= local) return;
+    await esperarMs(100);
+  }
+  throw new ErrorMcp(
+    "esta pestaña tiene una copia VIEJA de la página (se cambió en otra pestaña o ventana): recarga la pizarra y repítelo. No se ha tocado nada.",
+  );
+}
+
+/**
+ * Espera al guardado de siempre: que registre el cambio y lo suba (con la
+ * miniatura), y lee el estado DE VERDAD (el control se pone al día al pintar).
+ */
+async function guardar(ctx: Contexto) {
+  for (let i = 0; i < 30 && ctx.paginas().estado === "guardado"; i++) await respiro();
+  await ctx.paginas().salir();
+  await esperarMs(150);
+  for (let i = 0; i < 30 && ["pendiente", "guardando"].includes(ctx.paginas().estado); i++) await esperarMs(100);
+  const estado = ctx.paginas().estado;
+  if (estado === "conflicto") {
+    throw new ErrorMcp(
+      "NO se ha guardado: otra pestaña cambió esta página a la vez. Lo nuevo se ve en esta pestaña pero no está en la base de datos: recarga la pizarra y repítelo.",
+    );
+  }
+  if (estado === "papelera") throw new ErrorMcp("NO se ha guardado: la pizarra está en la papelera");
+  if (estado === "borrada") throw new ErrorMcp("NO se ha guardado: la página se borró en otra pestaña");
+  return estado; // «guardado», o «sin-conexion» (se subirá sola al volver la conexión)
+}
+
+const PUNTA_MCP = { ninguna: null, flecha: "arrow", triangulo: "triangle", punto: "circle", raya: "bar" } as const;
+const TRAZO_MCP = { continuo: "solid", discontinuo: "dashed", punteado: "dotted" } as const;
+
+/**
+ * Una flecha en CODO entre dos piezas de la pizarra, con `pizarraConectar` (la
+ * función de los «+»: su recorrido en ángulo recto lo calcula Excalidraw), por
+ * los lados que se miran. Con `estilo`, se le cambia después (otro paso).
+ */
+function conectarEnCodo(
+  api: ExcalidrawImperativeAPI,
+  desde: string,
+  hasta: string,
+  estilo: Partial<Pick<ExcalidrawArrowElement, "strokeColor" | "strokeWidth" | "strokeStyle" | "startArrowhead" | "endArrowhead">>,
+): string | null {
+  const a = api.getSceneElements().find((e) => e.id === desde);
+  const b = api.getSceneElements().find((e) => e.id === hasta);
+  if (!a || !b) return null;
+  const lado = ladoHacia(cajaDeElemento(a), cajaDeElemento(b));
+  const r = api.pizarraConectar(desde, lado, { id: hasta, lado: opuesto[lado] });
+  if (!r) return null;
+  const flecha = api.getSceneElements().find((e) => e.id === r.flechaId);
+  if (flecha && Object.keys(estilo).length) {
+    const cambiada = newElementWith(flecha as ExcalidrawArrowElement, estilo);
+    api.pizarraReemplazarConHistorial(api.getSceneElementsIncludingDeleted().map((e) => (e.id === cambiada.id ? cambiada : e)));
+  }
+  return r.flechaId;
+}
+
+// ── Leer ─────────────────────────────────────────────────────────────────────
+
+/** Lo que se cuenta de una pieza (resumido, para que la respuesta pese poco). */
+function resumen(e: ExcalidrawElement, todos: ReadonlyMap<string, ExcalidrawElement>) {
+  const textoDe = (el: ExcalidrawElement): string | undefined => {
+    if (el.type === "text") return (el as ExcalidrawTextElement).originalText;
+    const t = el.boundElements?.find((b) => b.type === "text");
+    const dentro = t ? todos.get(t.id) : undefined;
+    return dentro && !dentro.isDeleted ? (dentro as ExcalidrawTextElement).originalText : undefined;
+  };
+  const texto = textoDe(e);
+  const tipo = esGrupo(e)
+    ? "grupo"
+    : esNota(e)
+      ? "nota"
+      : e.type === "arrow"
+        ? "flecha"
+        : e.type === "text"
+          ? "texto"
+          : formaDe(e)
+            ? `forma:${formaDe(e)}`
+            : e.type;
+  const r: Record<string, unknown> = { id: e.id, tipo, ...redondear(cajaDeElemento(e)) };
+  if (texto) r.texto = texto.length > 300 ? `${texto.slice(0, 300)}…` : texto;
+  if (e.backgroundColor && e.backgroundColor !== "transparent") r.relleno = e.backgroundColor;
+  if (e.strokeColor && e.strokeColor !== "transparent" && e.type !== "text") r.borde = e.strokeColor;
+  if (e.type === "text") r.color = e.strokeColor;
+  if (e.frameId) r.grupo = e.frameId;
+  if (esGrupo(e)) r.nombre = nombreGrupo(e);
+  if (e.type === "arrow") {
+    const f = e as ExcalidrawArrowElement;
+    if (f.startBinding) r.desde = f.startBinding.elementId;
+    if (f.endBinding) r.hasta = f.endBinding.elementId;
+    if (f.elbowed) r.estilo = "codo";
+  }
+  if (e.locked) r.bloqueada = true;
+  return r;
+}
+
+function leer(ctx: Contexto) {
+  const p = ctx.paginas();
+  const todos = ctx.api.getSceneElements();
+  const mapa = new Map(todos.map((e) => [e.id, e] as const));
+  // los textos de dentro de una forma o de una flecha van con ella, no sueltos
+  const piezas = todos.filter((e) => !(e.type === "text" && (e as ExcalidrawTextElement).containerId)).map((e) => resumen(e, mapa));
+  const s = ctx.api.getAppState();
+  return {
+    pagina: p.actual,
+    paginas: p.lista.map((x, i) => ({ id: x.id, numero: i + 1, titulo: x.titulo || null, bloqueada: x.bloqueada, actual: x.id === p.actual })),
+    fondo: s.viewBackgroundColor,
+    piezas,
+  };
+}
+
+// ── Añadir ───────────────────────────────────────────────────────────────────
+
+type Nueva = { ref?: string; tipo: Pieza["tipo"]; principal: ExcalidrawElement; elementos: ExcalidrawElement[]; pedida?: Caja };
+
+async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[]) {
+  const { api } = ctx;
+  const avisos: string[] = [];
+  const piezas: Pieza[] = [];
+  piezasEnBruto.forEach((bruta, i) => {
+    const r = comprobarPieza(bruta);
+    if (r.ok) piezas.push(r.pieza);
+    else avisos.push(`pieza ${i + 1}: ${r.motivo}`);
+  });
+  const refsVistas = new Set<string>();
+  for (const p of piezas) {
+    if (!p.ref) continue;
+    if (refsVistas.has(p.ref)) throw new ErrorMcp(`la ref «${p.ref}» está repetida`);
+    refsVistas.add(p.ref);
+  }
+
+  const escena = api.getSceneElementsIncludingDeleted();
+  const vivos = new Map(escena.filter((e) => !e.isDeleted).map((e) => [e.id, e] as const));
+  const nuevas: Nueva[] = [];
+  const porRef = new Map<string, Nueva>();
+
+  // 1) formas, textos y notas (las flechas y los grupos, después: miran a estas)
+  for (const p of piezas) {
+    let elementos: ExcalidrawElement[];
+    let pedida: Caja | undefined;
+    if (p.tipo === "forma") {
+      const r = construirFormaMcp(p);
+      elementos = r.elementos;
+      avisos.push(...r.avisos.map((a) => `${p.ref ?? p.forma}: ${a}`));
+      const forma = elementos[0];
+      pedida = { x: p.x, y: p.y, ancho: p.ancho ?? forma.width, alto: p.alto ?? forma.height };
+    } else if (p.tipo === "texto") {
+      elementos = construirTextoMcp(p);
+    } else if (p.tipo === "nota") {
+      elementos = construirNotaMcp(p);
+    } else continue;
+    const principal = elementos.find((e) => e.type !== "text" || !(e as ExcalidrawTextElement).containerId) ?? elementos[0];
+    const n: Nueva = { ref: p.ref, tipo: p.tipo, principal, elementos, pedida };
+    nuevas.push(n);
+    if (p.ref) porRef.set(p.ref, n);
+  }
+
+  // copias de piezas de antes que cambian (flechas enganchadas, frameId de un grupo)
+  const reemplazos = new Map<string, ExcalidrawElement>();
+  const actual = (id: string): ExcalidrawElement | undefined => {
+    const deNueva = [...porRef.values(), ...nuevas].flatMap((n) => n.elementos).find((e) => e.id === id);
+    return deNueva ?? reemplazos.get(id) ?? vivos.get(id);
+  };
+  const ponerCopia = (copia: ExcalidrawElement) => {
+    for (const n of nuevas) {
+      const i = n.elementos.findIndex((e) => e.id === copia.id);
+      if (i >= 0) {
+        n.elementos[i] = copia;
+        if (n.principal.id === copia.id) n.principal = copia;
+        return;
+      }
+    }
+    reemplazos.set(copia.id, copia);
+  };
+  const resolver = (x: PiezaFlecha["desde"]): ExtremoResuelto | null => {
+    if (typeof x !== "string") return { punto: [x.x, x.y] };
+    const n = porRef.get(x);
+    if (n) return { elemento: actual(n.principal.id)! };
+    const e = actual(x);
+    return e ? { elemento: e } : null;
+  };
+
+  // 2) flechas rectas, curvas y líneas (enganchadas); las de codo, apuntadas para luego
+  const codos: { p: PiezaFlecha; desde: string; hasta: string }[] = [];
+  for (const p of piezas) {
+    if (p.tipo !== "flecha") continue;
+    const desde = resolver(p.desde);
+    const hasta = resolver(p.hasta);
+    if (!desde || !hasta) {
+      avisos.push(`flecha ${p.ref ?? ""}: no encuentro «${!desde ? String(p.desde) : String(p.hasta)}» (ni ref de esta tanda ni id de la pizarra)`);
+      continue;
+    }
+    if (p.estilo === "codo" && "elemento" in desde && "elemento" in hasta) {
+      codos.push({ p, desde: desde.elemento.id, hasta: hasta.elemento.id });
+      continue;
+    }
+    if (p.estilo === "codo") avisos.push(`flecha ${p.ref ?? ""}: «codo» necesita dos piezas; va recta`);
+    const todas = [...escena.map((e) => reemplazos.get(e.id) ?? e), ...nuevas.flatMap((n) => n.elementos)];
+    const { flecha, cajas } = construirFlechaMcp(p, desde, hasta, todas, api.getAppState().zoom);
+    cajas.forEach(ponerCopia);
+    const n: Nueva = { ref: p.ref, tipo: "flecha", principal: flecha[0], elementos: flecha };
+    nuevas.push(n);
+    if (p.ref) porRef.set(p.ref, n);
+  }
+
+  // 3) grupos: el marco alrededor de lo que contiene, y cada pieza (con su texto) dentro
+  const marcos: ExcalidrawElement[] = [];
+  for (const p of piezas) {
+    if (p.tipo !== "grupo") continue;
+    const dentro: ExcalidrawElement[] = [];
+    let mal = false;
+    for (const x of p.contiene) {
+      const e = porRef.has(x) ? actual(porRef.get(x)!.principal.id) : actual(x);
+      if (!e) {
+        avisos.push(`grupo ${p.ref ?? p.nombre ?? ""}: no encuentro «${x}»`);
+        mal = true;
+      } else if (esGrupo(e)) {
+        avisos.push(`grupo ${p.ref ?? p.nombre ?? ""}: un grupo no puede ir dentro de otro («${x}»)`);
+        mal = true;
+      } else dentro.push(e);
+    }
+    if (mal || !dentro.length) continue;
+    const marco = construirGrupoMcp(p, dentro.map(cajaDeElemento));
+    for (const e of dentro) {
+      ponerCopia(newElementWith(e, { frameId: marco.id }));
+      for (const b of e.boundElements ?? []) {
+        const t = actual(b.id);
+        if (t && t.type === "text") ponerCopia(newElementWith(t, { frameId: marco.id }));
+      }
+    }
+    marcos.push(marco);
+    const n: Nueva = { ref: p.ref, tipo: "grupo", principal: marco, elementos: [] };
+    if (p.ref) porRef.set(p.ref, n);
+    nuevas.push(n);
+  }
+
+  // 4) a la pizarra, en UN paso: lo de antes (con sus copias), lo nuevo y los marcos al final
+  const final = [
+    ...escena.map((e) => reemplazos.get(e.id) ?? e),
+    ...nuevas.flatMap((n) => n.elementos),
+    ...marcos,
+  ];
+  if (final.length !== escena.length) api.pizarraReemplazarConHistorial(final);
+
+  // 5) las flechas en codo, con la función de los «+» (su paso de deshacer cada una)
+  for (const c of codos) {
+    if (c.p.texto) avisos.push(`flecha ${c.p.ref ?? ""}: las flechas en codo no llevan texto (va sin él)`);
+    const id = conectarEnCodo(api, c.desde, c.hasta, {
+      ...(c.p.color ? { strokeColor: c.p.color.toLowerCase() } : {}),
+      ...(c.p.grosor ? { strokeWidth: c.p.grosor } : {}),
+      ...(c.p.trazo ? { strokeStyle: TRAZO_MCP[c.p.trazo] } : {}),
+      ...(c.p.puntaFin ? { endArrowhead: PUNTA_MCP[c.p.puntaFin] } : {}),
+      ...(c.p.puntaInicio ? { startArrowhead: PUNTA_MCP[c.p.puntaInicio] } : {}),
+    });
+    const flecha = id ? api.getSceneElements().find((e) => e.id === id) : undefined;
+    if (!flecha) {
+      avisos.push(`flecha ${c.p.ref ?? ""}: no se pudo hacer en codo`);
+      continue;
+    }
+    const n: Nueva = { ref: c.p.ref, tipo: "flecha", principal: flecha, elementos: [] };
+    if (c.p.ref) porRef.set(c.p.ref, n);
+    nuevas.push(n);
+  }
+
+  // 6) lo que quedó de verdad (Excalidraw pudo agrandar una forma para que quepa su texto)
+  const enEscena = new Map(api.getSceneElements().map((e) => [e.id, e] as const));
+  const resultado = nuevas.map((n) => {
+    const e = enEscena.get(n.principal.id) ?? n.principal;
+    const caja = cajaDeElemento(e);
+    if (n.pedida && (caja.alto > n.pedida.alto + 1 || caja.ancho > n.pedida.ancho + 1)) {
+      avisos.push(`${n.ref ?? e.id}: el texto no cabía y la forma creció a ${Math.round(caja.ancho)} × ${Math.round(caja.alto)} (pediste ${Math.round(n.pedida.ancho)} × ${Math.round(n.pedida.alto)})`);
+    }
+    return { ref: n.ref, id: e.id, tipo: n.tipo, ...redondear(caja) };
+  });
+  const cajas = resultado.filter((r) => r.tipo !== "flecha").map((r) => ({ id: r.ref ?? r.id, caja: r as Caja, esGrupo: r.tipo === "grupo" }));
+  for (const [a, b] of pisadas(cajas)) avisos.push(`«${a}» y «${b}» se pisan`);
+  return { piezas: resultado, avisos };
+}
+
+// ── Cambiar ──────────────────────────────────────────────────────────────────
+
+function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
+  const { api } = ctx;
+  const escena = api.getSceneElementsIncludingDeleted();
+  const mapa = new Map(escena.filter((e) => !e.isDeleted).map((e) => [e.id, e] as const));
+  const copias = new Map<string, ExcalidrawElement>();
+  /** Textos nuevos que van justo detrás de su forma (al rehacer el texto de dentro). */
+  const detras = new Map<string, ExcalidrawElement>();
+  const avisos: string[] = [];
+  const get = (id: string) => copias.get(id) ?? mapa.get(id);
+  const movidas = new Set<string>();
+  let hechas = 0;
+
+  for (const c of cambios) {
+    const e = get(c.id);
+    if (!e) {
+      avisos.push(`no encuentro «${c.id}»`);
+      continue;
+    }
+    if (e.locked) {
+      avisos.push(`«${c.id}» está bloqueada: no se cambia`);
+      continue;
+    }
+    hechas++;
+    const upd: Record<string, unknown> = {};
+    const dx = c.x !== undefined ? c.x - e.x : 0;
+    const dy = c.y !== undefined ? c.y - e.y : 0;
+    if (dx || dy) {
+      upd.x = e.x + dx;
+      upd.y = e.y + dy;
+      movidas.add(e.id);
+    }
+    const redimensionar = (c.ancho !== undefined || c.alto !== undefined) && e.type !== "arrow" && e.type !== "text";
+    if (redimensionar) {
+      const ancho = c.ancho ?? e.width;
+      const alto = c.alto ?? e.height;
+      const forma = (e.customData as { pizarraForma?: string } | undefined)?.pizarraForma;
+      if (e.type === "line" && forma) {
+        // una forma de dibujo: su contorno, otra vez, en la caja nueva
+        const x0 = (upd.x as number | undefined) ?? cajaDeElemento(e).x;
+        const y0 = (upd.y as number | undefined) ?? cajaDeElemento(e).y;
+        const puntos = contornoForma(forma as IdFormaDibujo, x0, y0, ancho, alto);
+        Object.assign(upd, { x: puntos[0][0], y: puntos[0][1], points: puntos.map(([px, py]) => [px - puntos[0][0], py - puntos[0][1]]), width: ancho, height: alto });
+      } else Object.assign(upd, { width: ancho, height: alto });
+      movidas.add(e.id);
+    }
+    if (c.relleno) upd.backgroundColor = c.relleno === "ninguno" ? "transparent" : c.relleno.toLowerCase();
+    if (c.borde) upd.strokeColor = c.borde === "ninguno" ? "transparent" : c.borde.toLowerCase();
+    if (c.color) {
+      if (esNota(e)) {
+        if (!Object.values(COLORES_NOTA_MCP).includes(c.color.toLowerCase())) avisos.push(`«${c.id}»: una nota solo admite sus 12 colores`);
+        else upd.backgroundColor = c.color.toLowerCase();
+      } else if (e.type !== "text") upd.strokeColor = c.color.toLowerCase();
+    }
+    if (c.nombre) {
+      if (esGrupo(e)) upd.name = c.nombre;
+      else avisos.push(`«${c.id}»: «nombre» solo vale en grupos`);
+    }
+    if (c.tamano && esNota(e)) avisos.push(`«${c.id}»: en una nota la letra se ajusta sola (no se cambia su tamaño)`);
+    let cambiada = newElementWith(e, upd as never) as ExcalidrawElement;
+
+    const deTexto = {
+      texto: c.texto,
+      colorTexto: e.type === "text" ? (c.color ?? c.colorTexto) : c.colorTexto,
+      tamano: esNota(e) ? undefined : c.tamano,
+      letra: c.letra,
+    };
+    const cambiaTexto = !!(deTexto.texto || deTexto.colorTexto || deTexto.tamano || deTexto.letra);
+
+    if (e.type === "text" && !(e as ExcalidrawTextElement).containerId) {
+      // un texto suelto: medido otra vez
+      if (cambiaTexto) cambiada = rehacerTextoSuelto(cambiada as ExcalidrawTextElement, deTexto);
+      copias.set(e.id, cambiada);
+      continue;
+    }
+
+    const idTexto = e.boundElements?.find((b) => b.type === "text")?.id;
+    const t = idTexto ? get(idTexto) : undefined;
+    if (t && t.type === "text" && (cambiaTexto || redimensionar)) {
+      // el texto de dentro, rehecho como al crearla (medido, partido y centrado; la forma crece si no cabe)
+      const [forma, nuevo, viejo] = rehacerTextoDentro(cambiada, t as ExcalidrawTextElement, deTexto);
+      copias.set(e.id, forma);
+      copias.set(t.id, viejo);
+      detras.set(e.id, nuevo);
+      continue;
+    }
+    if (cambiaTexto && e.type !== "text") avisos.push(`«${c.id}» no tiene texto dentro: para añadirlo, bórrala y créala con «texto»`);
+    copias.set(e.id, cambiada);
+    // el texto de dentro, movido con ella
+    if (t && t.type === "text" && (dx || dy)) copias.set(t.id, newElementWith(t, { x: t.x + dx, y: t.y + dy }));
+  }
+
+  // las flechas enganchadas a lo que se movió o cambió de tamaño (también al crecer por su texto)
+  for (const id of detras.keys()) movidas.add(id);
+  const codos: { flecha: ExcalidrawArrowElement; desde: string; hasta: string }[] = [];
+  for (const f of escena) {
+    if (f.isDeleted || f.type !== "arrow") continue;
+    const flecha = (copias.get(f.id) ?? f) as ExcalidrawArrowElement;
+    const ia = flecha.startBinding?.elementId;
+    const ib = flecha.endBinding?.elementId;
+    if (!(ia && movidas.has(ia)) && !(ib && movidas.has(ib))) continue;
+    if (flecha.elbowed) {
+      // en codo: se quita y se vuelve a hacer con `pizarraConectar` (la de los «+»)
+      if (ia && ib) {
+        codos.push({ flecha, desde: ia, hasta: ib });
+        copias.set(flecha.id, newElementWith(flecha, { isDeleted: true }));
+      } else avisos.push(`la flecha en codo «${flecha.id}» no se recoloca sola: bórrala y créala de nuevo`);
+      continue;
+    }
+    const A = ia ? get(ia) : undefined;
+    const B = ib ? get(ib) : undefined;
+    const n = flecha.points.length;
+    const pa: Punto = [flecha.x + flecha.points[0][0], flecha.y + flecha.points[0][1]];
+    const pb: Punto = [flecha.x + flecha.points[n - 1][0], flecha.y + flecha.points[n - 1][1]];
+    const ca = A ? centro(cajaDeElemento(A)) : pa;
+    const cb = B ? centro(cajaDeElemento(B)) : pb;
+    const a = A ? puntoDeBorde(siluetaDe(A), cb, 6) : pa;
+    const b = B ? puntoDeBorde(siluetaDe(B), ca, 6) : pb;
+    const puntos: Punto[] =
+      n === 3 ? [[0, 0], [(b[0] - a[0]) / 2 - (b[1] - a[1]) * 0.15, (b[1] - a[1]) / 2 + (b[0] - a[0]) * 0.15], [b[0] - a[0], b[1] - a[1]]] : [[0, 0], [b[0] - a[0], b[1] - a[1]]];
+    copias.set(flecha.id, newElementWith(flecha, { x: a[0], y: a[1], points: puntos as never, width: Math.abs(b[0] - a[0]), height: Math.abs(b[1] - a[1]) }));
+  }
+
+  if (!copias.size) return { cambiadas: 0, avisos };
+  const final: ExcalidrawElement[] = [];
+  for (const e of escena) {
+    final.push(copias.get(e.id) ?? e);
+    const extra = detras.get(e.id);
+    if (extra) final.push(extra);
+  }
+  api.pizarraReemplazarConHistorial(final);
+  // un grupo crece si lo de dentro se sale (como al soltar algo a mano)
+  api.pizarraCrecerGrupos(new Set([...movidas, ...detras.keys()]));
+  const rehechas: Record<string, string> = {};
+  for (const c of codos) {
+    const nueva = conectarEnCodo(api, c.desde, c.hasta, {
+      strokeColor: c.flecha.strokeColor,
+      strokeWidth: c.flecha.strokeWidth,
+      strokeStyle: c.flecha.strokeStyle,
+      startArrowhead: c.flecha.startArrowhead,
+      endArrowhead: c.flecha.endArrowhead,
+    });
+    if (nueva) rehechas[c.flecha.id] = nueva;
+    else avisos.push(`la flecha en codo «${c.flecha.id}» no se pudo rehacer`);
+  }
+  return { cambiadas: hechas, avisos, ...(Object.keys(rehechas).length ? { flechasRehechas: rehechas } : {}) };
+}
+
+// ── Borrar ───────────────────────────────────────────────────────────────────
+
+function borrar(ctx: Contexto, ids: readonly string[]) {
+  const vivos = new Set(ctx.api.getSceneElements().map((e) => e.id));
+  const validos = ids.filter((id) => vivos.has(id));
+  const avisos = ids.filter((id) => !vivos.has(id)).map((id) => `no encuentro «${id}»`);
+  if (validos.length) ctx.api.pizarraEjecutarAccion("deleteSelectedElements", undefined, validos);
+  return { borradas: validos.length, avisos };
+}
+
+// ── Mermaid ──────────────────────────────────────────────────────────────────
+
+/**
+ * Lo mismo que pegar Mermaid (el colocador de `mermaid-to-excalidraw`, Golden
+ * Rule #2), pero con el estilo de la Pizarra: trazo recto y la letra elegida;
+ * con su esquina arriba a la izquierda en x, y (o en el centro de lo que se ve).
+ */
+async function mermaid(ctx: Contexto, codigo: string, x?: number, y?: number, letra?: string) {
+  const { api } = ctx;
+  const m = (await import("@excalidraw/mermaid-to-excalidraw")) as unknown as {
+    parseMermaidToExcalidraw: (d: string) => Promise<{ elements: unknown[]; files?: Record<string, unknown> }>;
+  };
+  let hechos: ExcalidrawElement[];
+  try {
+    const { elements } = await m.parseMermaidToExcalidraw(codigo);
+    hechos = [...convertToExcalidrawElements(elements as never, { regenerateIds: true })];
+  } catch (error) {
+    throw new ErrorMcp(`el Mermaid no se entiende: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (!hechos.length) throw new ErrorMcp("el Mermaid no dio ninguna pieza");
+  const minX = Math.min(...hechos.map((e) => e.x));
+  const minY = Math.min(...hechos.map((e) => e.y));
+  const s = api.getAppState();
+  const destino: Punto =
+    x !== undefined && y !== undefined
+      ? [x, y]
+      : [-s.scrollX + s.width / s.zoom.value / 2 - 200, -s.scrollY + s.height / s.zoom.value / 2 - 150];
+  const familia = letra ? LETRAS[letra] : LETRAS.Inter;
+  const estilados = hechos.map((e) =>
+    newElementWith(e, {
+      x: e.x - minX + destino[0],
+      y: e.y - minY + destino[1],
+      roughness: 0,
+      ...(e.type === "text" ? { fontFamily: familia } : {}),
+      ...(e.strokeColor === "#000000" || e.strokeColor === "#1e1e1e" ? { strokeColor: "#1b1b1f" } : {}),
+    } as never),
+  );
+  // la letra nueva mide distinto: los textos, medidos otra vez con su forma
+  const medidos = restoreElements(estilados, null, { refreshDimensions: true, repairBindings: true });
+  api.pizarraReemplazarConHistorial([...api.getSceneElementsIncludingDeleted(), ...medidos]);
+  const cajas = medidos.filter((e) => !(e.type === "text" && e.containerId)).map(cajaDeElemento);
+  const x0 = Math.min(...cajas.map((c) => c.x));
+  const y0 = Math.min(...cajas.map((c) => c.y));
+  const x1 = Math.max(...cajas.map((c) => c.x + c.ancho));
+  const y1 = Math.max(...cajas.map((c) => c.y + c.alto));
+  return {
+    piezas: medidos.length,
+    ids: medidos.filter((e) => !(e.type === "text" && e.containerId)).map((e) => e.id),
+    caja: redondear({ x: x0, y: y0, ancho: x1 - x0, alto: y1 - y0 }),
+  };
+}
+
+// ── Ver ──────────────────────────────────────────────────────────────────────
+
+async function ver(ctx: Contexto, ancho = 1400) {
+  const { api } = ctx;
+  const elementos = api.getSceneElements();
+  if (!elementos.length) return { vacia: true };
+  const s = api.getAppState();
+  const blob = await exportToBlob({
+    elements: elementos,
+    appState: { ...s, exportBackground: true, exportWithDarkMode: false, viewBackgroundColor: s.viewBackgroundColor },
+    files: api.getFiles(),
+    mimeType: "image/png",
+    maxWidthOrHeight: ancho,
+    exportPadding: 24,
+  });
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binario = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { png: btoa(binario), bytes: bytes.length };
+}
+
+// ── La entrada ───────────────────────────────────────────────────────────────
+
+export async function ejecutar(ctx: Contexto, orden: Orden): Promise<unknown> {
+  const { api } = ctx;
+  switch (orden.tipo) {
+    case "estado": {
+      const p = ctx.paginas();
+      return { pagina: p.actual, paginas: p.lista.length, guardado: p.estado, bloqueada: p.bloqueada, visible: document.visibilityState === "visible" };
+    }
+    case "leer":
+      await irAPagina(ctx, orden.pagina);
+      return leer(ctx);
+    case "crearPagina": {
+      comprobarEscribible(ctx);
+      await esperarLibre(api);
+      const antes = new Set(ctx.paginas().lista.map((x) => x.id));
+      await ctx.paginas().crear();
+      let nueva: string | undefined;
+      for (let i = 0; i < 60 && !nueva; i++) {
+        nueva = ctx.paginas().lista.find((x) => !antes.has(x.id))?.id;
+        if (!nueva) await esperarMs(50);
+      }
+      if (!nueva) throw new ErrorMcp("no se pudo crear la página (¿sin conexión?)");
+      if (orden.titulo) await ctx.paginas().renombrar(nueva, orden.titulo);
+      for (let i = 0; i < 40 && ctx.paginas().actual !== nueva; i++) await esperarMs(50);
+      return { pagina: nueva, numero: ctx.paginas().lista.findIndex((x) => x.id === nueva) + 1 };
+    }
+    case "anadir":
+    case "cambiar":
+    case "borrar":
+    case "mermaid": {
+      await irAPagina(ctx, orden.pagina);
+      comprobarEscribible(ctx);
+      await esperarLibre(api);
+      await comprobarAlDia(ctx);
+      const r =
+        orden.tipo === "anadir"
+          ? await anadir(ctx, orden.piezas)
+          : orden.tipo === "cambiar"
+            ? cambiar(ctx, orden.cambios)
+            : orden.tipo === "borrar"
+              ? borrar(ctx, orden.ids)
+              : await mermaid(ctx, orden.mermaid, orden.x, orden.y, orden.letra);
+      const guardado = await guardar(ctx);
+      return { ...r, pagina: ctx.paginas().actual, guardado };
+    }
+    case "ver":
+      await irAPagina(ctx, orden.pagina);
+      return ver(ctx, orden.ancho);
+    case "encajar":
+      await irAPagina(ctx, orden.pagina);
+      api.pizarraEncajarTodo();
+      return { ok: true };
+  }
+}

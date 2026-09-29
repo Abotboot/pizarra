@@ -37,6 +37,7 @@ import { useMoverTablero } from "./useMoverTablero";
 import { useRuedaRaton } from "./useRuedaRaton";
 import { EnlaceAlPasar } from "./texto/EnlaceAlPasar";
 import { tamanoTextoNuevo } from "./texto/tamano";
+import { CanalMcp } from "./mcp/CanalMcp";
 
 /** Lo que el servidor pinta de una pizarra: solo su nombre (los dibujos, del navegador). */
 export type PizarraAbierta = Pick<PizarraInicial, "id" | "nombre" | "notas">;
@@ -283,6 +284,8 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
       {/* siempre montado: la barra se esconde mientras se arrastra un «+» */}
       <UnirFormas api={api} />
       <AvisoLeyendo api={api} leyendo={leyendo} />
+      {/* El MCP (Plan 14): las órdenes de Claude Code o Codex, hechas en esta pestaña */}
+      <CanalMcp api={api} pizarraId={pizarra.id} paginas={paginas} />
     </div>
   );
 }
