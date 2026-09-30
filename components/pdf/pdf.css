@@ -134,6 +134,37 @@ body .excalidraw .pizarra-pdf[data-modo="ficha"] .pizarra-boton-icono {
   pointer-events: auto;
 }
 
+/* El borde izquierdo del panel: se arrastra para cambiar el ancho (la doble
+   flecha es el cursor); al pasar, una raya azul. 12 px de agarre, por fuera
+   del panel a medias para no quitarle sitio. */
+.pizarra-pdf-panel__borde {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: -7px;
+  width: 12px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.pizarra-pdf-panel__borde::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 4px;
+  height: 48px;
+  margin-top: -24px;
+  border-radius: 2px;
+  background: #378add;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.pizarra-pdf-panel__borde:hover::after,
+.pizarra-pdf-panel__borde:active::after {
+  opacity: 1;
+}
+
 /* La ficha que se lee al lado, marcada (una caja con su sitio y su giro) */
 .pizarra-pdf__marca {
   outline: 2px solid #3859ff;

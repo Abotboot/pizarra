@@ -1,7 +1,7 @@
 "use client";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { direccionAdjunto } from "@/lib/adjuntos";
 import { fichaDe } from "../adjuntar/geometria";
@@ -21,9 +21,25 @@ import { VisorPdf } from "./VisorPdf";
  *
  * En el MÓVIL, una hoja desde abajo, encima de la barra (como los paneles del
  * Plan 21, con `data-hoja`), el 60 % del lienzo como mucho.
+ *
+ * Su ANCHO se cambia arrastrando el borde izquierdo (la idea de Alejandro,
+ * 2026-10-01): de 320 hasta el 70 % de la pizarra, sin tapar la barra de
+ * herramientas. Se recuerda en este navegador; doble clic en el borde, 400.
  */
 
 const ANCHO = 400;
+const ANCHO_MIN = 320;
+const PARTE_MAX = 0.7;
+const CLAVE_ANCHO = "pizarra-pdf-ancho";
+
+const anchoGuardado = () => {
+  try {
+    const n = Number(localStorage.getItem(CLAVE_ANCHO));
+    return Number.isFinite(n) && n >= ANCHO_MIN ? n : ANCHO;
+  } catch {
+    return ANCHO;
+  }
+};
 const MARGEN = 16;
 const HUECO = 8;
 
@@ -34,6 +50,9 @@ export function PanelPdf({ api }: { api: ExcalidrawImperativeAPI | null }) {
   const id = lectura?.modo === "lado" ? lectura.id : null;
   const [sitio, setSitio] = useState<Sitio | null>(null);
   const { movil } = useMovil(!!id);
+  // el ancho elegido (se lee al abrir); y cómo recolocar el panel mientras se arrastra
+  const preferido = useRef<number | null>(null);
+  const recolocar = useRef<() => void>(() => {});
 
   useLayoutEffect(() => {
     if (!id) return;
@@ -64,7 +83,12 @@ export function PanelPdf({ api }: { api: ExcalidrawImperativeAPI | null }) {
         let arriba = limiteArriba(contenedor);
         const derecha = contenedor.querySelector(".layer-ui__wrapper__top-right")?.getBoundingClientRect();
         if (derecha && derecha.height > 0) arriba = Math.max(arriba, derecha.bottom + HUECO);
-        const ancho = Math.min(ANCHO, caja.width - MARGEN * 2);
+        // Como mucho el 70 % de la pizarra, y sin tapar la barra de herramientas
+        const barra = contenedor.querySelector(".pizarra-barra")?.getBoundingClientRect();
+        const libre = caja.right - (barra && barra.width > 0 ? barra.right : caja.left) - MARGEN * 2;
+        const maximo = Math.max(ANCHO_MIN, Math.min(caja.width * PARTE_MAX, libre));
+        preferido.current ??= anchoGuardado();
+        const ancho = Math.min(Math.max(ANCHO_MIN, Math.min(preferido.current, maximo)), caja.width - MARGEN * 2);
         nuevo = {
           contenedor,
           movil,
@@ -86,6 +110,7 @@ export function PanelPdf({ api }: { api: ExcalidrawImperativeAPI | null }) {
           : nuevo,
       );
     };
+    recolocar.current = colocar;
     colocar();
     const tamano = new ResizeObserver(colocar);
     tamano.observe(contenedor);
@@ -101,6 +126,36 @@ export function PanelPdf({ api }: { api: ExcalidrawImperativeAPI | null }) {
     };
   }, [id, movil]);
 
+  // Arrastrar el borde izquierdo: el ancho sigue al ratón; al soltar, se recuerda
+  const estirar = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !sitio) return;
+    e.preventDefault();
+    const borde = e.currentTarget;
+    borde.setPointerCapture(e.pointerId);
+    const x0 = e.clientX;
+    const ancho0 = sitio.ancho;
+    const mover = (ev: PointerEvent) => {
+      preferido.current = Math.max(ANCHO_MIN, ancho0 + (x0 - ev.clientX));
+      recolocar.current();
+    };
+    const soltar = () => {
+      borde.removeEventListener("pointermove", mover);
+      borde.removeEventListener("pointerup", soltar);
+      borde.removeEventListener("pointercancel", soltar);
+      guardarAncho();
+    };
+    borde.addEventListener("pointermove", mover);
+    borde.addEventListener("pointerup", soltar);
+    borde.addEventListener("pointercancel", soltar);
+  };
+  const guardarAncho = () => {
+    try {
+      localStorage.setItem(CLAVE_ANCHO, String(Math.round(preferido.current ?? ANCHO)));
+    } catch {
+      // sin almacenamiento: dura lo que la pestaña
+    }
+  };
+
   if (!id || !api || !sitio) return null;
   const ficha = api.getSceneElements().find((e) => e.id === id);
   const datos = fichaDe(ficha);
@@ -115,6 +170,21 @@ export function PanelPdf({ api }: { api: ExcalidrawImperativeAPI | null }) {
       data-pizarra-abajo={sitio.movil ? "" : undefined}
       style={{ left: sitio.left, top: sitio.top, width: sitio.ancho, height: sitio.alto }}
     >
+      {!sitio.movil && (
+        <div
+          className="pizarra-pdf-panel__borde"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Cambiar el ancho (doble clic: el de siempre)"
+          title="Arrastra para cambiar el ancho · Doble clic: el de siempre"
+          onPointerDown={estirar}
+          onDoubleClick={() => {
+            preferido.current = ANCHO;
+            recolocar.current();
+            guardarAncho();
+          }}
+        />
+      )}
       <VisorPdf
         key={`lado-${ficha.id}`}
         url={urlLocal(datos.pizarra, datos.archivo) ?? direccionAdjunto(datos)}
