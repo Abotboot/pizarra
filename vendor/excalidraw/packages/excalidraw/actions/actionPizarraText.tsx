@@ -314,8 +314,11 @@ export const getPizarraFormato = (
   appState: Pick<AppState, "editingTextElement" | "selectedElementIds">,
 ) => {
   const estado = getPanelState(elements, appState as AppState);
-  // y el resaltado (undefined = varios distintos), para marcarlo en su paleta
-  return estado ? { ...estado.marks, list: estado.list, highlight: estado.highlight } : null;
+  // y el resaltado (undefined = varios distintos), para marcarlo en su paleta;
+  // y el enlace (auditoría 3, AU-25: la casilla sale con el que ya tiene)
+  return estado
+    ? { ...estado.marks, list: estado.list, highlight: estado.highlight, link: estado.link }
+    : null;
 };
 
 /** Un botón del panel que NO quita el foco al texto que se está escribiendo. */

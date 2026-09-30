@@ -88,18 +88,32 @@ export function coloresUsados(elementos: readonly ConColor[]) {
 const casiIguales = (a: string, b: string) =>
   [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) < 8);
 
-/** Los usados, al día: se miran al terminar cada cambio (no mientras se dibuja). */
-export function useColoresUsados(api: ExcalidrawImperativeAPI) {
-  const [usados, setUsados] = useState<string[]>(() => coloresUsados(api.getSceneElements()));
-  useEffect(
-    () =>
-      api.onChange((elementos, s: AppState) => {
-        if (s.newElement) return;
-        const nuevos = coloresUsados(elementos);
-        setUsados((antes) => (antes.join() === nuevos.join() ? antes : nuevos));
-      }),
-    [api],
-  );
+/**
+ * Los usados, al día: se miran al terminar cada cambio (no mientras se dibuja).
+ *
+ * `activo` (AU-31, auditoría 3): recorrer TODA la pizarra (cada texto, casilla
+ * y dato) en cada cambio congelaba una pizarra grande segundos con algo
+ * elegido. Ahora solo mientras se ven (una ventanita de colores abierta) y
+ * solo si algo cambió de verdad (la suma de las versiones: barata).
+ */
+export function useColoresUsados(api: ExcalidrawImperativeAPI, activo = true) {
+  const [usados, setUsados] = useState<string[]>([]);
+  useEffect(() => {
+    if (!activo) return;
+    let firma = -1;
+    const mirar = (elementos: readonly (ConColor & { version: number })[]) => {
+      let suma = 0;
+      for (const e of elementos) suma += e.version;
+      if (suma === firma) return;
+      firma = suma;
+      const nuevos = coloresUsados(elementos);
+      setUsados((antes) => (antes.join() === nuevos.join() ? antes : nuevos));
+    };
+    mirar(api.getSceneElementsIncludingDeleted());
+    return api.onChange((elementos, s: AppState) => {
+      if (!s.newElement) mirar(elementos);
+    });
+  }, [api, activo]);
   return usados;
 }
 
@@ -185,6 +199,7 @@ export function Colores({
   elegido,
   alElegir,
   alElegirPropio = alElegir,
+  alPrevisualizar,
   usados,
   sinColor,
   automatico,
@@ -194,6 +209,12 @@ export function Colores({
   elegido: string | null;
   alElegir: (color: string) => void;
   alElegirPropio?: (color: string) => void;
+  /**
+   * «Otro color…» mientras se mueve por el selector: se VE sin paso de
+   * deshacer; al soltarlo, `alElegirPropio` y UN paso (AU-54). Sin esto, solo
+   * cuenta al soltar.
+   */
+  alPrevisualizar?: (color: string) => void;
   usados?: readonly string[];
   sinColor?: string;
   automatico?: { nombre: string; marcado: boolean; alElegir: () => void };
@@ -202,6 +223,25 @@ export function Colores({
 }) {
   const selector = useRef<HTMLInputElement>(null);
   const actual = elegido && elegido !== "transparent" ? colorBase(elegido) : null;
+  // AU-54 (auditoría 3): el selector de color avisa en CADA movimiento
+  // (`input`: en React, `onChange`) y al soltarlo (`change`). Antes, cada
+  // movimiento era un paso de deshacer; ahora se ve en directo y cuenta UNO
+  const avisos = useRef({ alElegirPropio, alPrevisualizar });
+  useEffect(() => {
+    avisos.current = { alElegirPropio, alPrevisualizar };
+  });
+  useEffect(() => {
+    const el = selector.current;
+    if (!el) return;
+    const alMover = () => avisos.current.alPrevisualizar?.(el.value);
+    const alSoltar = () => avisos.current.alElegirPropio(el.value);
+    el.addEventListener("input", alMover);
+    el.addEventListener("change", alSoltar);
+    return () => {
+      el.removeEventListener("input", alMover);
+      el.removeEventListener("change", alSoltar);
+    };
+  }, []);
   return (
     <>
       <FilaMuestras
@@ -231,7 +271,6 @@ export function Colores({
         className="pizarra-estuche__selector"
         tabIndex={-1}
         aria-hidden="true"
-        onChange={(e) => alElegirPropio(e.target.value)}
       />
       {despuesDeOtro}
       {usados && (

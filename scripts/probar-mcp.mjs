@@ -119,9 +119,10 @@ test("esquemas: piezas que valen, que no y las del Plan 13", () => {
   const malo = comprobarPieza({ tipo: "forma", forma: "trapecio", x: 0, y: 0 });
   assert.equal(malo.ok, false);
   assert.match(malo.motivo, /forma/);
+  // AU-22 (auditoría 3): en la Pizarra existen; el MCP aún no sabe ponerlas, y lo dice
   const espera = comprobarPieza({ tipo: "tabla", x: 0, y: 0 });
   assert.equal(espera.ok, false);
-  assert.match(espera.motivo, /todavía no disponible/);
+  assert.match(espera.motivo, /el MCP todavía no sabe ponerlas/);
   assert.equal(comprobarPieza({ tipo: "nota", x: 0, y: 0, color: "#ff0000" }).ok, false);
   assert.equal(comprobarPieza({ tipo: "texto", x: 0, y: 0, texto: { parrafos: [{ trozos: [{ texto: "x", enlace: "javascript:alert(1)" }] }] } }).ok, false);
 });
@@ -133,6 +134,10 @@ test("esquemas: texto plano y órdenes", () => {
   assert.equal(Orden.safeParse({ tipo: "anadir", piezas: [] }).success, false);
   assert.equal(Orden.safeParse({ tipo: "borrarPizarra" }).success, false);
   assert.equal(Orden.safeParse({ tipo: "leer", pagina: "no-es-un-id" }).success, false);
+  // AU-45: la tanda (para no poner dos veces lo mismo si se repite)
+  assert.equal(Orden.safeParse({ tipo: "anadir", piezas: [{}], tanda: "0b6f1c1e-2a44-4c1f-9d1e-5d6d0c8a1b2c" }).success, true);
+  assert.equal(Orden.safeParse({ tipo: "anadir", piezas: [{}], tanda: "corta" }).success, false);
+  assert.equal(Orden.safeParse({ tipo: "mermaid", mermaid: "graph TD; a-->b", tanda: "0b6f1c1e-2a44-4c1f-9d1e-5d6d0c8a1b2c" }).success, true);
 });
 
 test("formato de TODO el texto: la negrita en la pieza llega a cada trozo", () => {

@@ -2,6 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Interruptor } from "../comunes/Interruptor";
+import { devolverFocoALaPizarra } from "../comunes/foco";
 import { BarraYCasilla } from "../formas/BarraForma";
 import { Colores, colorBase } from "../formas/Colores";
 import { useNombreAlPasar } from "../formas/NombreAlPasar";
@@ -140,6 +141,8 @@ function BarraSegundos({
         disabled={apagada}
         aria-label="Cuánto dura la estela"
         onChange={(e) => alCambiar(Number(e.target.value))}
+        // AU-26: al soltarla, el foco vuelve a la pizarra (como las demás barras)
+        onPointerDown={() => window.addEventListener("pointerup", devolverFocoALaPizarra, { once: true })}
       />
       <input
         type="text"
@@ -153,10 +156,14 @@ function BarraSegundos({
         onBlur={confirmar}
         onKeyDown={(e) => {
           e.stopPropagation();
-          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Enter") {
+            e.currentTarget.blur();
+            devolverFocoALaPizarra();
+          }
           if (e.key === "Escape") {
             cancelar.current = true;
             e.currentTarget.blur();
+            devolverFocoALaPizarra();
           }
         }}
       />

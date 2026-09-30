@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { leerJsonConTope, TOPE_ORDEN_MCP } from "@/lib/cuerpo";
 import { Orden } from "@/lib/mcp/esquemas";
 import { comprobarLlave } from "@/lib/mcp/llave";
 import { mandar, pestanasDe } from "@/lib/mcp/relevo";
@@ -27,13 +28,9 @@ const Cuerpo = z.object({ pizarra: z.string(), orden: Orden }).strict();
 export async function POST(request: Request) {
   const sinLlave = comprobarLlave(request);
   if (sinLlave) return sinLlave;
-  let cuerpo: unknown;
-  try {
-    cuerpo = await request.json();
-  } catch {
-    cuerpo = undefined;
-  }
-  const datos = Cuerpo.safeParse(cuerpo);
+  const leido = await leerJsonConTope(request, TOPE_ORDEN_MCP);
+  if (!leido.ok && leido.estado === 413) return Response.json({ error: "grande" }, { status: 413, headers: SIN_CACHE });
+  const datos = Cuerpo.safeParse(leido.ok ? leido.valor : undefined);
   if (!datos.success) {
     const primero = datos.error.issues[0];
     return Response.json(

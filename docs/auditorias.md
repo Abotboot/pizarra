@@ -93,3 +93,57 @@ no un estado), salir de la casilla del enlace no lo pone (quedaría roto) y el �
 formas nuevas sin estilo ni esquinas (salen continuas y rectas, como en Miro).
 **FUERA / sin medir:** el doble toque con el dedo en una pieza (hecho en el código; un toque
 fabricado no llega a Excalidraw ni en la prueba de control).
+
+## 3. Auditoría completa: buscar fallos en todo (Plan 16) — 2026-09-29
+
+**Método:** tres a la vez en cada una de las 8 partes (perder el trabajo, deshacer, cada botón,
+lo que se ve roto al abrirlo, velocidad, MCP e IA, seguridad y privacidad, pantallas):
+1) revisores aparte que solo LEEN el código y buscan fallos a propósito (87 sospechas, S-1…S-87);
+2) pruebas de VERDAD en 3 pizarras de pruebas del 3000 (pestaña oculta, gestos fabricados, la
+base de datos mirada con SQL, `curl` a cada ruta, el MCP con el cliente oficial del SDK y una
+petición de Codex, producción en el 3300 con 2.000 cosas para la velocidad); 3) un comprobador
+visual nuevo y repetible, `scripts/auditoria/visual.mjs` (abre cada lista, ventanita, menú, panel
+y letrero de cada barra en 9 posiciones y mide si cabe, si mueve la pizarra, si algo lo tapa, si
+mide como sus hermanas y si lo de dentro se sale: 909 aperturas), también en `<iframe>` de 8
+tamaños y la zona rara de 800 × 560. Cada fallo, CONFIRMADO con una medida antes de apuntarlo;
+una causa, una entrada. Durante la pasada no se tocó código de la Pizarra. El cuaderno con todo
+(medida, causa con archivo y línea, arreglo propuesto): `docs/auditoria-3-hallazgos.md`.
+**Alcance:** toda la Pizarra: el guardado por páginas, la copia del navegador, la papelera, las
+barras de encima de cada cosa, los paneles, el ☰, el clic derecho, la franja y su menú, los
+Apuntes, el minimapa, la tabla, el gráfico, los iconos, los temas, las fichas, las redes, el MCP
+(las 11 herramientas y Mermaid) y cada ruta del servidor.
+**FUERA:** el dedo de verdad en el móvil, la letra a mano de verdad y que un vídeo SUENE (no se
+puede desde aquí); Safari y Firefox (Alejandro usa Comet); la versión publicada (no existe); lo
+ya decidido no unificar (`decision-coherencia.md`). Sin confirmar por no poder desde aquí: S-67
+(re-medir al llegar una letra), S-78 (el canal del MCP que no se reconecta tras un error) y S-80
+(«Adjuntar → Imagen», necesita la ventana de Windows). 24 sospechas leves quedaron sin probar
+(lista en el cuaderno).
+**Hallazgos:** **60 confirmados: 12 graves, 40 medios, 8 leves.** Los graves: la Pizarra se abre
+a toda la wifi (AU-4); un carácter raro deja de guardar para siempre (AU-12); una imagen pegada
+justo antes de cerrar se pierde (AU-13); con «Cambiar forma» abierta, Ctrl+A convierte textos,
+notas y flechas en óvalos (AU-14); «⋯ → Eliminar» escribiendo deja un texto huérfano (AU-15);
+las flechas del MCP se enganchan a la pieza equivocada (AU-16) y mover un grupo con el MCP deja
+lo de dentro atrás (AU-17); el menú de una columna tras Ctrl+Z rompe la tabla (AU-24); los
+Apuntes vuelven viejos tras «Atrás» o tras pasar por tamaño móvil y pisan lo bueno (AU-27,
+AU-28); la pizarra grande se congela segundos con algo elegido (AU-31); con 6 pestañas deja de
+guardar sin avisar (AU-56). Dos regresiones del mismo día (AU-18, AU-19, del arreglo del MCP de
+be58d2e). Descartadas con medida: S-3 tal como estaba, S-12, S-57, S-59, S-76, S-84 y dos cuelgues
+del comprobador (acumulaba memoria; se aisló en `auditoria.localhost`).
+**Arreglado (2026-09-29/30, con su «sí»):** los 60, cada uno de raíz y con su prueba (tabla AU-
+de `CLAUDE.md`). Sus decisiones: AU-8 A (`pizarra.localhost:3000`, sus ajustes del navegador
+pasados, la dirección vieja lleva a la nueva, Claude y Codex apuntan ahí), AU-36 A (un enlace de
+otra web se pega como texto con su enlace) y AU-41 B (el aviso al dibujar y, al recargar, «¿con
+cuál te quedas?»; también en los Apuntes). AU-4, con `next dev -H 127.0.0.1` (el cortafuegos de
+Windows no se tocó). **Al probar los arreglos salieron 5 fallos NUEVOS, todos arreglados y en
+`docs/auto-blindaje.md`:** salir con «Atrás» enseguida podía mandar la página VACÍA (lo introdujo
+el arreglo de AU-40; pasó en una pizarra de pruebas); guardar a la vez que se miraba la papelera
+escribía en ella (arreglo de velocidad de AU-32); la pregunta salía con una copia igual a lo del
+servidor; el botón «La mía» se leía negro sobre negro; y la barra de encima se salía de la
+pizarra con algo alto en una pantalla baja (la sospecha de la barra sin tope, confirmada en
+1366 × 657). **Lección de los arreglos:** los fallos nuevos salieron de arreglos que MANDAN o
+ESCRIBEN algo en un momento distinto (al salir, en paralelo): se prueban con los casos de borde
+de ese momento (salir enseguida, la papelera), no solo con el caso feliz.
+**Lección para la próxima:** lo que más encontró fue PROBAR DE VERDAD cada sospecha: de 87
+sospechas leídas, unas 45 se confirmaron y 7 eran falsas. Y los fallos graves estaban en los
+cruces (dos pestañas, el MCP con el usuario a la vez, deshacer tras un menú abierto, un aviso que
+pisa a otro), no en cada pieza sola.

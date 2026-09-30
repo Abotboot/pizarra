@@ -2743,8 +2743,15 @@ class App extends React.Component<AppProps, AppState> {
 
     const prevEditorState = this.device.editor;
 
+    // PIZARRA (auditoría 3, AU-47): móvil o no, por la VENTANA, como la franja
+    // de las páginas (que va FUERA de Excalidraw y le quita alto). Por el
+    // lienzo, en 800 × 560 la pizarra se ponía en móvil y la franja no, y
+    // «Apuntes» y «Minimapa» no hacían nada. (Y así no se persiguen: la franja
+    // de móvil es más baja, el lienzo crece y volvería a ordenador.)
+    const { clientWidth: ventanaAncho, clientHeight: ventanaAlto } =
+      document.body;
     const nextEditorState = updateObject(prevEditorState, {
-      isMobile: this.isMobileBreakpoint(editorWidth, editorHeight),
+      isMobile: this.isMobileBreakpoint(ventanaAncho, ventanaAlto),
       canFitSidebar: editorWidth > sidebarBreakpoint,
     });
 
@@ -3832,6 +3839,11 @@ class App extends React.Component<AppProps, AppState> {
           const startX = x - metrics.width / 2;
           const startY = currentY - metrics.height / 2;
 
+          // PIZARRA (auditoría 3, AU-36, opción A de Alejandro): un enlace
+          // pegado (de una web que no es de las 4 redes, que tienen su ficha)
+          // sale como TEXTO con su enlace. Antes, uno de Vimeo se metía como
+          // un reproductor de esa web que se conectaba sin pulsar nada
+          const esEnlace = /^https?:\/\/\S+$/i.test(originalText);
           const element = newTextElement({
             ...textElementProps,
             x: startX,
@@ -3841,6 +3853,19 @@ class App extends React.Component<AppProps, AppState> {
             lineHeight,
             autoResize: !isTextUnwrapped,
             frameId: topLayerFrame ? topLayerFrame.id : null,
+            ...(esEnlace
+              ? {
+                  richText: {
+                    paragraphs: [
+                      {
+                        runs: [
+                          { text: originalText, link: normalizeLink(originalText) },
+                        ],
+                      },
+                    ],
+                  },
+                }
+              : {}),
           });
           acc.push(element);
           currentY += element.height + LINE_GAP;
@@ -4342,6 +4367,38 @@ class App extends React.Component<AppProps, AppState> {
     const action = this.actionManager.actions[name];
     if (!action) {
       return false;
+    }
+    // PIZARRA (auditoría 3, AU-51): lo BLOQUEADO no se cambia desde las barras
+    // aunque vaya elegido con algo libre (lo toca solo su candado). Antes, «Rojo»
+    // pintaba también lo bloqueado
+    if (name !== "toggleElementLock") {
+      const mapa = this.scene.getNonDeletedElementsMap();
+      const bloqueado = (id: string) => {
+        const element = mapa.get(id);
+        if (!element) {
+          return false;
+        }
+        if (element.locked) {
+          return true;
+        }
+        const contenedor =
+          isTextElement(element) && element.containerId
+            ? mapa.get(element.containerId)
+            : null;
+        return !!contenedor?.locked;
+      };
+      const elegidos =
+        ids ??
+        Object.keys(this.state.selectedElementIds).filter(
+          (id) => this.state.selectedElementIds[id],
+        );
+      if (elegidos.some(bloqueado)) {
+        const libres = elegidos.filter((id) => !bloqueado(id));
+        if (!libres.length) {
+          return false;
+        }
+        ids = libres;
+      }
     }
     if (!ids && !opciones?.provisional) {
       this.actionManager.executeAction(action, "api", value ?? null);
@@ -6632,11 +6689,22 @@ class App extends React.Component<AppProps, AppState> {
                 ({ richText, fontSize } = unificado);
               }
             }
+            // PIZARRA (2026-09-29, auditoría 3, AU-15): si mientras se escribía
+            // se borró el texto o su forma («⋯ → Eliminar» de la barra), no
+            // vuelve: antes, al terminar de escribir, el texto revivía suelto
+            // y pegado a una forma que ya no existía (y así se guardaba)
+            const contenedorVivo = _element.containerId
+              ? this.scene
+                  .getElementsMapIncludingDeleted()
+                  .get(_element.containerId)
+              : null;
+            const borradoFuera =
+              _element.isDeleted || !!contenedorVivo?.isDeleted;
             return newElementWith(_element, {
               originalText: nextOriginalText,
               richText,
               fontSize,
-              isDeleted: isDeleted ?? _element.isDeleted,
+              isDeleted: borradoFuera || (isDeleted ?? _element.isDeleted),
               // returns (wrapped) text and new dimensions
               ...refreshTextDimensions(
                 { ..._element, richText, fontSize },
@@ -12025,11 +12093,22 @@ class App extends React.Component<AppProps, AppState> {
     this.scene.insertElement(imageElement);
 
     try {
-      return await this.initializeImage({
+      const lista = await this.initializeImage({
         imageFile,
         imageElement,
         showCursorImagePreview,
       });
+      // PIZARRA (2026-09-29, auditoría 3, AU-44 y S-80): una imagen soltada,
+      // pegada o puesta con «Adjuntar → Imagen» es SU paso de deshacer, ya con
+      // su tamaño de verdad. Antes entraba sin paso: Ctrl+Z quitaba lo de antes
+      // y la imagen se quedaba (y su tamaño llegaba después, suelto). Con la
+      // herramienta de imagen que espera el clic para ponerla, no: su paso
+      // llega al ponerla.
+      if (lista && this.state.pendingImageElementId !== lista.id) {
+        this.store.shouldCaptureIncrement();
+        this.setState({});
+      }
+      return lista;
     } catch (error: any) {
       mutateElement(imageElement, {
         isDeleted: true,

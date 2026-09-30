@@ -1370,7 +1370,7 @@ var getShortcutKey = (shortcut) => {
   if (isDarwin) {
     return shortcut.replace(/\bCtrlOrCmd\b/gi, "Cmd").replace(/\bAlt\b/i, "Option");
   }
-  return shortcut.replace(/\bCtrlOrCmd\b/gi, "Ctrl");
+  return shortcut.replace(/\bCtrlOrCmd\b/gi, "Ctrl").replace(/\bShift\b/g, "May\xFAs").replace(/\bDelete\b/g, "Supr");
 };
 var viewportCoordsToSceneCoords = ({ clientX, clientY }, {
   zoom,
@@ -29270,7 +29270,7 @@ var parseFileContents = async (blob) => {
   let contents;
   if (blob.type === MIME_TYPES.png) {
     try {
-      return await (await import("./data/image-23MTHNNH.js")).decodePngMetadata(blob);
+      return await (await import("./data/image-UXRNGYHI.js")).decodePngMetadata(blob);
     } catch (error) {
       if (error.message === "INVALID") {
         throw new ImageSceneDataError(
@@ -30437,4 +30437,4 @@ export {
   getNormalizedZoom,
   getNormalizedGridStep
 };
-//# sourceMappingURL=chunk-DB262ID6.js.map
+//# sourceMappingURL=chunk-LNIOCQXB.js.map

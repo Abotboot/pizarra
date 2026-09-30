@@ -5,6 +5,7 @@ import { MENSAJES, reconocerEnlace, type Publicacion } from "@/lib/publicaciones
 import { centroDeLaVista, cuandoLibre } from "../adjuntar/insertar";
 import { epocaPagina, paginaBloqueada } from "../paginas/eventos";
 import { dibujarPublicacion } from "./ficha";
+import { conNuevos } from "../grupos/meter";
 
 /**
  * Mete en la pizarra la FICHA de una publicación (Plan 11). Lo usan el panel
@@ -83,7 +84,8 @@ export async function insertarPublicacion(
 
   // Todo en el mismo instante (sin `await`): un solo paso de deshacer
   if (api.getAppState().activeTool.type !== "selection") api.setActiveTool({ type: "selection" });
-  api.pizarraReemplazarConHistorial([...api.getSceneElementsIncludingDeleted(), elemento as ExcalidrawElement]);
+  // encima de un grupo, dentro de él (AU-30)
+  api.pizarraReemplazarConHistorial(conNuevos(api.getSceneElementsIncludingDeleted(), [elemento as ExcalidrawElement]));
   api.updateScene({ appState: { selectedElementIds: { [elemento.id]: true }, selectedGroupIds: {} } });
   api.addFiles([archivo]);
   return null;

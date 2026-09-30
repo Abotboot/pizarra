@@ -30,6 +30,7 @@ import { MenuPagina, type AccionPagina } from "./MenuPagina";
 import type { ControlPaginas } from "./usePaginas";
 import { useMiniaturas } from "./useMiniaturas";
 import "./paginas.css";
+import { PreguntaCopia } from "./PreguntaCopia";
 
 /**
  * La FRANJA de las páginas, abajo del todo (2026-09-28, opción B de la maqueta,
@@ -270,7 +271,7 @@ export function FranjaPaginas({
   const [avisoEncima, setAvisoEncima] = useState<string | null>(null); // de qué página
   const esperando = !!aviso && avisoEncima === aviso.paginaId;
   useEffect(() => {
-    if ((aviso?.tipo !== "eliminada" && aviso?.tipo !== "tema") || esperando) return;
+    if (!aviso || esperando) return;
     const t = setTimeout(cerrarAviso, AVISO_MS);
     return () => clearTimeout(t);
   }, [aviso, esperando, cerrarAviso]);
@@ -403,52 +404,70 @@ export function FranjaPaginas({
       onPointerOver={nombres.props.onPointerOver}
       onPointerLeave={nombres.props.onPointerLeave}
     >
-      {aviso ? (
-        <div
-          className="pizarra-franja__aviso"
-          role="status"
-          onPointerEnter={() => setAvisoEncima(aviso.paginaId)}
-          onPointerLeave={() => setAvisoEncima(null)}
-        >
-          {aviso.tipo === "eliminada" ? (
-            <>
-              <span>Página eliminada</span>
-              <button type="button" onMouseDown={sinFoco} onClick={() => void c.deshacerEliminar(aviso.paginaId)}>
-                Deshacer
-              </button>
-            </>
-          ) : aviso.tipo === "tema" ? (
-            // Plan 13: el tema de colores, en todas las páginas
-            <>
-              <span>{aviso.mensaje}</span>
-              <button type="button" onMouseDown={sinFoco} onClick={c.deshacerTodas}>
-                Deshacer
-              </button>
-            </>
-          ) : (
+      {aviso || c.decision ? (
+        // AU-46 (auditoría 3): el que pide decidir va APARTE y se queda hasta
+        // que se elige; los demás salen encima (antes lo pisaban y se perdía)
+        <div className="pizarra-franja__avisos">
+          {c.decision ? (
             // sin «cerrar»: hay que elegir (si no, lo de aquí no se guardaría)
-            <>
+            <div className="pizarra-franja__aviso" role="alert">
               <span>Esta página se borró en otra pestaña</span>
-              <button type="button" onMouseDown={sinFoco} onClick={() => void c.recuperarBorrada(aviso.paginaId)}>
+              <button type="button" onMouseDown={sinFoco} onClick={() => void c.recuperarBorrada(c.decision!.paginaId)}>
                 Recuperarla
               </button>
-              <button type="button" onMouseDown={sinFoco} onClick={() => void c.dejarBorrada(aviso.paginaId)}>
+              <button type="button" onMouseDown={sinFoco} onClick={() => void c.dejarBorrada(c.decision!.paginaId)}>
                 Dejarla borrada
               </button>
-            </>
-          )}
-          {aviso.tipo === "eliminada" || aviso.tipo === "tema" ? (
-            <button
-              type="button"
-              className="pizarra-franja__cerrar-aviso"
-              aria-label="Cerrar el aviso"
-              onMouseDown={sinFoco}
-              onClick={cerrarAviso}
+            </div>
+          ) : null}
+          {aviso ? (
+            <div
+              className="pizarra-franja__aviso"
+              role="status"
+              onPointerEnter={() => setAvisoEncima(aviso.paginaId)}
+              onPointerLeave={() => setAvisoEncima(null)}
             >
-              <IconX />
-            </button>
+              {aviso.tipo === "eliminada" ? (
+                <>
+                  <span>Página eliminada</span>
+                  <button type="button" onMouseDown={sinFoco} onClick={() => void c.deshacerEliminar(aviso.paginaId)}>
+                    Deshacer
+                  </button>
+                </>
+              ) : (
+                // Plan 13: el tema de colores, en todas las páginas
+                <>
+                  <span>{aviso.mensaje}</span>
+                  <button type="button" onMouseDown={sinFoco} onClick={c.deshacerTodas}>
+                    Deshacer
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                className="pizarra-franja__cerrar-aviso"
+                aria-label="Cerrar el aviso"
+                onMouseDown={sinFoco}
+                onClick={cerrarAviso}
+              >
+                <IconX />
+              </button>
+            </div>
           ) : null}
         </div>
+      ) : null}
+
+      {c.duda ? (
+        <PreguntaCopia
+          key={c.duda.pagina}
+          titulo="Esta página cambió en otra pestaña"
+          texto={(hace) => `Lo que hiciste aquí (${hace}) no llegó a guardarse. ¿Con cuál te quedas? La otra se pierde.`}
+          otra="La de la otra pestaña"
+          mia="La mía"
+          hora={c.duda.hora}
+          clave={c.duda.pagina}
+          alElegir={c.resolverDuda}
+        />
       ) : null}
 
       {verPaginas ? (

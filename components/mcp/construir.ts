@@ -293,14 +293,59 @@ export function construirTextoMcp(p: PiezaTexto): ExcalidrawElement[] {
 const partirAlAncho = (t: ExcalidrawTextElement): ExcalidrawTextElement =>
   (restoreElements([t], null, { refreshDimensions: true, repairBindings: true }) as ExcalidrawTextElement[])[0];
 
-type CambiosDeTexto = { texto?: TextoRico; colorTexto?: string; tamano?: number; letra?: string };
+type CambiosDeTexto = {
+  texto?: TextoRico;
+  /** AU-19: el formato ya puesto sobre el texto de ahora (sin pasar por `TextoRico`, que pierde el tamaño por palabra). */
+  rico?: RichText | null;
+  colorTexto?: string;
+  tamano?: number;
+  letra?: string;
+};
+
+const MARCA_DE: Record<"negrita" | "cursiva" | "subrayado" | "tachado", "bold" | "italic" | "underline" | "strike"> = {
+  negrita: "bold",
+  cursiva: "italic",
+  subrayado: "underline",
+  tachado: "strike",
+};
+
+/**
+ * Negrita, cursiva, subrayado o tachado a TODO un texto que ya está, encima de
+ * su formato (2026-09-29, auditoría 3, AU-19): antes se rehacía desde
+ * `TextoRico` y se perdía el tamaño por palabra («49 horas» con el «49» grande
+ * volvía a tamaño normal). Lo demás de cada trozo (tamaño, color, enlace…), igual.
+ */
+export function formatoSobreRico(
+  t: ExcalidrawTextElement,
+  f: Partial<Record<keyof typeof MARCA_DE, boolean>>,
+): RichText {
+  const base: RichText =
+    t.richText ?? { paragraphs: t.originalText.split("\n").map((linea) => ({ runs: linea ? [{ text: linea }] : [] })) };
+  return {
+    ...base,
+    paragraphs: base.paragraphs.map((p) => ({
+      ...p,
+      runs: p.runs.map((r) => {
+        const hecho: Record<string, unknown> = { ...r };
+        for (const [k, marca] of Object.entries(MARCA_DE) as [keyof typeof MARCA_DE, string][]) {
+          if (f[k] === undefined) continue;
+          if (f[k]) hecho[marca] = true;
+          else delete hecho[marca];
+        }
+        return hecho as RichText["paragraphs"][number]["runs"][number];
+      }),
+    })),
+  };
+}
 
 /**
  * Un texto suelto con otro contenido, letra, tamaño o color, MEDIDO de nuevo
  * (con su formato, y partido a su ancho si es de ancho fijo). Mismo id.
  */
 export function rehacerTextoSuelto(t: ExcalidrawTextElement, c: CambiosDeTexto): ExcalidrawTextElement {
-  const nuevo = c.texto ? textoConFormato(c.texto) : { texto: t.originalText, rico: t.richText ?? null };
+  const nuevo = c.texto
+    ? textoConFormato(c.texto)
+    : { texto: t.originalText, rico: c.rico !== undefined ? c.rico : (t.richText ?? null) };
   const [medido] = convertToExcalidrawElements(
     [
       {
@@ -343,12 +388,17 @@ export function rehacerTextoDentro(
   viejo: ExcalidrawTextElement,
   c: CambiosDeTexto,
 ): ExcalidrawElement[] {
-  const nuevo = c.texto ? textoConFormato(c.texto) : { texto: viejo.originalText, rico: viejo.richText ?? null };
+  const nuevo = c.texto
+    ? textoConFormato(c.texto)
+    : { texto: viejo.originalText, rico: c.rico !== undefined ? c.rico : (viejo.richText ?? null) };
   const fontSize = c.tamano ?? viejo.fontSize;
   const fontFamily = c.letra ? LETRAS[c.letra] : viejo.fontFamily;
+  // AU-18 (auditoría 3): el texto de una FLECHA no mueve la flecha (antes se
+  // ensanchaba como una caja y la flecha se corría de lado 26 px)
+  const esFlecha = forma.type === "arrow" || forma.type === "line";
   // una palabra nunca se parte: la forma se ensancha por su centro. Una nota no
   // (su letra se encoge sola) ni una silueta (su hueco para el texto es otro)
-  const conHuecoPropio = !!(forma.customData as { pizarraNota?: unknown; pizarraSilueta?: unknown } | undefined)?.pizarraNota ||
+  const conHuecoPropio = esFlecha || !!(forma.customData as { pizarraNota?: unknown; pizarraSilueta?: unknown } | undefined)?.pizarraNota ||
     !!(forma.customData as { pizarraSilueta?: unknown } | undefined)?.pizarraSilueta;
   const caja =
     (!conHuecoPropio &&
@@ -388,7 +438,8 @@ export function rehacerTextoDentro(
   if (!hecha || !texto) throw new Error("no se pudo rehacer el texto");
   const unidas = [...(forma.boundElements ?? []).filter((b) => b.type !== "text"), { type: "text" as const, id: texto.id }];
   return [
-    newElementWith(forma, { x: hecha.x, width: hecha.width, height: hecha.height, boundElements: unidas }),
+    // una flecha se queda donde estaba (AU-18): solo cambia su texto
+    newElementWith(forma, esFlecha ? { boundElements: unidas } : { x: hecha.x, width: hecha.width, height: hecha.height, boundElements: unidas }),
     newElementWith(texto, { frameId: forma.frameId, groupIds: forma.groupIds }),
     newElementWith(viejo, { isDeleted: true }),
   ];
@@ -503,7 +554,13 @@ export function construirFlechaMcp(
   const hechos = convertToExcalidrawElements([esqueleto as Esqueleto], { regenerateIds: true });
   const flecha = hechos.find((e) => e.type === "arrow") as ExcalidrawArrowElement;
   const resto = hechos.filter((e) => e.id !== flecha.id);
-  const { flecha: enganchada, cajas } = pizarraEngancharFlecha(flecha, todas, zoom);
+  // AU-16 (auditoría 3): enganchada a las piezas PEDIDAS, no a lo que haya
+  // más arriba cerca de cada punta (con un hueco de 24 px, las dos cajas quedan
+  // cerca de cada punta y ganaba la de encima)
+  const { flecha: enganchada, cajas } = pizarraEngancharFlecha(flecha, todas, zoom, {
+    inicio: "elemento" in desde ? desde.elemento.id : null,
+    fin: "elemento" in hasta ? hasta.elemento.id : null,
+  });
   return { flecha: [enganchada, ...resto], cajas };
 }
 

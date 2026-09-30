@@ -48,6 +48,7 @@ import { ListaLetra } from "../comunes/ListaDesplegable";
 import { SelectorTamano } from "../formas/SelectorTamano";
 import "./piezas.css";
 import { getPedidoPieza, pedirVentanitaPieza, suscribirPedidoPieza } from "./pedido";
+import { useEncajarAbiertos } from "../comunes/encajar";
 
 /**
  * La barra de ENCIMA de una pieza de «Más elementos» (Plan 13: icono, gráfico,
@@ -149,18 +150,23 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
   const [ventana, setVentana] = useState<{ de: string; cual: Ventanita } | null>(null);
   // el doble clic en un gráfico abre sus datos (components/piezas/CapaPiezas.tsx)
   const pedido = useSyncExternalStore(suscribirPedidoPieza, getPedidoPieza, () => null);
+  // AU-14 (auditoría 3): la ventanita es de ESTA selección entera (no solo de la primera)
+  const firma = piezas.map((e) => e.id).join(",");
   const abierta =
-    ventana?.de === primera.id ? ventana.cual : pedido?.id === primera.id ? (pedido.ventanita as Ventanita) : null;
+    ventana?.de === firma ? ventana.cual : pedido?.id === primera.id ? (pedido.ventanita as Ventanita) : null;
   const setAbierta = (v: Ventanita | null) => {
     if (getPedidoPieza()) pedirVentanitaPieza(null);
-    setVentana(v ? { de: primera.id, cual: v } : null);
+    setVentana(v ? { de: firma, cual: v } : null);
   };
   const [pos, setPos] = useState<{ left: number; top: number; encima: boolean } | null>(null);
   const [nombre, setNombre] = useState<{ texto: string; left: number } | null>(null);
   const barra = useRef<HTMLDivElement>(null);
+  // AU-1 / AU-11: lo que se abre en la barra, siempre a la vista (la misma pieza que BarraForma)
+  useEncajarAbiertos(barra);
   const nombres = useNombreAlPasar();
   const ids = piezas.map((e) => e.id);
-  const usados = useColoresUsados(api);
+  // «Ya usados», solo con una ventanita abierta (AU-31)
+  const usados = useColoresUsados(api, abierta !== null);
   // las casillas elegidas de la tabla (components/tabla/CapaTabla.tsx)
   const seleccion = useSyncExternalStore(suscribirSeleccionTabla, getSeleccionTabla, () => null);
   // (con varias tablas elegidas, ninguna: lo de la barra va a las tablas enteras)
@@ -206,7 +212,12 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
     const alto = b.offsetHeight;
     const ancho = b.offsetWidth;
     const encima = arriba - HUECO_ARRIBA - alto >= MARGEN;
-    const top = Math.round(encima ? arriba - HUECO_ARRIBA - alto : abajo + HUECO_ABAJO);
+    // AU-1: si tampoco cabe debajo, dentro de la pizarra (la misma regla que BarraForma)
+    const top = Math.round(
+      encima
+        ? arriba - HUECO_ARRIBA - alto
+        : Math.min(abajo + HUECO_ABAJO, Math.max(MARGEN, contenedor.clientHeight - alto - MARGEN)),
+    );
     const maximo = contenedor.clientWidth - MARGEN - ancho;
     const izquierda = Math.min(Math.max(centro - ancho / 2, MARGEN), Math.max(MARGEN, maximo));
     const left = Math.round(izquierda + ancho / 2);
@@ -452,11 +463,12 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
   }
 
   const sitio = pos ? { left: pos.left, top: pos.top } : { left: centro, top: arriba, visibility: "hidden" as const };
-  // las mismas anchas que en la barra de las formas: «Formato» y «Alinear el
-  // texto» de la tabla, estrechas como las de un texto
+  // las mismas anchas que en la barra de las formas: «Formato» ancha como la
+  // de un texto (AU-2, auditoría 3: 226 en todas) y «Alinear el texto»
+  // estrecha, como la de un texto
   const ancha =
     ["relleno", "borde", "datos", "alinear"].includes(abierta ?? "") ||
-    (tipo === "tabla" && !!abierta && !["formatoTabla", "alinearTabla", "mas"].includes(abierta));
+    (tipo === "tabla" && !!abierta && !["alinearTabla", "mas"].includes(abierta));
 
   return (
     <div

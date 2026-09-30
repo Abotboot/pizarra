@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { leerJsonConTope, TOPE_DOCUMENTO } from "@/lib/cuerpo";
 
 /**
  * Lo que aceptan las rutas de las PÁGINAS (2026-09-28). El documento de
@@ -47,11 +48,16 @@ export const Cambio = z.union([
 
 export const SIN_CACHE = { "cache-control": "no-store" } as const;
 
-/** Leer el cuerpo JSON sin reventar: `undefined` si no es JSON. */
-export async function cuerpoJson(request: Request): Promise<unknown> {
-  try {
-    return await request.json();
-  } catch {
-    return undefined;
-  }
+/** Lo que devuelve `cuerpoJson` si el cuerpo pasa del tope (AU-7): contestar 413. */
+export const DEMASIADO = Symbol("demasiado");
+export const demasiado = () => Response.json({ error: "grande" }, { status: 413, headers: SIN_CACHE });
+
+/**
+ * Leer el cuerpo JSON sin reventar: `undefined` si no es JSON, `DEMASIADO` si
+ * pasa de `maxBytes` (se corta al leer: no se lee entero, AU-7).
+ */
+export async function cuerpoJson(request: Request, maxBytes = TOPE_DOCUMENTO): Promise<unknown> {
+  const leido = await leerJsonConTope(request, maxBytes);
+  if (!leido.ok) return leido.estado === 413 ? DEMASIADO : undefined;
+  return leido.valor;
 }

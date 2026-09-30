@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  CaptureUpdateAction,
   duplicateElements,
   exportToBlob,
+  hashElementsVersion,
   newElementWith,
   restoreElements,
   serializeAsJSON,
@@ -17,7 +19,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { nombreDescarga, ordenarPaginas, vecinaAlQuitar } from "@/lib/paginas";
 import type { Documento, Pagina, PaginaResumen, PizarraConPaginas, Vista } from "@/lib/tipos-pizarra";
 import { avisarCambioDePagina, numeroPeticion, ponerPaginaBloqueada } from "./eventos";
-import { documentoDe, GuardadoPaginas, vistaDe, type EstadoGuardado } from "./guardado";
+import { documentoDe, GuardadoPaginas, vistaDe, type CopiaEnDuda, type EstadoGuardado } from "./guardado";
 import { cargarImagenes } from "./imagenes";
 
 /**
@@ -58,9 +60,16 @@ function leerCopiada(): Copiada | null {
 
 export type AvisoPaginas =
   | { tipo: "eliminada"; paginaId: string; titulo: string }
-  | { tipo: "borrada-fuera"; paginaId: string }
   // Plan 13: «Tema aplicado · Deshacer» (lo quita de todas las páginas)
   | { tipo: "tema"; paginaId: "tema"; mensaje: string };
+
+/**
+ * El aviso que PIDE DECIDIR («Esta página se borró en otra pestaña ·
+ * Recuperarla · Dejarla borrada») va aparte de los demás (2026-09-29, auditoría
+ * 3, AU-46): antes, un aviso nuevo (un tema, una página eliminada) lo pisaba y
+ * ya no había forma de salvar lo dibujado. Se queda hasta que se elige.
+ */
+export type DecisionPaginas = { tipo: "borrada-fuera"; paginaId: string };
 
 /**
  * Plan 13: un cambio a TODAS las páginas (un tema de colores): de sus
@@ -153,7 +162,8 @@ export function usePaginas({
       inicial,
     );
     // Las copias del navegador (lo que no se llegó a subir): antes de enseñar nada.
-    const recuperadas = guardado.recuperarCopias();
+    // Las que van por detrás de otra pestaña, se preguntan (AU-41, opción B)
+    const { recuperadas, enDuda } = guardado.recuperarCopias();
     for (const [id, copia] of recuperadas) {
       const m = memoria.get(id);
       if (m) {
@@ -161,7 +171,7 @@ export function usePaginas({
         m.vista = copia.vista ?? m.vista;
       }
     }
-    return { memoria, inicial, guardado, recuperadas: recuperadas.size > 0 };
+    return { memoria, inicial, guardado, recuperadas: recuperadas.size > 0, enDuda };
   });
   const { memoria, guardado } = inicio;
 
@@ -169,6 +179,9 @@ export function usePaginas({
   const [lista, setLista] = useState<PaginaResumen[]>(() => datos.paginas.map(resumenDe));
   const [actual, setActual] = useState<string>(inicio.inicial);
   const [aviso, setAviso] = useState<AvisoPaginas | null>(null);
+  const [decision, setDecision] = useState<DecisionPaginas | null>(null);
+  // AU-41 (B): las páginas cuya copia de esta pestaña va por detrás de otra
+  const [dudas, setDudas] = useState<CopiaEnDuda[]>(inicio.enDuda);
   const [versionDibujos, setVersionDibujos] = useState(0);
   const [copiada, setCopiada] = useState<Copiada | null>(() => leerCopiada());
   const listaRef = useRef(lista);
@@ -237,7 +250,7 @@ export function usePaginas({
     guardado.ponerAvisos({
       alEstado: (e) => setEstado(e),
       alPaginas: reconciliar,
-      alBorradaFuera: (paginaId) => setAviso({ tipo: "borrada-fuera", paginaId }),
+      alBorradaFuera: (paginaId) => setDecision({ tipo: "borrada-fuera", paginaId }),
       primera: () => listaRef.current[0]?.id ?? null,
       dibujoDe: (paginaId) => {
         const m = memoria.get(paginaId);
@@ -355,14 +368,24 @@ export function usePaginas({
       if (!cancelado) tocarDibujos();
     })();
     const alCerrar = () => guardado.alCerrar();
+    // AU-13: con una imagen aún sin subir, el navegador pregunta antes de cerrar
+    // (lo demás ya va en la copia del navegador y en el último envío)
+    const antesDeCerrar = (e: BeforeUnloadEvent) => {
+      if (guardado.hayImagenesSinSubir()) e.preventDefault();
+    };
     window.addEventListener("pagehide", alCerrar);
+    window.addEventListener("beforeunload", antesDeCerrar);
     return () => {
       cancelado = true;
       window.removeEventListener("pagehide", alCerrar);
+      window.removeEventListener("beforeunload", antesDeCerrar);
     };
   }, [api, guardado, memoria, pizarraId, tocarDibujos]);
 
-  useEffect(() => () => guardado.cerrar(), [guardado]);
+  // ANTES de que se vaya Excalidraw (la limpieza de un `useLayoutEffect` de
+  // aquí va antes que la de Excalidraw, que está dentro): al salir, lo pendiente
+  // se manda con su escena todavía entera (ver `ultimoAviso` en guardado.ts)
+  useLayoutEffect(() => () => guardado.cerrar(), [guardado]);
 
   // lo que mira «soltar y pegar archivos»: el candado de la página a la vista,
   // también cuando lo cambia otra pestaña (llega con la lista)
@@ -608,7 +631,7 @@ export function usePaginas({
   /** La página de la vista se borró en otra pestaña: «Recuperarla» (con lo de aquí). */
   const recuperarBorrada = useCallback(
     async (id: string) => {
-      setAviso(null);
+      setDecision(null);
       try {
         const numero = numeroPeticion();
         const r = await fetch(`/api/pizarras/${pizarraId}/paginas/${id}`, {
@@ -621,7 +644,7 @@ export function usePaginas({
         guardado.recuperada(id, pagina.version);
         reconciliar(paginas, numero);
       } catch {
-        setAviso({ tipo: "borrada-fuera", paginaId: id });
+        setDecision({ tipo: "borrada-fuera", paginaId: id });
         toast("No se pudo recuperar la página (¿sin conexión?)");
       }
     },
@@ -639,7 +662,7 @@ export function usePaginas({
         const vecina = vecinaAlQuitar(listaRef.current.map((p) => p.id), id) ?? vivas[0]?.id;
         if (!vecina || !(await irA(vecina))) return;
       }
-      setAviso(null);
+      setDecision(null);
       guardado.quitarPagina(id);
       api?.pizarraOlvidarPagina(id);
       memoria.delete(id);
@@ -746,6 +769,8 @@ export function usePaginas({
   const antesDeTodas = useRef<{
     paginas: { id: string; antes: readonly ExcalidrawElement[]; despues: readonly ExcalidrawElement[]; fondo: string }[];
     alDeshacer?: () => void;
+    /** La huella de la página a la vista JUSTO después del tema (AU-49). */
+    huellaVista?: string;
   } | null>(null);
 
   /**
@@ -755,19 +780,27 @@ export function usePaginas({
    * conflicto o borrada en otra pestaña se salta. Deja el aviso con «Deshacer».
    */
   const cambiarTodas = useCallback(
-    async (cambio: CambioTodas, mensaje: string, alDeshacer?: () => void) => {
+    async (cambio: CambioTodas, mensajeTema: string, alDeshacer?: () => void) => {
+      let mensaje = mensajeTema;
       if (!api) return false;
-      const ids = listaRef.current.map((p) => p.id);
+      // AU-34 (auditoría 3): una página BLOQUEADA no se toca (y ahí no hay Ctrl+Z)
+      const bloqueadas = new Set(listaRef.current.filter((p) => p.bloqueada).map((p) => p.id));
+      const ids = listaRef.current.map((p) => p.id).filter((id) => !bloqueadas.has(id));
       for (const id of ids) {
         if (id !== guardado.paginaActual()) await asegurarDibujo(id);
       }
       const registro: NonNullable<typeof antesDeTodas.current>["paginas"] = [];
       const actualId = guardado.paginaActual();
-      const escena = api.getSceneElementsIncludingDeleted();
-      const fondoVista = api.getAppState().viewBackgroundColor;
-      const vista = cambio(escena, fondoVista);
-      api.pizarraReemplazarConHistorial(vista.elementos, { viewBackgroundColor: vista.fondo });
-      registro.push({ id: actualId, antes: escena, despues: vista.elementos, fondo: fondoVista });
+      let huellaVista: string | undefined;
+      if (!bloqueadas.has(actualId)) {
+        const escena = api.getSceneElementsIncludingDeleted();
+        const fondoVista = api.getAppState().viewBackgroundColor;
+        const vista = cambio(escena, fondoVista);
+        api.pizarraReemplazarConHistorial(vista.elementos, { viewBackgroundColor: vista.fondo });
+        registro.push({ id: actualId, antes: escena, despues: vista.elementos, fondo: fondoVista });
+        huellaVista = `${hashElementsVersion(api.getSceneElementsIncludingDeleted())}|${vista.fondo}`;
+      }
+      if (bloqueadas.size) mensaje = `${mensaje} (sin ${bloqueadas.size === 1 ? "la página bloqueada" : `las ${bloqueadas.size} páginas bloqueadas`})`;
       for (const id of ids) {
         if (id === actualId) continue;
         const m = memoria.get(id);
@@ -785,7 +818,7 @@ export function usePaginas({
         m.documento = documento;
         m.elementos = hecho.elementos;
       }
-      antesDeTodas.current = { paginas: registro, alDeshacer };
+      antesDeTodas.current = { paginas: registro, alDeshacer, huellaVista };
       tocarDibujos();
       setAviso({ tipo: "tema", paginaId: "tema", mensaje });
       return true;
@@ -816,7 +849,15 @@ export function usePaginas({
     };
     for (const r of registro) {
       if (r.id === guardado.paginaActual()) {
-        api.pizarraReemplazarConHistorial(volver(api.getSceneElementsIncludingDeleted(), r), { viewBackgroundColor: r.fondo });
+        // AU-49 (auditoría 3): si no se ha tocado nada desde el tema, su paso de
+        // deshacer se DESHACE (sale de la pila): antes se apuntaba un paso nuevo y
+        // el siguiente Ctrl+Z volvía a poner el tema
+        const ahora = `${hashElementsVersion(api.getSceneElementsIncludingDeleted())}|${api.getAppState().viewBackgroundColor}`;
+        if (hecho.huellaVista && ahora === hecho.huellaVista && api.pizarraHistorial().deshacer) {
+          api.pizarraEjecutarAccion("undo");
+        } else {
+          api.pizarraReemplazarConHistorial(volver(api.getSceneElementsIncludingDeleted(), r), { viewBackgroundColor: r.fondo });
+        }
         continue;
       }
       const m = memoria.get(r.id);
@@ -835,6 +876,38 @@ export function usePaginas({
     tocarDibujos();
   }, [api, guardado, memoria, tocarDibujos]);
 
+  /**
+   * AU-41 (opción B de Alejandro): la copia de esta pestaña va por detrás de lo
+   * que guardó otra. «La mía» la sube encima; «la de la otra pestaña», la tira.
+   */
+  const resolverDuda = useCallback(
+    (mia: boolean) => {
+      const d = dudas[0];
+      if (!d) return;
+      setDudas((r) => r.slice(1));
+      if (!mia) {
+        guardado.descartarCopia(d.pagina);
+        return;
+      }
+      const m = memoria.get(d.pagina);
+      if (m) {
+        m.documento = d.documento;
+        m.elementos = undefined;
+        m.vista = d.vista ?? m.vista;
+      }
+      if (api && d.pagina === guardado.paginaActual()) {
+        api.updateScene({
+          elements: d.documento.elements as Parameters<typeof api.updateScene>[0]["elements"],
+          captureUpdate: CaptureUpdateAction.NEVER,
+        });
+      }
+      if (api) void cargarImagenes(api, pizarraId, d.documento, guardado.imagenesSubidas).then(tocarDibujos);
+      guardado.usarCopia(d.pagina, d.documento, d.vista);
+      tocarDibujos();
+    },
+    [api, dudas, guardado, memoria, pizarraId, tocarDibujos],
+  );
+
   const bloqueada = lista.find((p) => p.id === actual)?.bloqueada ?? false;
 
   return {
@@ -848,6 +921,9 @@ export function usePaginas({
     bloqueada,
     aviso,
     cerrarAviso: () => setAviso(null),
+    decision,
+    duda: dudas[0] ?? null,
+    resolverDuda,
     copiada: !!copiada,
     versionDibujos,
     dibujoDe,

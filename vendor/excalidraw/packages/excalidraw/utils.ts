@@ -423,7 +423,12 @@ export const getShortcutKey = (shortcut: string): string => {
       .replace(/\bCtrlOrCmd\b/gi, "Cmd")
       .replace(/\bAlt\b/i, "Option");
   }
-  return shortcut.replace(/\bCtrlOrCmd\b/gi, "Ctrl");
+  // PIZARRA (2026-09-29, auditoría 3, AU-9): las teclas con su nombre del
+  // teclado español, como en las barras de la Pizarra («Ctrl+Mayús+L»)
+  return shortcut
+    .replace(/\bCtrlOrCmd\b/gi, "Ctrl")
+    .replace(/\bShift\b/g, "Mayús")
+    .replace(/\bDelete\b/g, "Supr");
 };
 
 export const viewportCoordsToSceneCoords = (

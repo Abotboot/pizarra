@@ -2,9 +2,10 @@ import "server-only";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { esArchivoAdjunto, formatoDe, LIMITE_BYTES, TROZO_BYTES } from "./adjuntos";
-import { comoNotas, type Notas } from "./apuntes";
+import { comoNotas, mismosApuntes, revDe, type Notas } from "./apuntes";
 import { adjuntosDe, hayQueRenumerar, imagenesDe, ordenAlMover, ordenarPaginas, ordenEntre, tituloLimpio, uuidDe } from "./paginas";
 import { env } from "./env";
+import { sinCaracteresNulos } from "./limpiar";
 import type {
   Carpeta,
   Documento,
@@ -174,6 +175,7 @@ export async function guardarPizarra(
   vista: Vista | null,
 ): Promise<ResultadoGuardar> {
   if (!esIdPizarra(id)) return { tipo: "no-existe" };
+  documento = sinCaracteresNulos(documento); // AU-12: la base de datos no lo admite
   const guardada = await escribirSiVersion(id, versionBase, documento, vista);
   if (guardada !== null) return { tipo: "guardado", version: guardada };
 
@@ -325,17 +327,45 @@ async function cambiarUna(cual: keyof typeof TABLAS, id: string, cambios: Record
   if (data.length !== 1) throw new Error(`${que}: no existe`);
 }
 
+/** Los «Apuntes» de una pizarra viva, tal cual están AHORA (`null` si no existe o está en la papelera). */
+export async function leerNotas(id: string): Promise<{ notas: Notas | null } | null> {
+  if (!esIdPizarra(id)) return null;
+  const { data, error } = await db("pizarras").select("notas").eq("id", id).is("borrada_en", null).maybeSingle();
+  if (error) throw new Error(`No se pudieron leer los apuntes: ${error.message}`);
+  return data ? { notas: comoNotas(data.notas) } : null;
+}
+
+export type ResultadoNotas =
+  | { tipo: "hecho"; rev: number }
+  | { tipo: "papelera" }
+  | { tipo: "conflicto"; notas: Notas | null };
+
 /**
  * Guarda los «Apuntes» de una pizarra (Plan 10): SOLO la columna `notas`, sin
  * tocar el dibujo, su versión ni `actualizada_en` (apuntar no es dibujar: no
- * mueve «Recientes», como renombrar). Gana lo último guardado: es una libreta
- * personal. `false` si la pizarra no existe o está en la papelera.
+ * mueve «Recientes», como renombrar).
+ *
+ * CON VERSIÓN (2026-09-29, auditoría 3, AU-27): antes ganaba lo último guardado,
+ * y una pestaña con los apuntes viejos (al volver con «Atrás») pisaba los buenos
+ * con la primera tecla. Ahora se escribe SOLO si lo guardado sigue siendo la
+ * versión `base` sobre la que se escribió (una sola orden a la base de datos:
+ * dos a la vez no pueden ganar las dos). Si no, «conflicto» con lo que hay,
+ * salvo que ya diga lo mismo (el último envío al cerrar y la página nueva
+ * mandan lo mismo: «esto ya lo tengo», como el dibujo).
  */
-export async function guardarNotas(id: string, notas: Notas): Promise<boolean> {
-  if (!esIdPizarra(id)) return false;
-  const { data, error } = await db("pizarras").update({ notas }).eq("id", id).is("borrada_en", null).select("id");
+export async function guardarNotas(id: string, notas: Notas, base: number): Promise<ResultadoNotas> {
+  if (!esIdPizarra(id)) return { tipo: "papelera" };
+  const limpias = sinCaracteresNulos(notas); // AU-12: la base de datos no lo admite
+  const nuevas: Notas = { ...limpias, rev: base + 1 };
+  let consulta = db("pizarras").update({ notas: nuevas }).eq("id", id).is("borrada_en", null);
+  consulta = base === 0 ? consulta.is("notas->>rev", null) : consulta.eq("notas->>rev", String(base));
+  const { data, error } = await consulta.select("id");
   if (error) throw new Error(`No se pudieron guardar los apuntes: ${error.message}`);
-  return data.length === 1;
+  if (data.length === 1) return { tipo: "hecho", rev: base + 1 };
+  const ahora = await leerNotas(id);
+  if (!ahora) return { tipo: "papelera" };
+  if (mismosApuntes(ahora.notas, limpias)) return { tipo: "hecho", rev: revDe(ahora.notas) };
+  return { tipo: "conflicto", notas: ahora.notas };
 }
 
 export const renombrarPizarra = (id: string, nombre: string) =>
@@ -531,6 +561,19 @@ async function progresoEnSupabase(direccion: string): Promise<number | null> {
   if (!r.ok) return null;
   const hecho = Number(r.headers.get("upload-offset"));
   return Number.isFinite(hecho) ? hecho : null;
+}
+
+/**
+ * Copia en `destino` el adjunto de OTRA pizarra (2026-09-29, auditoría 3,
+ * AU-60): una ficha pegada desde otra pizarra apuntaba al archivo de la de
+ * origen y, al eliminar aquella para siempre, dejaba de abrirse. Ahora se copia
+ * (como ya hacía «copiar la página» a otra pizarra). Si ya estaba, cuenta como hecho.
+ */
+export async function copiarAdjuntoDe(origen: string, archivo: string, destino: string): Promise<"hecho" | "no-existe"> {
+  const { error } = await archivos().copy(rutaAdjunto(origen, archivo), rutaAdjunto(destino, archivo));
+  if (!error || /exists|already/i.test(error.message)) return "hecho";
+  if (/not found|does not exist/i.test(error.message)) return "no-existe";
+  throw new Error(`No se pudo copiar el adjunto: ${error.message}`);
 }
 
 export type InicioSubida = { tipo: "lista"; hecho: number } | { tipo: "ya-subido" };
@@ -968,6 +1011,23 @@ async function sincronizarEspejo(
 }
 
 /**
+ * AU-32 (2026-09-29): el espejo copia la página 1 ENTERA en `wb_pizarras`; con
+ * una pizarra grande (1,2 MB) era escribirla DOS veces en cada guardado. Solo
+ * lo necesita el código de antes de las páginas, así que se pone al día como
+ * mucho cada 30 s por pizarra (y siempre al abrirla: `obtenerPizarraConPaginas`).
+ * Entre medias, «Editada» se mueve igual (`tocarPizarra`).
+ */
+const ESPEJO_CADA_MS = 30_000;
+const gEspejo = globalThis as typeof globalThis & { __pizarraEspejo?: Map<string, number> };
+function tocaEspejo(pizarraId: string): boolean {
+  const ultimos = (gEspejo.__pizarraEspejo ??= new Map());
+  const ahora = Date.now();
+  if (ahora - (ultimos.get(pizarraId) ?? 0) < ESPEJO_CADA_MS) return false;
+  ultimos.set(pizarraId, ahora);
+  return true;
+}
+
+/**
  * Abre una pizarra con TODAS sus páginas (con su dibujo), ya al día: su
  * página 1 creada si es de antes y lo escrito por fuera recogido (el espejo).
  * `null` si no existe o está en la papelera.
@@ -1010,8 +1070,12 @@ export async function guardarPagina(
   vista: Vista | null,
 ): Promise<ResultadoGuardarPagina> {
   if (!esIdPizarra(paginaId)) return { tipo: "pagina-borrada" };
+  documento = sinCaracteresNulos(documento); // AU-12: la base de datos no lo admite
+  // Primero, que no esté en la papelera; DESPUÉS, escribir. (El 2026-09-29 se
+  // probó hacer las dos a la vez, para ahorrar un viaje: escribía también en la
+  // papelera y, al restaurarla, la pestaña chocaba consigo misma con un falso
+  // «Cambiada en otra pestaña». Medido; ver docs/auto-blindaje.md.)
   if (!(await pizarraViva(pizarraId))) return { tipo: "papelera" };
-
   let version = await escribirPaginaSiVersion(pizarraId, paginaId, versionBase, documento, vista);
   let yaEstaba = false;
   if (version === null) {
@@ -1040,7 +1104,7 @@ export async function guardarPagina(
   try {
     paginas = await listarPaginas(pizarraId);
     esPrimera = paginas[0]?.id === paginaId;
-    if (esPrimera) {
+    if (esPrimera && tocaEspejo(pizarraId)) {
       await sincronizarEspejo(pizarraId, { id: paginaId, version, documento, vista });
       // el espejo pudo recoger algo de fuera (una página «Recuperada»): la lista, después
       paginas = await listarPaginas(pizarraId);
@@ -1144,7 +1208,7 @@ export async function crearPagina(
     paginas = await renumerar(pizarraId, paginas);
     orden = ordenTras(paginas);
   }
-  let documento = nueva.documento ?? DOCUMENTO_VACIO;
+  let documento = sinCaracteresNulos(nueva.documento ?? DOCUMENTO_VACIO);
   if (nueva.copiarDe && nueva.copiarDe !== pizarraId) {
     if (!esIdPizarra(nueva.copiarDe)) throw new Error("Pizarra de origen no válida");
     documento = await copiarArchivosDe(nueva.copiarDe, pizarraId, documento);

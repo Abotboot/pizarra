@@ -711,7 +711,7 @@ import {
   wrapText,
   youtubeIcon,
   zoomAreaIcon
-} from "./chunk-DB262ID6.js";
+} from "./chunk-LNIOCQXB.js";
 import {
   define_import_meta_env_default
 } from "./chunk-XVLJCLW2.js";
@@ -753,7 +753,7 @@ var globImport_locales_json = __glob({
   "./locales/de-DE.json": () => import("./locales/de-DE-DMRXZ2SZ.js"),
   "./locales/el-GR.json": () => import("./locales/el-GR-HIKPLEXI.js"),
   "./locales/en.json": () => import("./locales/en-OZCJJ2HN.js"),
-  "./locales/es-ES.json": () => import("./locales/es-ES-YX6HR66M.js"),
+  "./locales/es-ES.json": () => import("./locales/es-ES-SAQBTNDX.js"),
   "./locales/eu-ES.json": () => import("./locales/eu-ES-3TOEU5DE.js"),
   "./locales/fa-IR.json": () => import("./locales/fa-IR-527GAKUP.js"),
   "./locales/fi-FI.json": () => import("./locales/fi-FI-M3WLVDFP.js"),
@@ -6560,7 +6560,7 @@ var getPanelState = (elements, appState) => {
 };
 var getPizarraFormato = (elements, appState) => {
   const estado = getPanelState(elements, appState);
-  return estado ? { ...estado.marks, list: estado.list, highlight: estado.highlight } : null;
+  return estado ? { ...estado.marks, list: estado.list, highlight: estado.highlight, link: estado.link } : null;
 };
 var FormatButton = ({
   label,
@@ -7879,7 +7879,7 @@ var exportCanvas = async (type, elements, appState, files, {
     let blob = canvasToBlob(tempCanvas);
     if (appState.exportEmbedScene) {
       blob = blob.then(
-        (blob2) => import("./data/image-23MTHNNH.js").then(
+        (blob2) => import("./data/image-UXRNGYHI.js").then(
           ({ encodePngMetadata }) => encodePngMetadata({
             blob: blob2,
             metadata: serializeAsJSON(elements, appState, files, "local")
@@ -8293,6 +8293,12 @@ var actionPasteStyles = register({
     return {
       elements: elements.map((element) => {
         if (selectedElementIds.includes(element.id)) {
+          if (esPizarraNota(element) || isFrameLikeElement(element) || esPizarraPieza(element)) {
+            return element;
+          }
+          const enNota = isTextElement(element) && !!element.containerId && esPizarraNota(
+            elements.find((e) => e.id === element.containerId) ?? null
+          );
           let elementStylesToCopyFrom = pastedElement;
           if (isTextElement(element) && element.containerId) {
             elementStylesToCopyFrom = boundTextElement;
@@ -8314,7 +8320,7 @@ var actionPasteStyles = register({
             ) ? elementStylesToCopyFrom.roundness : getDefaultRoundnessTypeForElement(element) : null
           });
           if (isTextElement(newElement2)) {
-            const fontSize = elementStylesToCopyFrom.fontSize || DEFAULT_FONT_SIZE;
+            const fontSize = enNota ? element.fontSize : elementStylesToCopyFrom.fontSize || DEFAULT_FONT_SIZE;
             const fontFamily = elementStylesToCopyFrom.fontFamily || DEFAULT_FONT_FAMILY;
             newElement2 = newElementWith(newElement2, {
               fontSize,
@@ -10522,6 +10528,10 @@ var actionLink = register({
     if (appState.showHyperlinkPopup === "editor") {
       return false;
     }
+    if (hasRichTextShortcutTargets(elements, appState)) {
+      window.dispatchEvent(new CustomEvent("pizarra-insertar-enlace"));
+      return false;
+    }
     return {
       elements,
       appState: {
@@ -10533,9 +10543,10 @@ var actionLink = register({
     };
   },
   trackEvent: { category: "hyperlink", action: "click" },
-  // PIZARRA: con un texto seleccionado, Ctrl+K es el enlace de sus palabras
-  // (actionPizarraText.tsx)
-  keyTest: (event, appState, elements) => event[KEYS.CTRL_OR_CMD] && event.key === KEYS.K && !hasRichTextShortcutTargets(elements, appState),
+  // PIZARRA (auditoría 3, AU-42): Ctrl+K es SOLO el de la barra de encima (el
+  // enlace de las palabras). Antes salían los dos cuadros, el de aquí tapando la
+  // barra, y se quedaba abierto para lo siguiente que se eligiera
+  keyTest: () => false,
   predicate: (elements, appState) => {
     const selectedElements = getSelectedElements(elements, appState);
     return selectedElements.length === 1;
@@ -27304,8 +27315,9 @@ var App = class _App extends React43.Component {
       const { width: editorWidth, height: editorHeight } = container.getBoundingClientRect();
       const sidebarBreakpoint = this.props.UIOptions.dockedSidebarBreakpoint != null ? this.props.UIOptions.dockedSidebarBreakpoint : MQ_RIGHT_SIDEBAR_MIN_WIDTH;
       const prevEditorState = this.device.editor;
+      const { clientWidth: ventanaAncho, clientHeight: ventanaAlto } = document.body;
       const nextEditorState = updateObject(prevEditorState, {
-        isMobile: this.isMobileBreakpoint(editorWidth, editorHeight),
+        isMobile: this.isMobileBreakpoint(ventanaAncho, ventanaAlto),
         canFitSidebar: editorWidth > sidebarBreakpoint
       });
       if (prevEditorState !== nextEditorState) {
@@ -27983,6 +27995,30 @@ var App = class _App extends React43.Component {
       const action = this.actionManager.actions[name];
       if (!action) {
         return false;
+      }
+      if (name !== "toggleElementLock") {
+        const mapa = this.scene.getNonDeletedElementsMap();
+        const bloqueado = (id) => {
+          const element = mapa.get(id);
+          if (!element) {
+            return false;
+          }
+          if (element.locked) {
+            return true;
+          }
+          const contenedor = isTextElement(element) && element.containerId ? mapa.get(element.containerId) : null;
+          return !!contenedor?.locked;
+        };
+        const elegidos = ids ?? Object.keys(this.state.selectedElementIds).filter(
+          (id) => this.state.selectedElementIds[id]
+        );
+        if (elegidos.some(bloqueado)) {
+          const libres = elegidos.filter((id) => !bloqueado(id));
+          if (!libres.length) {
+            return false;
+          }
+          ids = libres;
+        }
       }
       if (!ids && !opciones?.provisional) {
         this.actionManager.executeAction(action, "api", value ?? null);
@@ -31758,11 +31794,16 @@ var App = class _App extends React43.Component {
       }
       this.scene.insertElement(imageElement);
       try {
-        return await this.initializeImage({
+        const lista = await this.initializeImage({
           imageFile,
           imageElement,
           showCursorImagePreview
         });
+        if (lista && this.state.pendingImageElementId !== lista.id) {
+          this.store.shouldCaptureIncrement();
+          this.setState({});
+        }
+        return lista;
       } catch (error) {
         mutateElement(imageElement, {
           isDeleted: true
@@ -33975,6 +34016,7 @@ var App = class _App extends React43.Component {
           metrics = isTextUnwrapped ? measureText(text2, fontString, lineHeight) : metrics;
           const startX = x - metrics.width / 2;
           const startY = currentY - metrics.height / 2;
+          const esEnlace = /^https?:\/\/\S+$/i.test(originalText);
           const element = newTextElement({
             ...textElementProps,
             x: startX,
@@ -33983,7 +34025,18 @@ var App = class _App extends React43.Component {
             originalText,
             lineHeight,
             autoResize: !isTextUnwrapped,
-            frameId: topLayerFrame ? topLayerFrame.id : null
+            frameId: topLayerFrame ? topLayerFrame.id : null,
+            ...esEnlace ? {
+              richText: {
+                paragraphs: [
+                  {
+                    runs: [
+                      { text: originalText, link: normalizeLink(originalText) }
+                    ]
+                  }
+                ]
+              }
+            } : {}
           });
           acc.push(element);
           currentY += element.height + LINE_GAP;
@@ -34038,11 +34091,13 @@ var App = class _App extends React43.Component {
                 ({ richText, fontSize } = unificado);
               }
             }
+            const contenedorVivo = _element.containerId ? this.scene.getElementsMapIncludingDeleted().get(_element.containerId) : null;
+            const borradoFuera = _element.isDeleted || !!contenedorVivo?.isDeleted;
             return newElementWith(_element, {
               originalText: nextOriginalText,
               richText,
               fontSize,
-              isDeleted: isDeleted ?? _element.isDeleted,
+              isDeleted: borradoFuera || (isDeleted ?? _element.isDeleted),
               // returns (wrapped) text and new dimensions
               ...refreshTextDimensions(
                 { ..._element, richText, fontSize },
@@ -36301,7 +36356,7 @@ var reconcileElements = (localElements, remoteElements, localAppState) => {
 };
 
 // element/pizarraFormas.ts
-var pizarraEngancharFlecha = (flecha, elementos, zoom) => {
+var pizarraEngancharFlecha = (flecha, elementos, zoom, fijos) => {
   const vivos = elementos.filter(
     (element) => !element.isDeleted && element.id !== flecha.id
   );
@@ -36310,8 +36365,12 @@ var pizarraEngancharFlecha = (flecha, elementos, zoom) => {
     x: flecha.x + flecha.points[indice][0],
     y: flecha.y + flecha.points[indice][1]
   });
-  const inicio = getHoveredElementForBinding(puntoGlobal(0), vivos, mapa, zoom);
-  let fin = getHoveredElementForBinding(
+  const fijo = (id) => {
+    const element = id ? mapa.get(id) : void 0;
+    return element && isBindableElement(element, false) ? element : null;
+  };
+  const inicio = fijos && "inicio" in fijos ? fijo(fijos.inicio) : getHoveredElementForBinding(puntoGlobal(0), vivos, mapa, zoom);
+  let fin = fijos && "fin" in fijos ? fijo(fijos.fin) : getHoveredElementForBinding(
     puntoGlobal(flecha.points.length - 1),
     vivos,
     mapa,

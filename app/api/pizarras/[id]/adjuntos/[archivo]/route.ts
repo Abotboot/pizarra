@@ -1,3 +1,4 @@
+import { leerBytesConTope } from "@/lib/cuerpo";
 import { esArchivoAdjunto, formatoDe, TROZO_BYTES } from "@/lib/adjuntos";
 import { vieneDeLaPizarra } from "@/lib/origen";
 import { esIdPizarra, leerAdjunto, subirTrozoAdjunto } from "@/lib/pizarras";
@@ -35,8 +36,9 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/pizarras/[
   if (Number.isFinite(declarado) && declarado > TROZO_BYTES) {
     return Response.json({ error: "grande" }, { status: 413, headers: SIN_CACHE });
   }
-  const trozo = await request.arrayBuffer();
-  if (trozo.byteLength > TROZO_BYTES) return Response.json({ error: "grande" }, { status: 413, headers: SIN_CACHE });
+  const leido = await leerBytesConTope(request, TROZO_BYTES); // AU-7: se corta al pasar del tope
+  if (!leido.ok) return Response.json({ error: "grande" }, { status: 413, headers: SIN_CACHE });
+  const trozo = leido.valor.buffer.slice(leido.valor.byteOffset, leido.valor.byteOffset + leido.valor.byteLength) as ArrayBuffer;
 
   try {
     const r = await subirTrozoAdjunto(id, archivo, desde, trozo);

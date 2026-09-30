@@ -15,7 +15,7 @@ var labels = {
   copyText: "Copiar al portapapeles como texto",
   copySource: "Copiar fuente al portapapeles",
   convertToCode: "Convertir a c\xF3digo",
-  bringForward: "Traer hacia delante",
+  bringForward: "Traer adelante",
   sendToBack: "Enviar al fondo",
   bringToFront: "Traer al frente",
   sendBackward: "Enviar atr\xE1s",
@@ -114,8 +114,8 @@ var labels = {
   centerHorizontally: "Centrar horizontalmente",
   distributeHorizontally: "Distribuir horizontalmente",
   distributeVertically: "Distribuir verticalmente",
-  flipHorizontal: "Girar horizontalmente",
-  flipVertical: "Girar verticalmente",
+  flipHorizontal: "Voltear horizontalmente",
+  flipVertical: "Voltear verticalmente",
   viewMode: "Modo presentaci\xF3n",
   share: "Compartir",
   showStroke: "Mostrar selector de color de trazo",
@@ -133,7 +133,7 @@ var labels = {
   link: {
     edit: "Editar enlace",
     editEmbed: "Editar enlace e incrustar",
-    create: "Crear enlace",
+    create: "Insertar enlace",
     createEmbed: "Crear enlace e incrustar",
     label: "Enlace",
     labelEmbed: "Enlazar e incrustar",
@@ -714,4 +714,4 @@ export {
   userList,
   welcomeScreen
 };
-//# sourceMappingURL=es-ES-YX6HR66M.js.map
+//# sourceMappingURL=es-ES-SAQBTNDX.js.map

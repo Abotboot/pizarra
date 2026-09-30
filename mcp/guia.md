@@ -29,4 +29,4 @@ CRITERIO DE DISEÑO
 - Alinea: mismas x en una columna, mismas y en una fila, mismos tamaños en piezas hermanas.
 - No inventes cifras ni datos: si falta un dato, pregúntalo o márcalo como pendiente.
 
-TODAVÍA NO EXISTEN (llegan pronto): iconos, gráficos, tablas, fotos dentro de una forma, formas trapecio/cilindro/documento/paralelogramo/píldora/flecha de proceso y tamaños distintos dentro de una misma caja. Si los necesitas, usa formas y textos.
+TODAVÍA NO SE PUEDEN PONER DESDE AQUÍ (en la Pizarra sí existen, a mano): iconos, gráficos, tablas, fotos dentro de una forma, formas trapecio/cilindro/documento/paralelogramo/píldora/flecha de proceso y tamaños distintos dentro de una misma caja. Si los necesitas, usa formas y textos (y dile al usuario que puede cambiarlos a mano). Si pides uno, se avisa y el resto de la tanda se pone igual.

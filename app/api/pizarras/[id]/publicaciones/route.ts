@@ -1,3 +1,4 @@
+import { leerJsonConTope } from "@/lib/cuerpo";
 import { vieneDeLaPizarra } from "@/lib/origen";
 import { esIdPizarra, pizarraActiva } from "@/lib/pizarras";
 import { reconocerEnlace } from "@/lib/publicaciones";
@@ -52,14 +53,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/pizarras/[i
   const { id } = await ctx.params;
   if (!esIdPizarra(id)) return respuesta({ error: "pizarra" }, 404);
   if (!vieneDeLaPizarra(request)) return respuesta({ error: "origen" }, 403);
-  const crudo = await request.text();
-  if (crudo.length > MAX_CUERPO) return respuesta({ error: "no-enlace" }, 413);
-  let enlace: unknown;
-  try {
-    enlace = (JSON.parse(crudo) as { enlace?: unknown })?.enlace;
-  } catch {
-    return respuesta({ error: "no-enlace" }, 400);
-  }
+  const leido = await leerJsonConTope(request, MAX_CUERPO); // AU-7: se corta al pasar del tope
+  if (!leido.ok) return respuesta({ error: "no-enlace" }, leido.estado);
+  const enlace = (leido.valor as { enlace?: unknown } | null)?.enlace;
   if (typeof enlace !== "string") return respuesta({ error: "no-enlace" }, 400);
   const reconocido = reconocerEnlace(enlace);
   if (!reconocido.ok) return respuesta({ error: reconocido.motivo === "vacio" ? "no-enlace" : reconocido.motivo }, 400);

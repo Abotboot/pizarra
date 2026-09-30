@@ -87,7 +87,8 @@ export function mandar(pizarra: string, orden: unknown, msMax = 60_000): Promise
     }, msMax);
     e.pendientes.set(id, { pizarra, pestana: pestana.id, resolver, reloj });
     try {
-      pestana.enviar("orden", JSON.stringify({ id, orden }));
+      // con la pizarra: una pestaña del navegador escucha por todas (AU-56) y se la pasa a la suya
+      pestana.enviar("orden", JSON.stringify({ id, orden, pizarra }));
     } catch (error) {
       clearTimeout(reloj);
       e.pendientes.delete(id);

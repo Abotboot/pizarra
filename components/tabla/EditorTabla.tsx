@@ -134,6 +134,47 @@ function Rejilla({
   const caja = useRef<HTMLDivElement>(null);
   const [foco, setFoco] = useState(celda);
   const cerrado = useRef(false);
+  // cómo estaba al abrir (la tabla de la pizarra cambia mientras: ver `pasarAlDibujo`)
+  const alAbrir = useRef({ tabla: inicial, ancho: pieza.width, filas: medidasPx(inicial, pieza).filas });
+
+  /**
+   * AU-58 (auditoría 3): lo escrito pasa al DIBUJO mientras se escribe (al
+   * salir de cada casilla, al parar de escribir y antes de cerrar la pestaña),
+   * así se guarda solo como todo lo demás. Sin paso de deshacer propio: al
+   * cerrar, UN paso desde como estaba al abrir, como siempre. Antes solo al
+   * cerrar el editor, y al recargar con él abierto se perdía todo.
+   */
+  const reloj = useRef(0);
+  const pasado = useRef("");
+  const pasarAlDibujo = () => {
+    window.clearTimeout(reloj.current);
+    if (cerrado.current) return;
+    const l = localRef.current;
+    const firma = JSON.stringify([l.tabla, l.ancho, l.altos]);
+    if (firma === pasado.current || firma === JSON.stringify([alAbrir.current.tabla, alAbrir.current.ancho, alAbrir.current.filas])) return;
+    pasado.current = firma;
+    cambiarTabla(
+      api,
+      pieza.id,
+      () => ({ tabla: { ...l.tabla, filas: l.altos }, width: l.ancho, height: l.altos.reduce((a, b) => a + b, 0) }),
+      { provisional: true },
+    );
+  };
+  const pasarRef = useRef(pasarAlDibujo);
+  useLayoutEffect(() => {
+    pasarRef.current = pasarAlDibujo;
+  });
+  // al cambiar de casilla, ya
+  useEffect(() => pasarRef.current(), [foco]);
+  // antes de cerrar la pestaña (antes de que el guardado haga su último envío)
+  useEffect(() => {
+    const antes = () => pasarRef.current();
+    window.addEventListener("beforeunload", antes);
+    return () => {
+      window.removeEventListener("beforeunload", antes);
+      window.clearTimeout(reloj.current);
+    };
+  }, []);
 
   const { tabla } = local;
   const n = tabla.celdas.length;
@@ -147,9 +188,11 @@ function Rejilla({
   /** Guardar lo escrito y cerrar (UN paso de deshacer). */
   const cerrar = () => {
     if (cerrado.current) return;
+    window.clearTimeout(reloj.current);
     cerrado.current = true;
     const l = localRef.current;
-    const cambio = JSON.stringify([l.tabla, l.ancho, l.altos]) !== JSON.stringify([inicial, pieza.width, medidasPx(inicial, pieza).filas]);
+    const a = alAbrir.current;
+    const cambio = JSON.stringify([l.tabla, l.ancho, l.altos]) !== JSON.stringify([a.tabla, a.ancho, a.filas]);
     if (cambio) {
       cambiarTabla(api, pieza.id, () => ({
         tabla: { ...l.tabla, filas: l.altos },
@@ -196,6 +239,9 @@ function Rejilla({
     const siguiente = { tabla: t, ancho, altos: altosDe(t, ancho, base) };
     localRef.current = siguiente;
     setLocal(siguiente);
+    // al parar de escribir, al dibujo (AU-58)
+    window.clearTimeout(reloj.current);
+    reloj.current = window.setTimeout(() => pasarRef.current(), 700);
   };
   const escribir = (f: number, c: number, texto: string) => {
     const t = localRef.current.tabla;

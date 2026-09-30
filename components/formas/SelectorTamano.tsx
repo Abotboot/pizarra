@@ -2,6 +2,7 @@
 
 import { IconChevronDown } from "@tabler/icons-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEncajar } from "../comunes/encajar";
 import { TAMANOS } from "./ListasTexto";
 
 const sinFoco = (e: { preventDefault: () => void }) => e.preventDefault();
@@ -33,6 +34,7 @@ export function SelectorTamano({
   tamanos: lista = TAMANOS,
   nombre = "Tamaño",
   enCaja = false,
+  apagado,
 }: {
   valor: number;
   auto?: boolean;
@@ -49,14 +51,19 @@ export function SelectorTamano({
   nombre?: string;
   /** en un panel: con borde y a todo el ancho, como una casilla (en la barra, sin borde) */
   enCaja?: boolean;
+  /** se ve pero no se abre ni se escribe, y dice por qué al pasar el ratón (decisión 4 A) */
+  apagado?: string;
 }) {
   const [abierta, setAbierta] = useState(false);
   const [editando, setEditando] = useState(false);
   const [texto, setTexto] = useState("");
   const caja = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLInputElement>(null);
+  const listaAbierta = useRef<HTMLDivElement>(null);
   const temporizador = useRef(0);
   const cancelar = useRef(false);
+  // AU-1: si no cabe debajo, encima (o con su barra de desplazar)
+  useEncajar(listaAbierta, abierta && !editando);
 
   // la lista se cierra con un clic fuera o con Escape
   useEffect(() => {
@@ -128,20 +135,23 @@ export function SelectorTamano({
         <button
           type="button"
           className="pizarra-tamano__boton"
-          aria-label={nombre}
-          data-nombre={`${nombre} · doble clic para escribirlo`}
+          aria-label={apagado ? `${nombre}: ${apagado}` : nombre}
+          data-nombre={apagado ? `${nombre}: ${apagado}` : `${nombre} · doble clic para escribirlo`}
+          aria-disabled={apagado ? true : undefined}
           aria-expanded={abierta}
           onMouseDown={sinFoco}
-          onPointerEnter={(e) => alPasar?.(e, `${nombre} · doble clic para escribirlo`)}
+          onPointerEnter={(e) => alPasar?.(e, apagado ? `${nombre}: ${apagado}` : `${nombre} · doble clic para escribirlo`)}
           onPointerLeave={alSalir}
           onClick={(e) => {
             alSalir?.();
+            if (apagado) return;
             if (e.detail > 1) return; // el segundo clic de un doble clic
             window.clearTimeout(temporizador.current);
             // se espera un poco: si llega el doble clic, no se abre la lista
             temporizador.current = window.setTimeout(() => setAbierta((a) => !a), 220);
           }}
           onDoubleClick={() => {
+            if (apagado) return;
             window.clearTimeout(temporizador.current);
             setAbierta(false);
             setTexto(String(valor));
@@ -153,7 +163,7 @@ export function SelectorTamano({
         </button>
       )}
       {abierta && !editando && (
-        <div className="pizarra-tamano__lista" role="listbox" aria-label="Tamaños">
+        <div ref={listaAbierta} className="pizarra-tamano__lista" role="listbox" aria-label="Tamaños">
           {alAuto && (
             <>
               <button

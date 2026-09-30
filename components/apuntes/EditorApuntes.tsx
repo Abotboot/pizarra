@@ -10,6 +10,7 @@ import { APUNTES_MAX_CARACTERES, type DocApuntes } from "@/lib/apuntes";
 import { TEXTOS } from "../formas/BarraForma";
 import { Colores } from "../formas/Colores";
 import { useNombreAlPasar } from "../formas/NombreAlPasar";
+import { useEncajarAbiertos } from "../comunes/encajar";
 
 /**
  * El editor de los «Apuntes» (Plan 10) y su barra de formato FIJA ARRIBA
@@ -38,7 +39,8 @@ export function EditorApuntes({
   alCambiar,
   alContar,
 }: {
-  inicial: DocApuntes | null;
+  /** con qué abre (se lee al crearse: lo último, también al volver del tamaño móvil) */
+  inicial: () => DocApuntes | null;
   alCambiar: (doc: DocApuntes) => void;
   alContar: (caracteres: number) => void;
 }) {
@@ -47,6 +49,31 @@ export function EditorApuntes({
   const [, setVuelta] = useState(0);
   const [abierta, setAbierta] = useState<"encabezado" | "color" | null>(null);
   const nombres = useNombreAlPasar();
+  const barra = useRef<HTMLDivElement>(null);
+  // AU-10 (auditoría 3): la lista cabe dentro del panel (la de color se salía
+  // 38 px por la derecha y el panel la recortaba): la pieza común
+  useEncajarAbiertos(barra);
+  // y se cierra como todas: con Escape (que no sigue) o con un clic fuera
+  useEffect(() => {
+    if (!abierta) return;
+    const fuera = (e: PointerEvent) => {
+      const lista = barra.current?.querySelector(".pizarra-apuntes__lista");
+      const boton = barra.current?.querySelector('[aria-expanded="true"]');
+      if (!lista?.contains(e.target as Node) && !boton?.contains(e.target as Node)) setAbierta(null);
+    };
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setAbierta(null);
+    };
+    document.addEventListener("pointerdown", fuera, true);
+    document.addEventListener("keydown", tecla, true);
+    return () => {
+      document.removeEventListener("pointerdown", fuera, true);
+      document.removeEventListener("keydown", tecla, true);
+    };
+  }, [abierta]);
   // las funciones de fuera, al día sin volver a crear el editor
   const avisos = useRef({ alCambiar, alContar });
   useEffect(() => {
@@ -73,7 +100,7 @@ export function EditorApuntes({
         CharacterCount.configure({ limit: APUNTES_MAX_CARACTERES }),
         Placeholder.configure({ placeholder: "Apunta aquí lo que necesites para esta pizarra" }),
       ],
-      content: (inicial as JSONContent | null) ?? "",
+      content: (inicial() as JSONContent | null) ?? "",
       editorProps: { attributes: { class: "pizarra-apuntes__texto", spellcheck: "true" } },
     });
     const contar = () => avisos.current.alContar(nuevo.storage.characterCount.characters());
@@ -122,7 +149,7 @@ export function EditorApuntes({
 
   return (
     <>
-      <div className="pizarra-apuntes__barra" role="toolbar" aria-label="Formato" {...nombres.props}>
+      <div ref={barra} className="pizarra-apuntes__barra" role="toolbar" aria-label="Formato" {...nombres.props}>
         <div className="pizarra-apuntes__grupo">
           {boton(
             "Encabezado",

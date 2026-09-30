@@ -6,6 +6,7 @@ import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI } f
 import { imagenesDe } from "@/lib/paginas";
 import type { Documento, PaginaResumen, Vista } from "@/lib/tipos-pizarra";
 import { numeroPeticion } from "./eventos";
+import { guardarPendiente, pendientesDe, quitarPendiente } from "./imagenesPendientes";
 
 /**
  * GUARDAR SOLO, POR PÁGINAS (2026-09-28; antes, components/useGuardado.ts con
@@ -30,6 +31,20 @@ import { numeroPeticion } from "./eventos";
  *     se recuperan las de todas las páginas que partan de su versión.
  *  5. La miniatura de la tarjeta del panel sale SIEMPRE de la primera página.
  *
+ * Auditoría 3 (2026-09-29):
+ *  - AU-12: un error DEL SERVIDOR (no de la red) ya no deja todo en «Sin
+ *    conexión» para siempre reenviando la misma foto: esa página se reintenta
+ *    con una foto NUEVA, sin parar las demás, y el aviso lo dice.
+ *  - AU-56: cada envío tiene un tiempo máximo: si no contesta, «Sin conexión».
+ *  - AU-13: las imágenes que aún no han subido se guardan en el navegador
+ *    (./imagenesPendientes.ts) y, al volver a abrir, suben solas.
+ *  - AU-40: al salir de la pizarra sin cerrar la pestaña («Atrás»), se manda lo
+ *    pendiente como al cerrarla.
+ *  - AU-41 (opción B de Alejandro): con «Cambiada en otra pestaña», lo de aquí
+ *    se sigue copiando en el navegador; al recargar, se pregunta con cuál quedarse.
+ *  - AU-29: en la papelera se sigue copiando y, si la restauran, se vuelve a guardar.
+ *  - AU-57: si la copia del navegador no cabe, el aviso lo dice (no «a salvo»).
+ *
  * Lo que protege de verdad al cambiar de página (revisión del 2026-09-28): la
  * página que se DEJA se fotografía en ese instante (`soltarPagina`) y se guarda
  * ESA foto; sus relojes se cancelan y su copia se escribe al momento. Nada que
@@ -42,6 +57,10 @@ export type EstadoGuardado =
   | "pendiente"
   | "guardando"
   | "sin-conexion"
+  /** Sin conexión Y sin copia en el navegador (no cabe): no cerrar la pestaña (AU-57). */
+  | "sin-copia"
+  /** El servidor rechaza el guardado de una página (no es la red): se reintenta (AU-12). */
+  | "error"
   | "conflicto"
   | "papelera"
   | "borrada";
@@ -49,6 +68,16 @@ export type EstadoGuardado =
 const ESPERA_MS = 1000; // guardar 1 s después del último cambio
 const REINTENTO_MS = 5000; // sin conexión: volver a probar cada 5 s
 const COPIA_CADA_MS = 300; // la copia del navegador, como mucho cada 300 ms
+// AU-32: con una página grande (más de 256 KB), cada 2 s: escribir 1,2 MB cada 300 ms daba tirones
+const COPIA_GRANDE_BYTES = 256 * 1024;
+const COPIA_GRANDE_MS = 2000;
+// AU-56: lo que se espera a que el servidor conteste antes de darlo por perdido
+const TIEMPO_MAX_MS = 20_000;
+const TIEMPO_MAX_IMAGEN_MS = 90_000;
+// AU-29: en la papelera, cada cuánto se mira si la han restaurado
+const MIRAR_PAPELERA_MS = 15_000;
+// las copias del navegador de hace más de 30 días se tiran (pizarras que ya no existen: AU-57)
+const COPIA_VIEJA_MS = 30 * 24 * 3600 * 1000;
 const CUPO_KEEPALIVE = 60 * 1024; // lo que el navegador deja mandar al cerrar (entre todas)
 const MINIATURA_CADA_MS = 20_000; // la miniatura del panel, como mucho cada 20 s
 const MINIATURA_PX = 480;
@@ -109,13 +138,49 @@ function leerCopia(clave: string): Copia | null {
   }
 }
 
-function escribirCopia(clave: string, copia: Copia) {
+/** Escribe la copia. Devuelve cuánto ocupa, o `null` si no cabe (lleno o bloqueado). */
+function escribirCopia(clave: string, copia: Copia): number | null {
+  const texto = JSON.stringify(copia);
   try {
-    localStorage.setItem(clave, JSON.stringify(copia));
+    localStorage.setItem(clave, texto);
+    return texto.length;
   } catch {
-    // lleno o bloqueado: sin red de seguridad, pero se sigue guardando
+    // lleno: se tiran las copias viejas de otras pizarras y se prueba otra vez
+    if (limpiarCopiasViejas(clave, 24 * 3600 * 1000) === 0) return null;
+    try {
+      localStorage.setItem(clave, texto);
+      return texto.length;
+    } catch {
+      return null; // sin red de seguridad: se sigue guardando, y el aviso lo dice
+    }
   }
 }
+
+/** Tira las copias del navegador de más de `edadMs` (menos `salvo`). Devuelve cuántas. */
+function limpiarCopiasViejas(salvo: string | null, edadMs = COPIA_VIEJA_MS): number {
+  let tiradas = 0;
+  try {
+    const ahora = Date.now();
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (!k || k === salvo || !k.startsWith("pizarra:copia:")) continue;
+      const copia = leerCopia(k);
+      if (!copia || !copia.hora || ahora - copia.hora > edadMs) {
+        localStorage.removeItem(k);
+        tiradas++;
+      }
+    }
+  } catch {
+    // bloqueado
+  }
+  return tiradas;
+}
+
+/** La copia de una página que va por detrás del servidor: se pregunta con cuál quedarse (AU-41, B). */
+export type CopiaEnDuda = { pagina: string; documento: Documento; vista: Vista | null; hora: number };
+
+/** El servidor contestó, pero con un error que no es 404, 409 ni 410 (AU-12). */
+class ErrorServidor extends Error {}
 
 function borrarCopia(clave: string) {
   try {
@@ -189,6 +254,13 @@ export type AvisosGuardado = {
 
 export class GuardadoPaginas {
   private api: ExcalidrawImperativeAPI | null = null;
+  /**
+   * Lo último que avisó Excalidraw de la página a la vista. Al salir de la
+   * pizarra, Excalidraw puede haberse ido ya y su escena estar VACÍA: leerla
+   * entonces subía una página vacía encima de la buena (medido el 2026-09-29,
+   * auditoría 3, al probar el arreglo de AU-40). Entonces manda esto.
+   */
+  private ultimoAviso: { elementos: readonly ExcalidrawElement[]; appState: AppState } | null = null;
   private actual: string;
   private readonly paginas = new Map<string, EstadoPagina>();
   private readonly cola: string[] = [];
@@ -206,6 +278,16 @@ export class GuardadoPaginas {
   private claveMiniatura: string | null = null;
   private ultimaMiniatura = 0;
   private estadoAvisado: EstadoGuardado | null = null;
+  // AU-57: la última copia no cupo en el navegador
+  private copiaFallida = false;
+  // AU-32: cada cuánto se copia (según lo que ocupa la página)
+  private copiaCadaMs = COPIA_CADA_MS;
+  // AU-12: las páginas que el servidor rechazó, con su reloj para reintentar
+  private readonly errores = new Map<string, ReturnType<typeof setTimeout>>();
+  // AU-13: las imágenes ya guardadas en el navegador (hasta que suban)
+  private readonly imagenesEnNavegador = new Set<string>();
+  // AU-29: el reloj que mira si la pizarra salió de la papelera
+  private mirarPapelera: ReturnType<typeof setInterval> | null = null;
   /** La huella de cada página tal como llegó del servidor al abrir. */
   private readonly huellasIniciales = new Map<string, string>();
 
@@ -232,12 +314,45 @@ export class GuardadoPaginas {
     // la página a la vista: su punto de partida lo da el primer aviso de Excalidraw
     const inicial = this.paginas.get(actual);
     if (inicial) inicial.dibujo = null;
+    limpiarCopiasViejas(null);
   }
 
   conectar(api: ExcalidrawImperativeAPI | null) {
     this.api = api;
     // lo que quedó en la cola sin Excalidraw (copias recuperadas de otras páginas)
-    if (api) void this.siguiente();
+    if (api) {
+      void this.siguiente();
+      void this.subirPendientes(api);
+    }
+  }
+
+  /**
+   * AU-13: las imágenes que se quedaron sin subir la última vez (guardadas en
+   * el navegador): se enseñan y se suben. Si el servidor ya las tenía, no pasa
+   * nada (subir es idempotente).
+   */
+  private async subirPendientes(api: ExcalidrawImperativeAPI) {
+    const pendientes = await pendientesDe(this.pizarraId);
+    if (!pendientes.length) return;
+    api.addFiles(pendientes);
+    for (const archivo of pendientes) {
+      try {
+        await this.subirImagen(archivo);
+        this.imagenesSubidas.add(archivo.id);
+        void quitarPendiente(this.pizarraId, archivo.id);
+      } catch (error) {
+        console.warn("[guardado] una imagen pendiente no se pudo subir todavía", error);
+      }
+    }
+  }
+
+  /** AU-13: ¿queda alguna imagen sin subir? (para avisar al cerrar la pestaña) */
+  hayImagenesSinSubir(): boolean {
+    const api = this.api;
+    if (!api) return false;
+    const files = api.getFiles();
+    const usadas = imagenesDe(documentoDe(api.getSceneElements(), api.getAppState(), files));
+    return usadas.some((id) => !this.imagenesSubidas.has(id) && !!files[id]);
   }
 
   ponerAvisos(avisos: AvisosGuardado) {
@@ -255,8 +370,9 @@ export class GuardadoPaginas {
    * (lo que no se llegó a subir al cerrar de golpe). Devuelve el dibujo
    * recuperado de cada una, para mostrarlo; se suben solas.
    */
-  recuperarCopias(): Map<string, { documento: Documento; vista: Vista | null }> {
+  recuperarCopias(): { recuperadas: Map<string, { documento: Documento; vista: Vista | null }>; enDuda: CopiaEnDuda[] } {
     const recuperadas = new Map<string, { documento: Documento; vista: Vista | null }>();
+    const enDuda: CopiaEnDuda[] = [];
     // la copia de antes de las páginas: es de la página 1 (mismo id que la pizarra)
     const antigua = leerCopia(claveCopiaAntigua(this.pizarraId));
     if (antigua) {
@@ -270,6 +386,12 @@ export class GuardadoPaginas {
       const clave = claveCopia(this.pizarraId, id);
       const copia = leerCopia(clave);
       if (!copia) continue;
+      // lo de aquí YA está en el servidor (el último envío al cerrar llegó
+      // después de escribir la copia): nada que recuperar ni que preguntar
+      if (huellaDocumento(copia.documento) === this.huellasIniciales.get(id)) {
+        borrarCopia(clave);
+        continue;
+      }
       // un guardado que falló por la red pero SÍ llegó: el servidor va una por
       // delante con justo lo que se envió → la copia sigue valiendo
       if (
@@ -280,10 +402,11 @@ export class GuardadoPaginas {
         copia.version = p.version;
       }
       if (copia.version !== p.version) {
-        borrarCopia(clave);
-        console.warn(
-          `[guardado] Página ${id}: había cambios sin subir de la versión ${copia.version}, pero el servidor ya va por la ${p.version}: se descartan.`,
-        );
+        // AU-41 (opción B): otra pestaña guardó esta página después. En vez de
+        // tirar lo de aquí sin avisar, se pregunta con cuál quedarse.
+        if (copia.version < p.version) {
+          enDuda.push({ pagina: id, documento: copia.documento, vista: copia.vista, hora: copia.hora });
+        } else borrarCopia(clave);
         continue;
       }
       recuperadas.set(id, { documento: copia.documento, vista: copia.vista });
@@ -293,21 +416,58 @@ export class GuardadoPaginas {
       if (id !== this.actual) this.encolar(id);
     }
     this.avisar();
-    return recuperadas;
+    return { recuperadas, enDuda };
+  }
+
+  /**
+   * AU-41 (B), «La mía»: lo de esta pestaña se sube ENCIMA de lo de la otra
+   * (partiendo de la versión que tiene el servidor ahora). Si es la página a la
+   * vista, quien llama ya ha puesto ese dibujo en Excalidraw.
+   */
+  usarCopia(id: string, documento: Documento, vista: Vista | null) {
+    const p = this.paginas.get(id);
+    if (!p) return;
+    p.conflicto = false;
+    p.sucia = true;
+    const suVista = vista ?? { scrollX: 0, scrollY: 0, zoom: 1 };
+    if (id === this.actual) {
+      p.foto = null;
+      p.dibujo = "sin-subir";
+      this.programar(0);
+    } else {
+      p.foto = { documento, vista: suVista, dibujo: huellaDocumento(documento), vistaTexto: JSON.stringify(suVista) };
+      this.encolar(id);
+    }
+    this.avisar();
+  }
+
+  /** AU-41 (B), «La de la otra pestaña»: lo de aquí se tira. */
+  descartarCopia(id: string) {
+    borrarCopia(claveCopia(this.pizarraId, id));
   }
 
   // ── Lo que llega de Excalidraw ─────────────────────────────────────────────
 
   /** Para la prop `onChange` de Excalidraw (la página a la vista). */
   alCambiar = (elementos: readonly ExcalidrawElement[], appState: AppState) => {
-    if (this.parado) return;
     const p = this.paginas.get(this.actual);
     if (!p) return;
-    if (p.borrada || p.conflicto) {
+    this.ultimoAviso = { elementos, appState };
+    const dibujo = huellaEscena(elementos, appState);
+    // AU-41 (B) y AU-29: en conflicto o en la papelera no se guarda, pero lo de
+    // aquí se sigue copiando en el navegador: al recargar se pregunta (B), y si
+    // restauran la pizarra, se sube
+    if (this.parado || p.conflicto) {
+      if (p.dibujo !== null && dibujo !== p.dibujo) {
+        if (this.parado) p.sucia = true;
+        this.copiarSiCambio(dibujo);
+      }
+      return;
+    }
+    if (p.borrada) {
       this.avisar();
       return;
     }
-    const dibujo = huellaEscena(elementos, appState);
     const vistaTexto = JSON.stringify(vistaDe(appState));
     // El primer aviso tras abrir es el punto de partida, no un cambio.
     if (p.dibujo === null) {
@@ -380,6 +540,7 @@ export class GuardadoPaginas {
    */
   tomarPagina(id: string) {
     this.actual = id;
+    this.ultimoAviso = null;
     const p = this.paginas.get(id);
     if (!p) return;
     if (p.sucia || p.vistaSucia) {
@@ -518,6 +679,23 @@ export class GuardadoPaginas {
   };
 
   cerrar() {
+    // AU-40: salir de la pizarra sin cerrar la pestaña («Atrás» del navegador):
+    // lo pendiente se manda como al cerrarla (antes se cancelaba sin enviar, y
+    // lo último no llegaba hasta volver a abrirla en este navegador)
+    const actual = this.paginas.get(this.actual);
+    const pendiente =
+      !!this.temporizador || [...this.paginas.values()].some((p) => p.sucia && !p.borrada && !p.conflicto) || !!actual?.vistaSucia;
+    if (pendiente) {
+      try {
+        this.alCerrar();
+      } catch {
+        // Excalidraw ya se fue
+      }
+    }
+    for (const reloj of this.errores.values()) clearTimeout(reloj);
+    this.errores.clear();
+    if (this.mirarPapelera) clearInterval(this.mirarPapelera);
+    this.mirarPapelera = null;
     if (this.temporizador) clearTimeout(this.temporizador);
     if (this.reintento) clearTimeout(this.reintento);
     if (this.copiaRetrasada) clearTimeout(this.copiaRetrasada);
@@ -531,8 +709,13 @@ export class GuardadoPaginas {
 
   private fotoDelLienzo(): Foto {
     const api = this.api as ExcalidrawImperativeAPI;
-    const elementos = api.getSceneElementsIncludingDeleted();
-    const appState = api.getAppState();
+    const vivos = api.getSceneElementsIncludingDeleted();
+    // Excalidraw ya desmontado (su escena, vacía, cuando Excalidraw avisó de
+    // una con cosas): lo último que avisó. Una pizarra vaciada a mano no cuenta:
+    // lo borrado sigue en la escena (`IncludingDeleted`)
+    const ultimo = vivos.length === 0 && this.ultimoAviso?.elementos.length ? this.ultimoAviso : null;
+    const elementos = ultimo ? ultimo.elementos : vivos;
+    const appState = ultimo ? ultimo.appState : api.getAppState();
     const vista = vistaDe(appState);
     return {
       documento: documentoDe(elementos, appState, api.getFiles()),
@@ -569,18 +752,39 @@ export class GuardadoPaginas {
 
   /** La copia del navegador de una página (con lo que se envió, si falló la red). */
   private copiar(id: string, p: EstadoPagina, foto: Pick<Foto, "documento" | "vista">) {
-    escribirCopia(claveCopia(this.pizarraId, id), {
+    const ocupa = escribirCopia(claveCopia(this.pizarraId, id), {
       version: p.version,
       documento: foto.documento,
       vista: foto.vista,
       hora: Date.now(),
       ...(p.reintento ? { enviado: huellaDocumento(p.reintento.documento) } : {}),
     });
+    const fallida = ocupa === null;
+    if (fallida !== this.copiaFallida) {
+      this.copiaFallida = fallida;
+      this.avisar();
+    }
+    if (ocupa !== null) this.copiaCadaMs = ocupa > COPIA_GRANDE_BYTES ? COPIA_GRANDE_MS : COPIA_CADA_MS;
+    this.guardarImagenesNuevas(foto.documento);
+  }
+
+  /** AU-13: las imágenes de este dibujo que aún no han subido, al navegador (IndexedDB). */
+  private guardarImagenesNuevas(documento: Documento) {
+    const api = this.api;
+    if (!api) return;
+    const files = api.getFiles();
+    for (const id of imagenesDe(documento)) {
+      if (this.imagenesSubidas.has(id) || this.imagenesEnNavegador.has(id) || !files[id]) continue;
+      this.imagenesEnNavegador.add(id);
+      void guardarPendiente(this.pizarraId, files[id]).then((ok) => {
+        if (!ok) this.imagenesEnNavegador.delete(id);
+      });
+    }
   }
 
   private copiarSiCambio(dibujo: string) {
     if (dibujo === this.huellaCopiada) return;
-    const espera = COPIA_CADA_MS - (Date.now() - this.ultimaCopia);
+    const espera = this.copiaCadaMs - (Date.now() - this.ultimaCopia);
     if (espera <= 0) this.copiaAhora();
     else if (!this.copiaRetrasada) this.copiaRetrasada = setTimeout(() => this.copiaAhora(), espera);
   }
@@ -591,8 +795,11 @@ export class GuardadoPaginas {
       method: "POST",
       headers: { "content-type": archivo.mimeType, "x-imagen-id": archivo.id },
       body: bytes,
+      signal: AbortSignal.timeout(TIEMPO_MAX_IMAGEN_MS),
     });
     if (!respuesta.ok) throw new Error(`La imagen no se pudo subir (${respuesta.status})`);
+    this.imagenesEnNavegador.delete(archivo.id);
+    void quitarPendiente(this.pizarraId, archivo.id);
   }
 
   /** La cola: una página cada vez, con la foto de su momento. */
@@ -636,6 +843,7 @@ export class GuardadoPaginas {
           method: "PUT",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ version: p.version, documento: foto.documento, vista: foto.vista }),
+          signal: AbortSignal.timeout(TIEMPO_MAX_MS),
         });
         if (await this.malaRespuesta(respuesta, id, p)) {
           p.reintento = null;
@@ -654,11 +862,13 @@ export class GuardadoPaginas {
           method: "PATCH",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ vista: foto.vista }),
+          signal: AbortSignal.timeout(TIEMPO_MAX_MS),
         });
         if (await this.malaRespuesta(respuesta, id, p)) return;
         p.vistaTexto = foto.vistaTexto;
       }
       this.sinConexion = false;
+      this.quitarError(id);
 
       // ¿Cambió algo MIENTRAS se guardaba? (en vivo si sigue a la vista; si
       // no, su foto de cuando se dejó, que puede ser más nueva que esta)
@@ -686,6 +896,14 @@ export class GuardadoPaginas {
       }
     } catch (error) {
       console.warn("[guardado]", error);
+      if (error instanceof ErrorServidor) {
+        // AU-12: el servidor contestó que no. No es la red: esta página se
+        // reintenta dentro de un rato con una foto NUEVA (quizá ya sin lo que
+        // falló), y las demás siguen guardándose
+        p.reintento = null;
+        this.ponerError(id);
+        return;
+      }
       this.sinConexion = true;
       // la copia, al día y diciendo qué se envió (por si sí llegó y se cierra ya)
       if (p.reintento) {
@@ -713,6 +931,7 @@ export class GuardadoPaginas {
     }
     if (respuesta.status === 404) {
       this.parado = "papelera"; // tirada a la papelera (desde otra pestaña)
+      this.empezarAMirarPapelera();
       this.avisar();
       return true;
     }
@@ -722,8 +941,52 @@ export class GuardadoPaginas {
       this.avisar();
       return true;
     }
-    if (!respuesta.ok) throw new Error(`No se pudo guardar (${respuesta.status})`);
+    if (!respuesta.ok) throw new ErrorServidor(`No se pudo guardar (${respuesta.status})`);
     return false;
+  }
+
+  /** AU-12: una página que el servidor rechazó: se reintenta ella sola dentro de un rato. */
+  private ponerError(id: string) {
+    const antes = this.errores.get(id);
+    if (antes) clearTimeout(antes);
+    this.errores.set(
+      id,
+      setTimeout(() => {
+        this.errores.delete(id);
+        this.encolar(id);
+      }, REINTENTO_MS),
+    );
+    this.avisar();
+  }
+
+  private quitarError(id: string) {
+    const reloj = this.errores.get(id);
+    if (reloj === undefined) return;
+    clearTimeout(reloj);
+    this.errores.delete(id);
+  }
+
+  /**
+   * AU-29: en la papelera, se mira cada rato si la han restaurado; si sí, se
+   * vuelve a guardar lo que se hizo mientras (antes se quedaba parada para siempre).
+   */
+  private empezarAMirarPapelera() {
+    if (this.mirarPapelera) return;
+    this.mirarPapelera = setInterval(async () => {
+      try {
+        const r = await fetch(`/api/pizarras/${this.pizarraId}/paginas`, { cache: "no-store", signal: AbortSignal.timeout(TIEMPO_MAX_MS) });
+        if (!r.ok || this.parado !== "papelera") return;
+      } catch {
+        return;
+      }
+      if (this.mirarPapelera) clearInterval(this.mirarPapelera);
+      this.mirarPapelera = null;
+      this.parado = false;
+      const actual = this.paginas.get(this.actual);
+      if (actual?.sucia) this.programar(0);
+      for (const [id, p] of this.paginas) if (id !== this.actual && p.sucia) this.encolar(id);
+      this.avisar();
+    }, MIRAR_PAPELERA_MS);
   }
 
   private avisar() {
@@ -732,7 +995,9 @@ export class GuardadoPaginas {
     if (this.parado) estado = this.parado;
     else if ([...this.paginas.values()].some((p) => p.conflicto)) estado = "conflicto";
     else if (actual?.borrada) estado = "borrada";
+    else if (this.sinConexion && this.copiaFallida) estado = "sin-copia";
     else if (this.sinConexion) estado = "sin-conexion";
+    else if (this.errores.size) estado = "error";
     else if (this.enCurso) estado = "guardando";
     // solo cuenta el DIBUJO sin subir: moverse por la pizarra no es «Guardando…»
     else if ([...this.paginas.values()].some((p) => p.sucia && !p.borrada)) estado = "pendiente";

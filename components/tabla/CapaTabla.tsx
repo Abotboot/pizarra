@@ -36,6 +36,8 @@ import {
   type Casilla,
 } from "./seleccion";
 import "./tabla.css";
+import { fichaEnPunto } from "../adjuntar/geometria";
+import { useEncajarAbiertos } from "../comunes/encajar";
 
 /**
  * Lo que sale ENCIMA de una tabla elegida (2026-09-29, propuesta aprobada por
@@ -155,6 +157,8 @@ function Capa({ info }: { info: Info }) {
   const [menu, setMenu] = useState<Menu>(null);
   const [arrastre, setArrastre] = useState<{ que: "filas" | "columnas"; k: number } | null>(null);
   const caja = useRef<HTMLDivElement>(null);
+  // AU-1: los menús de fila y columna, siempre a la vista (la misma pieza que las barras)
+  useEncajarAbiertos(caja);
   // lo último, para los oyentes de `window` (que no se vuelven a poner en cada pintado)
   const ahora = useRef(info);
   useLayoutEffect(() => {
@@ -178,6 +182,11 @@ function Capa({ info }: { info: Info }) {
       if (!contenedor.contains(ev.target)) return;
       const c = dentro(ev);
       if (!c) return;
+      // AU-43 (auditoría 3): si ENCIMA de la tabla hay otra cosa (una nota), el
+      // clic es suyo (antes elegía una casilla de la tabla de debajo). La misma
+      // búsqueda que el doble clic en las piezas y las fichas
+      const { x, y } = viewportCoordsToSceneCoords({ clientX: ev.clientX, clientY: ev.clientY }, api.getAppState());
+      if (!fichaEnPunto(api.getSceneElements(), x, y, (e) => (e.id === pieza.id ? true : null))) return;
       const control = ev.ctrlKey || ev.metaKey;
       if (!control) {
         // que Excalidraw no mueva la tabla ni la suelte (Mayúsculas + clic la
@@ -278,6 +287,17 @@ function Capa({ info }: { info: Info }) {
       window.removeEventListener("keydown", alTeclear, true);
     };
   }, [api, contenedor, pieza.id]);
+
+  // AU-24 (auditoría 3): si cambian las filas o las columnas (un Ctrl+Z, otra
+  // pestaña, el MCP), el menú de una fila o columna se cierra: su número ya no
+  // sería el mismo (antes, «Eliminar columna» rompía la tabla)
+  const forma = `${tabla.celdas.length}x${tabla.columnas.length}`;
+  const formaAntes = useRef(forma);
+  useEffect(() => {
+    if (formaAntes.current === forma) return;
+    formaAntes.current = forma;
+    setMenu(null);
+  }, [forma]);
 
   // El menú se cierra con Escape o con un clic fuera
   useEffect(() => {

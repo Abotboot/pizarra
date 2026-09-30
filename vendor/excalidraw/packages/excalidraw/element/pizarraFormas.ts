@@ -7,6 +7,7 @@
 
 import { arrayToMap } from "../utils";
 import { bindLinearElement, getHoveredElementForBinding } from "./binding";
+import { isBindableElement } from "./typeChecks";
 import type {
   ExcalidrawArrowElement,
   ExcalidrawElement,
@@ -26,6 +27,11 @@ export const pizarraEngancharFlecha = (
   flecha: ExcalidrawArrowElement,
   elementos: readonly ExcalidrawElement[],
   zoom: AppState["zoom"],
+  // PIZARRA (2026-09-29, auditoría 3, AU-16): con las piezas YA sabidas (el
+  // MCP dice «de A a B»), se engancha a ESAS, sin mirar qué hay bajo cada
+  // punta: con dos cajas a 24 px, las dos quedan cerca de cada punta y ganaba
+  // la de encima (la flecha salía «desde B» y sin final).
+  fijos?: { inicio?: string | null; fin?: string | null },
 ): { flecha: ExcalidrawArrowElement; cajas: ExcalidrawElement[] } => {
   const vivos = elementos.filter(
     (element): element is NonDeletedExcalidrawElement =>
@@ -37,13 +43,23 @@ export const pizarraEngancharFlecha = (
     x: flecha.x + flecha.points[indice][0],
     y: flecha.y + flecha.points[indice][1],
   });
-  const inicio = getHoveredElementForBinding(puntoGlobal(0), vivos, mapa, zoom);
-  let fin = getHoveredElementForBinding(
-    puntoGlobal(flecha.points.length - 1),
-    vivos,
-    mapa,
-    zoom,
-  );
+  const fijo = (id: string | null | undefined) => {
+    const element = id ? mapa.get(id) : undefined;
+    return element && isBindableElement(element, false) ? element : null;
+  };
+  const inicio =
+    fijos && "inicio" in fijos
+      ? fijo(fijos.inicio)
+      : getHoveredElementForBinding(puntoGlobal(0), vivos, mapa, zoom);
+  let fin =
+    fijos && "fin" in fijos
+      ? fijo(fijos.fin)
+      : getHoveredElementForBinding(
+          puntoGlobal(flecha.points.length - 1),
+          vivos,
+          mapa,
+          zoom,
+        );
   // como Excalidraw: una flecha recta no se engancha por las dos puntas a la
   // misma caja
   if (inicio && fin && inicio.id === fin.id && flecha.points.length < 3) {

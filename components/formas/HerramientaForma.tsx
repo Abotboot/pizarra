@@ -9,6 +9,7 @@ import { construirForma, redondez, type Caja } from "./construirForma";
 import { escribirDentro } from "./escribirDentro";
 import { estiloDeLaNueva } from "./estiloNuevas";
 import { esHerramientaDibujo, formaDeHerramienta } from "./herramienta";
+import { grupoQueContiene } from "../grupos/meter";
 
 /**
  * Poner formas (Plan 6): las 4 cosas de Miro que eligió Alejandro, en lo que
@@ -202,18 +203,8 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
       const todos = api.getSceneElementsIncludingDeleted();
       // dentro de un marco: es suyo (y va justo antes del marco, como pone
       // Excalidraw a los hijos de un marco)
-      const marco = [...todos]
-        .reverse()
-        .find(
-          (e) =>
-            !e.isDeleted &&
-            (e.type === "frame" || e.type === "magicframe") &&
-            !e.angle &&
-            caja.x >= e.x &&
-            caja.y >= e.y &&
-            caja.x + caja.ancho <= e.x + e.width &&
-            caja.y + caja.alto <= e.y + e.height,
-        );
+      // (la misma búsqueda que todo lo demás que se pone: components/grupos/meter.ts)
+      const marco = grupoQueContiene(todos, caja);
       const linea = construirForma(forma, caja, {
         strokeColor: s.currentItemStrokeColor,
         backgroundColor: s.currentItemBackgroundColor,

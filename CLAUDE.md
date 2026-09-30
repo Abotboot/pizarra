@@ -264,11 +264,12 @@ propósito: dos proyectos con el mismo stack significa que lo aprendido en uno s
 | IA de «Pasar a texto» | Gemini **3.1 Flash-Lite** por su API REST, **solo desde el servidor** (`lib/escritura.ts`), clave `GEMINI_API_KEY` en `.env.local` | `gemini-3.1-flash-lite` (cambiable con `GEMINI_MODEL`) |
 | Guardado | Automático, 1 s después del último cambio, vía el servidor de la Pizarra | — |
 | Login | **Ninguno todavía.** Llega DESPUÉS de separar de AI Studio (Golden Rule #5) | — |
-| Despliegue | Sin decidir (`localhost` mientras tanto) | — |
+| Despliegue | Sin decidir. En local, en **`http://pizarra.localhost:3000`** (desde el 2026-09-29, AU-8: con su propio nombre no ve las galletas de AI Studio) y solo en tu ordenador (`next dev -H 127.0.0.1`, AU-4: antes la veía toda la wifi). `localhost:3000` lleva solo a ella (`proxy.ts`) | — |
 | Pagos | **Ninguno.** Fuera de alcance | — |
 
 **Previsto pero NO instalado** (se instala cuando toque su fase, no antes):
-`@supabase/ssr` (con el login) · `@excalidraw/mermaid-to-excalidraw` (texto → diagrama).
+`@supabase/ssr` (con el login). (`@excalidraw/mermaid-to-excalidraw` ya viene con Excalidraw: lo
+usa el MCP para los diagramas Mermaid.)
 
 ### Supabase: lo que hay que saber
 
@@ -417,7 +418,15 @@ lib/
   apuntes.ts        PURO y compartido: la forma de los «Apuntes» (`Notas`: versión 1,
                     `general` y, cuando haya páginas, `paginas`), el límite de 5.000
                     caracteres y cómo se cuentan (`comoNotas` comprueba lo que llega)
-  origen.ts         ¿la petición viene de la propia Pizarra? (cabecera Origin)
+  origen.ts         ¿la petición viene de la propia Pizarra? (cabecera Origin) y
+                    `anfitrionPermitido` (solo tu ordenador: localhost, *.localhost,
+                    127.0.0.1, ::1; AU-3, el truco del «DNS rebinding»)
+  cuerpo.ts         leer el cuerpo de una petición con TOPE (se corta al pasarlo: 413;
+                    AU-7). `TOPE_DOCUMENTO` 25 MB, `TOPE_ORDEN_MCP` 5 MB
+  limpiar.ts        PURO: `sinCaracteresNulos` (Postgres no admite `\u0000`: AU-12)
+  pestana.ts        la LLAVE DE PESTAÑA (AU-6): galleta `pizarra_pestana` firmada con
+                    `PIZARRA_MCP_LLAVE` (Web Crypto, sin guardar nada). Sin ella, el canal
+                    del MCP y su respuesta dan 403
   publicaciones.ts  ⭐ PURO (`npm run probar:publicaciones`), Plan 11: reconocer el enlace
                     de una publicación (formas copiadas de AI Studio, sin depender de él),
                     lo que lleva cada ficha (`customData.pizarraPublicacion`, comprobado),
@@ -432,6 +441,10 @@ lib/
                     la vecina al quitar, ids repetibles (`uuidDe`, para «Recuperada»),
                     qué imágenes y adjuntos usa una página y el nombre del PNG
   fechas.ts         «Editada hoy / ayer / hace 3 días» y buscar sin tildes
+proxy.ts            (la «middleware» de Next 16) en TODAS las peticiones: 403 si el
+                    anfitrión no es tu ordenador (AU-3); las páginas pedidas a localhost /
+                    127.0.0.1 van a `pizarra.localhost` (307, AU-8); y a cada página, su
+                    llave de pestaña (`lib/pestana.ts`)
 components/
   panel/            las piezas del panel: BarraLateral, VistaPizarras (cabecera,
                     orden, tarjetas/lista, vacíos), ElementoPizarra (tarjeta o fila
@@ -468,6 +481,11 @@ components/
                       el minimapa y «Encajar todo» (junto al zoom, como AI Studio),
                       «1 de 3», «Páginas» (`pizarra-franja-paginas`) y los avisos
     MenuPagina.tsx    el menú «⋯» (título ahí mismo; sin «Ocultar» ni «Notas»)
+    PreguntaCopia.tsx «¿Con cuál te quedas?» (AU-41, opción B): al abrir, si lo hecho en
+                      esta pestaña va por detrás de lo que guardó otra. La MISMA para una
+                      página y para los Apuntes (cambian las palabras)
+    imagenesPendientes.ts  las imágenes aún sin subir, en IndexedDB (`pizarra-imagenes`):
+                      al volver se suben solas (AU-13)
     useMiniaturas.ts  cada página dibujada de verdad y en pequeño (`exportToCanvas`)
     eventos.ts        el aviso de «cambio de página» y la época: lo que trabaja por detrás
                       (pasar a texto, adjuntar, unir formas, el letrerito) suelta lo suyo
@@ -830,9 +848,13 @@ components/
                     o Codex es la pestaña abierta de esa pizarra (Excalidraw no arranca en el
                     servidor, medir un texto necesita su lienzo, y un guardado del servidor
                     con la pizarra abierta chocaría con un 409)
-    CanalMcp.tsx      (en Pizarra.tsx) escucha `/api/mcp/canal/:id` (SSE, también con la
-                      pestaña oculta), hace las órdenes de una en una y contesta a
-                      `/api/mcp/respuesta`. No pinta nada
+    CanalMcp.tsx      (en Pizarra.tsx) UN canal por navegador (AU-56: con uno por pestaña,
+                      a la 6.ª se acababan las conexiones y dejaba de guardar): la pestaña
+                      «líder» (`navigator.locks`) escucha `/api/mcp/canal?pizarras=a,b` (SSE,
+                      también oculta; se reconecta sola) y pasa cada orden por
+                      `BroadcastChannel` a la pestaña de ESA pizarra que tuvo el foco más
+                      reciente. Hace las órdenes de una en una y contesta a
+                      `/api/mcp/respuesta` (con la llave de pestaña). No pinta nada
     ejecutar.ts       cada orden: esperar si estás escribiendo o arrastrando (5 s, si no
                       «estás editando»), no escribir en una página bloqueada, comprobar que la
                       copia de la página está AL DÍA (con dos pestañas, una puede tenerla vieja:
@@ -847,6 +869,18 @@ components/
                       forma o nota), el rectángulo de `crearNota`, el marco de «Agrupar» y
                       `pizarraEngancharFlecha`. Rehacer un texto de dentro: con el MISMO
                       `label` (restore no vuelve a medir sin reparar las uniones)
+  comunes/encajar.ts  ⭐ LO QUE SE ABRE, SIEMPRE A LA VISTA (AU-1, AU-10, AU-11): ventanitas,
+                    listas, menús y letreros de las barras y paneles se abren encima si no
+                    caben debajo, se corren de lado y, si no caben de ninguna forma, con su
+                    barra de desplazar. `useEncajarAbiertos` (una barra) y `useEncajar`
+                    (una lista). Algo nuevo que se abra: su clase en `SELECTOR_ABIERTOS`
+  comunes/foco.ts   `devolverFocoALaPizarra`: al soltar una barra deslizante o confirmar
+                    una casilla, los atajos y Escape vuelven a la pizarra (AU-26)
+  grupos/meter.ts   lo que se pone ENCIMA de un grupo entra en él (`conNuevos`, AU-30) y
+                    un grupo crece en el MISMO paso de deshacer si lo de dentro crece
+                    (`conGruposCrecidos`, AU-55): notas, fichas, publicaciones, piezas y MCP
+  adjuntar/fichasAjenas.ts  una ficha pegada desde OTRA pizarra se trae su archivo (lo copia
+                    el servidor, `POST …/adjuntos { copiarDe }`) y pasa a apuntar aquí (AU-60)
   abrirFicha.ts     «Abrir» en la barra de una ficha: avisa y la abre su capa (CapaAdjuntos
                     o CapaPublicaciones), lo mismo que el ▶, el doble clic o Enter
   lapices.ts        los 3 lápices del estuche (colores, 4 grosores, de fábrica): los
@@ -1581,7 +1615,7 @@ barra de Excalidraw en vertical, que ya no se ve). Si se toca `BarraHerramientas
 |---|---|---|
 | BH-1 | Márgenes de «Encajar todo» | `pizarraMargenes` en el ordenador: 80 a la izquierda (barra 64 + 16), 72 arriba, 16 abajo; en el móvil, abajo 72 (la barra, `data-pizarra-abajo`: 757 − 701 + 16) y arriba 76. Y encajando de verdad (3 cosas lejos): lo dibujado en x 83 → 1690 e y 96 → 1176 de 1709 × 1192, al 22 %; Mayús+1 deja la MISMA vista |
 | BH-2 | Paneles | Los 7 en x 72 (barra 64 + 8) y a la altura de su botón; los altos, subidos hasta 16 px del final (Dibujo con «A mi gusto»: 310 → 1176 en 1192). Deslizar o pulsar la barra no cierra Adjuntar, Notas ni Redes; otro botón (Texto, Bloquear) o tocar la pizarra, sí |
-| BH-3 | Ordenador (1709 × 1229) | Barra 48 × 545 en x 16, CENTRADA: y 323,5 con la franja plegada (lienzo 1192) y 287 con ella abierta (1119). Botones de 40 e iconos de 24. La de Excalidraw, `visibility: hidden` y 0 de sus botones alcanzables; el aviso de ayuda, centrado arriba (y 72). Panel de colores en x 72, Apuntes en (72, 64) hasta 16 px del final, minimapa en x 72 con su borde de abajo a 16 del final. Atajos R, O, D, A, P, X, T, E, K, 1-8, 0 marcan la barra y Q el candado. Zen y solo lectura: no sale; al salir, sí. Los 11 botones ponen su herramienta, la marcan y devuelven el foco al lienzo. El nombre al pasar el RATÓN: 8 px a la derecha de la barra (72) y centrado en el botón; con el dedo o el lápiz, no sale. «Adjuntar → Imagen» llama a `setActiveTool({ type: "image", insertOnCanvasDirectly: true })` (espía). Con los Apuntes abiertos, paneles y minimapa en x 440 (432 + 8). Tema oscuro: barra, botones y estuche con el fondo de las islas (35, 35, 41), iconos claros, el elegido (58, 58, 64). 68 peticiones, 0 fuera de localhost; 0 errores en la consola |
+| BH-3 | Ordenador (1709 × 1229) | Barra 48 × 545 en x 16 (desde el Plan 13, con el «+», 48 × 602: MS-1), CENTRADA: y 323,5 con la franja plegada (lienzo 1192) y 287 con ella abierta (1119). Botones de 40 e iconos de 24. La de Excalidraw, `visibility: hidden` y 0 de sus botones alcanzables; el aviso de ayuda, centrado arriba (y 72). Panel de colores en x 72, Apuntes en (72, 64) hasta 16 px del final, minimapa en x 72 con su borde de abajo a 16 del final. Atajos R, O, D, A, P, X, T, E, K, 1-8, 0 marcan la barra y Q el candado. Zen y solo lectura: no sale; al salir, sí. Los 11 botones ponen su herramienta, la marcan y devuelven el foco al lienzo. El nombre al pasar el RATÓN: 8 px a la derecha de la barra (72) y centrado en el botón; con el dedo o el lápiz, no sale. «Adjuntar → Imagen» llama a `setActiveTool({ type: "image", insertOnCanvasDirectly: true })` (espía). Con los Apuntes abiertos, paneles y minimapa en x 440 (432 + 8). Tema oscuro: barra, botones y estuche con el fondo de las islas (35, 35, 41), iconos claros, el elegido (58, 58, 64). 68 peticiones, 0 fuera de localhost; 0 errores en la consola |
 | BH-4 | Portátil | 1366 × 657, franja abierta (lienzo 547): compacta 40 × 449 en y 60 → 509 (con 36) e iconos de 19,2. 1280 × 609 (lienzo 499): se desliza, 40 × 423 (60 → 483), sin barra de lado, `data-mas` «fin» y, al final, «inicio»; «Grupo» se alcanza; la rueda encima no mueve la pizarra |
 | BH-5 | Tablet | 768 × 954: vertical 44 × 497, centrada; 1024 × 700: vertical, cabe |
 | BH-6 | Móvil, barra | 375 × 812: 359 × 48 en x 8, 8 px encima del final del lienzo (701 → 749 de 757); botones de 40 e iconos de 24; el orden acaba en «Grupo, Bloquear» y sin raya; fila deslizable (524 de 351), `data-mas` «fin» y difuminado; `scrollWidth` 375. Sin la barra ni el candado de Excalidraw; biblioteca y mano, sí. De 375 a 740 de ancho: vertical 48 × 545 con «Mis pizarras»; a 700: abajo, centrada (532), sin recargar |
@@ -1614,8 +1648,8 @@ página no lo lanza.
 
 | # | Qué | Tiene que pasar |
 |---|---|---|
-| N-1 | Colocación (1709 × 1229) | (Desde el Plan 12, centrada: BH-3.) 48 × 545 en x 16, y 323,5 con la franja plegada. Botones de 40, de 44 en 44 y 57 del candado a Selección. Iconos de 24 (opción C de Alejandro, 2026-09-28: un 20 % más que los 20 de Excalidraw; ~19 en un portátil; compacta, 19,2 en botones de 32) sin cambiar ni un píxel la barra: 48 × 545 antes y después. Antes del Plan 12 iba 8 px bajo la de Excalidraw (646 → 1191) |
-| N-2 | Cada botón | Selección, Dibujo, Formas (rectángulo), Flecha, Texto, Borrador y Grupo (el marco) ponen su herramienta, y la barra de Excalidraw marca la misma; Notas abre su panel (pruebas NT-). Sin «Línea» desde el 2026-09-27 (está dentro de «Flecha»): 9 botones y el candado |
+| N-1 | Colocación (1709 × 1229) | (Desde el Plan 12, centrada: BH-3; desde el Plan 13, 48 × 602: MS-1.) 48 × 545 en x 16, y 323,5 con la franja plegada. Botones de 40, de 44 en 44 y 57 del candado a Selección. Iconos de 24 (opción C de Alejandro, 2026-09-28: un 20 % más que los 20 de Excalidraw; ~19 en un portátil; compacta, 19,2 en botones de 32) sin cambiar ni un píxel la barra: 48 × 545 antes y después. Antes del Plan 12 iba 8 px bajo la de Excalidraw (646 → 1191) |
+| N-2 | Cada botón | Selección, Dibujo, Formas (rectángulo), Flecha, Texto, Borrador y Grupo (el marco) ponen su herramienta, y la barra de Excalidraw marca la misma; Notas abre su panel (pruebas NT-). Sin «Línea» desde el 2026-09-27 (está dentro de «Flecha»): 9 botones y el candado (hoy 13: con Láser, Adjuntar, Redes y el «+») |
 | N-3 | Al revés | Elegir rombo o elipse en la de Excalidraw, o pulsar R, marca «Formas» en la nueva |
 | N-4 | Bloquear | Candado cerrado y marcado en las dos; al soltarlo, vuelve a Selección |
 | N-5 | Adjuntar | Abre y cierra su panel (pruebas A-… de abajo). Su fila «Imagen» llama a `setActiveTool({ type: "image", insertOnCanvasDirectly: true })` (se prueba con un espía: con un clic de verdad se abriría la ventana de elegir archivo en la pantalla de Alejandro) |
@@ -2176,7 +2210,7 @@ marcado **(sin medir)** no se ha podido comprobar desde aquí:
 
 | # | Qué | Tiene que pasar |
 |---|---|---|
-| RS-1 | Botón y panel | Entre Adjuntar (y 1059) y Grupo (1147), en 1103; la barra 48 × 545; panel 226 × 248 en (72, 880), subido para no pisar el zoom; marcado mientras está abierto; se cierra con Escape y al añadir; nunca a la vez que Adjuntar o Notas; en oscuro, fondo de isla (35, 35, 41) |
+| RS-1 | Botón y panel | Entre Adjuntar (y 1059) y Grupo (1147), en 1103; la barra 48 × 545 (hoy 48 × 602, con el «+»); panel 226 × 248 en (72, 880), subido para no pisar el zoom; marcado mientras está abierto; se cierra con Escape y al añadir; nunca a la vez que Adjuntar o Notas; en oscuro, fondo de isla (35, 35, 41) |
 | RS-2 | Reconocer | `npm run probar:publicaciones`: 12 de 12 (formas de enlace de las 4 redes, cortos de TikTok, otras redes → «todavía no», perfiles no, basura no, `datosPublicacion` estricto, token de X, dominios de portadas, página de Instagram, medidas de imagen) |
 | RS-3 | Panel | «hola» → «Ese enlace no es de…»; Facebook → «Todavía no…»; YouTube → ✓ «Vídeo de YouTube» y el botón se enciende; Enter añade y cierra; escribir en la casilla no toca la pizarra |
 | RS-4 | Fichas | YouTube 320 × 180 y Short 200 × 356, TikTok vídeo y carrusel (12 fotos) 200 × 356, Instagram reel y carrusel (11) 340 × 614, X vídeo 340 × 499 (su reproductor, 490), foto 340 × 519 y solo texto 340 × 176; en el centro o donde está el ratón, elegidas; UN Ctrl+Z la quita y devuelve la selección de antes, rehacer la devuelve |
@@ -2399,6 +2433,75 @@ texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:
   registro; si está así, parar su árbol entero (`taskkill /PID <cmd de «next dev»> /T /F`)
   y arrancar `npm run dev` desde la sesión actual. Detalle en `docs/auto-blindaje.md`.
 
+**Las pruebas de la auditoría 3** (Plan 16, arreglos del 2026-09-29/30, en las pizarras de
+pruebas «AUDITORÍA 3 arreglos A/B» abiertas en `auditoria.localhost:3000`, con la pestaña oculta;
+el servidor con `curl` y la base de datos con SQL). El cuaderno entero, con cada fallo, su medida
+y su causa: `docs/auditoria-3-hallazgos.md`. Si se toca lo de una fila, se repite:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| AU-1 | Lo que se abre, a la vista | `visual.mjs` (abajo): 855 aperturas en 1709 × 1229 y 909 en 1366 × 657, 0 cortes (antes 185). Con algo alto en una pantalla baja, la BARRA misma se queda dentro de la pizarra (antes, 72 cortes en 1366 × 657); con algo abierto, la barra va por encima de la capa de Excalidraw (`:has`, z 5). El aviso que queda, «Tamaño» apagado con una forma sin texto (AU-39) |
+| AU-31/32 | Pizarra grande (1.857 cosas, `npm run dev`) | Mover la vista con una forma elegida: 38 ms como mucho por paso, 15 de media (antes 2.970 ms); sin nada elegido, 10. Guardar: 1,6 s (antes 3-5 s); el primero, con el espejo, 3,4 |
+| AU-3/4/8 | Tu ordenador y su nombre | `curl` con `Host: malvado.example` → 403; `localhost:3000/` → 307 a `pizarra.localhost:3000/`; el servidor escucha solo en 127.0.0.1; en `pizarra.localhost` 0 galletas a la vista (`document.cookie`) |
+| AU-5/6/7 | Rutas | Imagen sin origen 403, un «PNG» que no lo es 415, la buena 200 y servida con `nosniff` + CSP `sandbox`; miniatura sin origen 403 y no PNG 415; 26 MB a una página → 413 en 1 s; el canal y la respuesta del MCP sin la llave de pestaña → 403; la llave, `HttpOnly; SameSite=Strict` |
+| AU-10 | Listas de los Apuntes | La de color cabe en el panel (218 → 424 dentro de 72 → 432); Escape y un clic fuera las cierran |
+| AU-12 | Carácter nulo | Un texto con `\u0000` → «Guardado» y en la BD sin él |
+| AU-13 | Imagen sin subir al cerrar | Con la subida colgada, en IndexedDB `pendientes`; al recargar se sube sola (200) y la cola queda vacía |
+| AU-14 | «Cambiar forma» y Ctrl+A | La ventanita se cierra al cambiar lo elegido; nada cambia de tipo |
+| AU-15 | «⋯ → Eliminar» escribiendo | Forma y texto borrados, 0 textos huérfanos; UN Ctrl+Z devuelve los dos |
+| AU-16…21, 45, 50, 52, 53 | MCP | Flecha a las piezas pedidas con otra a 24 px; mover un grupo mueve lo de dentro (+1000/+500 los tres); triángulo pedido en 4100 queda en 4100; cambiar el texto de una flecha no la mueve; negrita respeta el tamaño por palabra («49» sigue `size: 2`); tarta de Mermaid = imagen guardada (200) + aviso; la misma tanda dos veces → una; aviso al tapar algo de antes; lo bloqueado no se borra; leer otra página no te cambia |
+| AU-22/23 | MCP con el SDK | Una tabla en la tanda → aviso y lo demás puesto; «arreglos B» (trozo) → error con las parecidas |
+| AU-24 | Menú de columna tras Ctrl+Z | Se cierra solo; `cambios.ts` no hace nada con una fila o columna que no existe |
+| AU-25 | El enlace | La casilla sale con el que hay; «Poner» vacío no lo borra |
+| AU-26 | Foco | Al soltar la barra de grosor, el foco en `.excalidraw` |
+| AU-27/28 | Apuntes | Al volver con «Atrás» y tras pasar por móvil, lo último; una pestaña vieja → 409, «Cambiados en otra pestaña», y al recargar la pregunta; «Los míos» los sube |
+| AU-29 | Papelera | En la papelera no se escribe (versión quieta) y al restaurarla guarda sola en ≤ 15 s |
+| AU-30/55 | Grupos | Una nota del panel encima de un grupo entra (`frameId`, antes que el marco); una tabla que crece hace crecer el grupo (1250 → 1366) y UN Ctrl+Z deshace las dos cosas |
+| AU-33/34/49 | Tema | Pizarra → Océano → Pizarra: 25 de 25 cosas EXACTAS; página bloqueada sin tocar y el aviso lo dice; tras «Deshacer» del aviso, Ctrl+Z no vuelve a poner el tema |
+| AU-35/47/48 | Tamaños | 1366 × 657: Formas y Dibujo con barra de desplazar, Iconos dentro; 800 × 560: pizarra y franja en ordenador, Apuntes y minimapa salen; 844 × 390: la hoja empieza debajo de «Biblioteca» (162 > 154) |
+| AU-36 | Enlace de Vimeo | Pegado → texto con su enlace; 0 peticiones a Vimeo |
+| AU-37 | Pegar estilo en una nota | Sigue con su color, sin borde y sus esquinas |
+| AU-38/39 | Barra | Dos textos distintos → «—»; una forma sin texto → Letra, Tamaño, Formato, Alinear, Enlace y Color apagados con su motivo |
+| AU-40 | Salir con «Atrás» | Dibujar y salir enseguida → en la BD sin volver a abrir; la escena NUNCA se manda vacía |
+| AU-41/46 | Otra pestaña | Dibujar en la vieja → «Cambiada en otra pestaña»; recargar → la pregunta; «La mía» → lo suyo en la BD y la copia borrada; si copia y servidor dicen lo mismo, no se pregunta |
+| AU-42 | Ctrl+K | Solo la ventanita de la barra (`showHyperlinkPopup` falso) |
+| AU-43 | Nota encima de una tabla | El clic la elige a ella, 0 casillas |
+| AU-44 | Soltar una imagen | UN Ctrl+Z la quita a ella sola (ya cargada) |
+| AU-51 | Bloqueado + libre | «Rojo claro» pinta solo lo libre |
+| AU-54 | «Otro color…» | En directo al moverlo; UN Ctrl+Z |
+| AU-56 | 8 pestañas | La última guarda y el MCP llega a las dos pizarras en < 0,2 s |
+| AU-57 | Sin red y sin sitio | «Sin conexión: no cierres» (no «a salvo»); al volver, guarda |
+| AU-58 | Tabla con el editor abierto | Lo escrito, en la BD sin cerrarlo; al cerrar, UN paso de deshacer |
+| AU-59 | «Una foto» con dos formas | La que tenía foto la conserva |
+| AU-60 | Ficha pegada en otra pizarra | Su archivo copiado (200 en la nueva) y la ficha apunta a ella |
+
+**Cómo se repite la auditoría** (el plan entero, en el Plan 16; aquí lo que se reutiliza):
+- `node scripts/auditoria/servir.mjs` (sirve el comprobador en 127.0.0.1:3402) y, en una pizarra
+  de PRUEBAS en `auditoria.localhost:3000` (otra dirección: sus ajustes y sus pestañas no se
+  mezclan con los de Alejandro): `const v = await import("http://127.0.0.1:3402/visual.mjs?" +
+  Date.now()); await v.preparar(); v.empezar();` y leer `window.__auditoriaVisual`. En otro
+  tamaño, dentro de un `<iframe>` de ese tamaño en una página ligera (`/no-existe`), con
+  `iframe.contentWindow.eval('import(…)')`. En el móvil no aplica (allí no hay barra encima).
+- ⚠️ **Un `<iframe>` de la Pizarra por página**: al tercero en la misma página, la pestaña se
+  cuelga (memoria). Y en una pestaña oculta, una CAPTURA la despierta (el marco no cambia a móvil
+  ni se recoloca un panel hasta que se pinta).
+- ⚠️ **Tocar código con pestañas de prueba abiertas las recarga en caliente** y pueden volver a
+  su dibujo de al abrir (el fallo conocido de `npm run dev`): al volver a esa pizarra saldrá la
+  pregunta «¿con cuál te quedas?». Es de desarrollo, no de la Pizarra.
+- ⚠️ **Tras navegar dentro de la Pizarra, `window.__pizarra` puede ser el de ANTES** hasta que
+  monta la nueva: esperar a que CAMBIE (`window.__pizarra !== viejo`) antes de dibujar.
+- ⚠️ **«Tamaño: no abre» en el comprobador, con la pestaña OCULTA, no es un fallo**: la lista
+  espera 220 ms por si llega un doble clic y en oculta esa espera tarda ~1 s y a veces más de
+  los 3 s del comprobador (medido 2026-09-30: 1134, 1004, 998 ms). La lista se abre tarde y tapa
+  el control siguiente («Formato: tapado por la lista de Tamaño»). Salen 2-3 de 909.
+- ⚠️ **Borrar las pizarras de pruebas desde el panel con la pestaña OCULTA**: el menú «⋯» y el
+  aviso de confirmar se abren un momento DESPUÉS del clic (pulsar, y en la llamada siguiente
+  buscar la opción), y la acción del servidor («Enviar a la papelera», «Eliminar para siempre»)
+  se queda esperando hasta que la pestaña NAVEGA: navegar a la misma dirección la suelta (en el
+  registro sale «destination stream closed early», sin consecuencias). Mientras, las capturas
+  fallan («Script injection timed out»). Comprobar siempre con SQL. Y nunca «Vaciar papelera»:
+  puede haber pizarras de Alejandro en ella.
+
 Ojo al renombrar: **cambiar el nombre NO cuenta como «Editada»** (no mueve `actualizada_en`).
 Es a propósito: «Editada» es el dibujo.
 
@@ -2425,7 +2528,8 @@ tokens de color, dónde vive cada tipo de fichero.)*
 ## Comandos
 
 ```bash
-npm run dev       # arranca en http://localhost:3000 (copia las fuentes antes, por `predev`)
+npm run dev       # arranca SOLO en tu ordenador (-H 127.0.0.1) y se abre en
+                  # http://pizarra.localhost:3000 (copia las fuentes antes, por `predev`)
 npm run build     # build de producción (copia las fuentes antes, por `prebuild`)
 npm run start     # sirve el build
 npm run lint      # eslint
@@ -2442,6 +2546,8 @@ npm run probar:publicaciones  # lib/publicaciones.ts: enlaces de las 4 redes, fi
 npm run probar:minimapa   # las cuentas del minimapa (vista, encuadre, rueda)
 npm run probar:giro       # el imán al girar (dónde se pega, varias cosas, los grados)
 npm run probar:mcp        # el MCP: relevo de órdenes, flechas, piezas (Plan 14)
+npm run probar:auditoria  # lo puro de la auditoría 3: nulos, versión de los Apuntes,
+                          # anfitrión permitido, cuerpo con tope y llave de pestaña
 (cd mcp && npm install)       # las dependencias del MCP (su SDK), la primera vez.
                               # ⚠️ DESDE DENTRO de mcp/: `npm --prefix mcp install` desde la
                               # raíz le añade `"pizarra": "file:.."` (medido)

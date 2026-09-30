@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { leerJsonConTope, TOPE_DOCUMENTO } from "@/lib/cuerpo";
+import { vieneDeLaPizarra } from "@/lib/origen";
 import { esIdPizarra, guardarPizarra } from "@/lib/pizarras";
 
 /**
@@ -33,10 +35,16 @@ const Cuerpo = z.object({
 export async function PUT(request: Request, ctx: RouteContext<"/api/pizarras/[id]">) {
   const { id } = await ctx.params;
   if (!esIdPizarra(id)) return Response.json({ error: "Pizarra no válida" }, { status: 404 });
+  // AU-5: solo desde la propia Pizarra, como las demás rutas que escriben
+  if (!vieneDeLaPizarra(request)) return Response.json({ error: "origen" }, { status: 403 });
+  // AU-7: con tope, sin leer entero lo que pasa de él
+  const leido = await leerJsonConTope(request, TOPE_DOCUMENTO);
+  if (!leido.ok && leido.estado === 413) return Response.json({ error: "grande" }, { status: 413 });
 
   let cuerpo: z.infer<typeof Cuerpo>;
   try {
-    cuerpo = Cuerpo.parse(await request.json());
+    if (!leido.ok) throw new Error("no es JSON");
+    cuerpo = Cuerpo.parse(leido.valor);
   } catch {
     return Response.json({ error: "El contenido no es una pizarra válida" }, { status: 400 });
   }

@@ -1,10 +1,14 @@
 import { z } from "zod";
+import { leerJsonConTope } from "@/lib/cuerpo";
 import { vieneDeLaPizarra } from "@/lib/origen";
+import { llaveDePeticion, llavePestanaValida } from "@/lib/pestana";
 import { responder } from "@/lib/mcp/relevo";
 
 /**
  * /api/mcp/respuesta — la pestaña contesta a una orden del MCP (Plan 14).
- * Solo desde la propia Pizarra (cabecera `Origin`, lib/origen.ts).
+ * Solo desde una pestaña de la Pizarra de verdad: del mismo sitio (cabecera
+ * `Origin`, lib/origen.ts) y con su llave de pestaña (2026-09-29, auditoría 3,
+ * AU-6: antes un programa que pusiera `Origin` podía contestar lo que quisiera).
  *
  * POST `{ pizarra, orden, ok, resultado | motivo }` → 200 `{ entregada }`
  * (`false` si la orden ya no esperaba: se pasó de tiempo).
@@ -20,16 +24,12 @@ const Cuerpo = z.union([
 ]);
 
 export async function POST(request: Request) {
-  if (!vieneDeLaPizarra(request)) return Response.json({ error: "origen" }, { status: 403, headers: SIN_CACHE });
-  const largo = Number(request.headers.get("content-length") ?? 0);
-  if (largo > MAX_BYTES) return Response.json({ error: "grande" }, { status: 413, headers: SIN_CACHE });
-  let cuerpo: unknown;
-  try {
-    cuerpo = await request.json();
-  } catch {
-    cuerpo = undefined;
+  if (!vieneDeLaPizarra(request) || !(await llavePestanaValida(llaveDePeticion(request)))) {
+    return Response.json({ error: "origen" }, { status: 403, headers: SIN_CACHE });
   }
-  const datos = Cuerpo.safeParse(cuerpo);
+  const leido = await leerJsonConTope(request, MAX_BYTES); // AU-7: se corta al pasar del tope
+  if (!leido.ok && leido.estado === 413) return Response.json({ error: "grande" }, { status: 413, headers: SIN_CACHE });
+  const datos = Cuerpo.safeParse(leido.ok ? leido.valor : undefined);
   if (!datos.success) return Response.json({ error: "peticion" }, { status: 400, headers: SIN_CACHE });
   const d = datos.data;
   const entregada = d.ok

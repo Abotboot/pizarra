@@ -3,6 +3,7 @@
 import { IconChevronDown } from "@tabler/icons-react";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { GRUPOS_LETRA, LETRAS, NOMBRE_LETRA } from "../formas/ListasTexto";
+import { useEncajar } from "./encajar";
 
 /**
  * LA lista desplegable de la Pizarra (2026-09-29, auditoría de coherencia): la
@@ -26,6 +27,7 @@ export function ListaDesplegable<T extends string | number | null>({
   ancho,
   textoVacio = "—",
   enCaja = false,
+  apagado,
   alPasar,
   alSalir,
 }: {
@@ -39,12 +41,16 @@ export function ListaDesplegable<T extends string | number | null>({
   textoVacio?: string;
   /** en un panel: con borde y a todo el ancho, como una casilla (en la barra, sin borde) */
   enCaja?: boolean;
+  /** se ve pero no se abre, y dice por qué al pasar el ratón (decisión 4 A) */
+  apagado?: string;
   alPasar?: (e: ReactPointerEvent<HTMLElement>, texto: string) => void;
   alSalir?: () => void;
 }) {
   const [abierta, setAbierta] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
   const lista = useRef<HTMLDivElement>(null);
+  // AU-1: si no cabe debajo, encima (o con su barra de desplazar)
+  useEncajar(lista, abierta);
 
   // se cierra con un clic fuera o con Escape (y Escape no sigue: ni cierra la
   // ventanita de debajo ni termina un texto)
@@ -82,16 +88,17 @@ export function ListaDesplegable<T extends string | number | null>({
         type="button"
         className="pizarra-tamano__boton pizarra-lista__boton"
         style={estilo}
-        aria-label={nombre}
-        data-nombre={nombre}
+        aria-label={apagado ? `${nombre}: ${apagado}` : nombre}
+        data-nombre={apagado ? `${nombre}: ${apagado}` : nombre}
+        aria-disabled={apagado ? true : undefined}
         aria-expanded={abierta}
         aria-haspopup="listbox"
         onMouseDown={sinFoco}
-        onPointerEnter={(e) => alPasar?.(e, nombre)}
+        onPointerEnter={(e) => alPasar?.(e, apagado ? `${nombre}: ${apagado}` : nombre)}
         onPointerLeave={alSalir}
         onClick={() => {
           alSalir?.();
-          setAbierta((a) => !a);
+          if (!apagado) setAbierta((a) => !a);
         }}
       >
         <span className="pizarra-lista__texto">{actual?.texto ?? textoVacio}</span>
@@ -148,6 +155,7 @@ export function ListaLetra({
   alCambiar,
   ancho = 112,
   enCaja = false,
+  apagado,
   alPasar,
   alSalir,
 }: {
@@ -155,6 +163,7 @@ export function ListaLetra({
   alCambiar: (letra: number) => void;
   ancho?: number;
   enCaja?: boolean;
+  apagado?: string;
   alPasar?: (e: ReactPointerEvent<HTMLElement>, texto: string) => void;
   alSalir?: () => void;
 }) {
@@ -168,6 +177,7 @@ export function ListaLetra({
       nombre="Letra"
       ancho={enCaja ? undefined : ancho}
       enCaja={enCaja}
+      apagado={apagado}
       alPasar={alPasar}
       alSalir={alSalir}
     />

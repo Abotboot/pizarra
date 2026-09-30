@@ -53,7 +53,7 @@ servidor.setRequestHandler(ListToolsRequestSchema, async () => ({
 servidor.setRequestHandler(CallToolRequestSchema, async (peticion) => {
   const h = porNombre.get(peticion.params.name);
   if (!h) return { isError: true, content: [{ type: "text", text: `No existe la herramienta «${peticion.params.name}».` }] };
-  const args = h.esquema.safeParse(peticion.params.arguments ?? {});
+  const args = (h.entrada ?? h.esquema).safeParse(peticion.params.arguments ?? {});
   if (!args.success) {
     const fallos = args.error.issues.slice(0, 5).map((i) => `${i.path.join(".") || "(raíz)"}: ${i.message}`);
     return { isError: true, content: [{ type: "text", text: `Datos que no valen:\n${fallos.join("\n")}` }] };
@@ -67,4 +67,4 @@ servidor.setRequestHandler(CallToolRequestSchema, async (peticion) => {
 });
 
 await servidor.connect(new StdioServerTransport());
-console.error(`[pizarra-mcp] listo (${HERRAMIENTAS.length} herramientas) → ${process.env.PIZARRA_URL ?? "http://localhost:3000"}`);
+console.error(`[pizarra-mcp] listo (${HERRAMIENTAS.length} herramientas) → ${process.env.PIZARRA_URL ?? "http://pizarra.localhost:3000"}`);

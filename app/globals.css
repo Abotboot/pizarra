@@ -1444,15 +1444,18 @@ body .excalidraw .pizarra-unir__misma:hover {
 .excalidraw .pizarra-guardado[data-estado="guardando"] .pizarra-guardado__punto {
   background: var(--color-gray-40, #b0b0b0);
 }
-.excalidraw .pizarra-guardado[data-estado="sin-conexion"] .pizarra-guardado__punto {
+.excalidraw .pizarra-guardado[data-estado="sin-conexion"] .pizarra-guardado__punto,
+.excalidraw .pizarra-guardado[data-estado="error"] .pizarra-guardado__punto {
   background: var(--color-warning, #f08c00);
 }
 .excalidraw .pizarra-guardado[data-estado="conflicto"],
-.excalidraw .pizarra-guardado[data-estado="papelera"] {
+.excalidraw .pizarra-guardado[data-estado="papelera"],
+.excalidraw .pizarra-guardado[data-estado="sin-copia"] {
   color: var(--color-danger, #e03131);
 }
 .excalidraw .pizarra-guardado[data-estado="conflicto"] .pizarra-guardado__punto,
-.excalidraw .pizarra-guardado[data-estado="papelera"] .pizarra-guardado__punto {
+.excalidraw .pizarra-guardado[data-estado="papelera"] .pizarra-guardado__punto,
+.excalidraw .pizarra-guardado[data-estado="sin-copia"] .pizarra-guardado__punto {
   background: var(--color-danger, #e03131);
 }
 
@@ -1667,6 +1670,8 @@ body .excalidraw .pizarra-volver[data-movil] .pizarra-volver__boton {
 }
 .excalidraw .pizarra-volver[data-movil] .pizarra-guardado:is(
     [data-estado="sin-conexion"],
+    [data-estado="sin-copia"],
+    [data-estado="error"],
     [data-estado="conflicto"],
     [data-estado="borrada"],
     [data-estado="papelera"]
@@ -1855,12 +1860,18 @@ body .excalidraw .pizarra-barra-forma__menu .pizarra-menu__peligro svg {
 
 /* Lo que no se puede usar: apagado, con su motivo al pasar el ratón (decisión
    4 A), igual en todas las barras */
-body .excalidraw .pizarra-barra-forma__boton[aria-disabled="true"] {
+body .excalidraw .pizarra-barra-forma__boton[aria-disabled="true"],
+body .excalidraw .pizarra-tamano__boton[aria-disabled="true"] {
   opacity: 0.35;
   cursor: not-allowed;
 }
-body .excalidraw .pizarra-barra-forma__boton[aria-disabled="true"]:hover {
+body .excalidraw .pizarra-barra-forma__boton[aria-disabled="true"]:hover,
+body .excalidraw .pizarra-tamano__boton[aria-disabled="true"]:hover {
   background-color: transparent;
+}
+/* AU-2: «Formato» cabe en los 226 de las demás (medía 230: sus botones no encogían) */
+body .excalidraw .pizarra-barra-forma__ventanita[aria-label="formato"] .pizarra-estuche__grosor {
+  min-width: 0;
 }
 /* La lista y el «Tamaño» dentro de un panel: con borde y a todo el ancho, como
    una casilla (en la barra van sin borde) */
@@ -1974,4 +1985,22 @@ body .excalidraw .pizarra-boton:disabled,
 body .excalidraw .pizarra-boton-icono[aria-disabled="true"] {
   opacity: 0.35;
   cursor: not-allowed;
+}
+
+/* AU-48 (auditoría 3): el menú del clic derecho (o de mantener pulsado, en el
+   móvil) nunca más alto que la pantalla: con su barra de desplazar dentro.
+   Excalidraw ya lo sube si no cabe debajo (Popover), pero si es más alto que
+   la pantalla (un móvil pequeño o tumbado) se salía por abajo. */
+.excalidraw .popover .context-menu {
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+}
+
+/* AU-1 (auditoría 3): mientras una barra de encima tiene algo ABIERTO (ventanita,
+   lista, «⋯»), va por encima de la interfaz de Excalidraw (su capa, 4) y de las
+   capas de las piezas: en una pantalla baja, lo abierto quedaba tapado por la
+   columna de arriba a la izquierda o por un botón de la tabla. Al cerrarlo, vuelve
+   a su sitio (3) */
+.pizarra-barra-forma:has(.pizarra-barra-forma__ventanita, .pizarra-barra-forma__menu, .pizarra-tamano__lista) {
+  z-index: 5;
 }

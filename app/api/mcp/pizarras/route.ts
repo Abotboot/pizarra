@@ -1,3 +1,4 @@
+import { leerJsonConTope } from "@/lib/cuerpo";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { normalizar } from "@/lib/fechas";
@@ -34,13 +35,8 @@ const Nueva = z.object({ nombre: z.string().trim().min(1).max(120) }).strict();
 export async function POST(request: Request) {
   const sinLlave = comprobarLlave(request);
   if (sinLlave) return sinLlave;
-  let cuerpo: unknown;
-  try {
-    cuerpo = await request.json();
-  } catch {
-    cuerpo = undefined;
-  }
-  const datos = Nueva.safeParse(cuerpo);
+  const leido = await leerJsonConTope(request, 16 * 1024); // AU-7
+  const datos = Nueva.safeParse(leido.ok ? leido.valor : undefined);
   if (!datos.success) return Response.json({ error: "peticion" }, { status: 400, headers: SIN_CACHE });
   const id = await crearPizarra(null);
   await renombrarPizarra(id, datos.data.nombre);

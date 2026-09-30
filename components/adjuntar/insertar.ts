@@ -6,6 +6,7 @@ import { dibujarFicha } from "./ficha";
 import { BARRAS_ONDA, leerArchivo } from "./leer";
 import { empezarSubida } from "./subidas";
 import { epocaPagina, paginaBloqueada } from "../paginas/eventos";
+import { conNuevos } from "../grupos/meter";
 
 /**
  * Mete en la pizarra las FICHAS de unos archivos (vídeos, audios y documentos)
@@ -159,7 +160,8 @@ export async function adjuntar(
 
   // Todo en el mismo instante (sin `await`): un solo paso de deshacer
   if (api.getAppState().activeTool.type !== "selection") api.setActiveTool({ type: "selection" });
-  api.pizarraReemplazarConHistorial([...api.getSceneElementsIncludingDeleted(), ...nuevos]);
+  // encima de un grupo, dentro de él (AU-30)
+  api.pizarraReemplazarConHistorial(conNuevos(api.getSceneElementsIncludingDeleted(), nuevos));
   api.updateScene({
     appState: { selectedElementIds: Object.fromEntries(nuevos.map((e) => [e.id, true])), selectedGroupIds: {} },
   });

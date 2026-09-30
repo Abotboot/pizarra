@@ -7,7 +7,10 @@ import type { AppState } from "../types";
  * (si se mutaran, el cambio se saldría del paso de deshacer). Vacío si no
  * engancha nada.
  */
-export declare const pizarraEngancharFlecha: (flecha: ExcalidrawArrowElement, elementos: readonly ExcalidrawElement[], zoom: AppState["zoom"]) => {
+export declare const pizarraEngancharFlecha: (flecha: ExcalidrawArrowElement, elementos: readonly ExcalidrawElement[], zoom: AppState["zoom"], fijos?: {
+    inicio?: string | null;
+    fin?: string | null;
+}) => {
     flecha: ExcalidrawArrowElement;
     cajas: ExcalidrawElement[];
 };

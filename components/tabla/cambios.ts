@@ -53,6 +53,7 @@ export const cambiarTabla = (
   // una tabla o varias (2026-09-29: con varias elegidas, su barra cambia todas)
   id: string | readonly string[],
   cambio: (tabla: PizarraTabla, e: ExcalidrawElement) => { tabla: PizarraTabla; width?: number; height?: number } | null,
+  opciones: { provisional?: boolean } = {},
 ) =>
   cambiarPiezas(api, typeof id === "string" ? [id] : id, (e) => {
     const tabla = pizarraTablaDe(e);
@@ -66,7 +67,7 @@ export const cambiarTabla = (
       height: ajustada.height,
       customData: { ...e.customData, pizarraTabla: ajustada.tabla },
     };
-  });
+  }, opciones);
 
 /** Una fila más al final (del alto de la última) o una menos. */
 export const cambiarFilas = (tabla: PizarraTabla, e: ExcalidrawElement, mas: boolean) => {
@@ -138,9 +139,14 @@ export const cambiarColumnas = (tabla: PizarraTabla, e: ExcalidrawElement, mas: 
 type Caja = Pick<ExcalidrawElement, "width" | "height">;
 type Hecho = { tabla: PizarraTabla; width?: number; height?: number } | null;
 
+/** ¿`i` es una fila (o columna) que existe, de `n`? */
+const fuera = (i: number, n: number) => Number.isInteger(i) && i >= 0 && i < n;
+
 /** Una fila nueva en `en` (vacía, o copia de la fila `copiaDe`), del alto de la más baja. */
 export const insertarFila = (tabla: PizarraTabla, e: Caja, en: number, copiaDe?: number): Hecho => {
   if (tabla.celdas.length >= PIZARRA_TABLA_MAX) return null;
+  // AU-24 (auditoría 3): una fila que ya no existe (un menú abierto antes de un Ctrl+Z), nada
+  if (copiaDe !== undefined && !fuera(copiaDe, tabla.celdas.length)) return null;
   const { filas } = medidasPx(tabla, e);
   const alto = copiaDe !== undefined ? filas[copiaDe] : filas.length ? Math.min(...filas) : tabla.tam * 2.4;
   const nueva =
@@ -158,7 +164,7 @@ export const insertarFila = (tabla: PizarraTabla, e: Caja, en: number, copiaDe?:
 
 /** Quitar la fila `i` (la tabla encoge lo que medía). La última no. */
 export const quitarFila = (tabla: PizarraTabla, e: Caja, i: number): Hecho => {
-  if (tabla.celdas.length <= 1) return null;
+  if (tabla.celdas.length <= 1 || !fuera(i, tabla.celdas.length)) return null;
   const { filas } = medidasPx(tabla, e);
   return {
     tabla: { ...tabla, filas: filas.filter((_, j) => j !== i), celdas: tabla.celdas.filter((_, j) => j !== i) },
@@ -187,6 +193,7 @@ const datosConColumna = (tabla: PizarraTabla, en: number, copiaDe?: number): Par
 export const insertarColumna = (tabla: PizarraTabla, e: Caja, en: number, copiaDe?: number): Hecho => {
   const n = tabla.columnas.length;
   if (n >= PIZARRA_TABLA_MAX) return null;
+  if (copiaDe !== undefined && !fuera(copiaDe, n)) return null;
   const { columnas } = medidasPx(tabla, e);
   const ancho = copiaDe !== undefined ? columnas[copiaDe] : e.width / n;
   const i = Math.max(0, Math.min(en, n));
@@ -210,7 +217,7 @@ export const insertarColumna = (tabla: PizarraTabla, e: Caja, en: number, copiaD
 /** Quitar la columna `i` (la tabla encoge lo que medía). La última no. */
 export const quitarColumna = (tabla: PizarraTabla, e: Caja, i: number): Hecho => {
   const n = tabla.columnas.length;
-  if (n <= 1) return null;
+  if (n <= 1 || !fuera(i, n)) return null;
   const { columnas } = medidasPx(tabla, e);
   const d = tabla.datos;
   let datos: Partial<PizarraTabla> = {};

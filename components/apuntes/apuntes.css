@@ -148,6 +148,13 @@ body .excalidraw .pizarra-apuntes__opcion[aria-checked="true"] {
   overflow-y: auto;
   cursor: text;
 }
+/* Mientras se piden al servidor (AU-27: el editor espera a los de verdad) */
+.pizarra-apuntes__cargando {
+  padding: 12px 14px;
+  color: var(--color-gray-50);
+  font-size: 14px;
+  cursor: default;
+}
 .pizarra-apuntes__texto {
   box-sizing: border-box;
   min-height: 100%;
@@ -234,6 +241,7 @@ body .excalidraw .pizarra-apuntes__texto ul[data-type="taskList"] {
   color: var(--color-gray-50, #8a8a93);
 }
 .pizarra-apuntes__pie [data-estado="sin-conexion"],
-.pizarra-apuntes__pie [data-estado="papelera"] {
+.pizarra-apuntes__pie [data-estado="papelera"],
+.pizarra-apuntes__pie [data-estado="conflicto"] {
   color: var(--color-danger, #e03131);
 }

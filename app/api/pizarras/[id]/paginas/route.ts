@@ -1,6 +1,6 @@
 import { vieneDeLaPizarra } from "@/lib/origen";
 import { crearPagina, esIdPizarra, obtenerPizarraConPaginas } from "@/lib/pizarras";
-import { cuerpoJson, Nueva, SIN_CACHE } from "./esquemas";
+import { cuerpoJson, DEMASIADO, demasiado, Nueva, SIN_CACHE } from "./esquemas";
 
 /**
  * /api/pizarras/:id/paginas — las PÁGINAS de una pizarra (2026-09-28).
@@ -29,7 +29,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/pizarras/[i
   const { id } = await ctx.params;
   if (!esIdPizarra(id)) return Response.json({ error: "pizarra" }, { status: 404, headers: SIN_CACHE });
   if (!vieneDeLaPizarra(request)) return Response.json({ error: "origen" }, { status: 403, headers: SIN_CACHE });
-  const cuerpo = Nueva.safeParse(await cuerpoJson(request));
+  const crudo = await cuerpoJson(request);
+  if (crudo === DEMASIADO) return demasiado();
+  const cuerpo = Nueva.safeParse(crudo);
   if (!cuerpo.success) return Response.json({ error: "peticion" }, { status: 400, headers: SIN_CACHE });
   const resultado = await crearPagina(id, {
     ...cuerpo.data,

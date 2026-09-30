@@ -1,7 +1,8 @@
-import { convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { centroDeLaVista } from "../adjuntar/insertar";
+import { conGruposCrecidos, conNuevos } from "../grupos/meter";
 
 /**
  * Meter una PIEZA de «Más elementos» (Plan 13: icono, gráfico, tabla). Para
@@ -58,7 +59,8 @@ export function meterPieza(
     { regenerateIds: false },
   );
   if (s.activeTool.type !== "selection") api.setActiveTool({ type: "selection" });
-  api.pizarraReemplazarConHistorial([...api.getSceneElementsIncludingDeleted(), pieza]);
+  // encima de un grupo, dentro de él (AU-30)
+  api.pizarraReemplazarConHistorial(conNuevos(api.getSceneElementsIncludingDeleted(), [pieza as ExcalidrawElement]));
   api.updateScene({ appState: { selectedElementIds: { [pieza.id]: true }, selectedGroupIds: {} } });
   return pieza as ExcalidrawElement;
 }
@@ -98,6 +100,11 @@ export function cambiarPiezas(
   api: ExcalidrawImperativeAPI,
   ids: readonly string[],
   cambio: (pieza: ExcalidrawElement) => Partial<ExcalidrawElement> | null,
+  /**
+   * `provisional` (AU-58): se VE y se guarda, pero sin paso de deshacer propio
+   * (va en el siguiente que se dé: el del editor de la tabla al cerrarse)
+   */
+  opciones: { provisional?: boolean } = {},
 ) {
   const quiero = new Set(ids);
   let alguno = false;
@@ -108,5 +115,9 @@ export function cambiarPiezas(
     alguno = true;
     return newElementWith(e, { ...nuevo, ...sinSaltar(e, nuevo) } as Parameters<typeof newElementWith>[1]);
   });
-  if (alguno) api.pizarraReemplazarConHistorial(lista);
+  if (!alguno) return;
+  // dentro de un grupo que se queda corto, el grupo crece en el MISMO paso (AU-55)
+  const final = conGruposCrecidos(lista, ids);
+  if (opciones.provisional) api.updateScene({ elements: final, captureUpdate: CaptureUpdateAction.EVENTUALLY });
+  else api.pizarraReemplazarConHistorial(final);
 }

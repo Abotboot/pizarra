@@ -27,6 +27,7 @@ export declare const applyRichTextChange: (elements: readonly ExcalidrawElement[
 export declare const getPizarraFormato: (elements: readonly ExcalidrawElement[], appState: Pick<AppState, "editingTextElement" | "selectedElementIds">) => {
     list: RichTextList | null;
     highlight: string | null | undefined;
+    link: string | null | undefined;
     bold: boolean;
     strike: boolean;
     italic: boolean;

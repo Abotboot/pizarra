@@ -17,10 +17,22 @@ const TEXTOS: Record<EstadoGuardado, { texto: string; ayuda: string }> = {
     texto: "Sin conexión",
     ayuda: "No se pudo guardar. Tus cambios están a salvo en este navegador y se reintenta solo",
   },
+  // AU-57 (auditoría 3): la copia del navegador no cabe: no se puede decir «a salvo»
+  "sin-copia": {
+    texto: "Sin conexión: no cierres",
+    ayuda:
+      "No se pudo guardar ni en este navegador (no le queda sitio). No cierres la pestaña hasta que vuelva la conexión: se reintenta solo",
+  },
+  // AU-12 (auditoría 3): el servidor dijo que no (no es la red)
+  error: {
+    texto: "No se pudo guardar",
+    ayuda: "El servidor no aceptó el último cambio de una página: se vuelve a intentar solo. Lo demás se sigue guardando",
+  },
   conflicto: {
     texto: "Cambiada en otra pestaña",
+    // AU-41 (opción B de Alejandro): al recargar se pregunta con cuál quedarse
     ayuda:
-      "Una página de esta pizarra se guardó desde otra pestaña. Recarga para ver la última versión: lo de esa página ya no se guarda aquí (las demás, sí)",
+      "Una página de esta pizarra se guardó desde otra pestaña. Lo que hagas aquí no se guarda, pero no se pierde: al recargar te preguntará con cuál te quedas (la de la otra pestaña o la de aquí)",
   },
   borrada: {
     texto: "Página borrada",
@@ -28,7 +40,8 @@ const TEXTOS: Record<EstadoGuardado, { texto: string; ayuda: string }> = {
   },
   papelera: {
     texto: "En la papelera",
-    ayuda: "Esta pizarra está en la papelera: aquí ya no se guarda nada. Restáurala desde «Mis pizarras» para seguir",
+    ayuda:
+      "Esta pizarra está en la papelera. Restáurala desde «Mis pizarras»: lo que hagas aquí mientras tanto se guardará solo al restaurarla",
   },
 };
 

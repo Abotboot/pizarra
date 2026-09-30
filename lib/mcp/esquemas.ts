@@ -452,12 +452,15 @@ export type Cambio = z.infer<typeof Cambio>;
 // ── Las órdenes que la Pizarra le pasa a la pestaña ──────────────────────────
 
 const Id = z.string().regex(/^[0-9a-f-]{36}$/i, "un id de página");
+const Tanda = z.string().regex(/^[0-9a-zA-Z-]{8,80}$/, "un id de tanda");
 
 export const Orden = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("estado") }),
   z.object({ tipo: z.literal("leer"), pagina: Id.optional() }),
   z.object({ tipo: z.literal("crearPagina"), titulo: z.string().min(1).max(120).optional() }),
-  z.object({ tipo: z.literal("anadir"), pagina: Id.optional(), piezas: z.array(z.unknown()).min(1).max(400) }),
+  // `tanda` (AU-45): el MCP la pone; si la misma tanda llega dos veces (se repitió
+  // porque la respuesta se perdió), la pestaña no la pone otra vez
+  z.object({ tipo: z.literal("anadir"), pagina: Id.optional(), piezas: z.array(z.unknown()).min(1).max(400), tanda: Tanda.optional() }),
   z.object({ tipo: z.literal("cambiar"), pagina: Id.optional(), cambios: z.array(Cambio).min(1).max(400) }),
   z.object({ tipo: z.literal("borrar"), pagina: Id.optional(), ids: z.array(z.string().min(1).max(64)).min(1).max(400) }),
   z.object({
@@ -467,6 +470,7 @@ export const Orden = z.discriminatedUnion("tipo", [
     x: Numero.optional(),
     y: Numero.optional(),
     letra: Letra.optional(),
+    tanda: Tanda.optional(),
   }),
   z.object({ tipo: z.literal("ver"), pagina: Id.optional(), ancho: z.number().int().min(200).max(2000).optional() }),
   z.object({ tipo: z.literal("encajar"), pagina: Id.optional() }),
@@ -479,7 +483,9 @@ export const comprobarPieza = (
 ): { ok: true; pieza: Pieza } | { ok: false; motivo: string } => {
   const tipo = (valor as { tipo?: unknown } | null)?.tipo;
   if (typeof tipo === "string" && (PIEZAS_EN_ESPERA as readonly string[]).includes(tipo)) {
-    return { ok: false, motivo: `«${tipo}»: todavía no disponible (llega con el Plan 13)` };
+    // AU-22 (auditoría 3): en la Pizarra ya existen (Plan 13), pero el MCP
+    // todavía no sabe ponerlas: se dice eso, y el resto de la tanda se pone
+    return { ok: false, motivo: `«${tipo}»: el MCP todavía no sabe ponerlas (se ponen a mano, con el «+» de la barra): no se ha puesto` };
   }
   const r = Pieza.safeParse(valor);
   if (r.success) return { ok: true, pieza: r.data };

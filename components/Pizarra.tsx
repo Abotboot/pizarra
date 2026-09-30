@@ -35,6 +35,7 @@ import { ListaGrupos } from "./grupos/ListaGrupos";
 import { useGrupos } from "./grupos/useGrupos";
 import { Apuntes } from "./apuntes/Apuntes";
 import { useAtajoLaser } from "./laser/useAtajoLaser";
+import { useFichasAjenas } from "./adjuntar/fichasAjenas";
 import { AvisoLeyendo } from "./pasarATexto/AvisoLeyendo";
 import { usePasarATexto } from "./pasarATexto/usePasarATexto";
 import { useClicBloqueado } from "./useClicBloqueado";
@@ -169,6 +170,8 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
   useGrupos(api);
   // el puntero láser: mantener la L (y sus ajustes, a Excalidraw desde el principio)
   useAtajoLaser(api);
+  // AU-60: una ficha pegada desde OTRA pizarra se trae su archivo aquí
+  useFichasAjenas(api, pizarra.id);
 
   // Plan 13: el tema de colores de ESTA pizarra (se recuerda en este navegador,
   // por pizarra). Antes de pintar lo de dentro: sus paletas lo leen. Repetirlo
@@ -243,6 +246,11 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
         // esa fila más que la pantalla (medido a 375 px: se cortaban «Selección»
         // y el propio aviso). Allí va abajo, junto a «← Mis pizarras».
         renderTopRightUI={(esMovil) => (esMovil ? null : <IndicadorGuardado estado={estado} />)}
+        // AU-36 (auditoría 3): ninguna web se mete como reproductor de Excalidraw
+        // (se conectaba con ella sin pulsar nada: la regla es «0 peticiones fuera
+        // hasta pulsar ▶»). Las 4 redes tienen su ficha (components/publicaciones/);
+        // un enlace de otra web se pega como texto con su enlace (vendor App.tsx)
+        validateEmbeddable={() => false}
         // ── PERSONALIZACIÓN ─────────────────────────────────────────────
         // Descomenta y ajusta según lo que no guste. Ejemplos reales:
         //

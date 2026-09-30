@@ -9,7 +9,7 @@ import {
   restaurarPagina,
   type Documento,
 } from "@/lib/pizarras";
-import { Cambio, cuerpoJson, Guardar, SIN_CACHE } from "../esquemas";
+import { Cambio, cuerpoJson, DEMASIADO, demasiado, Guardar, SIN_CACHE } from "../esquemas";
 
 /**
  * /api/pizarras/:id/paginas/:pagina — UNA página (2026-09-28).
@@ -55,7 +55,9 @@ export async function GET(request: Request, ctx: Ctx) {
 export async function PUT(request: Request, ctx: Ctx) {
   const c = await comprobar(request, ctx, true);
   if ("error" in c) return c.error;
-  const cuerpo = Guardar.safeParse(await cuerpoJson(request));
+  const crudo = await cuerpoJson(request);
+  if (crudo === DEMASIADO) return demasiado();
+  const cuerpo = Guardar.safeParse(crudo);
   if (!cuerpo.success) return noVale();
   const { version, documento, vista } = cuerpo.data;
   const r = await guardarPagina(c.id, c.pagina, version, documento as Documento, vista);
@@ -74,7 +76,9 @@ export async function PUT(request: Request, ctx: Ctx) {
 export async function PATCH(request: Request, ctx: Ctx) {
   const c = await comprobar(request, ctx, true);
   if ("error" in c) return c.error;
-  const cuerpo = Cambio.safeParse(await cuerpoJson(request));
+  const crudo = await cuerpoJson(request, 64 * 1024);
+  if (crudo === DEMASIADO) return demasiado();
+  const cuerpo = Cambio.safeParse(crudo);
   if (!cuerpo.success) return noVale();
   const cambio = cuerpo.data;
 

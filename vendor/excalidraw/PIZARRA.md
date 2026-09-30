@@ -480,6 +480,22 @@ nativas, de silueta y de dibujo (no en notas). El relleno pasa a gris liso (`#e9
 | `components/App.tsx` (Enter) | Enter en una CARPETA (grupo plegado) la abre, como el doble clic; el nombre, con el lápiz de su barra |
 | `components/App.tsx` (doble clic) | doble clic encima de una forma de dibujo (estrella, corazón…) → nada (antes, un texto suelto encima); y el DOBLE TOQUE con el dedo en un icono, un gráfico o una tabla → nada (con el dedo no hay `dblclick`: llega directo a `handleCanvasDoubleClick`) |
 
+## Qué hemos cambiado (2026-09-29, auditoría 3: los arreglos)
+
+| Archivo | Por qué |
+|---|---|
+| `element/pizarraFormas.ts` | `pizarraEngancharFlecha(flecha, elementos, zoom, fijos?)`: con `fijos` (`inicio`/`fin`), la flecha se engancha a ESAS piezas y no a la de encima cerca de cada punta (AU-16: el MCP enganchaba a la pieza equivocada con dos cajas a 24 px) |
+| `components/App.tsx` (`insertImageElement`) | una imagen soltada, pegada o de «Adjuntar → Imagen» es SU paso de deshacer, ya con su tamaño (`shouldCaptureIncrement` al terminar de cargarla; con la herramienta que espera el clic, no). Antes Ctrl+Z quitaba lo de ANTES (AU-44) |
+| `components/App.tsx` (`handleTextWysiwyg`) | si el elemento que se escribe (o su forma) se BORRA mientras se escribe, al terminar se queda borrado (antes «⋯ → Eliminar» escribiendo lo devolvía vivo y huérfano, AU-15) |
+| `components/App.tsx` (`pizarraEjecutarAccion`) | lo BLOQUEADO (o el texto de una forma bloqueada) no se cambia desde las barras aunque vaya elegido con algo libre; solo el candado lo toca (AU-51) |
+| `components/App.tsx` (`refreshEditorBreakpoints`) | móvil o no, por la VENTANA (como la franja de las páginas, que va fuera y le quita alto al lienzo). Antes, en 800 × 560, la pizarra se ponía en móvil y la franja no: «Apuntes» y «Minimapa» no hacían nada (AU-47) |
+| `components/App.tsx` (`addTextFromPaste`) | un enlace pegado (de una web que no es de las 4 redes) sale como TEXTO con su enlace (AU-36, opción A); con `validateEmbeddable={() => false}` en Pizarra.tsx, ninguna web se mete como reproductor de Excalidraw |
+| `actions/actionLink.tsx` | Ctrl+K ya no abre el cuadro de enlace de Excalidraw (`keyTest` falso): es el de la barra de encima (AU-42). Y «Insertar enlace» del clic derecho, con texto, le pide a la barra su ventanita (`pizarra-insertar-enlace`): el mismo enlace, el de las palabras |
+| `actions/actionPizarraText.tsx` | `getPizarraFormato` devuelve también el `link` (la casilla del enlace sale con el que ya hay, AU-25) |
+| `actions/actionStyles.ts` (`pasteStyles`) | «Pegar estilo» no toca una nota, un grupo ni una pieza (tabla, gráfico, icono); en el texto de una nota, sin su tamaño (antes la nota quedaba transparente, con borde y en punta, AU-37) |
+| `locales/es-ES.json` | el clic derecho: «Traer adelante», «Voltear…» (antes «Girar», que es otra cosa) e «Insertar enlace» (AU-9) |
+| `utils.ts` (`getShortcutKey`) | los atajos, en español: «Mayús» y «Supr» (antes «Shift» y «Delete», AU-9) |
+
 ## Lo que no se puede romper
 
 - **Un texto SIN formato va por el código original, entero.** Medido el 2026-09-27: la misma

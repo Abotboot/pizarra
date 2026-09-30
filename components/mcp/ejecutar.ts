@@ -1,4 +1,4 @@
-import { convertToExcalidrawElements, exportToBlob, newElementWith, restoreElements } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, convertToExcalidrawElements, exportToBlob, newElementWith, restoreElements } from "@excalidraw/excalidraw";
 import type {
   ExcalidrawArrowElement,
   ExcalidrawElement,
@@ -35,6 +35,7 @@ import {
   cajaDeElemento,
   cajaSinPartir,
   construirFlechaMcp,
+  formatoSobreRico,
   construirFormaMcp,
   construirGrupoMcp,
   construirNotaMcp,
@@ -42,9 +43,9 @@ import {
   rehacerTextoDentro,
   rehacerTextoSuelto,
   siluetaDe,
-  textoRicoDe,
   type ExtremoResuelto,
 } from "./construir";
+import { conGruposCrecidos } from "../grupos/meter";
 
 /**
  * Lo que hace la PESTAÑA con cada orden del MCP (Plan 14). La recibe
@@ -236,17 +237,39 @@ function resumen(e: ExcalidrawElement, todos: ReadonlyMap<string, ExcalidrawElem
   return r;
 }
 
-function leer(ctx: Contexto) {
+/**
+ * Los elementos (vivos) y el fondo de una página, SIN ir a ella (2026-09-29,
+ * auditoría 3, AU-53: leer o ver otra página ya no te cambia de página). Si esta
+ * pestaña aún no la tenía, se pide al servidor.
+ */
+async function dibujoDePagina(ctx: Contexto, pagina: string | undefined) {
   const p = ctx.paginas();
-  const todos = ctx.api.getSceneElements();
+  const id = pagina ?? p.actual;
+  if (!p.lista.some((x) => x.id === id)) throw new ErrorMcp(`la página ${id} no existe en esta pizarra`);
+  const enMemoria = p.dibujoDe(id);
+  if (enMemoria) return { id, ...enMemoria };
+  const r = await fetch(`/api/pizarras/${ctx.pizarraId}/paginas/${id}`, { cache: "no-store" }).catch(() => null);
+  if (!r?.ok) throw new ErrorMcp("no se pudo leer esa página (¿sin conexión?)");
+  const { pagina: datos } = (await r.json()) as { pagina: { documento: { elements: ExcalidrawElement[]; appState: { viewBackgroundColor?: string } } } };
+  return {
+    id,
+    elementos: datos.documento.elements.filter((e) => !e.isDeleted),
+    fondo: String(datos.documento.appState?.viewBackgroundColor ?? "#ffffff"),
+  };
+}
+
+async function leer(ctx: Contexto, pagina?: string) {
+  const p = ctx.paginas();
+  const dibujo = await dibujoDePagina(ctx, pagina);
+  const todos = dibujo.elementos;
   const mapa = new Map(todos.map((e) => [e.id, e] as const));
   // los textos de dentro de una forma o de una flecha van con ella, no sueltos
   const piezas = todos.filter((e) => !(e.type === "text" && (e as ExcalidrawTextElement).containerId)).map((e) => resumen(e, mapa));
-  const s = ctx.api.getAppState();
   return {
-    pagina: p.actual,
+    pagina: dibujo.id,
+    paginaALaVista: p.actual,
     paginas: p.lista.map((x, i) => ({ id: x.id, numero: i + 1, titulo: x.titulo || null, bloqueada: x.bloqueada, actual: x.id === p.actual })),
-    fondo: s.viewBackgroundColor,
+    fondo: dibujo.fondo,
     piezas,
   };
 }
@@ -255,8 +278,30 @@ function leer(ctx: Contexto) {
 
 type Nueva = { ref?: string; tipo: Pieza["tipo"]; principal: ExcalidrawElement; elementos: ExcalidrawElement[]; pedida?: Caja };
 
-async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[]) {
+/** Lo que el MCP deja en cada pieza que pone: su tanda y su `ref` (AU-45). */
+type MarcaMcp = { tanda: string; ref?: string };
+const marcaDe = (e: ExcalidrawElement) => (e.customData as { pizarraMcp?: MarcaMcp } | undefined)?.pizarraMcp;
+const conMarca = (e: ExcalidrawElement, marca: MarcaMcp) =>
+  newElementWith(e, { customData: { ...(e.customData ?? {}), pizarraMcp: marca } } as never) as ExcalidrawElement;
+
+/** AU-45: si esta tanda ya se puso (se repitió porque se perdió la respuesta), lo que puso. */
+function yaPuesta(ctx: Contexto, tanda: string | undefined) {
+  if (!tanda) return null;
+  const hechas = ctx.api.getSceneElements().filter((e) => marcaDe(e)?.tanda === tanda);
+  if (!hechas.length) return null;
+  return {
+    piezas: hechas.map((e) => ({ ref: marcaDe(e)?.ref, id: e.id, tipo: tipoDe(e), ...redondear(cajaDeElemento(e)) })),
+    avisos: ["esta tanda ya estaba puesta (se repitió porque se perdió la respuesta): no se ha puesto otra vez"],
+  };
+}
+
+const tipoDe = (e: ExcalidrawElement) =>
+  esGrupo(e) ? "grupo" : esNota(e) ? "nota" : e.type === "arrow" ? "flecha" : e.type === "text" ? "texto" : "forma";
+
+async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: string) {
   const { api } = ctx;
+  const repetida = yaPuesta(ctx, tanda);
+  if (repetida) return repetida;
   const avisos: string[] = [];
   const piezas: Pieza[] = [];
   piezasEnBruto.forEach((bruta, i) => {
@@ -376,11 +421,17 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[]) {
     nuevas.push(n);
   }
 
-  // 4) a la pizarra, en UN paso: lo de antes (con sus copias), lo nuevo y los marcos al final
+  // 4) a la pizarra, en UN paso: lo de antes (con sus copias), lo nuevo y los marcos al final.
+  // Cada pieza nueva, con su tanda (AU-45)
+  const marcar = (e: ExcalidrawElement) => {
+    if (!tanda) return e;
+    const n = nuevas.find((x) => x.principal.id === e.id);
+    return n ? conMarca(e, { tanda, ...(n.ref ? { ref: n.ref } : {}) }) : e;
+  };
   const final = [
     ...escena.map((e) => reemplazos.get(e.id) ?? e),
-    ...nuevas.flatMap((n) => n.elementos),
-    ...marcos,
+    ...nuevas.flatMap((n) => n.elementos).map(marcar),
+    ...marcos.map(marcar),
   ];
   if (final.length !== escena.length) api.pizarraReemplazarConHistorial(final);
 
@@ -402,6 +453,14 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[]) {
     const n: Nueva = { ref: c.p.ref, tipo: "flecha", principal: flecha, elementos: [] };
     if (c.p.ref) porRef.set(c.p.ref, n);
     nuevas.push(n);
+    // su tanda también (sin paso de deshacer propio: va con el de la flecha)
+    if (tanda) {
+      const marcada = conMarca(flecha, { tanda, ...(c.p.ref ? { ref: c.p.ref } : {}) });
+      api.updateScene({
+        elements: api.getSceneElementsIncludingDeleted().map((e) => (e.id === marcada.id ? marcada : e)),
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+    }
   }
 
   // 6) lo que quedó de verdad (Excalidraw pudo agrandar una forma para que quepa su texto)
@@ -416,6 +475,29 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[]) {
   });
   const cajas = resultado.filter((r) => r.tipo !== "flecha").map((r) => ({ id: r.ref ?? r.id, caja: r as Caja, esGrupo: r.tipo === "grupo" }));
   for (const [a, b] of pisadas(cajas)) avisos.push(`«${a}» y «${b}» se pisan`);
+  // AU-50 (auditoría 3): también si una pieza nueva tapa algo que YA estaba en
+  // la página (antes solo se miraban las nuevas entre ellas). Un grupo o una
+  // forma que la contiene entera no cuenta: es a propósito
+  const nuevosIds = new Set(nuevas.flatMap((n) => [n.principal.id, ...n.elementos.map((e) => e.id)]));
+  const deAntes = escena.filter(
+    (e) => !e.isDeleted && !nuevosIds.has(e.id) && e.type !== "arrow" && !(e.type === "text" && (e as ExcalidrawTextElement).containerId) && !esGrupo(e),
+  );
+  const seCruzan = (a: Caja, b: Caja) => {
+    const ancho = Math.min(a.x + a.ancho, b.x + b.ancho) - Math.max(a.x, b.x);
+    const alto = Math.min(a.y + a.alto, b.y + b.alto) - Math.max(a.y, b.y);
+    return ancho > 4 && alto > 4;
+  };
+  const dentroDe = (a: Caja, b: Caja) => a.x >= b.x && a.y >= b.y && a.x + a.ancho <= b.x + b.ancho && a.y + a.alto <= b.y + b.alto;
+  for (const r of resultado) {
+    if (r.tipo === "flecha" || r.tipo === "grupo") continue;
+    const caja = r as unknown as Caja;
+    for (const e of deAntes) {
+      const otra = cajaDeElemento(e);
+      if (seCruzan(caja, otra) && !dentroDe(caja, otra) && !dentroDe(otra, caja)) {
+        avisos.push(`«${r.ref ?? r.id}» tapa a «${e.id}», que ya estaba en la página`);
+      }
+    }
+  }
   return { piezas: resultado, avisos };
 }
 
@@ -445,12 +527,25 @@ function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
     }
     hechas++;
     const upd: Record<string, unknown> = {};
-    const dx = c.x !== undefined ? c.x - e.x : 0;
-    const dy = c.y !== undefined ? c.y - e.y : 0;
+    // AU-20 (auditoría 3): la x y la y son las de la ESQUINA de su caja (la que
+    // da `pizarra_leer`); en las formas de dibujo, `e.x` es su primer punto, y
+    // un triángulo pedido en 4100 quedaba en 4030
+    const esquina = cajaDeElemento(e);
+    const dx = c.x !== undefined ? c.x - esquina.x : 0;
+    const dy = c.y !== undefined ? c.y - esquina.y : 0;
     if (dx || dy) {
       upd.x = e.x + dx;
       upd.y = e.y + dy;
       movidas.add(e.id);
+      // AU-17 (auditoría 3): un grupo se mueve CON lo que tiene dentro (antes
+      // solo el marco: lo de dentro se quedaba atrás y dejaba de verse)
+      if (esGrupo(e)) {
+        for (const hijo of escena) {
+          if (hijo.isDeleted || hijo.frameId !== e.id || copias.has(hijo.id)) continue;
+          copias.set(hijo.id, newElementWith(hijo, { x: hijo.x + dx, y: hijo.y + dy }));
+          movidas.add(hijo.id);
+        }
+      }
     }
     const redimensionar = (c.ancho !== undefined || c.alto !== undefined) && e.type !== "arrow" && e.type !== "text";
     if (redimensionar) {
@@ -459,8 +554,8 @@ function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
       const forma = (e.customData as { pizarraForma?: string } | undefined)?.pizarraForma;
       if (e.type === "line" && forma) {
         // una forma de dibujo: su contorno, otra vez, en la caja nueva
-        const x0 = (upd.x as number | undefined) ?? cajaDeElemento(e).x;
-        const y0 = (upd.y as number | undefined) ?? cajaDeElemento(e).y;
+        const x0 = esquina.x + dx;
+        const y0 = esquina.y + dy;
         const puntos = contornoForma(forma as IdFormaDibujo, x0, y0, ancho, alto);
         Object.assign(upd, { x: puntos[0][0], y: puntos[0][1], points: puntos.map(([px, py]) => [px - puntos[0][0], py - puntos[0][1]]), width: ancho, height: alto });
       } else Object.assign(upd, { width: ancho, height: alto });
@@ -490,8 +585,10 @@ function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
     // negrita, cursiva… a TODO el texto (el nuevo o el que ya tiene)
     const formato = pideFormatoDeTodo(c);
     const cambiaTexto = !!(deTexto.texto || deTexto.colorTexto || deTexto.tamano || deTexto.letra || formato);
+    // AU-19 (auditoría 3): sin texto nuevo, el formato va ENCIMA del que ya
+    // tiene (con sus tamaños por palabra); con texto nuevo, como siempre
     const conFormato = (actual: ExcalidrawTextElement) =>
-      formato ? { ...deTexto, texto: conFormatoDeTodo(c.texto ?? textoRicoDe(actual), c) } : deTexto;
+      !formato ? deTexto : c.texto ? { ...deTexto, texto: conFormatoDeTodo(c.texto, c) } : { ...deTexto, rico: formatoSobreRico(actual, c) };
 
     if (e.type === "text" && !(e as ExcalidrawTextElement).containerId) {
       // un texto suelto: medido otra vez
@@ -554,9 +651,9 @@ function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
     const extra = detras.get(e.id);
     if (extra) final.push(extra);
   }
-  api.pizarraReemplazarConHistorial(final);
-  // un grupo crece si lo de dentro se sale (como al soltar algo a mano)
-  api.pizarraCrecerGrupos(new Set([...movidas, ...detras.keys()]));
+  // un grupo crece si lo de dentro se sale (como al soltar algo a mano), en el
+  // MISMO paso de deshacer (components/grupos/meter.ts)
+  api.pizarraReemplazarConHistorial(conGruposCrecidos(final, [...movidas, ...detras.keys()]));
   const rehechas: Record<string, string> = {};
   for (const c of codos) {
     const nueva = conectarEnCodo(api, c.desde, c.hasta, {
@@ -575,9 +672,12 @@ function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
 // ── Borrar ───────────────────────────────────────────────────────────────────
 
 function borrar(ctx: Contexto, ids: readonly string[]) {
-  const vivos = new Set(ctx.api.getSceneElements().map((e) => e.id));
-  const validos = ids.filter((id) => vivos.has(id));
-  const avisos = ids.filter((id) => !vivos.has(id)).map((id) => `no encuentro «${id}»`);
+  const vivos = new Map(ctx.api.getSceneElements().map((e) => [e.id, e] as const));
+  // AU-52 (auditoría 3): lo bloqueado no se borra (cambiarlo ya no dejaba)
+  const validos = ids.filter((id) => vivos.has(id) && !vivos.get(id)!.locked);
+  const avisos = ids.map((id) =>
+    !vivos.has(id) ? `no encuentro «${id}»` : vivos.get(id)!.locked ? `«${id}» está bloqueada: no se borra` : null,
+  ).filter((a): a is string => !!a);
   if (validos.length) ctx.api.pizarraEjecutarAccion("deleteSelectedElements", undefined, validos);
   return { borradas: validos.length, avisos };
 }
@@ -657,15 +757,26 @@ function sinPartirPalabras(elementos: readonly ExcalidrawElement[]) {
  * Rule #2), pero con el estilo de la Pizarra: trazo recto y la letra elegida;
  * con su esquina arriba a la izquierda en x, y (o en el centro de lo que se ve).
  */
-async function mermaid(ctx: Contexto, codigo: string, x?: number, y?: number, letra?: string) {
+async function mermaid(ctx: Contexto, codigo: string, x?: number, y?: number, letra?: string, tanda?: string) {
   const { api } = ctx;
+  const repetida = yaPuesta(ctx, tanda);
+  if (repetida) return { piezas: repetida.piezas.length, ids: repetida.piezas.map((p) => p.id), avisos: repetida.avisos };
   const m = (await import("@excalidraw/mermaid-to-excalidraw")) as unknown as {
     parseMermaidToExcalidraw: (d: string) => Promise<{ elements: unknown[]; files?: Record<string, unknown> }>;
   };
   let hechos: ExcalidrawElement[];
+  const avisosImagen: string[] = [];
   try {
-    const { elements } = await m.parseMermaidToExcalidraw(codigo);
+    const { elements, files } = await m.parseMermaidToExcalidraw(codigo);
     hechos = [...convertToExcalidrawElements(elements as never, { regenerateIds: true })];
+    // AU-21 (auditoría 3): los tipos que mermaid-to-excalidraw no sabe hacer
+    // pieza a pieza (una tarta, un gantt…) salen como UNA IMAGEN: con su archivo
+    // (antes se tiraba y la imagen salía rota)
+    const archivos = Object.values(files ?? {}) as Parameters<typeof api.addFiles>[0];
+    if (archivos.length) {
+      api.addFiles(archivos);
+      avisosImagen.push("este tipo de diagrama sale como UNA imagen (no se puede cambiar pieza a pieza): si hace falta editarlo, mejor con formas y flechas");
+    }
   } catch (error) {
     throw new ErrorMcp(`el Mermaid no se entiende: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -697,7 +808,11 @@ async function mermaid(ctx: Contexto, codigo: string, x?: number, y?: number, le
     const centrado = c && c.type !== "arrow" && e.type === "text" && e.textAlign === "center" && e.verticalAlign === "middle";
     return centrado ? newElementWith(e, { x: c.x + (c.width - e.width) / 2, y: c.y + (c.height - e.height) / 2 }) : e;
   });
-  api.pizarraReemplazarConHistorial([...api.getSceneElementsIncludingDeleted(), ...medidos]);
+  const marcados = tanda
+    ? medidos.map((e) => (e.type === "text" && (e as ExcalidrawTextElement).containerId ? e : conMarca(e, { tanda })))
+    : medidos;
+  api.pizarraReemplazarConHistorial([...api.getSceneElementsIncludingDeleted(), ...marcados]);
+  avisos.push(...avisosImagen);
   // una caja que creció puede pisar a su vecina: se avisa, para moverla
   const nombre = (id: string) => {
     const t = medidos.find((e) => e.type === "text" && e.containerId === id) as ExcalidrawTextElement | undefined;
@@ -722,14 +837,15 @@ async function mermaid(ctx: Contexto, codigo: string, x?: number, y?: number, le
 
 // ── Ver ──────────────────────────────────────────────────────────────────────
 
-async function ver(ctx: Contexto, ancho = 1400) {
+async function ver(ctx: Contexto, ancho = 1400, pagina?: string) {
   const { api } = ctx;
-  const elementos = api.getSceneElements();
+  const dibujo = await dibujoDePagina(ctx, pagina);
+  const elementos = dibujo.elementos;
   if (!elementos.length) return { vacia: true };
   const s = api.getAppState();
   const blob = await exportToBlob({
     elements: elementos,
-    appState: { ...s, exportBackground: true, exportWithDarkMode: false, viewBackgroundColor: s.viewBackgroundColor },
+    appState: { ...s, exportBackground: true, exportWithDarkMode: false, viewBackgroundColor: dibujo.fondo },
     files: api.getFiles(),
     mimeType: "image/png",
     maxWidthOrHeight: ancho,
@@ -751,8 +867,8 @@ export async function ejecutar(ctx: Contexto, orden: Orden): Promise<unknown> {
       return { pagina: p.actual, paginas: p.lista.length, guardado: p.estado, bloqueada: p.bloqueada, visible: document.visibilityState === "visible" };
     }
     case "leer":
-      await irAPagina(ctx, orden.pagina);
-      return leer(ctx);
+      // sin ir a esa página (AU-53)
+      return leer(ctx, orden.pagina);
     case "crearPagina": {
       comprobarEscribible(ctx);
       await esperarLibre(api);
@@ -778,18 +894,18 @@ export async function ejecutar(ctx: Contexto, orden: Orden): Promise<unknown> {
       await comprobarAlDia(ctx);
       const r =
         orden.tipo === "anadir"
-          ? await anadir(ctx, orden.piezas)
+          ? await anadir(ctx, orden.piezas, orden.tanda)
           : orden.tipo === "cambiar"
             ? cambiar(ctx, orden.cambios)
             : orden.tipo === "borrar"
               ? borrar(ctx, orden.ids)
-              : await mermaid(ctx, orden.mermaid, orden.x, orden.y, orden.letra);
+              : await mermaid(ctx, orden.mermaid, orden.x, orden.y, orden.letra, orden.tanda);
       const guardado = await guardar(ctx);
       return { ...r, pagina: ctx.paginas().actual, guardado };
     }
     case "ver":
-      await irAPagina(ctx, orden.pagina);
-      return ver(ctx, orden.ancho);
+      // sin ir a esa página (AU-53)
+      return ver(ctx, orden.ancho, orden.pagina);
     case "encajar":
       await irAPagina(ctx, orden.pagina);
       api.pizarraEncajarTodo();

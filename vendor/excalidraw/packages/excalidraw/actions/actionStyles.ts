@@ -25,6 +25,8 @@ import type { ExcalidrawTextElement } from "../element/types";
 import { paintIcon } from "../components/icons";
 import { CaptureUpdateAction } from "../store";
 import { getLineHeight } from "../fonts";
+import { esPizarraNota } from "../element/pizarraNota";
+import { esPizarraPieza } from "../element/pizarraPiezas";
 
 // `copiedStyles` is exported only for tests.
 export let copiedStyles: string = "{}";
@@ -80,6 +82,24 @@ export const actionPasteStyles = register({
     return {
       elements: elements.map((element) => {
         if (selectedElementIds.includes(element.id)) {
+          // PIZARRA (2026-09-29, auditoría 3, AU-37): una nota (su color es de
+          // su paleta de 12, sin borde y con sus esquinas), un Grupo (su color
+          // es el de su paleta de 9) y un icono, gráfico o tabla (su estilo va
+          // en `customData`) se quedan como están: solo el TEXTO de dentro de
+          // una nota toma el estilo (letra y color; el tamaño lo pone la nota)
+          if (
+            esPizarraNota(element) ||
+            isFrameLikeElement(element) ||
+            esPizarraPieza(element)
+          ) {
+            return element;
+          }
+          const enNota =
+            isTextElement(element) &&
+            !!element.containerId &&
+            esPizarraNota(
+              elements.find((e) => e.id === element.containerId) ?? null,
+            );
           let elementStylesToCopyFrom = pastedElement;
           if (isTextElement(element) && element.containerId) {
             elementStylesToCopyFrom = boundTextElement;
@@ -106,9 +126,10 @@ export const actionPasteStyles = register({
           });
 
           if (isTextElement(newElement)) {
-            const fontSize =
-              (elementStylesToCopyFrom as ExcalidrawTextElement).fontSize ||
-              DEFAULT_FONT_SIZE;
+            const fontSize = enNota
+              ? (element as ExcalidrawTextElement).fontSize
+              : (elementStylesToCopyFrom as ExcalidrawTextElement).fontSize ||
+                DEFAULT_FONT_SIZE;
             const fontFamily =
               (elementStylesToCopyFrom as ExcalidrawTextElement).fontFamily ||
               DEFAULT_FONT_FAMILY;

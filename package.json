@@ -5,10 +5,10 @@
   "scripts": {
     "postinstall": "node scripts/usar-excalidraw-propio.mjs",
     "predev": "node scripts/usar-excalidraw-propio.mjs && node scripts/copiar-fuentes.mjs && node scripts/copiar-pdfjs.mjs && node scripts/preparar-iconos.mjs",
-    "dev": "next dev",
+    "dev": "next dev -H 127.0.0.1",
     "prebuild": "node scripts/usar-excalidraw-propio.mjs && node scripts/copiar-fuentes.mjs && node scripts/copiar-pdfjs.mjs && node scripts/preparar-iconos.mjs",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H 127.0.0.1",
     "lint": "eslint",
     "probar:formas": "node --experimental-strip-types --no-warnings --test scripts/probar-formas.mjs",
     "probar:poligonos": "node --experimental-strip-types --no-warnings --test scripts/probar-poligonos.mjs",
@@ -31,6 +31,7 @@
     "probar:temas": "node --experimental-strip-types --no-warnings --test scripts/probar-temas.mjs",
     "probar:iconos": "node --experimental-strip-types --no-warnings --test scripts/probar-iconos.mjs",
     "probar:mcp": "node --experimental-strip-types --no-warnings --test scripts/probar-mcp.mjs",
+    "probar:auditoria": "node --experimental-strip-types --no-warnings --test scripts/probar-auditoria.mjs",
     "fuentes": "node scripts/copiar-fuentes.mjs",
     "iconos": "node scripts/preparar-iconos.mjs",
     "excalidraw:construir": "npm --prefix vendor/excalidraw run construir && node scripts/usar-excalidraw-propio.mjs"

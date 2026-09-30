@@ -3,6 +3,7 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { centroDeLaVista } from "../adjuntar/insertar";
 import { ESQUINA_NOTA, HUECO_NOTA, LADO_NOTA } from "./catalogo";
+import { conNuevos } from "../grupos/meter";
 
 /**
  * Poner una NOTA y ponerse a escribir en ella (del panel, con Tab o con un
@@ -81,7 +82,8 @@ function construirNota(
 /** La mete, la deja elegida (un paso de deshacer) y se pone a escribir en ella. */
 function meterYEscribir(api: ExcalidrawImperativeAPI, nota: ExcalidrawElement) {
   if (api.getAppState().activeTool.type !== "selection") api.setActiveTool({ type: "selection" });
-  api.pizarraReemplazarConHistorial([...api.getSceneElementsIncludingDeleted(), nota]);
+  // encima de un grupo, dentro de él (AU-30)
+  api.pizarraReemplazarConHistorial(conNuevos(api.getSceneElementsIncludingDeleted(), [nota]));
   api.updateScene({ appState: { selectedElementIds: { [nota.id]: true }, selectedGroupIds: {} } });
   // Como HerramientaForma: después de que Excalidraw cierre lo suyo
   window.setTimeout(() => {

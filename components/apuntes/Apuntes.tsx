@@ -10,7 +10,8 @@ import { IconoApuntes } from "../iconosBarra";
 import { limiteAbajo, limiteArriba } from "../panelesIzquierda";
 import { setApuntesAbiertos, setBordeApuntes, useApuntesAbiertos } from "./abierto";
 import { EditorApuntes } from "./EditorApuntes";
-import { copiaApuntes, crearGuardadoApuntes, type EstadoApuntes } from "./guardarApuntes";
+import { PreguntaCopia } from "../paginas/PreguntaCopia";
+import { cargarApuntes, crearGuardadoApuntes, descartarApuntesDeAqui, type Carga, type EstadoApuntes } from "./guardarApuntes";
 import "./apuntes.css";
 
 /**
@@ -19,7 +20,9 @@ import "./apuntes.css";
  * (`paginas/FranjaPaginas.tsx`, prop `pie`, delante de «Grupos»); el panel, a la izquierda, junto a la barra nueva y de
  * la altura de la pizarra, con el editor (`EditorApuntes.tsx`).
  *
- * - Se guardan APARTE del dibujo (`guardarApuntes.ts` → columna `notas`).
+ * - Se guardan APARTE del dibujo (`guardarApuntes.ts` → columna `notas`), con
+ *   versión: al abrir se piden al servidor (AU-27) y, si otra pestaña guardó
+ *   encima de lo que no se subió desde aquí, se pregunta con cuáles quedarse.
  * - El panel se queda abierto mientras se trabaja: se cierra con su X o con el
  *   botón. Una vez abierto sigue montado (escondido al cerrarlo): el editor no
  *   pierde lo escrito ni su deshacer.
@@ -54,27 +57,50 @@ export function Apuntes({
   const [caracteres, setCaracteres] = useState(0);
   const panel = useRef<HTMLDivElement>(null);
   const guardado = useRef<ReturnType<typeof crearGuardadoApuntes> | null>(null);
-  // Lo de partida: lo que quedó sin subir al cerrar en este navegador, si lo
-  // hay (es lo último que se escribió), o lo del servidor
-  const [partida] = useState<Notas>(
-    () => copiaApuntes(pizarraId) ?? notasIniciales ?? { version: 1, general: null },
-  );
-  // lo que no es de los generales (las páginas, cuando las haya) se conserva
-  const notas = useRef<Notas>(partida);
-  // lo que abre el editor la primera vez (luego manda el editor)
-  const inicial = partida.general;
+  // Lo último (lo que no es de los generales, como las páginas cuando las
+  // haya, se conserva). El editor se crea con ESTO, también al volver a
+  // crearse tras pasar por el tamaño móvil (AU-28: antes, con lo de al abrir)
+  const notas = useRef<Notas>(notasIniciales ?? { version: 1, general: null });
+  // `null` mientras se piden al servidor (el editor espera: AU-27)
+  const [carga, setCarga] = useState<Carga | null>(null);
+  // sube al elegir «Los míos»: el editor se vuelve a crear con ellos
+  const [vueltaEditor, setVueltaEditor] = useState(0);
 
-  // Guardar, desde que se monta la pizarra hasta que se sale de ella
+  // Cargar (del servidor, sin caché) y guardar, desde que se monta la pizarra
+  // hasta que se sale de ella
   useEffect(() => {
-    const g = crearGuardadoApuntes(pizarraId, setEstado);
-    guardado.current = g;
-    // si se abrió con la copia del navegador, se sube (y se borra al llegar)
-    if (copiaApuntes(pizarraId)) g.programar(notas.current);
+    let vivo = true;
+    void cargarApuntes(pizarraId, notasIniciales).then((c) => {
+      if (!vivo) return;
+      notas.current = c.notas;
+      const g = crearGuardadoApuntes(pizarraId, c.base, setEstado);
+      guardado.current = g;
+      // lo de este navegador va por delante: se sube (y la copia se borra al llegar)
+      if (c.subir) g.programar(c.notas);
+      setCarga(c);
+    });
     return () => {
-      g.destruir();
+      vivo = false;
+      guardado.current?.destruir();
       guardado.current = null;
     };
+    // los de la página solo cuentan al abrir (y sin conexión)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pizarraId]);
+
+  // AU-41 (opción B), también aquí: ¿con cuáles te quedas?
+  const resolverDuda = (mias: boolean) => {
+    const duda = carga?.duda;
+    if (!duda) return;
+    setCarga({ ...carga, duda: undefined });
+    if (!mias) {
+      descartarApuntesDeAqui(pizarraId);
+      return;
+    }
+    notas.current = duda.mias;
+    guardado.current?.programar(duda.mias);
+    setVueltaEditor((v) => v + 1);
+  };
 
   // Al salir de la pizarra, cerrado (el valor vive en el módulo)
   useEffect(
@@ -158,6 +184,8 @@ export function Apuntes({
   };
 
   const visible = abierto && !oculto;
+  // la pregunta va en la franja de las páginas (sus colores, en claro y en oscuro)
+  const franja = carga?.duda ? document.querySelector<HTMLElement>(".pizarra-franja") : null;
 
   // Ya puesto (o escondido): los paneles de las herramientas se apartan
   const borde = montado && visible && sitio ? sitio.left + ANCHO : null;
@@ -168,8 +196,10 @@ export function Apuntes({
       : estado === "sin-conexion"
         ? "Sin conexión: se guardará al volver"
         : estado === "papelera"
-          ? "En la papelera: no se guarda"
-          : "Guardado";
+          ? "En la papelera: se guardarán al restaurarla"
+          : estado === "conflicto"
+            ? "Cambiados en otra pestaña: al recargar, eliges"
+            : "Guardado";
 
   return (
     <>
@@ -209,7 +239,16 @@ export function Apuntes({
                 <IconX aria-hidden="true" />
               </button>
             </div>
-            <EditorApuntes inicial={inicial} alCambiar={alCambiar} alContar={setCaracteres} />
+            {carga ? (
+              <EditorApuntes
+                key={vueltaEditor}
+                inicial={() => notas.current.general}
+                alCambiar={alCambiar}
+                alContar={setCaracteres}
+              />
+            ) : (
+              <div className="pizarra-apuntes__hoja pizarra-apuntes__cargando">Cargando…</div>
+            )}
             <div className="pizarra-apuntes__pie">
               <span data-estado={estado}>{textoEstado}</span>
               <span>
@@ -218,6 +257,20 @@ export function Apuntes({
             </div>
           </div>,
           sitio.contenedor,
+        )}
+      {carga?.duda &&
+        franja &&
+        createPortal(
+          <PreguntaCopia
+            titulo="Estos apuntes cambiaron en otra pestaña"
+            texto={(hace) => `Lo que escribiste aquí (${hace}) no llegó a guardarse. ¿Con cuáles te quedas? Los otros se pierden.`}
+            otra="Los de la otra pestaña"
+            mia="Los míos"
+            hora={carga.duda.hora}
+            clave="apuntes"
+            alElegir={resolverDuda}
+          />,
+          franja,
         )}
     </>
   );

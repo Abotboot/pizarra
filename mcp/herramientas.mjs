@@ -7,16 +7,22 @@ import { abrirYEsperar, direccionDe, esId, ordenar, pedir } from "./cliente.mjs"
 const Pagina = z.string().describe("Id de una página de la pizarra (lo da `pizarra_leer`); si no, la que está a la vista");
 const PizarraRef = z.string().min(1).describe("Id de la pizarra (lo dan `pizarra_crear` y `pizarras_listar`) o su nombre exacto");
 
-/** El id de una pizarra: tal cual, o buscando su nombre. */
+/**
+ * El id de una pizarra: tal cual, o por su nombre EXACTO (sin importar
+ * mayúsculas ni espacios de los lados). Nunca por un trozo del nombre
+ * (2026-09-29, auditoría 3, AU-23): con «rutas (borrar)» escribía en
+ * «AUDITORÍA rutas (borrar)», y con un nombre parecido podría escribir en otra.
+ */
 async function idDe(pizarra) {
   if (esId(pizarra)) return pizarra;
   const r = await pedir(`/api/mcp/pizarras?buscar=${encodeURIComponent(pizarra)}`);
   const lista = r.datos?.pizarras ?? [];
   const exactas = lista.filter((p) => p.nombre.trim().toLowerCase() === pizarra.trim().toLowerCase());
   if (exactas.length === 1) return exactas[0].id;
-  if (lista.length === 1) return lista[0].id;
+  if (exactas.length > 1) throw new Error(`Hay ${exactas.length} pizarras que se llaman «${pizarra}»: usa su id (\`pizarras_listar\`).`);
   if (!lista.length) throw new Error(`No hay ninguna pizarra que se llame «${pizarra}» (mira \`pizarras_listar\`).`);
-  throw new Error(`Hay ${lista.length} pizarras que encajan con «${pizarra}»: usa su id (\`pizarras_listar\`).`);
+  const parecidas = lista.slice(0, 5).map((p) => `«${p.nombre}» (${p.id})`).join(", ");
+  throw new Error(`No hay ninguna pizarra que se llame exactamente «${pizarra}». Parecidas: ${parecidas}. Usa su id.`);
 }
 
 const texto = (valor) => ({ content: [{ type: "text", text: typeof valor === "string" ? valor : JSON.stringify(valor, null, 1) }] });
@@ -76,6 +82,10 @@ export const HERRAMIENTAS = [
     descripcion:
       "Añade piezas a una página, TODAS DE UNA VEZ (un solo paso de deshacer para el usuario): formas (con texto dentro), textos con formato, notas, flechas enganchadas entre piezas y grupos. Usa `ref` para unir con flechas o agrupar piezas de la misma tanda. Devuelve el id y la caja REAL de cada pieza, y avisos (piezas que se pisan, texto que no cabía…). Lee la guía del servidor para medidas y estilo.",
     esquema: z.object({ pizarra: PizarraRef, pagina: Pagina.optional(), piezas: z.array(Pieza).min(1).max(400) }),
+    // AU-22 (auditoría 3): lo que se ACEPTA es más suelto que lo que se enseña:
+    // cada pieza la comprueba la pestaña una a una (la que no vale, con su aviso;
+    // las demás, puestas). Antes una sola pieza mala tumbaba la tanda entera
+    entrada: z.object({ pizarra: PizarraRef, pagina: Pagina.optional(), piezas: z.array(z.unknown()).min(1).max(400) }),
     async hacer({ pizarra, pagina, piezas }) {
       return texto(await ordenar(await idDe(pizarra), { tipo: "anadir", ...(pagina ? { pagina } : {}), piezas }));
     },

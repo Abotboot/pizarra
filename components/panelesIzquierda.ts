@@ -43,8 +43,10 @@ export const limiteAbajo = (contenedor: HTMLElement) =>
 export const limiteArriba = (contenedor: HTMLElement) => {
   const c = contenedor.getBoundingClientRect();
   let abajo = c.top;
+  // AU-48 (auditoría 3): en el móvil, también «Biblioteca» y la mano (su
+  // columna de la derecha): con el móvil tumbado, la hoja quedaba debajo de ellos
   for (const el of contenedor.querySelectorAll<HTMLElement>(
-    '[data-testid="main-menu-trigger"], .excalidraw--mobile .App-bottom-bar .App-toolbar',
+    '[data-testid="main-menu-trigger"], .excalidraw--mobile .App-bottom-bar .App-toolbar, .excalidraw--mobile .mobile-misc-tools-container',
   )) {
     const r = el.getBoundingClientRect();
     if (r.height > 0) abajo = Math.max(abajo, r.bottom);
@@ -56,14 +58,19 @@ export const limiteArriba = (contenedor: HTMLElement) => {
 export const barraHorizontal = (barra: HTMLElement) => barra.dataset.orientacion === "horizontal";
 
 type Sitio =
-  | { hoja: false; left: number; top: number }
+  | { hoja: false; left: number; top: number; maxAlto: number; desplaza: boolean }
   | { hoja: true; bottom: number; maxAlto: number };
 
 const iguales = (a: Sitio | null, b: Sitio) =>
   !!a &&
   (a.hoja && b.hoja
     ? a.bottom === b.bottom && a.maxAlto === b.maxAlto
-    : !a.hoja && !b.hoja && a.left === b.left && a.top === b.top);
+    : !a.hoja &&
+      !b.hoja &&
+      a.left === b.left &&
+      a.top === b.top &&
+      a.maxAlto === b.maxAlto &&
+      a.desplaza === b.desplaza);
 
 /**
  * El sitio de un panel: `estilo` para su `style` (escondido hasta colocarlo)
@@ -91,17 +98,26 @@ export function useSitioPanel(
         nuevo = {
           hoja: true,
           bottom: Math.round(c.bottom - b.top + HUECO),
-          maxAlto: Math.max(120, Math.round(Math.min(c.height * 0.6, b.top - HUECO - arriba))),
+          // (como poco 80, con su barra de desplazar dentro: con el móvil
+          // tumbado solo quedan ~110 entre la barra y «Biblioteca», AU-48)
+          maxAlto: Math.max(80, Math.round(Math.min(c.height * 0.6, b.top - HUECO - arriba))),
         };
       } else {
         const boton = barra.querySelector<HTMLElement>(`[aria-label="${nombreBoton}"]`);
         if (!boton) return;
         const f = boton.getBoundingClientRect();
         const limite = limiteAbajo(contenedor) - c.top;
+        // AU-35 (auditoría 3): si no cabe ni subiéndolo del todo (un portátil
+        // con «Relleno» y «Borde» encendidos en Formas), alto máximo y su barra
+        // de desplazar dentro. Antes se salía por abajo (288 px en 1366 × 657)
+        const maxAlto = Math.max(120, Math.round(limite - HUECO));
+        const alto = Math.min(el.scrollHeight, maxAlto);
         nuevo = {
           hoja: false,
-          top: Math.round(Math.max(HUECO, Math.min(f.top - c.top, limite - el.offsetHeight))),
+          top: Math.round(Math.max(HUECO, Math.min(f.top - c.top, limite - alto))),
           left: Math.round(bordePaneles(contenedor, b) - c.left + HUECO),
+          maxAlto,
+          desplaza: el.scrollHeight > maxAlto + 1,
         };
       }
       setSitio((antes) => (iguales(antes, nuevo) ? antes : nuevo));
@@ -130,5 +146,14 @@ export function useSitioPanel(
       hoja: true,
     };
   }
-  return { estilo: { left: sitio.left, top: sitio.top }, hoja: false };
+  return {
+    estilo: {
+      left: sitio.left,
+      top: sitio.top,
+      maxHeight: sitio.maxAlto,
+      // solo si hace falta: con `overflow` puesto, lo que sobresale (un letrero) se cortaría
+      ...(sitio.desplaza ? { overflowY: "auto" as const } : {}),
+    },
+    hoja: false,
+  };
 }

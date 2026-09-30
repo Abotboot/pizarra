@@ -18,6 +18,13 @@ export const actionLink = register({
     if (appState.showHyperlinkPopup === "editor") {
       return false;
     }
+    // PIZARRA (auditoría 3, AU-42 y AU-9): con texto, «Insertar enlace» del clic
+    // derecho es el MISMO que el de la barra de encima (el enlace de sus
+    // palabras): se le pide a ella (components/formas/BarraForma.tsx)
+    if (hasRichTextShortcutTargets(elements, appState)) {
+      window.dispatchEvent(new CustomEvent("pizarra-insertar-enlace"));
+      return false;
+    }
 
     return {
       elements,
@@ -30,12 +37,10 @@ export const actionLink = register({
     };
   },
   trackEvent: { category: "hyperlink", action: "click" },
-  // PIZARRA: con un texto seleccionado, Ctrl+K es el enlace de sus palabras
-  // (actionPizarraText.tsx)
-  keyTest: (event, appState, elements) =>
-    event[KEYS.CTRL_OR_CMD] &&
-    event.key === KEYS.K &&
-    !hasRichTextShortcutTargets(elements, appState),
+  // PIZARRA (auditoría 3, AU-42): Ctrl+K es SOLO el de la barra de encima (el
+  // enlace de las palabras). Antes salían los dos cuadros, el de aquí tapando la
+  // barra, y se quedaba abierto para lo siguiente que se eligiera
+  keyTest: () => false,
   predicate: (elements, appState) => {
     const selectedElements = getSelectedElements(elements, appState);
     return selectedElements.length === 1;

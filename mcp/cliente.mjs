@@ -2,16 +2,18 @@
 // (nunca con Supabase: Golden Rule #7), con la llave en la cabecera
 // `x-pizarra-mcp` (nunca en la dirección).
 //
-// - Dónde está la Pizarra: `PIZARRA_URL` (por defecto http://localhost:3000).
+// - Dónde está la Pizarra: `PIZARRA_URL` (por defecto http://pizarra.localhost:3000: su
+//   dirección propia desde el 2026-09-29, auditoría 3, AU-8).
 // - La llave: `PIZARRA_MCP_LLAVE` del entorno o, si no, la de `.env.local` de la
 //   Pizarra (la carpeta de encima de mcp/). Así no hay que copiarla a mano en la
 //   configuración de Claude Code ni de Codex.
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { abrirEnElNavegador } from "./abrir.mjs";
 
 const RAIZ = fileURLToPath(new URL("..", import.meta.url));
-export const URL_PIZARRA = (process.env.PIZARRA_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+export const URL_PIZARRA = (process.env.PIZARRA_URL ?? "http://pizarra.localhost:3000").replace(/\/+$/, "");
 
 const ES_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const esId = (valor) => typeof valor === "string" && ES_ID.test(valor);
@@ -70,21 +72,49 @@ export async function abrirYEsperar(pizarra) {
   throw new Error(`He abierto ${direccionDe(pizarra)} pero no se ha conectado en 45 s: ábrela a mano en el navegador y repítelo.`);
 }
 
+/** Las órdenes que se pueden repetir sin peligro si se pierde la respuesta. */
+const REPETIBLES = new Set(["estado", "leer", "ver", "encajar", "cambiar", "borrar", "anadir", "mermaid"]);
+
+/** Espera (hasta 30 s) a que la pestaña de la pizarra vuelva a estar (se recargó). */
+async function esperarPestana(pizarra) {
+  const fin = Date.now() + 30_000;
+  while (Date.now() < fin) {
+    await esperar(1000);
+    const r = await pedir("/api/mcp/orden", { method: "POST", cuerpo: { pizarra, orden: { tipo: "estado" } } });
+    if (r.estado === 200) return true;
+    if (r.estado === 404) return false;
+  }
+  return false;
+}
+
 /**
  * Manda una orden a una pizarra. Si no la tiene abierta nadie, la abre en el
  * navegador (el usuario ve cómo se construye) y la repite.
+ *
+ * AU-45 (auditoría 3): si la pestaña se recarga o se cierra justo al contestar
+ * (o no contesta a tiempo), la orden pudo HACERSE igual. Antes se le decía a la
+ * IA «Repítelo» y, al repetirla, las piezas salían dos veces. Ahora «añadir» y
+ * Mermaid llevan un id de tanda (la pestaña no pone dos veces la misma) y se
+ * repiten SOLAS una vez, cuando la pestaña vuelve; cambiar y borrar se pueden
+ * repetir sin peligro (dicen cómo tiene que quedar, no cuánto mover).
  */
 export async function ordenar(pizarra, orden) {
+  if ((orden.tipo === "anadir" || orden.tipo === "mermaid") && !orden.tanda) orden = { ...orden, tanda: randomUUID() };
   let r = await pedir("/api/mcp/orden", { method: "POST", cuerpo: { pizarra, orden } });
   if (r.estado === 409 && r.datos?.motivo === "sin-pestana") {
     await abrirYEsperar(pizarra);
     r = await pedir("/api/mcp/orden", { method: "POST", cuerpo: { pizarra, orden } });
   }
+  const perdida = r.estado === 504 || (r.estado === 502 && r.datos?.motivo === "pestana-cerrada");
+  if (perdida && REPETIBLES.has(orden.tipo) && (await esperarPestana(pizarra))) {
+    r = await pedir("/api/mcp/orden", { method: "POST", cuerpo: { pizarra, orden } });
+  }
   if (r.estado === 200) return r.datos.resultado;
   if (r.estado === 404) throw new Error("Esa pizarra no existe o está en la papelera.");
   if (r.estado === 400) throw new Error(`La orden no vale: ${r.datos?.detalle ?? "revisa los datos"}`);
-  if (r.estado === 504) throw new Error("La pestaña de la pizarra no contestó a tiempo (¿se colgó o se está recargando?). Repítelo.");
+  const puedeQueSi = "Puede que SÍ se hiciera: mira con `pizarra_leer` antes de repetirlo.";
+  if (r.estado === 504) throw new Error(`La pestaña de la pizarra no contestó a tiempo (¿se colgó o se está recargando?). ${puedeQueSi}`);
   if (r.estado === 409) throw new Error("La pizarra no está abierta en ninguna pestaña.");
   const motivo = r.datos?.detalle ?? r.datos?.motivo ?? `error ${r.estado}`;
-  throw new Error(motivo === "pestana-cerrada" ? "La pestaña de la pizarra se cerró a mitad. Repítelo." : motivo);
+  throw new Error(motivo === "pestana-cerrada" ? `La pestaña de la pizarra se cerró a mitad. ${puedeQueSi}` : motivo);
 }

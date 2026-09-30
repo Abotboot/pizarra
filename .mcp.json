@@ -4,7 +4,7 @@
       "type": "stdio",
       "command": "node",
       "args": ["--experimental-strip-types", "--no-warnings", "mcp/servidor.mjs"],
-      "env": { "PIZARRA_URL": "http://localhost:3000" }
+      "env": { "PIZARRA_URL": "http://pizarra.localhost:3000" }
     }
   }
 }

@@ -419,20 +419,34 @@
 }
 
 /* ── El aviso (Página eliminada · Deshacer) ─────────────────────────────── */
-.pizarra-franja__aviso {
+/* Los avisos, uno encima de otro (AU-46: el que pide decidir, abajo y fijo) */
+.pizarra-franja__avisos {
   position: absolute;
   bottom: calc(100% + 12px);
   left: 50%;
   display: flex;
+  flex-direction: column-reverse;
   align-items: center;
-  gap: 10px;
-  padding: 6px 6px 6px 14px;
+  gap: 8px;
   transform: translateX(-50%);
+  /* S-10: en el móvil no se sale de la pantalla (parte en dos líneas) */
+  max-width: calc(100vw - 32px);
+}
+.pizarra-franja__aviso {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 10px;
+  max-width: 100%;
+  padding: 6px 6px 6px 14px;
   border-radius: 8px;
   background-color: var(--f-tinta);
   color: var(--f-isla);
   box-shadow: var(--f-sombra);
-  white-space: nowrap;
+}
+.pizarra-franja__aviso span {
+  white-space: normal;
 }
 .pizarra-franja__aviso button {
   height: 26px;
@@ -571,4 +585,73 @@
 .pizarra-franja[data-movil] .pizarra-franja__numero {
   bottom: 2px;
   font-size: 10px;
+}
+
+/* ── «¿Con cuál te quedas?» (AU-41, opción B): tapa la pizarra hasta elegir ── */
+.pizarra-pregunta-copia {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.pizarra-pregunta-copia__caja {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(380px, 100%);
+  padding: 18px 18px 14px;
+  border-radius: 12px;
+  background: var(--f-isla);
+  color: var(--f-tinta);
+  box-shadow: var(--f-sombra);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.pizarra-pregunta-copia__titulo {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.pizarra-pregunta-copia__texto {
+  margin: 0;
+  color: var(--f-suave);
+}
+.pizarra-pregunta-copia__botones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+/* con la caja delante: `.pizarra-franja button` (color: inherit) ganaba y «La mía» salía negro sobre negro */
+.pizarra-pregunta-copia .pizarra-pregunta-copia__boton {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--f-raya);
+  border-radius: 8px;
+  background: var(--f-isla);
+  color: var(--f-tinta);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pizarra-pregunta-copia .pizarra-pregunta-copia__boton:hover {
+  background: var(--f-boton);
+}
+.pizarra-pregunta-copia .pizarra-pregunta-copia__boton--principal {
+  border-color: var(--f-tinta);
+  background: var(--f-tinta);
+  color: var(--f-isla);
+}
+.pizarra-pregunta-copia .pizarra-pregunta-copia__boton--principal:hover {
+  background: var(--f-tinta);
+  opacity: 0.88;
+}
+.pizarra-pregunta-copia .pizarra-pregunta-copia__boton:focus-visible {
+  outline: 2px solid var(--f-tinta);
+  outline-offset: 2px;
 }

@@ -1,3 +1,4 @@
+import { leerBytesConTope } from "@/lib/cuerpo";
 import { ErrorEscritura, leerEscritura } from "@/lib/escritura";
 import { esIdPizarra } from "@/lib/pizarras";
 
@@ -60,8 +61,10 @@ export async function POST(request: Request, ctx: RouteContext<"/api/pizarras/[i
   if (!vieneDeLaPizarra(request)) return Response.json({ error: "origen" }, { status: 403 });
   const tipo = (request.headers.get("content-type") ?? "").split(";")[0].trim();
   if (tipo !== "image/png") return Response.json({ error: "formato" }, { status: 415 });
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.byteLength < FIRMA_PNG.length || bytes.byteLength > MAX_BYTES || FIRMA_PNG.some((b, i) => bytes[i] !== b)) {
+  const leido = await leerBytesConTope(request, MAX_BYTES); // AU-7: se corta al pasar del tope
+  if (!leido.ok) return Response.json({ error: "formato" }, { status: 413 });
+  const bytes = leido.valor;
+  if (bytes.byteLength < FIRMA_PNG.length || FIRMA_PNG.some((b, i) => bytes[i] !== b)) {
     return Response.json({ error: "formato" }, { status: 413 });
   }
   if (!dentroDelLimite(id)) return Response.json({ error: "limite" }, { status: 429 });

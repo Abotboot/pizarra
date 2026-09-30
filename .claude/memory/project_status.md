@@ -1,8 +1,31 @@
 # Project Status
 
-**Última actualización:** 2026-09-29 (el MCP PROBADO en su pizarra y 2 fallos ARREGLADOS y SUBIDOS: negrita en la pieza + avisos de campos, y palabras sin partir; [[decision-mcp-tableros]]. Y la «Letra» abierta en la barra, que salía en fila y corría la pizarra 115 px, ARREGLADA y SUBIDA en el mismo commit (prueba CO-13). Antes: el MCP (Plan 14) JUNTADO en `main` (2de074e), instalado en la carpeta principal y SUBIDO. TODO LO DE HOY SUBIDO a `main` en 4f96d6c: coherencia, tabla nueva, color de iconos y gráficos, sin el panel de Excalidraw y Plan 13; falta que lo pruebe él. COHERENCIA, Plan 15, HECHA y probada desde aquí: [[decision-coherencia]]; LA TABLA NUEVA HECHA y probada desde aquí: [[decision-tabla-nueva]]; COLOR DE LOS ICONOS COMO UNA FORMA, «PROGRESO» CON VARIOS DATOS Y PALETAS PROPIAS HECHOS y probados desde aquí: [[decision-iconos-color]]; SIN EL PANEL DE EXCALIDRAW HECHO y probado desde aquí; PLAN 13 HECHO y probado desde aquí; antes, 2026-09-28: PÁGINAS como Canva HECHAS, probadas (PG-1…PG-24), revisadas por un agente aparte (19 hallazgos: 13 arreglados), juntadas con los «Apuntes», probadas por él («me parece bien») y SUBIDAS en baea2d3, con el 3000 reiniciado con ellas; botón «Texto» como Miro HECHO y SUBIDO en el mismo empuje (76c72bd); «Apuntes» (Plan 10) HECHOS, probados por él («me gustan») y SUBIDOS en 68f64e1, migración 0003 aplicada; puntero LÁSER HECHO, probado por él («está genial») y SUBIDO en 3c6171c; interruptores «Relleno» y «Borde» de las formas nuevas HECHOS, probados por él («se ve bien») y SUBIDOS en 73cc0fd; zoom como Canva y AI Studio HECHO, probado por él («funciona, me gusta») y SUBIDO en abf290b; Plan 8 «Grupo», Plan 9 carpeta, puntitos y guías: probados por él («me gusta») y SUBIDOS en 4344d94; Plan 7, unir formas como Miro y Canva, SUBIDO y probado por él; cuadrado el primero y sin «Redondeado»; notas adhesivas de la otra sesión juntadas en `cb76f57`; Flecha como Formas SUBIDA en 5b28760; worktree en paralelo; Formas, candado y grosor en directo SUBIDOS en de947eb; estuche compacto: propuestas A, B y C, sin elegir)
+**Última actualización:** 2026-09-30 (AUDITORÍA 3: los 60 ARREGLADOS y PROBADOS desde aquí, más 5 fallos nuevos que salieron al probar, también arreglados; la Pizarra pasa a `pizarra.localhost:3000`; SIN COMMIT, falta que lo pruebe él; ver abajo. Antes, 2026-09-29: la pasada, el MCP probado en su pizarra, la «Letra» abierta y todo lo del Plan 13-15 SUBIDO)
 
 ## Dónde estamos
+
+**HECHO el 2026-09-29/30, SIN COMMIT (espera a que lo pruebe él y lo pida): AUDITORÍA 3
+(Plan 16).** Los **60 fallos arreglados** de raíz, cada uno con su prueba (tabla AU- de
+`CLAUDE.md`) y probados desde aquí en pizarras de pruebas (en `auditoria.localhost:3000`, que no
+comparte ajustes con los suyos). Sus decisiones, aplicadas: AU-41 **B** (el aviso al dibujar y, al
+recargar, «¿con cuál te quedas?», también en los Apuntes), AU-36 **A** (enlace de otra web =
+texto con su enlace), AU-8 **A**: **la Pizarra vive ahora en `http://pizarra.localhost:3000`**
+(`localhost:3000` lleva solo ahí; `npm run dev` escucha solo en 127.0.0.1; sus 13 ajustes del
+navegador PASADOS a la dirección nueva el 2026-09-29; `.mcp.json`, `mcp/cliente.mjs` y
+`~/.codex/config.toml` apuntan a la nueva). **Al probar salieron 5 fallos NUEVOS, arreglados**
+(filas en `docs/auto-blindaje.md`): salir con «Atrás» enseguida podía mandar la página vacía (lo
+metió el arreglo de AU-40; pasó en una de pruebas, no en las suyas), guardar en paralelo con la
+papelera, la pregunta con una copia igual, «La mía» ilegible y la barra de encima fuera de la
+pizarra en pantallas bajas. El comprobador visual: 855 aperturas en 1709 × 1229 y 909 en
+1366 × 657, 1280 × 609, 1024 × 700 y 768 × 954, 0 cortes (antes 185); lo único que sigue
+saliendo es el retraso de la pestaña oculta en «Tamaño» (no es fallo) y, leve y sin arreglar, la
+barra de una pieza en la esquina de arriba a la derecha medio tapada por «Biblioteca» en
+1280 × 609. Tipos, lint y las 22 `probar:*` en verde (nueva: `probar:auditoria`). Pizarras de
+pruebas borradas el 2026-09-30 (SQL: 0 filas, 0 archivos). Cuaderno: `docs/auditoria-3-hallazgos.md`; ficha 3: `docs/auditorias.md`.
+Página para él: https://claude.ai/artifact/3mpAC1zPPpHAfQqmy5ByNG.
+**Lo que tiene que saber:** que RECARGUE su pestaña (va en la dirección nueva y con el código
+nuevo) y que los ajustes de su navegador ya están pasados. Techo: el dedo de verdad en el móvil,
+que un vídeo suene y Safari/Firefox no se prueban desde aquí.
 
 **HECHO el 2026-09-29 y SUBIDO a `main` en 4f96d6c (sin probar por él): COHERENCIA (Plan 15,
 [[decision-coherencia]]).** Las 47 incoherencias de la auditoría (ficha 2 de

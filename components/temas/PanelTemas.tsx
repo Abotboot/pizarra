@@ -89,7 +89,7 @@ export function PanelTemas({
     setTrabajando(true);
     try {
       const hecho = await cambiarTodas(
-        (elementos) => ({ elementos: temaAElementos(elementos, anterior, nuevo), fondo: nuevo.fondo }),
+        (elementos) => ({ elementos: temaAElementos(elementos, anterior, nuevo, TEMAS), fondo: nuevo.fondo }),
         `Tema «${nuevo.nombre}» aplicado`,
         () => setTemaElegido(anterior),
       );
