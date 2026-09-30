@@ -5,6 +5,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import {
   IconAlertCircle,
   IconBrandInstagram,
+  IconBrandLoom,
   IconBrandTiktok,
   IconBrandX,
   IconBrandYoutube,
@@ -128,6 +129,7 @@ export function PanelRedes({
         <IconBrandTiktok stroke={1.5} />
         <IconBrandX stroke={1.5} />
         <IconBrandYoutube stroke={1.5} />
+        <IconBrandLoom stroke={1.5} />
       </div>
       <p className="pizarra-redes__frase">Vídeos, reels, carruseles y tuits: se ven y se reproducen en la pizarra.</p>
       <input

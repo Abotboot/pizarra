@@ -1,9 +1,11 @@
 "use client";
 
-import { IconArrowLeft } from "@tabler/icons-react";
+import { IconArrowLeft, IconPencil } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { accionRenombrarPizarra } from "@/app/acciones";
+import { CampoNombre } from "./panel/CampoNombre";
 import { IndicadorGuardado } from "./IndicadorGuardado";
 import type { EstadoGuardado } from "./paginas/guardado";
 
@@ -30,6 +32,11 @@ import type { EstadoGuardado } from "./paginas/guardado";
  * tapaban: la fila de Excalidraw, encima, lo escondía). Si es móvil se mira en
  * la CLASE del contenedor, que Excalidraw cambia un momento después que el
  * tamaño.
+ *
+ * El NOMBRE se cambia aquí mismo (opción 2 A de Alejandro, 2026-10-01, como
+ * Canva y Miro): un clic y se escribe; Enter o salir lo guardan, Escape lo deja.
+ * Es el mismo campo y la misma acción que «Cambiar nombre» del panel. Al guardar
+ * cambia también el título de la pestaña. En el móvil no sale (solo la flecha).
  */
 
 const CADA_MS = 50;
@@ -38,10 +45,12 @@ const MAX_INTENTOS = 60; // ~3 s buscando el menú
 type Sitio = { contenedor: HTMLElement; left: number; top: number; alto: number; movil: boolean };
 
 export function BotonMisPizarras({
-  nombre,
+  id,
+  nombre: nombreInicial,
   estado,
   alSalir,
 }: {
+  id: string;
   nombre: string;
   estado: EstadoGuardado;
   alSalir: () => Promise<void>;
@@ -49,6 +58,9 @@ export function BotonMisPizarras({
   const router = useRouter();
   const [sitio, setSitio] = useState<Sitio | null>(null);
   const [saliendo, setSaliendo] = useState(false);
+  const [nombre, setNombre] = useState(nombreInicial);
+  const [cambiando, setCambiando] = useState(false);
+  const [fallo, setFallo] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -129,6 +141,21 @@ export function BotonMisPizarras({
 
   if (!sitio) return null;
 
+  const renombrar = (nuevo: string | null) => {
+    setCambiando(false);
+    if (!nuevo || nuevo === nombre) return;
+    const antes = nombre;
+    setNombre(nuevo);
+    setFallo(false);
+    document.title = `${nuevo} · Pizarra`;
+    accionRenombrarPizarra(id, nuevo).catch((error) => {
+      console.warn("[renombrar]", error);
+      setNombre(antes);
+      document.title = `${antes} · Pizarra`;
+      setFallo(true);
+    });
+  };
+
   const volver = async () => {
     setSaliendo(true);
     try {
@@ -161,9 +188,26 @@ export function BotonMisPizarras({
       {sitio.movil ? (
         <IndicadorGuardado estado={estado} />
       ) : (
-        <span className="pizarra-volver__nombre" title={nombre}>
-          {nombre}
-        </span>
+        cambiando ? (
+          <CampoNombre
+            className="pizarra-volver__campo"
+            inicial={nombre}
+            etiqueta="Nuevo nombre de la pizarra"
+            alTerminar={renombrar}
+          />
+        ) : (
+          <button
+            type="button"
+            className="pizarra-volver__nombre"
+            title={fallo ? "No se pudo cambiar el nombre. Pulsa para intentarlo otra vez" : `${nombre} · Cambiar el nombre`}
+            aria-label={`Cambiar el nombre de «${nombre}»`}
+            data-fallo={fallo || undefined}
+            onClick={() => setCambiando(true)}
+          >
+            <span className="pizarra-volver__texto">{nombre}</span>
+            <IconPencil size={13} stroke={1.75} aria-hidden="true" />
+          </button>
+        )
       )}
     </div>,
     sitio.contenedor,

@@ -41,6 +41,12 @@ const LOGO: Record<Red, string[]> = {
   ],
   youtube: ["M2 8a4 4 0 0 1 4 -4h12a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-12a4 4 0 0 1 -4 -4v-8", "M10 9l5 3l-5 3l0 -6"],
   x: ["M4 4l11.733 16h4.267l-11.733 -16l-4.267 0", "M4 20l6.768 -6.768m2.46 -2.46l6.772 -6.772"],
+  loom: [
+    "M17.464 6.518a6 6 0 1 0 -3.023 7.965",
+    "M17.482 17.464a6 6 0 1 0 -7.965 -3.023",
+    "M6.54 17.482a6 6 0 1 0 3.024 -7.965",
+    "M6.518 6.54a6 6 0 1 0 7.965 3.024",
+  ],
 };
 const CORAZON = ["M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"];
 const BOCADILLO = [
@@ -144,7 +150,7 @@ function lineas(p: CanvasRenderingContext2D, texto: string, ancho: number, maxim
   return salida;
 }
 
-// ── YouTube y TikTok: solo el vídeo ─────────────────────────────────────────
+// ── YouTube, TikTok y Loom: solo el vídeo ───────────────────────────────────
 
 function video(pub: Publicacion, portada: HTMLImageElement | null) {
   const proporcion = pub.ancho && pub.alto ? pub.alto / pub.ancho : pub.red === "tiktok" ? 16 / 9 : 9 / 16;
@@ -166,7 +172,14 @@ function video(pub: Publicacion, portada: HTMLImageElement | null) {
   icono(p, LOGO[pub.red], 9, 8, 18, "#ffffff");
   p.font = `500 12px ${SISTEMA}`;
   p.fillStyle = "#ffffff";
-  const arriba = pub.red === "youtube" ? pub.texto || pub.nombre || "YouTube" : pub.usuario ? `@${pub.usuario}` : "TikTok";
+  const arriba =
+    pub.red === "youtube"
+      ? pub.texto || pub.nombre || "YouTube"
+      : pub.red === "loom"
+        ? pub.texto || "Loom"
+        : pub.usuario
+          ? `@${pub.usuario}`
+          : "TikTok";
   p.fillText(recortado(p, arriba, ancho - 42), 34, 17);
   if (pub.red === "tiktok" && pub.tipo === "carrusel" && pub.piezas > 1) carrusel(p, pub.piezas, 0, 0, ancho, alto, "#ffffff");
   p.restore();

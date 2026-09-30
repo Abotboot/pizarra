@@ -236,3 +236,33 @@ test("medidasImagen: PNG, GIF, JPEG y WebP por sus bytes", () => {
   assert.deepEqual(medidasImagen(webp), { ancho: 720, alto: 1280 });
   assert.equal(medidasImagen(new Uint8Array([1, 2, 3])), null);
 });
+
+test("Loom (2026-10-01): enlaces, reproductor, ficha y portada", () => {
+  const ID = "184bd186134943d5b58a72fd29242ddf";
+  const r = reconocerEnlace(`https://www.loom.com/share/${ID}`);
+  assert.equal(r.ok, true);
+  assert.equal(r.red, "loom");
+  assert.equal(r.id, ID);
+  assert.equal(r.enlace, `https://www.loom.com/share/${ID}`);
+  // con ?sid, sin www, sin https, /embed/ y con el título delante
+  assert.equal(reconocerEnlace(`https://www.loom.com/share/${ID}?sid=abc-123`).id, ID);
+  assert.equal(reconocerEnlace(`loom.com/share/${ID}`).id, ID);
+  assert.equal(reconocerEnlace(`https://www.loom.com/embed/${ID}`).id, ID);
+  assert.equal(reconocerEnlace(`https://www.loom.com/share/Mi-video-de-prueba-${ID}`).id, ID);
+  // lo que no es un vídeo: perfil; y un id que no tiene su forma, tampoco
+  assert.equal(reconocerEnlace("https://www.loom.com/looms/videos").motivo, "perfil");
+  assert.equal(reconocerEnlace("https://www.loom.com/share/NO-ES-UN-ID").motivo, "perfil");
+  assert.equal(reconocerEnlace("https://www.loom.com/share/184BD186134943D5B58A72FD29242DDF").motivo, "perfil");
+  assert.equal(queEs("loom", "video"), "Vídeo de Loom");
+  // el reproductor y «Abrir en Loom», hechos solo con el id
+  assert.equal(reproductorDe({ red: "loom", id: ID }), `https://www.loom.com/embed/${ID}?autoplay=1&hideEmbedTopBar=true`);
+  assert.equal(enlaceDe({ red: "loom", id: ID, tipo: "video" }), `https://www.loom.com/share/${ID}`);
+  // la ficha
+  const ficha = { v: 1, red: "loom", id: ID, tipo: "video", base: [320, 240], play: [0.5, 0.5, 0.1] };
+  assert.deepEqual(datosPublicacion({ pizarraPublicacion: ficha }), ficha);
+  assert.equal(datosPublicacion({ pizarraPublicacion: { ...ficha, id: "../evil" } }), null);
+  // su portada, sí; otra web, no
+  assert.equal(portadaPermitida(`https://cdn.loom.com/sessions/thumbnails/${ID}-1651007803196.jpg`), true);
+  assert.equal(portadaPermitida("https://cdn.loom.com.malo.example/x.jpg"), false);
+  assert.equal(portadaPermitida("http://cdn.loom.com/x.jpg"), false);
+});

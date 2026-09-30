@@ -53,6 +53,7 @@ export function ElementoPizarra({
   const [renombrando, setRenombrando] = useState(false);
   const [sinMiniatura, setSinMiniatura] = useState(false);
   const [moviendo, setMoviendo] = useState(false);
+  const [cortado, setCortado] = useState(false);
 
   const enlace = `/p/${pizarra.id}`;
   const carpeta = carpetas.find((c) => c.id === pizarra.carpetaId) ?? null;
@@ -83,7 +84,17 @@ export function ElementoPizarra({
       alTerminar={renombrar}
     />
   ) : (
-    <span className={forma === "tarjeta" ? "tarjeta__nombre" : undefined} title={pizarra.nombre}>
+    <span
+      className={forma === "tarjeta" ? "tarjeta__nombre" : undefined}
+      // En la tarjeta, el nombre entero sale en la etiqueta negra (opción 1 A,
+      // 2026-10-01), y solo si está cortado; en la fila, el `title` de siempre
+      title={forma === "tarjeta" ? undefined : pizarra.nombre}
+      onPointerEnter={(e) => {
+        const el = e.currentTarget;
+        if (forma === "tarjeta" && e.pointerType === "mouse" && el.scrollWidth > el.clientWidth) setCortado(true);
+      }}
+      onPointerLeave={() => setCortado(false)}
+    >
       {pizarra.nombre}
     </span>
   );
@@ -268,6 +279,11 @@ export function ElementoPizarra({
       <div className="tarjeta__pie">
         <div className="tarjeta__textos">
           {nombre}
+          {cortado && !renombrando && (
+            <span className="tarjeta__etiqueta" role="tooltip">
+              {pizarra.nombre}
+            </span>
+          )}
           <div className="tarjeta__detalle">
             {carpeta && (
               <>

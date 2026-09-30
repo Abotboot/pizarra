@@ -159,8 +159,16 @@
 }
 .tarjeta__imagen img { width: 100%; height: 100%; object-fit: contain; padding: 10px; background: #ffffff; }
 .tarjeta__pie { display: flex; align-items: center; gap: 4px; padding: 10px 8px 10px 12px; min-width: 0; }
-.tarjeta__textos { min-width: 0; flex: 1; }
-.tarjeta__nombre { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tarjeta__textos { position: relative; min-width: 0; flex: 1; }
+/* `display: block`: un <span> en línea no se corta con «…» (el nombre largo se salía
+   de la tarjeta, 2026-10-01). Entero, en la etiqueta negra de encima al pasar el ratón */
+.tarjeta__nombre { display: block; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tarjeta__etiqueta {
+  position: absolute; left: -4px; bottom: calc(100% + 16px); z-index: 2;
+  max-width: 320px; width: max-content; padding: 5px 8px; border-radius: 6px;
+  background: #1b1b1f; color: #ffffff; font-size: 12px; font-weight: 500; line-height: 1.4;
+  pointer-events: none; overflow-wrap: anywhere;
+}
 .tarjeta__detalle { font-size: 12px; color: var(--p-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Lista */

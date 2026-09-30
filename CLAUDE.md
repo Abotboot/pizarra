@@ -94,7 +94,9 @@ una imagen y una ficha) y una mezcla, su barrita (Relleno, Borde, Agrupar, Aline
 sitio de la de herramientas (opción B), con sus ventanitas como hojas y los «+» también. Y nada
 «a mano»: las **flechas y líneas, rectas** (también las de antes, al abrir), sin «Explorar
 bibliotecas», y lo **pegado de Excel o Sheets** sale como gráfico (preguntando el tipo) o tabla de
-la Pizarra, nunca el gráfico a mano de Excalidraw. Y todo **coherente** (Plan 15, 2026-09-29): lo que hace lo mismo se ve y
+la Pizarra, nunca el gráfico a mano de Excalidraw. Y desde el **Plan 22** (2026-10-01) un **PDF
+adjunto se LEE en la pizarra**, con todas sus páginas: encima de su ficha (A) o en un panel a la
+derecha (C), y se pasa de uno a otro sin perder la página. Y todo **coherente** (Plan 15, 2026-09-29): lo que hace lo mismo se ve y
 funciona igual en todas partes (Tamaño, Letra, Formato, colores, interruptores, casillas, menús
 «⋯», Escape), con las piezas de `components/comunes/`. Y el **MCP de la Pizarra**
 (Plan 14, el objetivo de fondo): Claude Code y Codex montan tableros PIEZA A PIEZA
@@ -959,6 +961,16 @@ components/
                     (PURO, `npm run probar:pegar`: tabuladores, comillas de Excel, decimales en
                     español, series, al revés, 30 × 30). Vendor ya no lo lee como hoja
                     (`clipboard.ts`, `PIZARRA_HOJA_DE_CALCULO`)
+  pdf/              ⭐ (Plan 22, 2026-10-01) LEER UN PDF en la pizarra: pdf.ts (pdf.js desde
+                    /pdfjs, compartido con la portada de adjuntar/leer.ts; abrir por TROZOS con
+                    `disableStream` + `disableAutoFetch`, un documento por dirección con usos;
+                    `pintarPagina` cancelable, `intent: "print"`), paginas.ts (PURO, `npm run
+                    probar:pdf`: dónde va cada página, qué se pinta —lo visible ± 2, como mucho
+                    12—, el contador y el ancho por escalones), abierto.ts (qué PDF y en qué modo,
+                    y la última página de cada uno), VisorPdf.tsx (cabecera + páginas; sus teclas
+                    con escuchadores del NAVEGADOR: si no, al pararlas no llegarían a React),
+                    PanelPdf.tsx (la C: 400 a la derecha con `data-pizarra-derecha`; en el móvil,
+                    hoja) y pdf.css. La A la pone adjuntar/CapaAdjuntos.tsx encima de la ficha
   comunes/encajar.ts  ⭐ LO QUE SE ABRE, SIEMPRE A LA VISTA (AU-1, AU-10, AU-11): ventanitas,
                     listas, menús y letreros de las barras y paneles se abren encima si no
                     caben debajo, se corren de lado y, si no caben de ninguna forma, con su
@@ -1609,6 +1621,14 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
  mal"                           → lib/pegarDatos.ts (qué es: añadir el caso a
                                    scripts/probar-pegar.mjs) y components/pegar/CapaPegarDatos.tsx
                                    (cuándo se coge y cómo se mete). Pruebas PD-…
+"Leer un PDF: no abre, no baja,
+ la página, el panel de la
+ derecha, «Leer aquí / al lado»" → components/pdf/ (VisorPdf.tsx lo que se ve y las teclas;
+                                   paginas.ts qué se pinta: `npm run probar:pdf`; PanelPdf.tsx
+                                   la C; pdf.ts cómo se lee), la A en adjuntar/CapaAdjuntos.tsx
+                                   (`accion`, y cuándo se cierra en su `onChange`) y los botones
+                                   en la rama `fichas` de formas/BarraForma.tsx. El hueco de
+                                   «Encajar todo»: vendor `pizarraMargenes`. Pruebas PDF-…
 "El apartado «Plantillas», la
  ventana «Nueva pizarra», la
  plantilla que se monta sola"   → components/panel/GaleriaPlantillas.tsx (tarjetas como las de
@@ -1746,7 +1766,8 @@ Detalle en `docs/auto-blindaje.md`.
 |---|---|---|
 | P-1 | Abrir Inicio | La página NO trae `documento` ni `elements` (se busca en el HTML y en el RSC) |
 | P-2 | «Nueva pizarra» y volver | Abre `/p/<id>`; al volver sale la primera |
-| P-3 | Renombrar | Cambia en la tarjeta y en el título de la pestaña |
+| P-3 | Renombrar | Cambia en la tarjeta y en el título de la pestaña. Y DESDE DENTRO (2026-10-01, opción 2 A): clic en el nombre junto a «← Mis pizarras» → la casilla (260 × 36, con el foco); Enter → nombre y título nuevos y UNA escritura en la BD; Escape → no cambia nada. En el móvil no sale (solo la flecha) |
+| P-13 | Nombre largo en la tarjeta (2026-10-01, opción 1 A) | Una línea con «…» dentro de la tarjeta (antes se salía: el `<span>` no se cortaba); al pasar el RATÓN, y solo si está cortado, la etiqueta negra con el nombre entero encima del nombre |
 | P-4 | Estrella | Aparece y desaparece de Favoritos |
 | P-5 | Carpetas | Crear, meter una pizarra, renombrar; Escape NO renombra; borrar la carpeta → la pizarra sigue, sin carpeta |
 | P-6 | Papelera | Enviar → fuera de Inicio y `/p/<id>` da 404; Restaurar → vuelve; Cancelar NO borra; Eliminar para siempre y Vaciar → 0 filas y 0 archivos en `wb-archivos` |
@@ -2405,6 +2426,7 @@ marcado **(sin medir)** no se ha podido comprobar desde aquí:
 | RS-7 | Guardar y volver | Al recargar, 10 de 10 fichas con su dibujo; en Supabase, WebP de 56 KB de media (89 como mucho); la miniatura del panel y el PNG exportado las enseñan |
 | RS-8 | La ruta | Sin origen u otro sitio 403; id malo 404; pizarra que no existe 404; JSON roto 400; > 4 KB 413; Facebook 400 «otra-red»; «hola» 400; publicación que no existe (Instagram, YouTube, X, TikTok) 404 «no-disponible»; la 21.ª en un minuto 429 |
 | RS-9 | Privacidad | Pizarra con 10 fichas recargada: 54 peticiones, 0 fuera de `localhost` |
+| RS-13 | Loom (2026-10-01) | `probar:publicaciones` 13 de 13 (share, embed, `?sid`, con el título delante; ids que no valen). La ruta con un vídeo público de verdad (`184bd186…`): 200, título, portada JPG fija de 58 KB (Loom da un GIF animado de 371 KB: se pide la misma dirección en `.jpg`); uno que no existe → 404 «no-disponible». Ctrl+V del enlace en una pizarra PRUEBAS → ficha 320 × 200 con su portada, subida y guardada (PUT 200). Enter → el reproductor de `loom.com/embed/<id>` con `autoplay=1` y sin su barra de arriba; «Abrir en Loom» lleva a `/share/<id>`. **Que suene de verdad (sin medir: pestaña oculta)** |
 | RS-10 | Lo de siempre | Página bloqueada: la barra se esconde y las fichas se reproducen igual; móvil (375, en `<iframe>`): `scrollWidth` 375 (desde el Plan 12, con la barra abajo y «Redes sociales» en ella), tocar ▶ abre el reproductor; las 9 de node, tipos, lint y `npm run build` |
 
 ⚠️ **Probar la ruta con `curl` es lo más rápido** (cabecera `Origin: http://localhost:3000`):
@@ -2532,6 +2554,27 @@ bloque «Plan 21» de globals.css, lib/pegarDatos.ts o components/pegar/, se rep
 ⚠️ **Sin probar desde aquí:** el teclado de verdad del móvil (`--pizarra-teclado`), el dedo de
 verdad y «Pegar» del clic derecho con datos (leer el portapapeles en una pestaña oculta no se
 deja). La prueba buena es la de Alejandro.
+
+**Las pruebas del Plan 22** (2026-10-01, pizarra PRUEBAS del 3000 con la pestaña OCULTA y en
+0 × 0: sale en MÓVIL; PDF de prueba de 60 páginas y otro de 11 MB hechos con PyMuPDF en `public/`
+y soltados con un `DragEvent`). Si se toca `components/pdf/`, lo del PDF en `CapaAdjuntos.tsx`,
+la rama `fichas` de `BarraForma.tsx` o `pizarraMargenes`, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| PDF-1 | Abrir encima (A) | Enter, doble clic o «Leer aquí» → el visor tapa la ficha con 0 px de diferencia (también girada 30°, con zoom 1,5 y el tablero movido); «1 / 60»; 3 páginas pintadas; el foco dentro |
+| PDF-2 | Bajar | En la página 5, pintadas la 3 a la 7; al final, «60 / 60» y la 58 a la 60; con páginas diminutas, como mucho 12. Av Pág y las flechas bajan; una letra (la R) NO llega a la pizarra |
+| PDF-3 | Al lado (C) y volver | «Leer al lado» en la página 5 → el panel en la 5 y la ficha con su contorno; «Volver a la ficha» → la A en la 5. En el ordenador (medido quitando a mano `excalidraw--mobile`): 400 de ancho a 16 px de la derecha y `pizarraMargenes().right` = 432 |
+| PDF-4 | Cerrar | A: ×, Escape dentro y en la pizarra, clic en la pizarra fuera de la ficha. C: ×, Escape dentro; Escape en la pizarra y un clic fuera NO la cierran. Las dos: borrar la ficha, rehacer su borrado, cambiar de página y plegar su grupo. Deshacer el borrado devuelve la ficha sin abrir el PDF |
+| PDF-5 | Ctrl + rueda | Encima de la A → zoom de la pizarra (1 → 1,15) |
+| PDF-6 | Por trozos | PDF de 11 MB recargado (del servidor): la página 1 en 1,3 s y saltar a la 61 de 120 en 30 ms; en el servidor, 16 peticiones 206 (de 256 KB como mucho) y la primera 200 que pdf.js corta. Sin `disableStream` bajaba los 11 MB en una. Uno de 300 KB (menos de 2 trozos) se baja entero una vez |
+| PDF-8 | Revisor aparte (arreglos) | Las páginas son `<canvas>` DENTRO de la pizarra y todo lo que dice «es el lienzo» con `instanceof HTMLCanvasElement` las tomaba por él: ahora `pointer-events: none` (la rueda encima de una página deja la pizarra quieta; Ctrl + rueda, UN paso: 1 → 1,15). El ancla es la página de ARRIBA (`anclaEn`): con la 5 arriba, zoom 1,6 y 0,7 → sigue la 5. Al cerrar, el foco vuelve a la pizarra (`.excalidraw`). `scrollbar-gutter: stable` (sin él, un PDF de una página podía parpadear). Las teclas dentro del visor no llegan al láser (L), a Ctrl+G, a Enter de tablas/gráficos/redes ni a la tabla (`[data-pizarra-visor-pdf]` en sus comprobaciones). Al salir de la pizarra se cierra **(sin medir: la pestaña oculta no vuelve a montar la pizarra tras «Atrás»)** |
+| PDF-7 | Lo de siempre | La portada de un PDF nuevo sigue saliendo (60 páginas); `probar:pdf` 6 de 6 y las 28 suites de node, tipos, lint y `next build` |
+
+⚠️ **Sin probar desde aquí:** la rueda, el dedo y el ratón de verdad, y la altura del panel C en un
+ordenador de verdad (en la pestaña en 0 × 0 Excalidraw deja el ☰ abajo, como en el móvil: su arriba
+sale de `limiteArriba`, el mismo que usan los «Apuntes»). Word y TXT siguen por su camino de antes
+(`abrirDocumento`), sin tocar.
 
 **Probar en el teléfono de Alejandro por la wifi** (2026-09-30). Se para el `npm run dev` de
 siempre (por el puerto) y se arranca `PIZARRA_RED=<IP del ordenador> npx next dev -H 0.0.0.0 -p
@@ -2849,6 +2892,7 @@ npm run probar:ajuste     # Plan 17: la letra que se ajusta a la forma y lo de a
 npm run probar:plantillas # Plan 19: el motor de las plantillas y los bloques (medida falsa)
 npm run probar:estilos    # Plan 20: los estilos (de fábrica, propios, a plantilla y de la pizarra)
 npm run probar:pegar      # Plan 21: lo pegado de Excel o Sheets (gráfico, tabla o texto)
+npm run probar:pdf        # Plan 22: el visor de PDF (qué páginas se pintan, el contador)
 (cd mcp && npm install)       # las dependencias del MCP (su SDK), la primera vez.
                               # ⚠️ DESDE DENTRO de mcp/: `npm --prefix mcp install` desde la
                               # raíz le añade `"pizarra": "file:.."` (medido)

@@ -253,7 +253,7 @@ function Capa({ info }: { info: Info }) {
       const sel = getSeleccionTabla();
       if (!sel || sel.id !== pieza.id) return;
       const t = ev.target instanceof Element ? ev.target : null;
-      if (t?.closest("input, textarea, select, [contenteditable]")) return;
+      if (t?.closest("input, textarea, select, [contenteditable], [data-pizarra-visor-pdf]")) return;
       if (ev.key === "Escape") {
         // primero lo de más arriba: una ventanita de la barra o el menú de una
         // fila o columna se cierran antes de soltar las casillas (ellos

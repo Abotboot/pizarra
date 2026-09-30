@@ -15,7 +15,7 @@ export type { Publicacion };
 
 /**
  * Las REDES SOCIALES (Plan 11): la ÚNICA pieza de la Pizarra que habla con
- * Instagram, TikTok, X y YouTube. Recibe un enlace y devuelve lo que hace falta
+ * Instagram, TikTok, X, YouTube y Loom. Recibe un enlace y devuelve lo que hace falta
  * para dibujar la ficha: qué es, de quién, cuántos «me gusta» y la PORTADA ya
  * descargada (las de TikTok e Instagram caducan en días: la ficha la guarda).
  *
@@ -231,6 +231,43 @@ async function youtube(id: string, short: boolean): Promise<Publicacion> {
   };
 }
 
+/**
+ * Loom (2026-10-01): su oEmbed, público y sin clave (medido: título, duración,
+ * tamaño y portada; 404 si no existe o es privado). La portada que da es un GIF
+ * animado (371 KB medidos); la misma dirección en `.jpg` es la foto fija (58 KB).
+ */
+async function loom(id: string): Promise<Publicacion> {
+  const r = await pedir(
+    `https://www.loom.com/v1/oembed?url=${encodeURIComponent(`https://www.loom.com/share/${id}`)}`,
+    { accept: "application/json" },
+  );
+  if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 404) {
+    void r.body?.cancel().catch(() => {});
+    throw new ErrorRedes("no-disponible", `oEmbed de Loom: ${r.status}`);
+  }
+  if (!r.ok) throw new ErrorRedes("caido", `oEmbed de Loom: ${r.status}`);
+  const d = await json<{ title?: unknown; thumbnail_url?: unknown; width?: unknown; height?: unknown }>(r);
+  const gif = typeof d.thumbnail_url === "string" ? d.thumbnail_url : "";
+  const portada = (gif.endsWith(".gif") ? await imagen(gif.replace(/\.gif$/, ".jpg"), MAX_PORTADA) : null) ??
+    (await imagen(gif, MAX_PORTADA));
+  const numero = (n: unknown) => (typeof n === "number" && Number.isFinite(n) && n > 0 ? n : null);
+  return {
+    red: "loom",
+    id,
+    tipo: "video",
+    usuario: "",
+    nombre: "",
+    texto: typeof d.title === "string" ? d.title.slice(0, 300) : "",
+    meGusta: null,
+    comentarios: null,
+    piezas: 0,
+    ancho: portada?.ancho ?? numero(d.width) ?? 16,
+    alto: portada?.alto ?? numero(d.height) ?? 9,
+    portada: portada?.url ?? null,
+    avatar: null,
+  };
+}
+
 /** Lo que va entre comillas en una página (con `&` y compañía). */
 function cadena(literal: string): string {
   try {
@@ -439,5 +476,7 @@ export async function buscarPublicacion(enlace: string, origen: string): Promise
       return instagram(id, usuario, tipo === "video", origen);
     case "x":
       return x(id);
+    case "loom":
+      return loom(id);
   }
 }

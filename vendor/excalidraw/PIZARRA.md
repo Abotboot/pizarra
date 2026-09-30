@@ -562,6 +562,18 @@ líneas salían con el temblor de Excalidraw («artista») y se notaba en su pun
 |---|---|
 | `clipboard.ts` | `PIZARRA_HOJA_DE_CALCULO = false`: `parseClipboard` ya no lee lo pegado como hoja de cálculo, así que nunca sale el diálogo `pasteDialog` ni el gráfico a mano de `charts.ts`. Lo de Excel y Sheets lo coge antes la Pizarra (`components/pegar/CapaPegarDatos.tsx`) y sale como su gráfico o su tabla; si algo se escapara, se pega como texto. (El panel de estilo del MÓVIL y su botón de la paleta se esconden por fuera, con CSS en `app/globals.css`) |
 
+## Qué hemos cambiado (Plan 22, 2026-10-01: el PDF «al lado»)
+
+| Archivo | Qué |
+|---|---|
+| `components/App.tsx` (`pizarraMargenes`) | Lee también `[data-pizarra-derecha]` (como ya leía `[data-pizarra-izquierda]` y `[data-pizarra-abajo]`): lo fijo a la derecha de la pizarra (el panel del PDF «al lado», `components/pdf/PanelPdf.tsx`). «Encajar todo» y Mayús+1 dejan lo dibujado fuera de él. La Biblioteca (`.sidebar`) sigue contando igual |
+
+## Qué hemos cambiado (2026-09-30: el zoom con dos dedos)
+
+| Archivo | Qué |
+|---|---|
+| `components/App.tsx` (`handleCanvasPointerMove`) | Un fallo del ORIGINAL. El zoom con dos dedos llamaba a `translateCanvas` (otro `setState`) DENTRO de un `setState((state) => …)`, y React sacaba en `npm run dev` el aviso rojo «An update … was scheduled from inside an update function» (lo vio Alejandro en su tablet). Ahora es la misma cuenta, pero dentro de la función que recibe `translateCanvas`. Medido con dos dedos fabricados (`pointerType: "touch"`) en `/plantilla/fases`: antes 1 aviso, ahora 0; el zoom igual (0,01 → 0,016). Se revisaron todos los `setState((…) => …)` de `App.tsx`: era el único que pedía otro |
+
 ## Lo que no se puede romper
 
 - **Un texto SIN formato va por el código original, entero.** Medido el 2026-09-27: la misma

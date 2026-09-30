@@ -71,14 +71,16 @@ const UMBRAL_CLIC = 4;
 /** El grosor del marco (px en pantalla): lo que se puede coger alrededor del reproductor. */
 const MARCO = 6;
 /** Por debajo de este ancho su reproductor se descoloca: se hace a este y se encoge. */
-const ANCHO_MINIMO: Record<Red, number> = { instagram: 326, x: 250, youtube: 0, tiktok: 0 };
+const ANCHO_MINIMO: Record<Red, number> = { instagram: 326, x: 250, youtube: 0, tiktok: 0, loom: 0 };
 /** Si el vídeo no arranca solo, un momento después de que su reproductor esté listo. */
 const TRAS_PREPARADO_MS = 1500;
 /** Si la red no dice nada, se enseña igual (tras cargar la página del reproductor). */
-const COMO_MUCHO_MS: Record<Red, number> = { instagram: 2500, x: 2500, youtube: 5000, tiktok: 5000 };
+// (Loom no dice nada al reproductor de fuera: se enseña al cargar su página y un poco)
+const COMO_MUCHO_MS: Record<Red, number> = { instagram: 2500, x: 2500, youtube: 5000, tiktok: 5000, loom: 1500 };
 
+// (el visor de un PDF, Plan 22, tiene sus teclas: como una casilla)
 const editable = (t: EventTarget | null) =>
-  t instanceof HTMLElement && !!t.closest("input, textarea, select, [contenteditable='true']");
+  t instanceof HTMLElement && !!t.closest("input, textarea, select, [contenteditable='true'], [data-pizarra-visor-pdf]");
 
 const elegidos = (s: AppState) => Object.keys(s.selectedElementIds).filter((id) => s.selectedElementIds[id]);
 

@@ -37,7 +37,7 @@ const ponerActivo = (valor: boolean) => {
 type Antes = AppState["activeTool"];
 
 const esEscritura = (objetivo: EventTarget | null) =>
-  objetivo instanceof Element && !!objetivo.closest("input, textarea, select, [contenteditable='true']");
+  objetivo instanceof Element && !!objetivo.closest("input, textarea, select, [contenteditable='true'], [data-pizarra-visor-pdf]");
 
 const esL = (e: KeyboardEvent) => e.key === "l" || e.key === "L";
 

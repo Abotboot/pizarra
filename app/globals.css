@@ -391,7 +391,7 @@ body .excalidraw.excalidraw [data-hoja] {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-body .excalidraw.excalidraw [data-hoja] > * {
+body .excalidraw.excalidraw [data-hoja]:not(.pizarra-pdf-panel) > * {
   max-width: 360px;
   margin-inline: auto;
 }
@@ -1646,15 +1646,50 @@ body .excalidraw .pizarra-volver__boton svg {
   width: 16px;
   height: 16px;
 }
+/* El nombre: un clic lo cambia (2026-10-01). Se ve como antes (gris, 12 px) y,
+   al pasar el ratón, con el fondo de los botones y el lápiz */
 .excalidraw .pizarra-volver__nombre {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  max-width: 260px;
+  padding: 0 0.5rem;
+  border: none;
+  border-radius: var(--border-radius-lg, 0.5rem);
+  background: none;
+  font: inherit;
   font-size: 0.75rem;
   color: var(--color-gray-60, #7a7a7a);
-  white-space: nowrap;
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  cursor: text;
   user-select: none;
 }
+.excalidraw .pizarra-volver__texto {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.excalidraw .pizarra-volver__nombre svg { flex: none; opacity: 0; }
+.excalidraw .pizarra-volver__nombre:is(:hover, :focus-visible) {
+  background-color: var(--color-surface-low);
+  box-shadow: 0 0 0 1px var(--color-surface-lowest);
+  color: var(--text-primary-color);
+}
+.excalidraw .pizarra-volver__nombre:is(:hover, :focus-visible) svg { opacity: 1; }
+.excalidraw .pizarra-volver__nombre[data-fallo] { color: var(--color-danger, #db6965); }
+.excalidraw .pizarra-volver__campo {
+  height: 100%;
+  width: 260px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--color-gray-40, #b4b4b4);
+  border-radius: var(--border-radius-lg, 0.5rem);
+  background: var(--island-bg-color);
+  color: var(--text-primary-color);
+  font: inherit;
+  font-size: 0.75rem;
+  outline: none;
+}
+.excalidraw .pizarra-volver__campo:focus { border-color: var(--text-primary-color); }
 /* En el móvil el aviso de guardado va aquí, en la fila del menú: mide lo que
    el botón del menú de al lado, no sus 40 px de escritorio. */
 .excalidraw .pizarra-volver .pizarra-guardado {
@@ -2126,9 +2161,10 @@ body .excalidraw .pizarra-barra-forma[data-movil] .pizarra-barra-forma__ventanit
   margin-inline: auto;
 }
 /* Con algo elegido, la barra de la pieza en vez de la de herramientas (y sus
-   hojas); al soltarlo, vuelven. */
+   hojas); al soltarlo, vuelven. El PDF que se lee al lado (Plan 22) se queda:
+   se abre justo desde la barra de su ficha. */
 body .excalidraw.excalidraw--mobile:has(.pizarra-barra-forma[data-movil]) .pizarra-barra,
-body .excalidraw.excalidraw--mobile:has(.pizarra-barra-forma[data-movil]) [data-hoja]:not(.pizarra-elegir-grafico) {
+body .excalidraw.excalidraw--mobile:has(.pizarra-barra-forma[data-movil]) [data-hoja]:not(.pizarra-elegir-grafico, .pizarra-pdf-panel) {
   display: none;
 }
 /* Los «+» de los lados, también en el móvil: el círculo, igual; lo que se toca,

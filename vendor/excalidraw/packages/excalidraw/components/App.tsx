@@ -5914,6 +5914,7 @@ class App extends React.Component<AppProps, AppState> {
     let arriba = caja.top;
     let izquierda = caja.left;
     let abajo = caja.bottom;
+    let derecha = caja.right;
     for (const el of contenedor.querySelectorAll(
       ".main-menu-trigger, .layer-ui__wrapper__top-right",
     )) {
@@ -5942,10 +5943,22 @@ class App extends React.Component<AppProps, AppState> {
         abajo = Math.min(abajo, r.top);
       }
     }
+    // PIZARRA (Plan 22, 2026-10-01): lo fijo a la DERECHA (el PDF «al lado»)
+    for (const el of contenedor.querySelectorAll<HTMLElement>(
+      "[data-pizarra-derecha]",
+    )) {
+      const r = el.hidden ? null : medir(el);
+      if (r) {
+        derecha = Math.min(derecha, r.left);
+      }
+    }
     const lateral = medir(contenedor.querySelector(".sidebar"));
+    if (lateral) {
+      derecha = Math.min(derecha, lateral.left);
+    }
     return {
       top: arriba - caja.top + PADDING,
-      right: (lateral ? caja.right - lateral.left : 0) + PADDING,
+      right: caja.right - derecha + PADDING,
       bottom: caja.bottom - abajo + PADDING,
       left: izquierda - caja.left + PADDING,
     };
@@ -7800,7 +7813,11 @@ class App extends React.Component<AppProps, AppState> {
         ? getNormalizedZoom(initialScale * scaleFactor)
         : this.state.zoom.value;
 
-      this.setState((state) => {
+      // PIZARRA (2026-09-30): el zoom con dos dedos pedía `translateCanvas` (otro
+      // `setState`) DENTRO de un `setState((state) => …)`, y React lo avisa en rojo
+      // («An update … was scheduled from inside an update function», en la tablet). La
+      // misma cuenta, pero como la función que recibe `translateCanvas`
+      this.translateCanvas((state) => {
         const zoomState = getStateForZoom(
           {
             viewportX: center.x,
@@ -7810,7 +7827,7 @@ class App extends React.Component<AppProps, AppState> {
           state,
         );
 
-        this.translateCanvas({
+        return {
           zoom: zoomState.zoom,
           // 2x multiplier is just a magic number that makes this work correctly
           // on touchscreen devices (note: if we get report that panning is slower/faster
@@ -7818,7 +7835,7 @@ class App extends React.Component<AppProps, AppState> {
           scrollX: zoomState.scrollX + 2 * (deltaX / nextZoom),
           scrollY: zoomState.scrollY + 2 * (deltaY / nextZoom),
           shouldCacheIgnoreZoom: true,
-        });
+        };
       });
       this.resetShouldCacheIgnoreZoomDebounced();
     } else {

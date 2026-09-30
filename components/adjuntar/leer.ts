@@ -1,5 +1,6 @@
 import type * as PdfJs from "pdfjs-dist";
 import { ONDA_MAX_SEGUNDOS, PORTADA_MAX_BYTES, type TipoAdjunto } from "@/lib/adjuntos";
+import { cargarPdfjs, OPCIONES_PDF } from "../pdf/pdf";
 
 /**
  * Lo que la FICHA necesita saber de un archivo, sacado en el navegador (el
@@ -166,22 +167,6 @@ function picos(buffer: AudioBuffer, barras: number): number[] {
   return alturas.map((a) => Math.sqrt(a / maximo));
 }
 
-/**
- * pdf.js, cargado desde /pdfjs (lo copia scripts/copiar-pdfjs.mjs) y solo
- * cuando llega un PDF. `webpackIgnore`: que Turbopack no lo meta en el código de
- * la Pizarra (así la librería y su «worker» son siempre de la misma versión).
- */
-let pdfjs: Promise<typeof PdfJs> | null = null;
-function cargarPdfjs(): Promise<typeof PdfJs> {
-  pdfjs ??= import(/* webpackIgnore: true */ /* turbopackIgnore: true */ "/pdfjs/pdf.min.mjs" as string).then(
-    (m: typeof PdfJs) => {
-      m.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
-      return m;
-    },
-  );
-  return pdfjs;
-}
-
 async function leerPdf(archivo: File): Promise<{ paginas: number | null; portada: HTMLCanvasElement | null }> {
   let tarea: PdfJs.PDFDocumentLoadingTask | null = null;
   let paginas: number | null = null;
@@ -190,12 +175,7 @@ async function leerPdf(archivo: File): Promise<{ paginas: number | null; portada
     tarea = libreria.getDocument({
       data: new Uint8Array(await archivo.arrayBuffer()),
       // Todo lo que pide, desde la Pizarra: ni una petición fuera
-      cMapUrl: "/pdfjs/cmaps/",
-      cMapPacked: true,
-      standardFontDataUrl: "/pdfjs/standard_fonts/",
-      wasmUrl: "/pdfjs/wasm/",
-      iccUrl: "/pdfjs/iccs/",
-      enableXfa: false,
+      ...OPCIONES_PDF,
     });
     const documento = await tarea.promise;
     paginas = documento.numPages;

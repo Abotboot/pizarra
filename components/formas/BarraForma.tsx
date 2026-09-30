@@ -29,6 +29,8 @@ import {
   IconDots,
   IconDropletHalf2,
   IconExternalLink,
+  IconFileText,
+  IconLayoutSidebarRight,
   IconFolderOff,
   IconLayoutNavbarCollapse,
   IconLayoutNavbarExpand,
@@ -83,7 +85,7 @@ import { temaElegido } from "../temas/eleccion";
 import { bordesDe, coloresLapiz, gruposDe, notasDe, rellenosDe, resaltadosDe, textosDe } from "../temas/paletas";
 import { luz } from "../temas/recolorear";
 // 2026-09-29, sin el panel de Excalidraw: las barras del trazo y de la ficha
-import { datosAdjunto } from "@/lib/adjuntos";
+import { datosAdjunto, formatoDe } from "@/lib/adjuntos";
 import { datosPublicacion } from "@/lib/publicaciones";
 import { abrirFicha } from "../abrirFicha";
 import { LAPICES, PUNTOS_GROSOR } from "../lapices";
@@ -1680,11 +1682,32 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
   }
 
   // Una FICHA: Abrir (lo mismo que su ▶, el doble clic o Enter). Una web
-  // incrustada de Excalidraw, en una pestaña nueva
+  // incrustada de Excalidraw, en una pestaña nueva. Un PDF (Plan 22): «Leer
+  // aquí» (encima de la ficha) y «Leer al lado» (el panel de la derecha)
   if (info.fichas) {
     const ficha = formas.length === 1 ? formas[0] : null;
     const web = !!ficha && (ficha.type === "embeddable" || ficha.type === "iframe");
-    const fuera = web || datosAdjunto(ficha?.customData)?.tipo === "documento";
+    const adjunto = datosAdjunto(ficha?.customData);
+    const fuera = web || adjunto?.tipo === "documento";
+    if (ficha && adjunto && formatoDe(adjunto.archivo)?.ext === "pdf") {
+      return barraDe(
+        "Ficha",
+        conRayas(
+          [
+            boton("Leer aquí", <IconFileText />, () => {
+              setAbierta(null);
+              abrirFicha(ficha.id, "aqui");
+            }),
+            boton("Leer al lado", <IconLayoutSidebarRight />, () => {
+              setAbierta(null);
+              abrirFicha(ficha.id, "lado");
+            }),
+          ],
+          agruparYAlinear,
+          candadoYMas,
+        ),
+      );
+    }
     return barraDe(
       "Ficha",
       conRayas(

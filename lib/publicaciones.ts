@@ -1,7 +1,7 @@
 /**
  * Las PUBLICACIONES de las redes sociales (Plan 11, 2026-09-28): pegar el enlace
  * de un vídeo, un reel, un carrusel o un tuit de Instagram, TikTok, X o YouTube
- * y verlo en la pizarra como una FICHA que se reproduce con el reproductor
+ * (y, desde el 2026-10-01, un vídeo de Loom) y verlo en la pizarra como una FICHA que se reproduce con el reproductor
  * oficial de su red.
  *
  * Lo usan el navegador (components/publicaciones/) y el servidor
@@ -21,14 +21,15 @@
  *   de Instagram y medir una imagen por sus bytes.
  */
 
-export type Red = "instagram" | "tiktok" | "youtube" | "x";
-export const REDES: readonly Red[] = ["instagram", "tiktok", "x", "youtube"];
+export type Red = "instagram" | "tiktok" | "youtube" | "x" | "loom";
+export const REDES: readonly Red[] = ["instagram", "tiktok", "x", "youtube", "loom"];
 
 export const NOMBRE_RED: Readonly<Record<Red, string>> = {
   instagram: "Instagram",
   tiktok: "TikTok",
   youtube: "YouTube",
   x: "X",
+  loom: "Loom",
 };
 
 /** Qué es, por lo que se ve en el enlace (el servidor lo afina al leerla). */
@@ -49,6 +50,8 @@ const ID = {
   tiktok: /^\d{8,25}$/,
   youtube: /^[A-Za-z0-9_-]{11}$/,
   x: /^\d{1,25}$/,
+  // Loom: 32 cifras hexadecimales (el final de `loom.com/share/…`)
+  loom: /^[0-9a-f]{32}$/,
 } as const;
 
 const USUARIO = /^[A-Za-z0-9_.]{1,40}$/;
@@ -152,12 +155,20 @@ export function reconocerEnlace(texto: string): Reconocido {
     return nada;
   }
 
+  if (host === "loom.com") {
+    // /share/<id> o /embed/<id> (a veces con el título delante: «mi-video-<id>»)
+    const id = ["share", "embed"].includes(trozos[0]) ? /(?:^|-)([0-9a-f]{32})$/.exec(trozos[1] ?? "")?.[1] : undefined;
+    if (!id) return nada;
+    return { ok: true, red: "loom", id, tipo: "video", usuario: "", enlace: `https://www.loom.com/share/${id}` };
+  }
+
   return { ok: false, motivo: OTRAS.test(host) ? "otra-red" : "no-enlace" };
 }
 
 /** Lo que se dice en el panel al reconocer un enlace: «Reel de Instagram». */
 export function queEs(red: Red, tipo: TipoPublicacion): string {
   if (red === "x") return "Tuit de X";
+  if (red === "loom") return "Vídeo de Loom";
   if (red === "youtube") return tipo === "short" ? "Short de YouTube" : "Vídeo de YouTube";
   if (red === "tiktok") return tipo === "carrusel" ? "Carrusel de TikTok" : tipo === "foto" ? "Foto de TikTok" : "Vídeo de TikTok";
   if (tipo === "video") return "Reel de Instagram";
@@ -169,8 +180,8 @@ export function queEs(red: Red, tipo: TipoPublicacion): string {
 /** Las frases de lo que no vale (también las que manda el servidor). */
 export const MENSAJES: Readonly<Record<string, string>> = {
   vacio: "Pega el enlace de una publicación",
-  "no-enlace": "Ese enlace no es de Instagram, TikTok, X ni YouTube",
-  "otra-red": "Todavía no: de momento, Instagram, TikTok, X y YouTube",
+  "no-enlace": "Ese enlace no es de Instagram, TikTok, X, YouTube ni Loom",
+  "otra-red": "Todavía no: de momento, Instagram, TikTok, X, YouTube y Loom",
   perfil: "Ese enlace es de un perfil o un canal: pega el de una publicación",
   "no-disponible": "No se puede ver esa publicación: puede que sea privada o que la hayan borrado",
   limite: "Demasiadas seguidas: espera un minuto",
@@ -245,6 +256,9 @@ export function reproductorDe(d: Pick<DatosPublicacion, "red" | "id">, origen?: 
       return `https://www.instagram.com/p/${d.id}/embed/`;
     case "x":
       return `https://platform.twitter.com/embed/Tweet.html?id=${d.id}&dnt=true&lang=es`;
+    case "loom":
+      // sin su barra de arriba: «Abrir en Loom» ya está en los mandos de la Pizarra
+      return `https://www.loom.com/embed/${d.id}?autoplay=1&hideEmbedTopBar=true`;
   }
 }
 
@@ -259,6 +273,8 @@ export function enlaceDe(d: Pick<DatosPublicacion, "red" | "id" | "tipo" | "usua
       return `https://www.instagram.com/${d.ruta === "reel" ? "reel" : "p"}/${d.id}/`;
     case "x":
       return `https://x.com/${d.usuario || "i"}/status/${d.id}`;
+    case "loom":
+      return `https://www.loom.com/share/${d.id}`;
   }
 }
 
@@ -302,6 +318,7 @@ const DOMINIOS_PORTADA = [
   /^[a-z0-9-]+\.cdninstagram\.com$/,
   /^scontent[a-z0-9.-]*\.fbcdn\.net$/,
   /^pbs\.twimg\.com$/,
+  /^cdn\.loom\.com$/,
 ];
 
 export function portadaPermitida(direccion: string): boolean {

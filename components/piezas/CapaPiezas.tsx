@@ -76,7 +76,7 @@ export function CapaPiezas({ api }: { api: ExcalidrawImperativeAPI | null }) {
     const alTeclear = (ev: KeyboardEvent) => {
       if (ev.key !== "Enter" || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
       const t = ev.target instanceof Element ? ev.target : null;
-      if (t?.closest("input, textarea, select, [contenteditable]")) return;
+      if (t?.closest("input, textarea, select, [contenteditable], [data-pizarra-visor-pdf]")) return;
       const s = api.getAppState();
       if (s.editingTextElement || s.viewModeEnabled) return;
       const ids = Object.keys(s.selectedElementIds).filter((id) => s.selectedElementIds[id]);

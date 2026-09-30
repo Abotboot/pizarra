@@ -29155,6 +29155,7 @@ var App = class _App extends React43.Component {
       let arriba = caja.top;
       let izquierda = caja.left;
       let abajo = caja.bottom;
+      let derecha = caja.right;
       for (const el of contenedor.querySelectorAll(
         ".main-menu-trigger, .layer-ui__wrapper__top-right"
       )) {
@@ -29183,10 +29184,21 @@ var App = class _App extends React43.Component {
           abajo = Math.min(abajo, r.top);
         }
       }
+      for (const el of contenedor.querySelectorAll(
+        "[data-pizarra-derecha]"
+      )) {
+        const r = el.hidden ? null : medir(el);
+        if (r) {
+          derecha = Math.min(derecha, r.left);
+        }
+      }
       const lateral = medir(contenedor.querySelector(".sidebar"));
+      if (lateral) {
+        derecha = Math.min(derecha, lateral.left);
+      }
       return {
         top: arriba - caja.top + PADDING,
-        right: (lateral ? caja.right - lateral.left : 0) + PADDING,
+        right: caja.right - derecha + PADDING,
         bottom: caja.bottom - abajo + PADDING,
         left: izquierda - caja.left + PADDING
       };
@@ -30184,7 +30196,7 @@ var App = class _App extends React43.Component {
         const distance2 = getDistance(Array.from(gesture.pointers.values()));
         const scaleFactor = this.state.activeTool.type === "freedraw" && this.state.penMode ? 1 : distance2 / gesture.initialDistance;
         const nextZoom = scaleFactor ? getNormalizedZoom(initialScale * scaleFactor) : this.state.zoom.value;
-        this.setState((state) => {
+        this.translateCanvas((state) => {
           const zoomState = getStateForZoom(
             {
               viewportX: center.x,
@@ -30193,7 +30205,7 @@ var App = class _App extends React43.Component {
             },
             state
           );
-          this.translateCanvas({
+          return {
             zoom: zoomState.zoom,
             // 2x multiplier is just a magic number that makes this work correctly
             // on touchscreen devices (note: if we get report that panning is slower/faster
@@ -30201,7 +30213,7 @@ var App = class _App extends React43.Component {
             scrollX: zoomState.scrollX + 2 * (deltaX / nextZoom),
             scrollY: zoomState.scrollY + 2 * (deltaY / nextZoom),
             shouldCacheIgnoreZoom: true
-          });
+          };
         });
         this.resetShouldCacheIgnoreZoomDebounced();
       } else {

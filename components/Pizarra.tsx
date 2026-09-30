@@ -14,6 +14,7 @@ import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/t
 import { useCallback, useEffect, useState } from "react";
 import type { PizarraConPaginas, PizarraInicial } from "@/lib/tipos-pizarra";
 import { CapaAdjuntos } from "./adjuntar/CapaAdjuntos";
+import { PanelPdf } from "./pdf/PanelPdf";
 import { CapaPublicaciones } from "./publicaciones/CapaPublicaciones";
 import { CapaPegarDatos } from "./pegar/CapaPegarDatos";
 import { BarraHerramientas } from "./BarraHerramientas";
@@ -296,7 +297,7 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
           </>
         }
       />
-      <BotonMisPizarras nombre={pizarra.nombre} estado={estado} alSalir={salir} />
+      <BotonMisPizarras id={pizarra.id} nombre={pizarra.nombre} estado={estado} alSalir={salir} />
       {/* El minimapa (traído de AI Studio): su botón, junto al zoom de la franja */}
       <Minimapa api={api} />
       {/* Plan 13: una imagen soltada encima de un hueco para foto va dentro.
@@ -304,6 +305,8 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
       <SoltarEnHueco api={api} />
       {/* Vídeos, audios y documentos: soltar, pegar, reproducir y subir. */}
       <CapaAdjuntos api={api} pizarraId={pizarra.id} />
+      {/* Plan 22: «Leer al lado», el PDF en un panel a la derecha */}
+      <PanelPdf api={api} />
       <CapaPublicaciones api={api} pizarraId={pizarra.id} />
       {/* Plan 21: pegar de Excel o Google Sheets → gráfico o tabla de la Pizarra */}
       <CapaPegarDatos api={api} />

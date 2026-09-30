@@ -4,10 +4,13 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect } from "react";
 import { esGrupo } from "./catalogo";
 
-/** ¿Se está escribiendo en una casilla (el nombre de un grupo, el tamaño…)? */
+/** ¿Se está escribiendo en una casilla (el nombre de un grupo, el tamaño…) o leyendo un PDF (Plan 22)? */
 const escribiendo = (objetivo: EventTarget | null) =>
   objetivo instanceof HTMLElement &&
-  (objetivo.isContentEditable || objetivo.tagName === "INPUT" || objetivo.tagName === "TEXTAREA");
+  (objetivo.isContentEditable ||
+    objetivo.tagName === "INPUT" ||
+    objetivo.tagName === "TEXTAREA" ||
+    !!objetivo.closest("[data-pizarra-visor-pdf]"));
 
 /**
  * Las teclas de los GRUPOS (Plan 8; 3 B: Ctrl+G crea un grupo de los que se ven):

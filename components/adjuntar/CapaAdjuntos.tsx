@@ -15,7 +15,9 @@ import { BARRAS_ONDA } from "./leer";
 import { estadoSubida, reintentarSubida, suscribirSubidas, urlLocal, versionSubidas } from "./subidas";
 import { paginaBloqueada } from "../paginas/eventos";
 import { alSonarOtro, avisarQueSuena } from "../reproduciendo";
-import { alAbrirFicha } from "../abrirFicha";
+import { alAbrirFicha, type ModoAbrir } from "../abrirFicha";
+import { cerrarPdf, leerPdf, paginaDe, pdfAbierto, recordarPagina, usePdfAbierto } from "../pdf/abierto";
+import { VisorPdf } from "../pdf/VisorPdf";
 
 /**
  * Todo lo que pasa ALREDEDOR de las fichas de adjuntos (components/adjuntar),
@@ -36,6 +38,11 @@ import { alAbrirFicha } from "../abrirFicha";
  *   algo abre el recorte, se cierra al momento; Mayúsculas+H/V no hacen nada; y
  *   sus botones se esconden (CSS, con la marca `.pizarra-adjunto-elegido`).
  * - «Subiendo 45 %» y «Reintentar», encima de cada ficha que sube.
+ * - LEER un PDF (Plan 22, 2026-10-01): doble clic, Enter o «Leer aquí» lo abren
+ *   ENCIMA de su ficha (components/pdf/VisorPdf.tsx), como el vídeo; «Leer al
+ *   lado», en el panel de la derecha (components/pdf/PanelPdf.tsx), y aquí solo
+ *   se marca su ficha. Se cierra solo al borrarla, al cambiar de página o al
+ *   plegar su grupo. Word y TXT, como antes: se descargan o van a otra pestaña.
  */
 
 type Activo = { id: string; tipo: "video" | "audio" };
@@ -52,7 +59,7 @@ const elegidos = (s: AppState) => Object.keys(s.selectedElementIds).filter((id) 
 /** De dónde se reproduce: de tu ordenador si se adjuntó aquí (aún subiendo), si no del servidor. */
 const fuente = (d: DatosAdjunto) => urlLocal(d.pizarra, d.archivo) ?? direccionAdjunto(d);
 
-/** Abre un documento: el PDF y el texto, en otra pestaña; el Word, se descarga. */
+/** Abre un documento: el texto, en otra pestaña; el Word, se descarga (el PDF se lee aquí). */
 function abrirDocumento(d: DatosAdjunto) {
   const local = urlLocal(d.pizarra, d.archivo);
   if (formatoDe(d.archivo)?.ext === "docx") {
@@ -89,10 +96,17 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
   }, []);
 
   const accion = useCallback(
-    (e: ExcalidrawElement, d: DatosAdjunto, salto?: number) => {
+    (e: ExcalidrawElement, d: DatosAdjunto, salto?: number, modo?: ModoAbrir) => {
       if (!api) return;
       if (d.tipo === "documento") {
-        abrirDocumento(d);
+        if (formatoDe(d.archivo)?.ext !== "pdf") {
+          abrirDocumento(d);
+          return;
+        }
+        // Plan 22: el PDF se lee en la pizarra. Sin modo (doble clic, Enter), donde
+        // ya se estaba leyendo ese mismo o, si no, encima de la ficha
+        const ya = pdfAbierto();
+        leerPdf(e.id, modo === "lado" ? "lado" : modo === "aqui" ? "ficha" : ya?.id === e.id ? ya.modo : "ficha");
         return;
       }
       // Una sola cosa sonando: si suena una publicación (Plan 11), se para
@@ -139,8 +153,15 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
     [api, parar],
   );
 
-  // Se para al desmontar (salir de la pizarra)
-  useEffect(() => () => audio.current?.pause(), []);
+  // Se para al desmontar (salir de la pizarra); y el PDF que se leía se cierra
+  // (lo abierto vive fuera de React: al volver a la pizarra se abría solo)
+  useEffect(
+    () => () => {
+      audio.current?.pause();
+      cerrarPdf();
+    },
+    [],
+  );
 
   // Y si empieza a sonar una publicación (Plan 11)
   useEffect(() => alSonarOtro("adjuntos", parar), [parar]);
@@ -148,10 +169,10 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
   // «Abrir» en la barra de encima de la ficha: lo mismo que el ▶ o Enter
   useEffect(() => {
     if (!api) return;
-    return alAbrirFicha((id) => {
+    return alAbrirFicha((id, modo) => {
       const e = api.getSceneElements().find((el) => el.id === id);
       const d = fichaDe(e);
-      if (e && d) accion(e, d);
+      if (e && d) accion(e, d, undefined, modo);
     });
   }, [api, accion]);
 
@@ -171,11 +192,17 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
       setMarca(elementos.some((e) => ids.has(e.id) && !!fichaDe(e)));
       const a = activoRef.current;
       if (a && !fichaDe(elementos.find((e) => e.id === a.id))) parar(); // la borraron
+      // El PDF que se lee: se cierra si su ficha ya no está (borrada, deshecha, otra
+      // página) o se esconde (su grupo, plegado)
+      const l = pdfAbierto();
+      const pdf = l ? elementos.find((e) => e.id === l.id) : undefined;
+      if (l && (!pdf || !fichaDe(pdf) || estaEscondido(pdf, gruposPlegados(elementos)))) cerrarPdf();
       // Recolocar lo que va encima: solo si hay algo encima
       const encima = a ? elementos.find((e) => e.id === a.id) : null;
+      const caja = (e: ExcalidrawElement | null | undefined) => (e ? `${e.x}|${e.y}|${e.width}|${e.height}|${e.angle}` : "");
       setVista(
-        encima || hayEnCurso(elementos)
-          ? `${s.scrollX}|${s.scrollY}|${s.zoom.value}|${elementos.length}|${encima ? `${encima.x}|${encima.y}|${encima.width}|${encima.height}|${encima.angle}` : ""}`
+        encima || pdf || hayEnCurso(elementos)
+          ? `${s.scrollX}|${s.scrollY}|${s.zoom.value}|${elementos.length}|${caja(encima)}|${caja(pdf)}`
           : "",
       );
     });
@@ -205,6 +232,12 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
         const { x, y } = escena(e.clientX, e.clientY);
         const ficha = fichaEnPunto(api.getSceneElements(), x, y);
         if (ficha?.elemento.id !== a.id) parar();
+      }
+      // Y el PDF abierto encima de su ficha (el de al lado se queda: se trabaja con él abierto)
+      const l = pdfAbierto();
+      if (l?.modo === "ficha") {
+        const { x, y } = escena(e.clientX, e.clientY);
+        if (fichaEnPunto(api.getSceneElements(), x, y)?.elemento.id !== l.id) cerrarPdf();
       }
     };
 
@@ -241,8 +274,14 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
 
     const alTeclear = (e: KeyboardEvent) => {
       if (editable(e.target)) return;
+      // Dentro del visor de un PDF, sus teclas (Escape lo cierra él)
+      if (e.target instanceof Element && e.target.closest("[data-pizarra-visor-pdf]")) return;
       if (e.key === "Escape" && activoRef.current) {
         parar();
+        return;
+      }
+      if (e.key === "Escape" && pdfAbierto()?.modo === "ficha") {
+        cerrarPdf();
         return;
       }
       const s = api.getAppState();
@@ -354,6 +393,7 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
     };
   }, [api, pizarraId, accion, parar]);
 
+  const lectura = usePdfAbierto();
   const contenedor = typeof document === "undefined" ? null : document.querySelector<HTMLElement>(".excalidraw");
   if (!api || !contenedor) return null;
   const s = api.getAppState();
@@ -363,6 +403,8 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
   const encima = activo ? elementos.find((e) => e.id === activo.id) : undefined;
   const datosEncima = fichaDe(encima);
   const barras = datosEncima?.picos?.length ?? BARRAS_ONDA;
+  const pdfEncima = lectura ? elementos.find((e) => e.id === lectura.id) : undefined;
+  const datosPdf = fichaDe(pdfEncima);
 
   // La rueda encima del vídeo: al tablero (Excalidraw solo la escucha en su lienzo)
   const reenviarRueda = (e: EventoRueda) => {
@@ -410,6 +452,24 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
           </div>
         );
       })}
+      {pdfEncima && datosPdf && lectura?.modo === "ficha" && (
+        <div className="pizarra-adjunto__caja" style={cajaEnPantalla(pdfEncima, s)}>
+          <VisorPdf
+            key={`pdf-${pdfEncima.id}`}
+            url={fuente(datosPdf)}
+            nombre={datosPdf.nombre}
+            modo="ficha"
+            paginaInicial={paginaDe(pdfEncima.id)}
+            alPagina={(n) => recordarPagina(pdfEncima.id, n)}
+            alOtroModo={() => leerPdf(pdfEncima.id, "lado")}
+            alCerrar={cerrarPdf}
+            alRuedaConCtrl={reenviarRueda}
+          />
+        </div>
+      )}
+      {pdfEncima && lectura?.modo === "lado" && (
+        <div className="pizarra-adjunto__caja pizarra-pdf__marca" style={cajaEnPantalla(pdfEncima, s)} />
+      )}
       {encima && datosEncima && activo?.tipo === "video" && datosEncima.medio && (
         <div className="pizarra-adjunto__caja" style={cajaEnPantalla(encima, s)}>
           <video

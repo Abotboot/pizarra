@@ -1,0 +1,142 @@
+/* ── El visor de PDF (Plan 22, components/pdf/VisorPdf.tsx) ──────────────────
+   Con las variables de Excalidraw: el tema oscuro sale solo. Las páginas, blancas
+   (como el papel) también en oscuro. El mismo cuerpo encima de la ficha (A,
+   `data-modo="ficha"`) y en el panel de la derecha (C, `data-modo="lado"`). */
+
+.pizarra-pdf {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  pointer-events: auto;
+  border-radius: 8px;
+  background: var(--island-bg-color);
+  color: var(--text-primary-color);
+  box-shadow: var(--shadow-island);
+  font-size: 12px;
+  user-select: none;
+}
+.pizarra-pdf__cabeza {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  min-width: 0;
+  padding: 4px 4px 4px 10px;
+  border-bottom: 1px solid var(--default-border-color);
+}
+.pizarra-pdf[data-modo="lado"] .pizarra-pdf__cabeza {
+  gap: 4px;
+  padding: 8px 8px 8px 12px;
+}
+.pizarra-pdf__nombre {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 13px;
+}
+.pizarra-pdf__cuenta {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-gray-60, #7a7a7a);
+}
+.pizarra-pdf__hueco {
+  flex: 1;
+}
+/* Los botones de la cabecera: los comunes (28 px), un poco menos encima de la ficha */
+body .excalidraw .pizarra-pdf[data-modo="ficha"] .pizarra-boton-icono {
+  width: 24px;
+  height: 24px;
+}
+.pizarra-pdf a.pizarra-boton-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+}
+.pizarra-pdf__hojas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: var(--color-surface-low);
+  outline: none;
+  /* el hueco de la barra, siempre: si no, con un PDF de una página que cabe
+     justo, la barra aparece, el ancho baja, ya cabe, la barra se va… sin parar */
+  scrollbar-gutter: stable;
+}
+.pizarra-pdf__todas {
+  position: relative;
+}
+.pizarra-pdf__hoja {
+  position: absolute;
+  overflow: hidden;
+  background: #f1f1f3;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+/* `pointer-events: none`: las páginas son <canvas> DENTRO de la pizarra, y la
+   pizarra (Excalidraw y nuestras capas) toma cualquier <canvas> suyo por el
+   lienzo: la rueda movía la pizarra en vez de bajar el PDF y un clic en el panel
+   llegaba a lo de debajo (revisor, 2026-10-01). Así lo tocado es la hoja (un div) */
+.pizarra-pdf__lienzo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pizarra-pdf__cargando {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--color-gray-60, #7a7a7a);
+}
+.pizarra-pdf__cargando svg {
+  width: 24px;
+  height: 24px;
+  animation: pizarra-pdf-gira 0.9s linear infinite;
+}
+@keyframes pizarra-pdf-gira {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.pizarra-pdf__aviso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 12px;
+  text-align: center;
+  color: var(--color-gray-60, #7a7a7a);
+}
+.pizarra-pdf__aviso a {
+  color: var(--text-primary-color);
+  text-decoration: underline;
+}
+
+/* ── C: el panel de la derecha (components/pdf/PanelPdf.tsx) ────────────────
+   z-index 3, como los paneles de las herramientas: encima del lienzo y de las
+   fichas. */
+.pizarra-pdf-panel {
+  position: absolute;
+  z-index: 3;
+  pointer-events: auto;
+}
+
+/* La ficha que se lee al lado, marcada (una caja con su sitio y su giro) */
+.pizarra-pdf__marca {
+  outline: 2px solid #3859ff;
+  outline-offset: 4px;
+  border-radius: 8px;
+}

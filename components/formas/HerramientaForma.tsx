@@ -257,7 +257,7 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
       }
       // `instanceof`: una tecla lanzada sobre `document` no tiene `closest`
       const objetivo = e.target instanceof Element ? e.target : null;
-      if (objetivo?.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (objetivo?.closest("input, textarea, select, [contenteditable='true'], [data-pizarra-visor-pdf]")) return;
       if (esHerramientaDibujo(api.getAppState().activeTool)) {
         api.setActiveTool({ type: "selection" });
       }
