@@ -1,4 +1,5 @@
 import { leerBytesConTope } from "@/lib/cuerpo";
+import { firmaValida } from "@/lib/imagenes";
 import { vieneDeLaPizarra } from "@/lib/origen";
 import { esIdImagen, esIdPizarra, subirImagen } from "@/lib/pizarras";
 
@@ -17,33 +18,6 @@ import { esIdImagen, esIdPizarra, subirImagen } from "@/lib/pizarras";
 
 /** El mismo tope que el espacio `wb-archivos` en Supabase. */
 const MAX_BYTES = 10 * 1024 * 1024;
-
-/** ¿Los primeros bytes son de ese tipo de imagen? */
-function firmaValida(tipo: string, b: Uint8Array): boolean {
-  const empieza = (...firma: number[]) => firma.every((x, i) => b[i] === x);
-  const texto = (desde: number, t: string) => [...t].every((c, i) => b[desde + i] === c.charCodeAt(0));
-  switch (tipo) {
-    case "image/png":
-      return empieza(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
-    case "image/jpeg":
-      return empieza(0xff, 0xd8, 0xff);
-    case "image/gif":
-      return texto(0, "GIF8");
-    case "image/webp":
-      return texto(0, "RIFF") && texto(8, "WEBP");
-    case "image/avif":
-      return texto(4, "ftyp");
-    case "image/bmp":
-      return texto(0, "BM");
-    case "image/x-icon":
-    case "image/vnd.microsoft.icon":
-      return empieza(0x00, 0x00, 0x01, 0x00);
-    case "image/svg+xml":
-      return true; // texto: se sirve «encerrado» (sin ejecutar nada)
-    default:
-      return false;
-  }
-}
 
 export async function POST(request: Request, ctx: RouteContext<"/api/pizarras/[id]/imagenes">) {
   const { id } = await ctx.params;

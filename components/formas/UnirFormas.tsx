@@ -152,6 +152,8 @@ const elegir = (api: ExcalidrawImperativeAPI, g: Extract<GestoUnir, { fase: "men
     strokeStyle: e.strokeStyle,
     opacity: e.opacity,
     roughness: id === "misma" ? e.roughness : 0,
+    // «La misma forma»: también girada como ella (como el clic en el «+»)
+    ...(id === "misma" ? { angle: e.angle } : {}),
   });
   // la copia exacta, también con sus esquinas redondeadas (y volteada como
   // ella, si es de silueta: Plan 13)

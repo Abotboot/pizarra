@@ -85,6 +85,9 @@ const pizarraNuevoNodo = (
     opacity: modelo.opacity,
     fillStyle: modelo.fillStyle,
     strokeStyle: modelo.strokeStyle,
+    // PIZARRA (2026-09-30, pedido por Alejandro): la copia del «+», Ctrl +
+    // flecha y Tab, girada COMO la de origen (antes salía siempre derecha)
+    angle: modelo.angle,
   };
   if (isPizarraFormaCerrada(modelo)) {
     const caja = pizarraComoCaja(modelo);

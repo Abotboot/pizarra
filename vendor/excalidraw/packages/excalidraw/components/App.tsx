@@ -937,6 +937,8 @@ class App extends React.Component<AppProps, AppState> {
         // PIZARRA (Plan 13): la foto dentro de una forma
         pizarraPonerFoto: this.pizarraPonerFoto,
         pizarraAdmiteFoto: this.pizarraAdmiteFoto,
+        // PIZARRA (Plan 18): una imagen preparada, sin meterla (el MCP)
+        pizarraPrepararImagen: this.pizarraPrepararImagen,
         // PIZARRA (notas): el Tab que pasa a la nota siguiente
         pizarraTerminarTexto: this.pizarraTerminarTexto,
         // PIZARRA (Plan 7): unir formas (el «+» arrastrado y su menú)
@@ -1630,10 +1632,22 @@ class App extends React.Component<AppProps, AppState> {
       const nombreDentro =
         !!textosCarpeta &&
         textosCarpeta.nombre.letra * zoom >= PIZARRA_CARPETA_LETRA_MINIMA;
-      if (nombreDentro && f.id !== this.state.editingFrame) {
+      // PIZARRA (2026-09-30): plegado, sin etiqueta encima también al alejar: el
+      // nombre de dentro se encoge con la carpeta, como todo el tablero
+      if (plegado && f.id !== this.state.editingFrame) {
         return null;
       }
       const editandoDentro = nombreDentro && f.id === this.state.editingFrame;
+      // PIZARRA (2026-09-30): el nombre se encoge y crece con el zoom, como todo
+      // lo del tablero (antes medía 14 px en la pantalla con cualquier zoom y, al
+      // alejar, los nombres de los grupos se pisaban). Mide 14 de la pizarra; a
+      // zoom 1, lo mismo que antes. Escribiéndolo, nunca menos de 14 en pantalla
+      // (a zoom 0,25 se escribiría con letra de 3,5 px)
+      const escalaNombre = editandoDentro
+        ? 1
+        : f.id === this.state.editingFrame
+        ? Math.max(zoom, 1)
+        : zoom;
 
       if (f.id === this.state.editingFrame) {
         const frameNameInEdit = frameName;
@@ -1671,8 +1685,10 @@ class App extends React.Component<AppProps, AppState> {
               transform: `translate(-${FRAME_NAME_EDIT_PADDING}px, ${FRAME_NAME_EDIT_PADDING}px)`,
               color: "var(--color-gray-80)",
               overflow: "hidden",
+              // PIZARRA (2026-09-30): en px de antes de encoger (`escalaNombre`)
               maxWidth: `${
-                document.body.clientWidth - x1 - FRAME_NAME_EDIT_PADDING
+                (document.body.clientWidth - x1 - FRAME_NAME_EDIT_PADDING) /
+                escalaNombre
               }px`,
               // PIZARRA (Plan 9): la de una carpeta, dentro y con su letra
               ...(editandoDentro && textosCarpeta
@@ -1761,11 +1777,18 @@ class App extends React.Component<AppProps, AppState> {
               : {
                   bottom: `${
                     this.state.height +
-                    FRAME_STYLE.nameOffsetY -
+                    // PIZARRA (2026-09-30): el hueco también se encoge
+                    FRAME_STYLE.nameOffsetY * escalaNombre -
                     y1 +
                     this.state.offsetTop
                   }px`,
                   left: `${x1 - this.state.offsetLeft}px`,
+                  // PIZARRA (2026-09-30): encogido desde su esquina de abajo a
+                  // la izquierda, que se queda pegada al grupo. Con `scale` y
+                  // no con la letra: el navegador puede tener una letra mínima,
+                  // y el lápiz y sus márgenes se encogen igual
+                  transform: `scale(${escalaNombre})`,
+                  transformOrigin: "left bottom",
                 }),
             zIndex: 2,
             fontSize: FRAME_STYLE.nameFontSize,
@@ -1774,12 +1797,14 @@ class App extends React.Component<AppProps, AppState> {
               : FRAME_STYLE.nameColorLightTheme,
             lineHeight: FRAME_STYLE.nameLineHeight,
             width: "max-content",
-            // PIZARRA (Plan 8): el ancho EN PANTALLA (era el de la escena:
-            // al acercar se cortaba de más) y, al alejar, al menos 200 px
+            // PIZARRA (Plan 8): el ancho del grupo EN PANTALLA (era el de la
+            // escena: al acercar se cortaba de más), al menos 200. Desde el
+            // 2026-09-30, 200 de la pizarra y en px de antes de encoger: a zoom
+            // 1, lo de antes; con otro zoom, lo mismo en pequeño o en grande
             maxWidth: `${
               editandoDentro && textosCarpeta
                 ? textosCarpeta.ancho * zoom + 4
-                : Math.max(f.width * zoom, 200)
+                : (Math.max(f.width, 200) * zoom) / escalaNombre
             }px`,
             overflow: f.id === this.state.editingFrame ? "visible" : "hidden",
             whiteSpace: "nowrap",
@@ -5029,6 +5054,74 @@ class App extends React.Component<AppProps, AppState> {
     !esPizarraPieza(element);
 
   /**
+   * PIZARRA (Plan 18): una imagen PREPARADA como las que se sueltan en la
+   * pizarra (`initializeImage`: el SVG limpiado, su id por su contenido,
+   * reducida a 1440 px y con el tope de 4 MB), SIN meterla todavía: la usan la
+   * foto de una forma (abajo) y el MCP (components/mcp/, que la mete con su
+   * tanda en UN paso de deshacer). Con su tamaño natural (el de la reducida).
+   */
+  public pizarraPrepararImagen = async (
+    imageFile: File,
+  ): Promise<
+    | { archivo: BinaryFileData; ancho: number; alto: number }
+    | { error: string }
+  > => {
+    if (!isSupportedImageFile(imageFile)) {
+      return { error: t("errors.unsupportedFileType") };
+    }
+    try {
+      let file: File = imageFile;
+      const mimeType = imageFile.type;
+      if (mimeType === MIME_TYPES.svg) {
+        file = SVGStringToFile(normalizeSVG(await file.text()), file.name);
+      }
+      const fileId = await ((this.props.generateIdForFile?.(
+        file,
+      ) as Promise<FileId>) || generateIdFromFile(file));
+      if (!this.files[fileId]?.dataURL) {
+        try {
+          file = await resizeImageFile(file, {
+            maxWidthOrHeight: DEFAULT_MAX_IMAGE_WIDTH_OR_HEIGHT,
+          });
+        } catch (error: any) {
+          console.error(error);
+        }
+        if (file.size > MAX_ALLOWED_FILE_BYTES) {
+          return {
+            error: t("errors.fileTooBig", {
+              maxSize: `${Math.trunc(MAX_ALLOWED_FILE_BYTES / 1024 / 1024)}MB`,
+            }),
+          };
+        }
+      }
+      const dataURL = this.files[fileId]?.dataURL || (await getDataURL(file));
+      // su tamaño natural (un SVG sin medidas puede dar 0: lo decide quien la use)
+      const medida = await new Promise<{ ancho: number; alto: number }>(
+        (resolve) => {
+          const img = new Image();
+          img.onload = () =>
+            resolve({ ancho: img.naturalWidth, alto: img.naturalHeight });
+          img.onerror = () => resolve({ ancho: 0, alto: 0 });
+          img.src = dataURL;
+        },
+      );
+      return {
+        archivo: {
+          mimeType,
+          id: fileId,
+          dataURL,
+          created: Date.now(),
+          lastRetrieved: Date.now(),
+        },
+        ...medida,
+      };
+    } catch (error: any) {
+      console.error(error);
+      return { error: t("errors.imageInsertError") };
+    }
+  };
+
+  /**
    * PIZARRA (Plan 13): una FOTO dentro de esas formas (element/pizarraFoto.ts),
    * en UN paso de deshacer. Con `imageFile`, esa foto (reducida y con su id,
    * como una imagen normal: `initializeImage`); con `null`, el hueco vacío
@@ -5049,52 +5142,14 @@ class App extends React.Component<AppProps, AppState> {
     }
     let fileId: FileId | null = null;
     if (imageFile) {
-      if (!isSupportedImageFile(imageFile)) {
-        this.setState({ errorMessage: t("errors.unsupportedFileType") });
+      // PIZARRA (Plan 18): la misma preparación que usa el MCP
+      const preparada = await this.pizarraPrepararImagen(imageFile);
+      if ("error" in preparada) {
+        this.setState({ errorMessage: preparada.error });
         return false;
       }
-      try {
-        let file: File = imageFile;
-        const mimeType = imageFile.type;
-        if (mimeType === MIME_TYPES.svg) {
-          file = SVGStringToFile(normalizeSVG(await file.text()), file.name);
-        }
-        fileId = await ((this.props.generateIdForFile?.(
-          file,
-        ) as Promise<FileId>) || generateIdFromFile(file));
-        if (!this.files[fileId]?.dataURL) {
-          try {
-            file = await resizeImageFile(file, {
-              maxWidthOrHeight: DEFAULT_MAX_IMAGE_WIDTH_OR_HEIGHT,
-            });
-          } catch (error: any) {
-            console.error(error);
-          }
-          if (file.size > MAX_ALLOWED_FILE_BYTES) {
-            this.setState({
-              errorMessage: t("errors.fileTooBig", {
-                maxSize: `${Math.trunc(MAX_ALLOWED_FILE_BYTES / 1024 / 1024)}MB`,
-              }),
-            });
-            return false;
-          }
-        }
-        const dataURL =
-          this.files[fileId]?.dataURL || (await getDataURL(file));
-        this.addMissingFiles([
-          {
-            mimeType,
-            id: fileId,
-            dataURL,
-            created: Date.now(),
-            lastRetrieved: Date.now(),
-          },
-        ]);
-      } catch (error: any) {
-        console.error(error);
-        this.setState({ errorMessage: t("errors.imageInsertError") });
-        return false;
-      }
+      fileId = preparada.archivo.id;
+      this.addMissingFiles([preparada.archivo]);
     }
     const next = this.scene.getElementsIncludingDeleted().map((element) =>
       wanted.has(element.id)

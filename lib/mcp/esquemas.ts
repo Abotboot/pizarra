@@ -10,11 +10,11 @@ export { z };
  * (`components/mcp/`, para construirlo). Solo importa `zod`: se puede cargar
  * con `node --experimental-strip-types` (el MCP y `npm run probar:mcp`).
  *
- * Las piezas son las que YA existen (12 formas, texto con formato, notas,
- * flechas, grupos). Las del Plan 13 (iconos, gráficos, tabla, foto, las 6
- * formas nuevas, tamaño por palabra) se añaden como una entrada más de
- * `Pieza` cuando existan; hasta entonces, `PIEZAS_EN_ESPERA` las reconoce para
- * contestar «todavía no disponible» en vez de «no vale».
+ * Las piezas son las que YA existen en la Pizarra: las 18 formas (con foto
+ * dentro), texto con formato (y tamaño por trozo), notas, flechas, grupos y,
+ * desde el Plan 18 (2026-09-30), iconos, gráficos, tablas e imágenes. Lo que
+ * aún no sabe poner (vídeos, audios, documentos) lo reconoce `PIEZAS_EN_ESPERA`
+ * para contestar «todavía no disponible» en vez de «no vale».
  */
 
 // ── Valores sueltos ──────────────────────────────────────────────────────────
@@ -33,7 +33,10 @@ export const Ref = z
   .regex(/^[A-Za-z0-9_-]{1,40}$/, "letras, números, - o _ (hasta 40)")
   .describe("Nombre propio de la pieza en ESTA tanda (p. ej. «fase1»), para unirla con flechas o meterla en un grupo");
 
-/** Las 12 formas de la cuadrícula de «Formas» (components/formas/catalogo.ts). */
+/** Las 6 formas de silueta (Plan 13: rectángulos que se dibujan con su silueta; vendor pizarraSilueta.ts). */
+export const SILUETAS_MCP = ["pildora", "paralelogramo", "cilindro", "documento", "trapecio", "flechaProceso"] as const;
+
+/** Las 18 formas de la cuadrícula de «Formas» (components/formas/catalogo.ts). */
 export const FORMAS_MCP = [
   "cuadrado",
   "rectangulo",
@@ -47,10 +50,11 @@ export const FORMAS_MCP = [
   "flechaGruesa",
   "bocadillo",
   "nube",
+  ...SILUETAS_MCP,
 ] as const;
 
-/** Las que admiten texto dentro (las 4 nativas de Excalidraw). */
-export const FORMAS_CON_TEXTO: ReadonlySet<string> = new Set(["cuadrado", "rectangulo", "circulo", "rombo"]);
+/** Las que admiten texto dentro (y foto): las 4 nativas de Excalidraw y las 6 de silueta. */
+export const FORMAS_CON_TEXTO: ReadonlySet<string> = new Set(["cuadrado", "rectangulo", "circulo", "rombo", ...SILUETAS_MCP]);
 
 /** Las letras, con su número de Excalidraw (constants.ts FONT_FAMILY + fonts/Pizarra/familias.ts). */
 export const LETRAS: Readonly<Record<string, number>> = {
@@ -142,6 +146,8 @@ export const Trozo = z.object({
     .regex(/^(https?:\/\/|mailto:)/i, "https://… o mailto:…")
     .max(2000)
     .optional(),
+  // Plan 18: una palabra más grande (o más pequeña) que el resto: «49» a 64 en un texto a 24
+  tamano: Tamano.optional().describe("Tamaño de letra de ESTE trozo (p. ej. una cifra destacada); el resto, el de la pieza"),
 });
 
 export const Parrafo = z.object({
@@ -325,6 +331,25 @@ const Sitio = {
   y: Numero,
 };
 
+/**
+ * De dónde sale una imagen (Plan 18): un archivo del ordenador del usuario o una
+ * dirección web. Los bytes los lee el PROGRAMA del MCP (mcp/imagenes.mjs) y
+ * viajan aparte, en `imagenes` de la orden, con esta misma cadena como clave.
+ */
+export const FuenteImagen = z.object({
+  archivo: z.string().min(1).max(1000).optional().describe("Ruta COMPLETA de una imagen del ordenador del usuario (png, jpg, webp o svg)"),
+  url: z.string().regex(/^https?:\/\//i, "una dirección http:// o https://").max(2000).optional().describe("Dirección web de una imagen"),
+});
+export type FuenteImagen = z.infer<typeof FuenteImagen>;
+
+/** La clave de una imagen en `imagenes` (la ruta o la dirección, tal cual). */
+export const claveDeImagen = (f: FuenteImagen): string | null => f.archivo ?? f.url ?? null;
+
+/** Una foto dentro de una forma: el hueco vacío («Suelta aquí tu foto») o una imagen. */
+const Foto = z
+  .union([z.literal("hueco"), FuenteImagen])
+  .describe("«hueco»: un hueco gris para que el usuario suelte ahí su foto; o { archivo } / { url }: esa foto, recortada con la forma");
+
 export const PiezaForma = z.object({
   tipo: z.literal("forma"),
   ref: Ref.optional(),
@@ -332,7 +357,10 @@ export const PiezaForma = z.object({
   ...Sitio,
   ancho: z.number().positive().max(20000).optional().describe("Por defecto, el de un clic (p. ej. rectángulo 160 × 100)"),
   alto: z.number().positive().max(20000).optional(),
-  texto: TextoRico.optional().describe("Solo en cuadrado, rectángulo, círculo y rombo: se centra dentro y se parte solo"),
+  texto: TextoRico.optional().describe(
+    "Solo en cuadrado, rectángulo, círculo, rombo y las 6 de silueta (pildora, paralelogramo, cilindro, documento, trapecio, flechaProceso): se centra dentro y se parte solo",
+  ),
+  foto: Foto.optional(),
   relleno: z.union([Color, z.literal("ninguno")]).optional(),
   borde: z.union([Color, z.literal("ninguno")]).optional(),
   grosorBorde: z.number().min(0.5).max(20).optional(),
@@ -419,16 +447,136 @@ export const PiezaGrupo = z.object({
     .describe("Uno de los 9 colores claros de los grupos; por defecto «blanco»"),
 });
 
-export const Pieza = z.discriminatedUnion("tipo", [PiezaForma, PiezaTexto, PiezaNota, PiezaFlecha, PiezaGrupo]);
+// ── Las piezas del Plan 13 (Plan 18: el MCP ya las pone) ─────────────────────
+
+/** Los grosores de los iconos (Phosphor), en palabras. */
+export const GROSORES_ICONO: Readonly<Record<string, string>> = { fino: "thin", ligero: "light", normal: "regular", grueso: "bold" };
+
+export const PiezaIcono = z.object({
+  tipo: z.literal("icono"),
+  ref: Ref.optional(),
+  icono: z
+    .string()
+    .min(1)
+    .max(60)
+    .describe("El icono: una palabra en español o inglés («casa», «dinero», «rocket») o su nombre exacto de Phosphor (lo da `iconos_buscar`)"),
+  ...Sitio,
+  lado: z.number().min(8).max(2000).optional().describe("Lado del icono (cuadrado), por defecto 48"),
+  color: Color.optional().describe("El color de sus líneas; por defecto, el de la tinta"),
+  relleno: z.union([Color, z.literal("ninguno")]).optional().describe("El color de su parte de dentro (un tono claro queda bien)"),
+  grosor: z.enum(Object.keys(GROSORES_ICONO) as [string, ...string[]]).optional().describe("El grosor de sus líneas; por defecto «normal»"),
+});
+
+/** Los 6 gráficos (vendor pizarraGrafico.ts), con su nombre del MCP. */
+export const GRAFICOS_MCP: Readonly<Record<string, string>> = {
+  barras: "barras",
+  barrasTumbadas: "barrasH",
+  lineas: "lineas",
+  circular: "circular",
+  anillo: "anillo",
+  progreso: "progreso",
+};
+const MAX_DATOS_GRAFICO = 12;
+const MAX_SERIES_GRAFICO = 5;
+
+const DatoGrafico = z.object({
+  etiqueta: z.string().max(80),
+  valor: Numero,
+  otros: z.array(Numero).max(MAX_SERIES_GRAFICO - 1).optional().describe("Con varias `series`: los valores de la 2.ª, 3.ª… (el de la 1.ª es `valor`)"),
+});
+
+export const PiezaGrafico = z.object({
+  tipo: z.literal("grafico"),
+  ref: Ref.optional(),
+  grafico: z
+    .enum(Object.keys(GRAFICOS_MCP) as [string, ...string[]])
+    .describe("barras, barrasTumbadas, lineas, circular, anillo o progreso (una barra por dato, llena hasta `maximo`)"),
+  datos: z.array(DatoGrafico).min(1).max(MAX_DATOS_GRAFICO, `como mucho ${MAX_DATOS_GRAFICO} datos`),
+  series: z
+    .array(z.object({ nombre: z.string().min(1).max(40), color: Color.optional() }))
+    .min(2)
+    .max(MAX_SERIES_GRAFICO)
+    .optional()
+    .describe("Varias líneas o barras por dato (2 a 5, en barras, barrasTumbadas y lineas), con su leyenda"),
+  colores: z.array(Color).min(1).max(12).optional().describe("Un color por dato (se repiten); por defecto, los de la Pizarra o los del tema"),
+  valores: z.boolean().optional().describe("Enseñar el número de cada dato (sí, por defecto)"),
+  maximo: z.number().positive().optional().describe("En «progreso»: de cuánto es cada barra (100 = porcentaje, por defecto)"),
+  tamano: Tamano.optional().describe("Letra de sus textos; si no, la que le toca por su tamaño"),
+  letra: Letra.optional(),
+  ...Sitio,
+  ancho: z.number().positive().max(20000).optional().describe("Por defecto 360"),
+  alto: z.number().positive().max(20000).optional().describe("Por defecto 240 («progreso» crece lo que pidan sus barras)"),
+});
+
+const MAX_TABLA = 30;
+
+const Celda = z.union([
+  z.string().max(2000),
+  z.object({
+    texto: z.string().max(2000),
+    negrita: z.boolean().optional(),
+    cursiva: z.boolean().optional(),
+    subrayado: z.boolean().optional(),
+    tachado: z.boolean().optional(),
+    color: Color.optional(),
+    relleno: Color.optional(),
+    alinear: Alinear.optional(),
+  }),
+]);
+
+export const PiezaTabla = z.object({
+  tipo: z.literal("tabla"),
+  ref: Ref.optional(),
+  filas: z
+    .array(z.array(Celda).min(1).max(MAX_TABLA, `como mucho ${MAX_TABLA} columnas`))
+    .min(1)
+    .max(MAX_TABLA, `como mucho ${MAX_TABLA} filas`)
+    .describe("Las filas, cada una con sus casillas (texto o { texto, negrita, color, relleno, alinear… }). La primera es la cabecera"),
+  cabecera: z.boolean().optional().describe("La primera fila, de cabecera (oscura, en negrita): sí, por defecto"),
+  colorCabecera: Color.optional(),
+  rayas: z.boolean().optional().describe("Filas alternas un poco más oscuras"),
+  borde: Color.optional().describe("El color de sus rayas"),
+  anchos: z.array(z.number().positive().max(20000)).max(MAX_TABLA).optional().describe("El ancho de cada columna (si no, todas iguales)"),
+  tamano: Tamano.optional().describe("Letra de las casillas, por defecto 16"),
+  letra: Letra.optional(),
+  modoDatos: z.boolean().optional().describe("«Modo datos»: cada columna con su tipo (número, fecha, estado) para ordenar y filtrar"),
+  ...Sitio,
+  ancho: z.number().positive().max(20000).optional().describe("Por defecto 120 por columna (o la suma de `anchos`); el alto sale solo, con su texto"),
+});
+
+export const PiezaImagen = z.object({
+  tipo: z.literal("imagen"),
+  ref: Ref.optional(),
+  ...FuenteImagen.shape,
+  ...Sitio,
+  ancho: z.number().positive().max(20000).optional().describe("Sin ancho ni alto: su tamaño, hasta 480 de ancho. Con uno solo, el otro en proporción"),
+  alto: z.number().positive().max(20000).optional(),
+});
+
+export const Pieza = z.discriminatedUnion("tipo", [
+  PiezaForma,
+  PiezaTexto,
+  PiezaNota,
+  PiezaFlecha,
+  PiezaGrupo,
+  PiezaIcono,
+  PiezaGrafico,
+  PiezaTabla,
+  PiezaImagen,
+]);
 export type Pieza = z.infer<typeof Pieza>;
 export type PiezaForma = z.infer<typeof PiezaForma>;
 export type PiezaTexto = z.infer<typeof PiezaTexto>;
 export type PiezaNota = z.infer<typeof PiezaNota>;
 export type PiezaFlecha = z.infer<typeof PiezaFlecha>;
 export type PiezaGrupo = z.infer<typeof PiezaGrupo>;
+export type PiezaIcono = z.infer<typeof PiezaIcono>;
+export type PiezaGrafico = z.infer<typeof PiezaGrafico>;
+export type PiezaTabla = z.infer<typeof PiezaTabla>;
+export type PiezaImagen = z.infer<typeof PiezaImagen>;
 
-/** Las piezas del Plan 13: se reconocen para contestar «todavía no disponible». */
-export const PIEZAS_EN_ESPERA = ["icono", "grafico", "tabla", "foto"] as const;
+/** Lo que la Pizarra tiene y el MCP aún no pone: se reconoce para contestar «todavía no disponible». */
+export const PIEZAS_EN_ESPERA = ["video", "audio", "documento", "publicacion"] as const;
 
 /** Lo que se puede cambiar de una pieza que ya está. */
 export const Cambio = z.object({
@@ -446,6 +594,29 @@ export const Cambio = z.object({
   letra: Letra.optional(),
   ...FormatoDeTodo,
   nombre: z.string().min(1).max(120).optional().describe("Solo grupos"),
+  // Plan 18: la foto de una forma y los datos de las piezas (lo mismo que al crearlas)
+  foto: z
+    .union([z.literal("hueco"), z.literal("ninguna"), FuenteImagen])
+    .optional()
+    .describe("Forma: «hueco», una foto ({ archivo } / { url }) o «ninguna» (la quita)"),
+  icono: PiezaIcono.shape.icono.optional().describe("Icono: otro dibujo (palabra o nombre de Phosphor)"),
+  // en un icono, su palabra (fino… grueso); en una forma o una flecha, un número (antes una
+  // flecha con `grosor: 4` tumbaba el cambio entero)
+  grosor: z
+    .union([z.enum(Object.keys(GROSORES_ICONO) as [string, ...string[]]), z.number().min(0.5).max(20)])
+    .optional()
+    .describe("Icono: fino, ligero, normal o grueso. Forma o flecha: el grosor de su borde o su línea, en px"),
+  grafico: PiezaGrafico.shape.grafico.optional().describe("Gráfico: otro tipo"),
+  datos: PiezaGrafico.shape.datos.optional().describe("Gráfico: sus datos nuevos (todos)"),
+  series: PiezaGrafico.shape.series,
+  colores: PiezaGrafico.shape.colores,
+  valores: PiezaGrafico.shape.valores,
+  maximo: PiezaGrafico.shape.maximo,
+  filas: PiezaTabla.shape.filas.optional().describe("Tabla: sus filas nuevas (todas; la primera, la cabecera)"),
+  cabecera: PiezaTabla.shape.cabecera,
+  colorCabecera: PiezaTabla.shape.colorCabecera,
+  rayas: PiezaTabla.shape.rayas,
+  modoDatos: PiezaTabla.shape.modoDatos,
 });
 export type Cambio = z.infer<typeof Cambio>;
 
@@ -454,14 +625,48 @@ export type Cambio = z.infer<typeof Cambio>;
 const Id = z.string().regex(/^[0-9a-f-]{36}$/i, "un id de página");
 const Tanda = z.string().regex(/^[0-9a-zA-Z-]{8,80}$/, "un id de tanda");
 
+/** Los tipos de imagen que acepta el MCP (los que la Pizarra reduce y guarda). */
+export const TIPOS_IMAGEN_MCP = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"] as const;
+
+/**
+ * Plan 18: los bytes de las imágenes de una orden (los lee el programa del MCP),
+ * por su clave (`claveDeImagen`: la ruta o la dirección). O por qué no se pudo.
+ */
+export const ImagenDatos = z.union([
+  z.object({ datos: z.string().min(1), tipo: z.enum(TIPOS_IMAGEN_MCP), nombre: z.string().max(200) }),
+  z.object({ error: z.string().max(2000) }),
+]);
+export type ImagenDatos = z.infer<typeof ImagenDatos>;
+const Imagenes = z.record(z.string().max(2000), ImagenDatos);
+
+/** Los 8 temas de colores (components/temas/catalogo.ts), por su id. */
+export const TEMAS_MCP = ["pizarra", "pastel", "oceano", "bosque", "atardecer", "corporativo", "lavanda", "tierra"] as const;
+export const TemaMcp = z
+  .union([
+    z.enum(TEMAS_MCP),
+    z.object({
+      fondo: Color,
+      tinta: Color,
+      colores: z.array(Color).length(6).describe("Los 6 fuertes, en orden: amarillo, naranja, rojo, verde, azul, lila (sus claros salen solos)"),
+    }),
+  ])
+  .describe(`Uno de los 8 (${TEMAS_MCP.join(", ")}) o uno propio { fondo, tinta, colores }`);
+
 export const Orden = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("estado") }),
   z.object({ tipo: z.literal("leer"), pagina: Id.optional() }),
   z.object({ tipo: z.literal("crearPagina"), titulo: z.string().min(1).max(120).optional() }),
   // `tanda` (AU-45): el MCP la pone; si la misma tanda llega dos veces (se repitió
   // porque la respuesta se perdió), la pestaña no la pone otra vez
-  z.object({ tipo: z.literal("anadir"), pagina: Id.optional(), piezas: z.array(z.unknown()).min(1).max(400), tanda: Tanda.optional() }),
-  z.object({ tipo: z.literal("cambiar"), pagina: Id.optional(), cambios: z.array(Cambio).min(1).max(400) }),
+  z.object({
+    tipo: z.literal("anadir"),
+    pagina: Id.optional(),
+    piezas: z.array(z.unknown()).min(1).max(400),
+    tanda: Tanda.optional(),
+    imagenes: Imagenes.optional(),
+  }),
+  z.object({ tipo: z.literal("cambiar"), pagina: Id.optional(), cambios: z.array(Cambio).min(1).max(400), imagenes: Imagenes.optional() }),
+  z.object({ tipo: z.literal("tema"), tema: TemaMcp }),
   z.object({ tipo: z.literal("borrar"), pagina: Id.optional(), ids: z.array(z.string().min(1).max(64)).min(1).max(400) }),
   z.object({
     tipo: z.literal("mermaid"),
@@ -477,18 +682,24 @@ export const Orden = z.discriminatedUnion("tipo", [
 ]);
 export type Orden = z.infer<typeof Orden>;
 
-/** Una pieza de la tanda: la de verdad, o una del Plan 13 (que aún no se puede). */
+/** Una pieza de la tanda: la de verdad, o una que aún no se puede. */
 export const comprobarPieza = (
   valor: unknown,
 ): { ok: true; pieza: Pieza } | { ok: false; motivo: string } => {
   const tipo = (valor as { tipo?: unknown } | null)?.tipo;
   if (typeof tipo === "string" && (PIEZAS_EN_ESPERA as readonly string[]).includes(tipo)) {
-    // AU-22 (auditoría 3): en la Pizarra ya existen (Plan 13), pero el MCP
-    // todavía no sabe ponerlas: se dice eso, y el resto de la tanda se pone
-    return { ok: false, motivo: `«${tipo}»: el MCP todavía no sabe ponerlas (se ponen a mano, con el «+» de la barra): no se ha puesto` };
+    // AU-22 (auditoría 3): en la Pizarra ya existen, pero el MCP todavía no
+    // sabe ponerlas: se dice eso, y el resto de la tanda se pone
+    return { ok: false, motivo: `«${tipo}»: el MCP todavía no sabe ponerlas (se ponen a mano, con «Adjuntar» o «Redes sociales»): no se ha puesto` };
+  }
+  if (tipo === "foto") {
+    return { ok: false, motivo: "«foto» no es un tipo: una imagen suelta es «imagen»; dentro de una forma, el campo «foto» de la forma" };
   }
   const r = Pieza.safeParse(valor);
-  if (r.success) return { ok: true, pieza: r.data };
+  if (r.success) {
+    if (r.data.tipo === "imagen" && !claveDeImagen(r.data)) return { ok: false, motivo: "imagen: falta «archivo» o «url»" };
+    return { ok: true, pieza: r.data };
+  }
   const primero = r.error.issues[0];
   return { ok: false, motivo: `${primero?.path.join(".") || "pieza"}: ${primero?.message ?? "no vale"}` };
 };

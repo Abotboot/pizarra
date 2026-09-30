@@ -3,9 +3,16 @@ import {
   convertToExcalidrawElements,
   exportToBlob,
   newElementWith,
+  pizarraAltoProgreso,
   pizarraCrecerConSuTexto,
+  pizarraFotoDe,
+  pizarraGraficoDe,
+  pizarraIconoDe,
+  pizarraPiezaDe,
+  pizarraTablaDe,
   pizarraTopeDe,
   restoreElements,
+  type PizarraCelda,
 } from "@excalidraw/excalidraw";
 import type {
   ExcalidrawArrowElement,
@@ -14,21 +21,34 @@ import type {
   FontFamilyValues,
   RichText,
 } from "@excalidraw/excalidraw/element/types";
-import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { AppState, BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { contornoForma, formaDe, type IdFormaDibujo } from "../formas/catalogo";
 import { esGrupo, nombreGrupo } from "../grupos/catalogo";
+import { buscarIconos, normalizar } from "../iconos/buscar";
+import { cargarGrosor, cargarIndice, trazosDe } from "../iconos/datos";
+import { cargarDuotono, dentroDe } from "../iconos/relleno";
 import type { ControlPaginas } from "../paginas/usePaginas";
+import { conAltos, medidasPx } from "../tabla/cambios";
+import { adivinarTipo } from "../tabla/datos";
+import { aplicarTema } from "../temas/aplicarTema";
+import { TEMA_POR_ID, temaPropio } from "../temas/catalogo";
+import { temaElegido } from "../temas/eleccion";
 import {
+  claveDeImagen,
   comprobarPieza,
   COLORES_NOTA_MCP,
   conFormatoDeTodo,
+  GRAFICOS_MCP,
+  GROSORES_ICONO,
   LETRAS,
   pideFormatoDeTodo,
   type Cambio,
+  type ImagenDatos,
   type Orden,
   type Pieza,
   type PiezaFlecha,
 } from "@/lib/mcp/esquemas";
+import { colorLargo } from "@/lib/mcp/piezas";
 import {
   cajaDePuntos,
   centro,
@@ -47,7 +67,12 @@ import {
 import {
   cajaDeElemento,
   cajaSinPartir,
+  conFoto,
   construirFlechaMcp,
+  construirGraficoMcp,
+  construirIconoMcp,
+  construirImagenMcp,
+  construirTablaMcp,
   formatoSobreRico,
   construirFormaMcp,
   construirGrupoMcp,
@@ -56,7 +81,12 @@ import {
   rehacerTextoDentro,
   rehacerTextoSuelto,
   siluetaDe,
+  sinFoto,
+  tablaLista,
+  tinta,
   type ExtremoResuelto,
+  type IconoListo,
+  type ImagenLista,
 } from "./construir";
 import { conGruposCrecidos } from "../grupos/meter";
 
@@ -249,7 +279,7 @@ function conectarEnCodo(
               texto: extra.texto,
               fontSize: 16,
               fontFamily: LETRAS.Inter as FontFamilyValues,
-              strokeColor: (estilo.strokeColor ?? "#1b1b1f").toLowerCase(),
+              strokeColor: (estilo.strokeColor ?? tinta()).toLowerCase(),
             },
           }
         : extra.texto
@@ -268,6 +298,25 @@ function conectarEnCodo(
 
 // ── Leer ─────────────────────────────────────────────────────────────────────
 
+/** Una casilla de una tabla como la pide el MCP: su texto o, con formato, { texto, negrita… }. */
+const ALINEAR_MCP = { left: "izquierda", center: "centro", right: "derecha" } as const;
+const celdaParaLeer = (c: PizarraCelda) => {
+  const formato = {
+    ...(c.negrita ? { negrita: true } : {}),
+    ...(c.cursiva ? { cursiva: true } : {}),
+    ...(c.subrayado ? { subrayado: true } : {}),
+    ...(c.tachado ? { tachado: true } : {}),
+    ...(c.color ? { color: c.color.slice(0, 7) } : {}),
+    ...(c.relleno ? { relleno: c.relleno.slice(0, 7) } : {}),
+    ...(c.alinear && c.alinear !== "left" ? { alinear: ALINEAR_MCP[c.alinear] } : {}),
+  };
+  return Object.keys(formato).length ? { texto: c.texto, ...formato } : c.texto;
+};
+
+/** El nombre del MCP de un tipo de gráfico (el de la Pizarra, «barrasH», es «barrasTumbadas»). */
+const nombreGraficoMcp = (tipo: string | undefined) =>
+  Object.entries(GRAFICOS_MCP).find(([, v]) => v === tipo)?.[0] ?? tipo ?? "?";
+
 /** Lo que se cuenta de una pieza (resumido, para que la respuesta pese poco). */
 function resumen(e: ExcalidrawElement, todos: ReadonlyMap<string, ExcalidrawElement>) {
   const textoDe = (el: ExcalidrawElement): string | undefined => {
@@ -277,20 +326,48 @@ function resumen(e: ExcalidrawElement, todos: ReadonlyMap<string, ExcalidrawElem
     return dentro && !dentro.isDeleted ? (dentro as ExcalidrawTextElement).originalText : undefined;
   };
   const texto = textoDe(e);
+  // Plan 18: las piezas del Plan 13 y las imágenes, con lo suyo (antes salían como «rectangle»)
+  const pz = pizarraPiezaDe(e);
   const tipo = esGrupo(e)
     ? "grupo"
     : e.type === "arrow"
         ? "flecha"
         : e.type === "text"
           ? "texto"
-          : formaDe(e)
-            ? `forma:${formaDe(e)}`
-            : e.type;
+          : e.type === "image"
+            ? "imagen"
+            : pz === "icono"
+              ? `icono:${pizarraIconoDe(e)?.nombre ?? "?"}`
+              : pz === "grafico"
+                ? `grafico:${nombreGraficoMcp(pizarraGraficoDe(e)?.tipo)}`
+                : pz === "tabla"
+                  ? "tabla"
+                  : formaDe(e)
+                    ? `forma:${formaDe(e)}`
+                    : e.type;
   const r: Record<string, unknown> = { id: e.id, tipo, ...redondear(cajaDeElemento(e)) };
   if (texto) r.texto = texto.length > 300 ? `${texto.slice(0, 300)}…` : texto;
-  if (e.backgroundColor && e.backgroundColor !== "transparent") r.relleno = e.backgroundColor;
-  if (e.strokeColor && e.strokeColor !== "transparent" && e.type !== "text") r.borde = e.strokeColor;
+  if (e.backgroundColor && e.backgroundColor !== "transparent" && e.type !== "image") r.relleno = e.backgroundColor;
+  if (pz) {
+    // en una pieza, `strokeColor` es su tinta (líneas del icono, textos del gráfico y de la tabla)
+    r.color = e.strokeColor;
+    const g = pz === "grafico" ? pizarraGraficoDe(e) : null;
+    if (g) {
+      r.datos = g.datos;
+      if (g.series) r.series = g.series.map((x) => x.nombre);
+    }
+    const t = pz === "tabla" ? pizarraTablaDe(e) : null;
+    if (t) {
+      // ENTERAS (revisor del Plan 18: recortadas, la IA las reenviaba cortadas al cambiar una
+      // casilla) y con su formato, en la misma forma que se pide al crearla
+      r.filas = t.celdas.map((f) => f.map(celdaParaLeer));
+      r.anchos = medidasPx(t, e).columnas.map((a) => Math.round(a));
+      if (t.datos) r.modoDatos = true;
+    }
+  } else if (e.strokeColor && e.strokeColor !== "transparent" && e.type !== "text" && e.type !== "image") r.borde = e.strokeColor;
   if (e.type === "text") r.color = e.strokeColor;
+  const foto = pizarraFotoDe(e);
+  if (foto) r.foto = foto.fileId ? "con foto" : "hueco";
   if (e.frameId) r.grupo = e.frameId;
   if (esGrupo(e)) r.nombre = nombreGrupo(e);
   if (e.type === "arrow") {
@@ -336,13 +413,83 @@ async function leer(ctx: Contexto, pagina?: string) {
     paginaALaVista: p.actual,
     paginas: p.lista.map((x, i) => ({ id: x.id, numero: i + 1, titulo: x.titulo || null, bloqueada: x.bloqueada, actual: x.id === p.actual })),
     fondo: dibujo.fondo,
+    // Plan 18: el tema de colores puesto (el de este navegador: components/temas/eleccion.ts)
+    tema: temaElegido().id,
     piezas,
   };
 }
 
+// ── Iconos e imágenes (Plan 18) ──────────────────────────────────────────────
+
+/** Un icono por su nombre de Phosphor o por una palabra (el buscador del panel, en español): el que más encaje. */
+async function buscarIcono(consulta: string): Promise<string | null> {
+  const indice = await cargarIndice();
+  const exacto = consulta.trim().toLowerCase();
+  // sin letras (un emoji…) el buscador da TODOS: no se elige ninguno
+  if (!normalizar(consulta).trim()) return null;
+  if (indice.some((i) => i.n === exacto)) return exacto;
+  return buscarIconos(indice, consulta, null, 1)[0] ?? null;
+}
+
+/**
+ * Un icono listo para poner: sus trazos en ese grosor y, con relleno, su parte
+ * de dentro (la de sus «Dos tonos», como `prepararIconos`). O por qué no.
+ */
+async function iconoListo(consulta: string, peso: string, conDentro: boolean): Promise<IconoListo | { error: string }> {
+  try {
+    const nombre = await buscarIcono(consulta);
+    if (!nombre) return { error: `no hay ningún icono para «${consulta}» (prueba con otra palabra o búscalo con «iconos_buscar»)` };
+    const trazos = trazosDe(await cargarGrosor(peso), nombre);
+    if (!trazos) return { error: `el icono «${nombre}» no está en ese grosor` };
+    const dentro = conDentro ? dentroDe(await cargarDuotono(), nombre) : [];
+    return { nombre, peso, trazos, ...(dentro.length ? { dentro } : {}) };
+  } catch {
+    return { error: "no se pudieron cargar los iconos (¿sin conexión?)" };
+  }
+}
+
+/** Las imágenes de una orden, PREPARADAS como las que se sueltan (`pizarraPrepararImagen`), por su clave. */
+type Preparada = { lista: ImagenLista; archivo: BinaryFileData } | { error: string };
+
+async function prepararImagenes(
+  api: ExcalidrawImperativeAPI,
+  claves: ReadonlySet<string>,
+  imagenes: Readonly<Record<string, ImagenDatos>> | undefined,
+): Promise<Map<string, Preparada>> {
+  const hechas = new Map<string, Preparada>();
+  for (const clave of claves) {
+    const d = imagenes?.[clave];
+    if (!d) {
+      hechas.set(clave, { error: "no llegó (el programa del MCP no la pudo leer)" });
+      continue;
+    }
+    if ("error" in d) {
+      hechas.set(clave, { error: d.error });
+      continue;
+    }
+    try {
+      // de base64 a bytes con el navegador (un `data:` no sale a la red)
+      const blob = await (await fetch(`data:${d.tipo};base64,${d.datos}`)).blob();
+      const r = await api.pizarraPrepararImagen(new File([blob], d.nombre || "imagen", { type: d.tipo }));
+      hechas.set(clave, "error" in r ? { error: r.error } : { lista: { fileId: r.archivo.id, ancho: r.ancho, alto: r.alto }, archivo: r.archivo });
+    } catch (error) {
+      hechas.set(clave, { error: `no se pudo leer la imagen: ${error instanceof Error ? error.message : String(error)}` });
+    }
+  }
+  return hechas;
+}
+
 // ── Añadir ───────────────────────────────────────────────────────────────────
 
-type Nueva = { ref?: string; tipo: Pieza["tipo"]; principal: ExcalidrawElement; elementos: ExcalidrawElement[]; pedida?: Caja };
+type Nueva = {
+  ref?: string;
+  tipo: Pieza["tipo"];
+  principal: ExcalidrawElement;
+  elementos: ExcalidrawElement[];
+  pedida?: Caja;
+  /** lo que se cuenta además en la respuesta (el icono que se eligió) */
+  info?: Record<string, unknown>;
+};
 
 /** Lo que el MCP deja en cada pieza que pone: su tanda y su `ref` (AU-45). */
 type MarcaMcp = { tanda: string; ref?: string };
@@ -362,9 +509,17 @@ function yaPuesta(ctx: Contexto, tanda: string | undefined) {
 }
 
 const tipoDe = (e: ExcalidrawElement) =>
-  esGrupo(e) ? "grupo" : e.type === "arrow" ? "flecha" : e.type === "text" ? "texto" : "forma";
+  esGrupo(e)
+    ? "grupo"
+    : e.type === "arrow"
+      ? "flecha"
+      : e.type === "text"
+        ? "texto"
+        : e.type === "image"
+          ? "imagen"
+          : (pizarraPiezaDe(e) ?? "forma");
 
-async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: string) {
+async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: string, imagenes?: Readonly<Record<string, ImagenDatos>>) {
   const { api } = ctx;
   const repetida = yaPuesta(ctx, tanda);
   if (repetida) return repetida;
@@ -382,17 +537,46 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: 
     refsVistas.add(p.ref);
   }
 
+  // Plan 18: antes de construir, lo que hay que ir a buscar: los iconos (por
+  // palabra) y las imágenes (preparadas: reducidas y con su id)
+  const iconos = new Map<Pieza, IconoListo | { error: string }>();
+  for (const p of piezas) {
+    if (p.tipo !== "icono") continue;
+    iconos.set(p, await iconoListo(p.icono, GROSORES_ICONO[p.grosor ?? "normal"] ?? "regular", !!p.relleno && p.relleno !== "ninguno"));
+  }
+  const claves = new Set<string>();
+  for (const p of piezas) {
+    const clave = p.tipo === "imagen" ? claveDeImagen(p) : p.tipo === "forma" && p.foto && p.foto !== "hueco" ? claveDeImagen(p.foto) : null;
+    if (clave) claves.add(clave);
+  }
+  const preparadas = await prepararImagenes(api, claves, imagenes);
+  const archivos = new Map<string, BinaryFileData>();
+  // lo de arriba puede tardar (imágenes grandes, iconos por la red): si mientras
+  // empezaste a arrastrar o a escribir, se espera otra vez (y la escena, AHORA)
+  if (iconos.size || claves.size) await esperarLibre(api);
+
   const escena = api.getSceneElementsIncludingDeleted();
   const vivos = new Map(escena.filter((e) => !e.isDeleted).map((e) => [e.id, e] as const));
   const nuevas: Nueva[] = [];
   const porRef = new Map<string, Nueva>();
 
-  // 1) formas, textos y notas (las flechas y los grupos, después: miran a estas)
+  // 1) formas, textos, notas, piezas e imágenes (las flechas y los grupos, después: miran a estas)
   for (const p of piezas) {
     let elementos: ExcalidrawElement[];
     let pedida: Caja | undefined;
+    let info: Record<string, unknown> | undefined;
+    const nombre = p.ref ?? p.tipo;
     if (p.tipo === "forma") {
-      const r = construirFormaMcp(p);
+      // su foto: el hueco, o la imagen pedida (si no se pudo, el hueco y un aviso)
+      let fotoId: string | null = null;
+      if (p.foto && p.foto !== "hueco") {
+        const f = preparadas.get(claveDeImagen(p.foto) ?? "");
+        if (f && "lista" in f) {
+          fotoId = f.lista.fileId;
+          archivos.set(fotoId, f.archivo);
+        } else avisos.push(`${p.ref ?? p.forma}: la foto no se pudo poner (${f && "error" in f ? f.error : "no llegó"}): queda el hueco`);
+      }
+      const r = construirFormaMcp(p, fotoId);
       elementos = r.elementos;
       avisos.push(...r.avisos.map((a) => `${p.ref ?? p.forma}: ${a}`));
       const forma = elementos[0];
@@ -401,9 +585,33 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: 
       elementos = construirTextoMcp(p);
     } else if (p.tipo === "nota") {
       elementos = construirNotaMcp(p);
+    } else if (p.tipo === "icono") {
+      const i = iconos.get(p);
+      if (!i || "error" in i) {
+        avisos.push(`${nombre}: ${i && "error" in i ? i.error : "no se pudo"}: no se ha puesto`);
+        continue;
+      }
+      if (p.relleno && p.relleno !== "ninguno" && !i.dentro) avisos.push(`${nombre}: el icono «${i.nombre}» no tiene parte de dentro: va sin relleno`);
+      elementos = [construirIconoMcp(p, i)];
+      // lo que se eligió al buscar por palabra (para cambiarlo si no era ese)
+      info = { icono: i.nombre };
+    } else if (p.tipo === "grafico") {
+      const r = construirGraficoMcp(p);
+      elementos = [r.elemento];
+      avisos.push(...r.avisos.map((a) => `${nombre}: ${a}`));
+    } else if (p.tipo === "tabla") {
+      elementos = [construirTablaMcp(p)];
+    } else if (p.tipo === "imagen") {
+      const f = preparadas.get(claveDeImagen(p) ?? "");
+      if (!f || "error" in f) {
+        avisos.push(`${nombre}: la imagen no se pudo poner (${f && "error" in f ? f.error : "no llegó"})`);
+        continue;
+      }
+      archivos.set(f.lista.fileId, f.archivo);
+      elementos = [construirImagenMcp(p, f.lista)];
     } else continue;
     const principal = elementos.find((e) => e.type !== "text" || !(e as ExcalidrawTextElement).containerId) ?? elementos[0];
-    const n: Nueva = { ref: p.ref, tipo: p.tipo, principal, elementos, pedida };
+    const n: Nueva = { ref: p.ref, tipo: p.tipo, principal, elementos, pedida, info };
     nuevas.push(n);
     if (p.ref) porRef.set(p.ref, n);
   }
@@ -507,6 +715,9 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: 
     ...marcos.map(marcar),
   ];
   if (final.length !== escena.length) api.pizarraReemplazarConHistorial(final);
+  // Plan 18: los archivos de las imágenes y las fotos, después de meterlas (como
+  // «Adjuntar»): el guardado de siempre los sube antes que la página
+  if (archivos.size) api.addFiles([...archivos.values()]);
 
   // 5) las flechas en codo, con la función de los «+» (su paso de deshacer cada una)
   for (const c of codos) {
@@ -559,7 +770,7 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: 
     if (tope && dentro && dentro.fontSize < tope - 0.5) {
       avisos.push(`${n.ref ?? e.id}: el texto no cabía a ${Math.round(tope)} y la letra bajó a ${Math.round(dentro.fontSize)} (agranda la forma si quieres la letra de ${Math.round(tope)})`);
     }
-    return { ref: n.ref, id: e.id, tipo: n.tipo, ...redondear(caja) };
+    return { ref: n.ref, id: e.id, tipo: n.tipo, ...redondear(caja), ...(n.info ?? {}) };
   });
   const cajas = resultado.filter((r) => r.tipo !== "flecha").map((r) => ({ id: r.ref ?? r.id, caja: r as Caja, esGrupo: r.tipo === "grupo" }));
   for (const [a, b] of pisadas(cajas)) avisos.push(`«${a}» y «${b}» se pisan`);
@@ -591,8 +802,144 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: 
 
 // ── Cambiar ──────────────────────────────────────────────────────────────────
 
-function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
+/** ¿Cambia algo de los datos de un gráfico? */
+const CAMPOS_GRAFICO = ["grafico", "datos", "series", "colores", "valores", "maximo", "tamano", "letra"] as const;
+/** ¿Y de una tabla? */
+const CAMPOS_TABLA = ["filas", "cabecera", "colorCabecera", "rayas", "modoDatos", "tamano", "letra", "borde"] as const;
+const pide = (c: Cambio, campos: readonly (keyof Cambio)[]) => campos.some((k) => c[k] !== undefined);
+
+/**
+ * Plan 18: lo que cambia en una pieza del Plan 13 (icono, gráfico, tabla):
+ * sus DATOS (los mismos campos que al crearla), su letra y su tamaño. Devuelve
+ * los campos del elemento que cambian, o un aviso.
+ */
+async function cambioDePieza(
+  e: ExcalidrawElement,
+  c: Cambio,
+  caja: { width: number; height: number },
+): Promise<{ upd: Record<string, unknown> } | { aviso: string } | null> {
+  const pz = pizarraPiezaDe(e);
+  if (pz === "icono" && (c.icono !== undefined || typeof c.grosor === "string" || c.relleno !== undefined)) {
+    const actual = pizarraIconoDe(e);
+    if (!actual) return null;
+    // los grosores de antes («fill», «duotone») cuentan como «normal» (iconos/relleno.ts)
+    const peso = typeof c.grosor === "string" ? (GROSORES_ICONO[c.grosor] ?? "regular") : ["fill", "duotone"].includes(actual.peso) ? "regular" : actual.peso;
+    const relleno = c.relleno !== undefined ? c.relleno : e.backgroundColor;
+    const conDentro = !!relleno && relleno !== "ninguno" && relleno !== "transparent";
+    const i = await iconoListo(c.icono ?? actual.nombre, peso, conDentro);
+    if ("error" in i) return { aviso: `«${e.id}»: ${i.error}` };
+    return { upd: { customData: { ...e.customData, pizarraIcono: conDentro ? i : { nombre: i.nombre, peso: i.peso, trazos: i.trazos } } } };
+  }
+  if (pz === "grafico" && pide(c, CAMPOS_GRAFICO)) {
+    const actual = pizarraGraficoDe(e);
+    if (!actual) return null;
+    const g = pizarraGraficoDe({
+      type: "rectangle",
+      customData: {
+        pizarraGrafico: {
+          ...actual,
+          ...(c.grafico ? { tipo: GRAFICOS_MCP[c.grafico] } : {}),
+          ...(c.datos ? { datos: c.datos.map((d) => ({ etiqueta: d.etiqueta, valor: d.valor, ...(d.otros?.length ? { otros: d.otros } : {}) })) } : {}),
+          ...(c.series ? { series: c.series.map((x) => ({ nombre: x.nombre, ...(x.color ? { color: colorLargo(x.color) } : {}) })) } : {}),
+          ...(c.colores ? { colores: c.colores.map(colorLargo) } : {}),
+          ...(c.valores !== undefined ? { valores: c.valores } : {}),
+          ...(c.maximo !== undefined ? { maximo: c.maximo } : {}),
+          ...(c.tamano !== undefined ? { tam: c.tamano } : {}),
+          ...(c.letra ? { letra: LETRAS[c.letra] } : {}),
+        },
+      },
+    });
+    if (!g) return { aviso: `«${e.id}»: esos datos del gráfico no valen` };
+    // «progreso» crece lo que pidan sus barras (como en su barra de encima)
+    const alto = g.tipo === "progreso" ? Math.max(caja.height, pizarraAltoProgreso(g, caja.width)) : caja.height;
+    return { upd: { customData: { ...e.customData, pizarraGrafico: g }, ...(alto !== caja.height ? { height: alto } : {}) } };
+  }
+  if (pz === "tabla" && (pide(c, CAMPOS_TABLA) || caja.width !== e.width)) {
+    const actual = pizarraTablaDe(e);
+    if (!actual) return null;
+    if (c.filas) {
+      // otras filas: la tabla entera otra vez, con su estilo y su ancho de ahora
+      const t = tablaLista(
+        {
+          filas: c.filas,
+          cabecera: c.cabecera ?? actual.estilo.cabecera,
+          colorCabecera: c.colorCabecera ?? actual.estilo.colorCabecera,
+          rayas: c.rayas ?? actual.estilo.rayas,
+          borde: c.borde ?? actual.estilo.borde,
+          tamano: c.tamano ?? actual.tam,
+          letra: c.letra,
+          ancho: caja.width,
+          modoDatos: c.modoDatos ?? !!actual.datos,
+        },
+        actual.letra,
+      );
+      if (!t) return { aviso: `«${e.id}»: esas filas no valen` };
+      // lo que no se dice, como estaba (revisor del Plan 18): el formato de cada casilla
+      // pedida como texto suelto, los anchos si tiene las mismas columnas, el grosor
+      // de las rayas y el orden y los filtros del Modo datos
+      const antes = medidasPx(actual, { width: caja.width, height: caja.height });
+      const mismas = t.tabla.columnas.length === actual.columnas.length;
+      const celdas = t.tabla.celdas.map((fila, f) =>
+        fila.map((celda, col) => (typeof c.filas![f]?.[col] === "string" && actual.celdas[f]?.[col] ? { ...actual.celdas[f][col], texto: celda.texto } : celda)),
+      );
+      const junta = {
+        ...t.tabla,
+        celdas,
+        ...(mismas ? { columnas: antes.columnas } : {}),
+        estilo: { ...actual.estilo, ...t.tabla.estilo },
+        ...(t.tabla.datos && actual.datos ? { datos: { ...actual.datos, tipos: t.tabla.datos.tipos, apagadas: undefined } } : {}),
+      };
+      const crecida = conAltos(junta, { width: caja.width, height: t.alto });
+      return { upd: { customData: { ...e.customData, pizarraTabla: crecida.tabla }, width: caja.width, height: crecida.height } };
+    }
+    const tabla = {
+      ...actual,
+      estilo: {
+        ...actual.estilo,
+        ...(c.cabecera !== undefined ? { cabecera: c.cabecera } : {}),
+        ...(c.colorCabecera ? { colorCabecera: colorLargo(c.colorCabecera) } : {}),
+        ...(c.rayas !== undefined ? { rayas: c.rayas } : {}),
+        ...(c.borde && c.borde !== "ninguno" ? { borde: colorLargo(c.borde) } : {}),
+      },
+      ...(c.tamano !== undefined ? { tam: c.tamano } : {}),
+      ...(c.letra ? { letra: LETRAS[c.letra] } : {}),
+    };
+    if (c.modoDatos === false) delete tabla.datos;
+    else if (c.modoDatos && !tabla.datos) {
+      const desde = tabla.estilo.cabecera ? 1 : 0;
+      tabla.datos = { tipos: tabla.columnas.map((_, col) => adivinarTipo(tabla.celdas.slice(desde).map((f) => f[col]?.texto ?? ""))) };
+    }
+    // cada fila, lo que pida su texto (con la letra y el ancho nuevos)
+    const crecida = conAltos(tabla, caja);
+    return { upd: { customData: { ...e.customData, pizarraTabla: crecida.tabla }, height: crecida.height } };
+  }
+  return null;
+}
+
+async function cambiar(ctx: Contexto, cambios: readonly Cambio[], imagenes?: Readonly<Record<string, ImagenDatos>>) {
   const { api } = ctx;
+  // Plan 18: las fotos pedidas, preparadas antes (reducidas y con su id)
+  const claves = new Set<string>();
+  for (const c of cambios) {
+    const clave = c.foto && typeof c.foto === "object" ? claveDeImagen(c.foto) : null;
+    if (clave) claves.add(clave);
+  }
+  const preparadas = await prepararImagenes(api, claves, imagenes);
+  const archivos = new Map<string, BinaryFileData>();
+  // los datos de los iconos, cargados ANTES de tomar la escena (revisor del Plan 18):
+  // así lo que espera `cambioDePieza` ya está en memoria y no se pisa lo que muevas mientras
+  const iconosACambiar = cambios.filter((c) => c.icono !== undefined || c.grosor !== undefined || c.relleno !== undefined);
+  if (iconosACambiar.length) {
+    const vivos = api.getSceneElements();
+    const pesos = new Set<string>();
+    for (const c of iconosACambiar) {
+      const i = pizarraIconoDe(vivos.find((e) => e.id === c.id));
+      if (!i) continue;
+      pesos.add(typeof c.grosor === "string" ? (GROSORES_ICONO[c.grosor] ?? "regular") : ["fill", "duotone"].includes(i.peso) ? "regular" : i.peso);
+    }
+    if (pesos.size) await Promise.all([cargarIndice(), cargarDuotono(), ...[...pesos].map(cargarGrosor)]).catch(() => undefined);
+  }
+  if (claves.size || iconosACambiar.length) await esperarLibre(api);
   const escena = api.getSceneElementsIncludingDeleted();
   const mapa = new Map(escena.filter((e) => !e.isDeleted).map((e) => [e.id, e] as const));
   const copias = new Map<string, ExcalidrawElement>();
@@ -649,8 +996,18 @@ function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
       } else Object.assign(upd, { width: ancho, height: alto });
       movidas.add(e.id);
     }
-    if (c.relleno) upd.backgroundColor = c.relleno === "ninguno" ? "transparent" : c.relleno.toLowerCase();
-    if (c.borde) upd.strokeColor = c.borde === "ninguno" ? "transparent" : c.borde.toLowerCase();
+    const pz = pizarraPiezaDe(e);
+    if (c.relleno && pz === "grafico") avisos.push(`«${c.id}»: un gráfico no lleva relleno (sus colores, en «colores»)`);
+    else if (c.relleno) upd.backgroundColor = c.relleno === "ninguno" ? "transparent" : c.relleno.toLowerCase();
+    // en una tabla, «borde» es el color de sus rayas (lo pone `cambioDePieza`); su `strokeColor` es la letra.
+    // En un icono o un gráfico, su tinta: con «ninguno» desaparecería (sus líneas, sus textos)
+    if (c.borde && (pz === "icono" || pz === "grafico")) avisos.push(`«${c.id}»: ${pz === "icono" ? "un icono" : "un gráfico"} no lleva borde (su color, en «color»)`);
+    else if (c.borde && pz !== "tabla") upd.strokeColor = c.borde === "ninguno" ? "transparent" : c.borde.toLowerCase();
+    // el grosor en número: el de una forma o una flecha (en un icono, «fino»… lo pone `cambioDePieza`)
+    if (typeof c.grosor === "number") {
+      if (pz) avisos.push(`«${c.id}»: el grosor en número es para formas y flechas`);
+      else if (e.type !== "text" && !esGrupo(e)) upd.strokeWidth = c.grosor;
+    } else if (c.grosor && pz !== "icono") avisos.push(`«${c.id}»: «${c.grosor}» es un grosor de icono (en formas y flechas, un número)`);
     if (c.color) {
       // Plan 17: una «nota» es una forma sin borde: su color es el de dentro
       if (e.strokeColor === "transparent" && formaDe(e) && Object.values(COLORES_NOTA_MCP).includes(c.color.toLowerCase())) {
@@ -661,7 +1018,39 @@ function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
       if (esGrupo(e)) upd.name = c.nombre;
       else avisos.push(`«${c.id}»: «nombre» solo vale en grupos`);
     }
+    // Plan 18: los datos de un icono, un gráfico o una tabla (y sus letras)
+    if (pz) {
+      const hecho = await cambioDePieza(e, c, { width: (upd.width as number | undefined) ?? e.width, height: (upd.height as number | undefined) ?? e.height });
+      if (hecho && "aviso" in hecho) avisos.push(hecho.aviso);
+      else if (hecho) {
+        Object.assign(upd, hecho.upd);
+        if (hecho.upd.height !== undefined || hecho.upd.width !== undefined) movidas.add(e.id);
+      }
+      if (c.foto) avisos.push(`«${c.id}»: ${pz === "icono" ? "un icono" : pz === "grafico" ? "un gráfico" : "una tabla"} no lleva foto`);
+      if (c.texto || pideFormatoDeTodo(c) || c.colorTexto) avisos.push(`«${c.id}» es ${pz === "icono" ? "un icono" : pz === "grafico" ? "un gráfico" : "una tabla"}: no lleva texto (sus textos, en «datos» o «filas»)`);
+      copias.set(e.id, newElementWith(e, upd as never) as ExcalidrawElement);
+      continue;
+    }
     let cambiada = newElementWith(e, upd as never) as ExcalidrawElement;
+    // un color de relleno quita la foto, como en la barra de la forma («Relleno»: vendor
+    // actionPizarraFormas.ts); sin esto, la foto o el hueco seguían encima del color
+    if (c.relleno && !c.foto && pizarraFotoDe(e)) cambiada = sinFoto(cambiada, (upd.backgroundColor as string) ?? "transparent");
+    // Plan 18: la foto de una forma (el hueco, una foto o quitarla)
+    if (c.foto) {
+      if (!api.pizarraAdmiteFoto(e)) avisos.push(`«${c.id}» no admite foto (solo las formas)`);
+      else if (c.foto === "hueco") cambiada = conFoto(cambiada, null);
+      else if (c.foto === "ninguna") {
+        // sin foto que quitar, nada (antes le borraba el relleno que tuviera)
+        if (pizarraFotoDe(e)) cambiada = sinFoto(cambiada, c.relleno && c.relleno !== "ninguno" ? c.relleno.toLowerCase() : "transparent");
+      }
+      else {
+        const f = preparadas.get(claveDeImagen(c.foto) ?? "");
+        if (f && "lista" in f) {
+          archivos.set(f.lista.fileId, f.archivo);
+          cambiada = conFoto(cambiada, f.lista.fileId);
+        } else avisos.push(`«${c.id}»: la foto no se pudo poner (${f && "error" in f ? f.error : "no llegó"})`);
+      }
+    }
 
     const deTexto = {
       texto: c.texto,
@@ -759,6 +1148,8 @@ function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
   // un grupo crece si lo de dentro se sale (como al soltar algo a mano), en el
   // MISMO paso de deshacer (components/grupos/meter.ts)
   api.pizarraReemplazarConHistorial(conGruposCrecidos(final, [...movidas, ...detras.keys()]));
+  // Plan 18: los archivos de las fotos nuevas (los sube el guardado de siempre)
+  if (archivos.size) api.addFiles([...archivos.values()]);
   const rehechas: Record<string, string> = {};
   for (const c of codos) {
     const ahora = api.getSceneElements();
@@ -1002,8 +1393,11 @@ async function letrasListas(orden: Orden) {
   if (orden.tipo === "cambiar") orden.cambios.forEach(mirar);
   if (orden.tipo === "mermaid" && orden.letra) nombres.add(orden.letra);
   try {
+    // Plan 18: también su negrita y su cursiva (medido: una casilla de tabla en
+    // negrita, medida con la negrita aún sin cargar, salía una línea corta y cortada)
+    const variantes = ["", "bold ", "italic ", "italic bold "];
     await Promise.race([
-      Promise.all([...nombres].map((n) => document.fonts.load(`20px "${n}"`))),
+      Promise.all([...nombres].flatMap((n) => variantes.map((v) => document.fonts.load(`${v}20px "${n}"`)))),
       esperarMs(3000),
     ]);
   } catch {
@@ -1047,9 +1441,9 @@ export async function ejecutar(ctx: Contexto, orden: Orden): Promise<unknown> {
       await letrasListas(orden);
       const r =
         orden.tipo === "anadir"
-          ? await anadir(ctx, orden.piezas, orden.tanda)
+          ? await anadir(ctx, orden.piezas, orden.tanda, orden.imagenes)
           : orden.tipo === "cambiar"
-            ? cambiar(ctx, orden.cambios)
+            ? await cambiar(ctx, orden.cambios, orden.imagenes)
             : orden.tipo === "borrar"
               ? borrar(ctx, orden.ids)
               : await mermaid(ctx, orden.mermaid, orden.x, orden.y, orden.letra, orden.tanda);
@@ -1063,5 +1457,26 @@ export async function ejecutar(ctx: Contexto, orden: Orden): Promise<unknown> {
       await irAPagina(ctx, orden.pagina);
       api.pizarraEncajarTodo();
       return { ok: true };
+    case "tema": {
+      // Plan 18: lo mismo que «Tema de colores» del menú ☰, en TODAS las páginas
+      if (ctx.paginas().estado === "papelera") throw new ErrorMcp("la pizarra está en la papelera");
+      await esperarLibre(api);
+      // con una copia vieja de la página, su guardado chocaría y el tema quedaría a medias
+      await comprobarAlDia(ctx);
+      const t = orden.tema;
+      const nuevo = typeof t === "string" ? TEMA_POR_ID.get(t) : temaPropio(colorLargo(t.fondo), colorLargo(t.tinta), t.colores.map(colorLargo));
+      if (!nuevo) throw new ErrorMcp("ese tema no vale");
+      const hecho = await aplicarTema(api, ctx.paginas().cambiarTodas, nuevo);
+      if (hecho === "no") throw new ErrorMcp("no se pudo poner el tema (inténtalo otra vez)");
+      const avisos: string[] = [];
+      if (hecho === "igual") avisos.push(`la pizarra ya tenía el tema «${nuevo.nombre}»`);
+      const bloqueadas = ctx.paginas().lista.filter((x) => x.bloqueada).length;
+      if (bloqueadas && hecho === "hecho") {
+        avisos.push(bloqueadas === 1 ? "una página está bloqueada: esa no cambia" : `${bloqueadas} páginas están bloqueadas: esas no cambian`);
+      }
+      // se espera a que se guarden TODAS las páginas (`salir` vacía la cola entera)
+      const guardado = hecho === "hecho" ? await guardar(ctx) : ctx.paginas().estado;
+      return { tema: nuevo.nombre, paginas: ctx.paginas().lista.length, avisos, guardado };
+    }
   }
 }

@@ -8,7 +8,7 @@ import { LinearElementEditor } from "../element/linearElementEditor";
 import type { ExcalidrawBindableElement, ExcalidrawElement, RichText, NonDeleted, FontFamilyValues, OrderedExcalidrawElement, InitializedExcalidrawImageElement, ExcalidrawImageElement, FileId, NonDeletedExcalidrawElement, ExcalidrawFrameLikeElement, ExcalidrawIframeElement, ExcalidrawEmbeddableElement, Ordered, MagicGenerationData } from "../element/types";
 import { History } from "../history";
 import Scene from "../scene/Scene";
-import type { AppClassProperties, AppProps, AppState, ExcalidrawImperativeAPI, BinaryFiles, LibraryItems, SceneData, Device, FrameNameBoundsCache, SidebarName, SidebarTabName, ToolType, OnUserFollowedPayload, UnsubscribeCallback, GenerateDiagramToCode, NullableGridSize, Offsets } from "../types";
+import type { AppClassProperties, AppProps, AppState, BinaryFileData, ExcalidrawImperativeAPI, BinaryFiles, LibraryItems, SceneData, Device, FrameNameBoundsCache, SidebarName, SidebarTabName, ToolType, OnUserFollowedPayload, UnsubscribeCallback, GenerateDiagramToCode, NullableGridSize, Offsets } from "../types";
 import type { FileSystemHandle } from "../data/filesystem";
 import { Fonts } from "../fonts";
 import { Renderer } from "../scene/Renderer";
@@ -985,6 +985,20 @@ declare class App extends React.Component<AppProps, AppState> {
      * notas, las piezas (icono, gráfico, tabla) ni lo bloqueado.
      */
     pizarraAdmiteFoto: (element: ExcalidrawElement | null | undefined) => boolean;
+    /**
+     * PIZARRA (Plan 18): una imagen PREPARADA como las que se sueltan en la
+     * pizarra (`initializeImage`: el SVG limpiado, su id por su contenido,
+     * reducida a 1440 px y con el tope de 4 MB), SIN meterla todavía: la usan la
+     * foto de una forma (abajo) y el MCP (components/mcp/, que la mete con su
+     * tanda en UN paso de deshacer). Con su tamaño natural (el de la reducida).
+     */
+    pizarraPrepararImagen: (imageFile: File) => Promise<{
+        archivo: BinaryFileData;
+        ancho: number;
+        alto: number;
+    } | {
+        error: string;
+    }>;
     /**
      * PIZARRA (Plan 13): una FOTO dentro de esas formas (element/pizarraFoto.ts),
      * en UN paso de deshacer. Con `imageFile`, esa foto (reducida y con su id,

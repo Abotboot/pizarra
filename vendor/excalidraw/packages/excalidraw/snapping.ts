@@ -588,7 +588,11 @@ const getGapSnaps = (
       // side gap, from the bottom
       const [, , , endMaxY] = gap.endBounds;
       const distanceToEndElementY = round(minY - endMaxY);
-      const sideOffsetBottom = gap.length - distanceToEndElementY;
+      // PIZARRA (2026-09-30): redondeado, como los otros tres lados. Sin esto,
+      // con medidas con decimales la cuenta daba ~1e-13 en vez de 0: la pieza se
+      // pegaba al hueco igual (primera pasada) pero la raya de «huecos iguales»
+      // no salía nunca al colocar una pieza DEBAJO (la segunda pasada exige 0)
+      const sideOffsetBottom = round(gap.length - distanceToEndElementY);
 
       if (Math.abs(sideOffsetBottom) <= minOffset.y) {
         if (Math.abs(sideOffsetBottom) < minOffset.y) {

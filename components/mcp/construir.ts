@@ -1,8 +1,16 @@
 import {
   convertToExcalidrawElements,
   newElementWith,
+  PIZARRA_ESTILO_TABLA,
+  PIZARRA_FOTO_RELLENO,
+  pizarraAltoProgreso,
   pizarraEngancharFlecha,
+  pizarraGraficoDe,
   pizarraLetraMaxima,
+  pizarraSiluetaDe,
+  pizarraSiluetaPoligono,
+  pizarraTablaDe,
+  pizarraVolteoDe,
   restoreElements,
 } from "@excalidraw/excalidraw";
 import type {
@@ -16,6 +24,11 @@ import type { AppState } from "@excalidraw/excalidraw/types";
 import { FORMA_POR_ID } from "../formas/catalogo";
 import { construirForma } from "../formas/construirForma";
 import { ESQUINA_NOTA, TINTA_NOTA } from "../formas/coloresNota";
+import { paletasGrafico } from "../graficos/paletas";
+import { conAltos } from "../tabla/cambios";
+import { adivinarTipo } from "../tabla/datos";
+import { coloresDelTema } from "../temas/eleccion";
+import { rayasTablaDe } from "../temas/paletas";
 import {
   COLORES_GRUPO_MCP,
   COLORES_NOTA_MCP,
@@ -26,11 +39,16 @@ import {
   type Pieza,
   type PiezaFlecha,
   type PiezaForma,
+  type PiezaGrafico,
   type PiezaGrupo,
+  type PiezaIcono,
+  type PiezaImagen,
   type PiezaNota,
+  type PiezaTabla,
   type PiezaTexto,
   type TextoRico,
 } from "@/lib/mcp/esquemas";
+import { cajaDeImagen, graficoDeMcp, proporcionDeTamano, tablaDeMcp } from "@/lib/mcp/piezas";
 import {
   anchoParaPalabra,
   cajaDeGrupo,
@@ -54,12 +72,18 @@ import {
  * pizarra (un paso de deshacer) lo hace `ejecutar.ts`.
  *
  * Por defecto, con el estilo de la Pizarra: trazo recto (`roughness 0`), negro
- * `#1b1b1f`, letra Inter.
+ * `#1b1b1f` (o la tinta del tema de la pizarra, Plan 18), letra Inter.
+ *
+ * Plan 18: también las piezas del Plan 13 (icono, gráfico, tabla: rectángulos
+ * con su `customData`, como las pone «Más elementos» pero en el x, y pedido),
+ * las imágenes, las 6 formas de silueta, la foto de una forma y el tamaño por
+ * trozo de un texto.
  */
 
 type Esqueleto = NonNullable<Parameters<typeof convertToExcalidrawElements>[0]>[number];
 
-const TINTA = TINTA_NOTA; // #1b1b1f, el negro de la Pizarra
+/** La tinta: la del tema de la pizarra, si tiene (Plan 18), o el negro de la Pizarra (#1b1b1f). */
+export const tinta = () => coloresDelTema()?.tinta ?? TINTA_NOTA;
 const LETRA_POR_DEFECTO = LETRAS.Inter;
 const TAMANO_POR_DEFECTO = 18;
 /** El hueco entre una flecha y la pieza a la que llega (como `PIZARRA_SEPARACION_FLECHA`). */
@@ -76,8 +100,12 @@ const luz = (hex: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-/** Un `TextoRico` del MCP como lo guarda la Pizarra: el texto plano y su formato (o `null`). */
-export function textoConFormato(t: TextoRico): { texto: string; rico: RichText | null } {
+/**
+ * Un `TextoRico` del MCP como lo guarda la Pizarra: el texto plano y su formato
+ * (o `null`). `letra`: el tamaño de la caja, para el tamaño de un trozo (Plan
+ * 18: se guarda como proporción de ella, vendor `RichTextMarks.size`).
+ */
+export function textoConFormato(t: TextoRico, letra?: number): { texto: string; rico: RichText | null } {
   const texto = textoPlano(t);
   if (typeof t === "string") return { texto, rico: null };
   let conFormato = false;
@@ -95,6 +123,8 @@ export function textoConFormato(t: TextoRico): { texto: string; rico: RichText |
           if (x.color) run.color = x.color.toLowerCase();
           if (x.resaltado) run.highlight = x.resaltado.toLowerCase();
           if (x.enlace) run.link = x.enlace;
+          const size = x.tamano && letra ? proporcionDeTamano(x.tamano, letra) : null;
+          if (size) run.size = size;
           if (Object.keys(run).length > 1) conFormato = true;
           return run as RichText["paragraphs"][number]["runs"][number];
         }),
@@ -184,6 +214,12 @@ export function siluetaDe(e: ExcalidrawElement): Silueta {
     const puntos = (e as ExcalidrawLinearElement).points.map(([px, py]) => [e.x + px, e.y + py] as Punto);
     return { tipo: "poligono", puntos };
   }
+  // Plan 18: una de silueta (cilindro, píldora…), por su contorno de verdad
+  const silueta = pizarraSiluetaDe(e);
+  if (silueta) {
+    const puntos = pizarraSiluetaPoligono(silueta, e.width, e.height, pizarraVolteoDe(e)).map(([px, py]) => [e.x + px, e.y + py] as Punto);
+    return { tipo: "poligono", puntos };
+  }
   return { tipo: "caja", caja };
 }
 
@@ -199,14 +235,40 @@ const unoSolo = (els: readonly ExcalidrawElement[]) => [...els] as ExcalidrawEle
 
 // ── Forma ────────────────────────────────────────────────────────────────────
 
-export function construirFormaMcp(p: PiezaForma): { elementos: ExcalidrawElement[]; avisos: string[] } {
+/**
+ * La foto de una forma (Plan 18, lo de «Relleno» → «Una foto»: vendor
+ * element/pizarraFoto.ts): el hueco vacío o, con `fileId`, esa foto (su archivo
+ * lo mete `ejecutar.ts` con `addFiles`). El relleno, gris liso: así el hueco
+ * se ve y se coge por dentro.
+ */
+export const conFoto = (e: ExcalidrawElement, fileId: string | null): ExcalidrawElement =>
+  newElementWith(e, {
+    backgroundColor: PIZARRA_FOTO_RELLENO,
+    fillStyle: "solid",
+    customData: { ...e.customData, pizarraFoto: fileId ? { hueco: true, fileId } : { hueco: true } },
+  });
+
+/** Una forma sin su foto (vuelve al relleno que se diga, o sin relleno). */
+export const sinFoto = (e: ExcalidrawElement, relleno = "transparent"): ExcalidrawElement => {
+  const resto = { ...(e.customData ?? {}) } as Record<string, unknown>;
+  delete resto.pizarraFoto;
+  return newElementWith(e, { backgroundColor: relleno, customData: resto });
+};
+
+/**
+ * Una forma del MCP. `fotoId`: el archivo de su foto, ya preparado (si pidió
+ * una foto de verdad; con `foto: "hueco"`, el hueco vacío).
+ */
+export function construirFormaMcp(p: PiezaForma, fotoId: string | null = null): { elementos: ExcalidrawElement[]; avisos: string[] } {
   const forma = FORMA_POR_ID.get(p.forma);
   if (!forma) throw new Error(`forma «${p.forma}» desconocida`);
   const ancho = p.ancho ?? forma.clic[0];
   const alto = p.alto ?? forma.clic[1];
   const relleno = !p.relleno || p.relleno === "ninguno" ? "transparent" : p.relleno.toLowerCase();
+  const conSuFoto = (elementos: ExcalidrawElement[]) =>
+    p.foto ? elementos.map((e, i) => (i === 0 ? conFoto(e, fotoId) : e)) : elementos;
   const estilo = {
-    strokeColor: p.borde === "ninguno" ? "transparent" : (p.borde ?? TINTA).toLowerCase(),
+    strokeColor: p.borde === "ninguno" ? "transparent" : (p.borde ?? tinta()).toLowerCase(),
     backgroundColor: relleno,
     fillStyle: "solid" as const,
     strokeWidth: p.grosorBorde ?? 2,
@@ -216,10 +278,13 @@ export function construirFormaMcp(p: PiezaForma): { elementos: ExcalidrawElement
   };
   const avisos: string[] = [];
   if (!forma.nativa) {
-    if (p.texto) avisos.push(`«${p.forma}» no lleva texto dentro (solo cuadrado, rectángulo, círculo y rombo): ponlo como pieza «texto» aparte`);
-    return { elementos: [construirForma(forma, { x: p.x, y: p.y, ancho, alto }, estilo)], avisos };
+    if (p.texto) {
+      avisos.push(`«${p.forma}» no lleva texto dentro (solo cuadrado, rectángulo, círculo, rombo y las 6 de silueta): ponlo como pieza «texto» aparte`);
+    }
+    return { elementos: conSuFoto([construirForma(forma, { x: p.x, y: p.y, ancho, alto }, estilo)]), avisos };
   }
   const tipo = forma.nativa.tipo;
+  const silueta = forma.nativa.silueta;
   const esqueleto: Record<string, unknown> = {
     type: tipo,
     x: p.x,
@@ -227,16 +292,20 @@ export function construirFormaMcp(p: PiezaForma): { elementos: ExcalidrawElement
     width: ancho,
     height: alto,
     ...estilo,
-    roundness: p.esquinas && tipo !== "ellipse" ? { type: tipo === "rectangle" ? 3 : 2 } : null,
+    // las de silueta, sin esquinas redondeadas (como `conEsquinasDe`)
+    roundness: p.esquinas && tipo !== "ellipse" && !silueta ? { type: tipo === "rectangle" ? 3 : 2 } : null,
+    // Plan 18: su silueta ANTES de medir el texto (así va en su caja de dentro, como `construirForma`)
+    ...(silueta ? { customData: { pizarraSilueta: silueta } } : {}),
   };
   if (p.texto && FORMAS_CON_TEXTO.has(p.forma)) {
-    const { texto, rico } = textoConFormato(conFormatoDeTodo(p.texto, p));
-    const oscuro = relleno !== "transparent" && luz(relleno) < 0.3;
     const fontSize = p.tamano ?? TAMANO_POR_DEFECTO;
+    const { texto, rico } = textoConFormato(conFormatoDeTodo(p.texto, p), fontSize);
+    const oscuro = relleno !== "transparent" && luz(relleno) < 0.3;
     const fontFamily = LETRAS[p.letra ?? "Inter"] ?? LETRA_POR_DEFECTO;
     // una palabra nunca se parte: la forma se ensancha antes (el aviso de que
-    // creció lo da `anadir`, comparando con lo pedido)
-    const sinPartir = cajaSinPartir(tipo, { x: p.x, y: p.y, ancho, alto }, texto, rico, fontSize, fontFamily);
+    // creció lo da `anadir`, comparando con lo pedido). Una silueta no: su hueco
+    // para el texto es otro (si no cabe, la letra baja y se avisa)
+    const sinPartir = silueta ? { x: p.x, y: p.y, ancho, alto } : cajaSinPartir(tipo, { x: p.x, y: p.y, ancho, alto }, texto, rico, fontSize, fontFamily);
     if (!sinPartir) avisos.push("una palabra es tan larga que no cabe ni ensanchando la forma: se parte");
     else Object.assign(esqueleto, { x: sinPartir.x, width: sinPartir.ancho });
     esqueleto.label = {
@@ -245,18 +314,22 @@ export function construirFormaMcp(p: PiezaForma): { elementos: ExcalidrawElement
       ...(rico ? { richText: rico } : {}),
       fontSize,
       fontFamily,
-      strokeColor: (p.colorTexto ?? (oscuro ? "#ffffff" : TINTA)).toLowerCase(),
+      strokeColor: (p.colorTexto ?? (oscuro ? "#ffffff" : tinta())).toLowerCase(),
       textAlign: p.alinearTexto === "izquierda" ? "left" : p.alinearTexto === "derecha" ? "right" : "center",
       verticalAlign: "middle",
     };
   }
-  return { elementos: unoSolo(convertToExcalidrawElements([esqueleto as Esqueleto], { regenerateIds: true })), avisos };
+  const hechos = unoSolo(convertToExcalidrawElements([esqueleto as Esqueleto], { regenerateIds: true }));
+  // la forma, la primera (su texto de dentro, detrás)
+  const forma0 = hechos.findIndex((e) => e.type !== "text");
+  if (forma0 > 0) hechos.unshift(...hechos.splice(forma0, 1));
+  return { elementos: conSuFoto(hechos), avisos };
 }
 
 // ── Texto suelto ─────────────────────────────────────────────────────────────
 
 export function construirTextoMcp(p: PiezaTexto): ExcalidrawElement[] {
-  const { texto, rico } = textoConFormato(conFormatoDeTodo(p.texto, p));
+  const { texto, rico } = textoConFormato(conFormatoDeTodo(p.texto, p), p.tamano ?? TAMANO_POR_DEFECTO);
   const [base] = convertToExcalidrawElements(
     [
       {
@@ -268,7 +341,7 @@ export function construirTextoMcp(p: PiezaTexto): ExcalidrawElement[] {
         ...(rico ? { richText: rico } : {}),
         fontSize: p.tamano ?? TAMANO_POR_DEFECTO,
         fontFamily: LETRAS[p.letra ?? "Inter"] ?? LETRA_POR_DEFECTO,
-        strokeColor: (p.color ?? TINTA).toLowerCase(),
+        strokeColor: (p.color ?? tinta()).toLowerCase(),
         // «left» al CREARLO: con «center», Excalidraw toma la x como el centro
         textAlign: "left",
         roughness: 0,
@@ -346,7 +419,7 @@ export function formatoSobreRico(
  */
 export function rehacerTextoSuelto(t: ExcalidrawTextElement, c: CambiosDeTexto): ExcalidrawTextElement {
   const nuevo = c.texto
-    ? textoConFormato(c.texto)
+    ? textoConFormato(c.texto, c.tamano ?? t.fontSize)
     : { texto: t.originalText, rico: c.rico !== undefined ? c.rico : (t.richText ?? null) };
   const [medido] = convertToExcalidrawElements(
     [
@@ -390,13 +463,13 @@ export function rehacerTextoDentro(
   viejo: ExcalidrawTextElement,
   c: CambiosDeTexto,
 ): ExcalidrawElement[] {
-  const nuevo = c.texto
-    ? textoConFormato(c.texto)
-    : { texto: viejo.originalText, rico: c.rico !== undefined ? c.rico : (viejo.richText ?? null) };
   // Plan 17: con la letra MÁXIMA de la forma (su tope o su «Auto»; la de
   // verdad puede ser menor: se ha encogido), o la pedida. En una flecha, la suya
   const esLinea = forma.type === "arrow" || forma.type === "line";
   const fontSize = c.tamano ?? (esLinea ? viejo.fontSize : pizarraLetraMaxima(forma));
+  const nuevo = c.texto
+    ? textoConFormato(c.texto, fontSize)
+    : { texto: viejo.originalText, rico: c.rico !== undefined ? c.rico : (viejo.richText ?? null) };
   const fontFamily = c.letra ? LETRAS[c.letra] : viejo.fontFamily;
   // AU-18 (auditoría 3): el texto de una FLECHA no mueve la flecha (antes se
   // ensanchaba como una caja y la flecha se corría de lado 26 px)
@@ -493,14 +566,14 @@ export function construirNotaMcp(p: PiezaNota): ExcalidrawElement[] {
     customData: { pizarraTexto: { tope } },
   };
   if (p.texto) {
-    const { texto, rico } = textoConFormato(conFormatoDeTodo(p.texto, p));
+    const { texto, rico } = textoConFormato(conFormatoDeTodo(p.texto, p), tope);
     esqueleto.label = {
       text: texto,
       originalText: texto,
       ...(rico ? { richText: rico } : {}),
       fontSize: tope,
       fontFamily: LETRA_POR_DEFECTO,
-      strokeColor: TINTA,
+      strokeColor: tinta(),
       textAlign: "center",
       verticalAlign: "middle",
     };
@@ -524,7 +597,7 @@ export function construirGrupoMcp(p: PiezaGrupo, cajas: readonly Caja[]): Excali
         height: caja.alto,
         name: p.nombre ?? null,
         // el FRAME_STYLE de «Agrupar» (vendor constants.ts) y su color
-        strokeColor: TINTA,
+        strokeColor: tinta(),
         strokeWidth: 1.5,
         backgroundColor: COLORES_GRUPO_MCP[p.color ?? "blanco"] ?? "#ffffff",
         roughness: 0,
@@ -567,7 +640,7 @@ export function construirFlechaMcp(
     x: a[0],
     y: a[1],
     points: puntos,
-    strokeColor: (p.color ?? TINTA).toLowerCase(),
+    strokeColor: (p.color ?? tinta()).toLowerCase(),
     strokeWidth: p.grosor ?? 2,
     strokeStyle: TRAZO[p.trazo ?? "continuo"],
     roughness: 0,
@@ -576,7 +649,7 @@ export function construirFlechaMcp(
     endArrowhead: conPuntas ? PUNTA[p.puntaFin ?? "flecha"] : null,
   };
   if (p.texto) {
-    esqueleto.label = { text: p.texto, fontSize: 16, fontFamily: LETRA_POR_DEFECTO, strokeColor: (p.color ?? TINTA).toLowerCase() };
+    esqueleto.label = { text: p.texto, fontSize: 16, fontFamily: LETRA_POR_DEFECTO, strokeColor: (p.color ?? tinta()).toLowerCase() };
   }
   const hechos = convertToExcalidrawElements([esqueleto as Esqueleto], { regenerateIds: true });
   const flecha = hechos.find((e) => e.type === "arrow") as ExcalidrawArrowElement;
@@ -589,6 +662,135 @@ export function construirFlechaMcp(
     fin: "elemento" in hasta ? hasta.elemento.id : null,
   });
   return { flecha: [enganchada, ...resto], cajas };
+}
+
+// ── Piezas del Plan 13 e imágenes (Plan 18) ──────────────────────────────────
+
+/**
+ * Una pieza de «Más elementos» (icono, gráfico, tabla) en su sitio: el mismo
+ * rectángulo que pone `meterPieza` (components/piezas/insertar.ts), pero en el
+ * x, y pedido y sin paso de deshacer propio (va con su tanda).
+ */
+function pieza(
+  x: number,
+  y: number,
+  ancho: number,
+  alto: number,
+  customData: Record<string, unknown>,
+  strokeColor: string,
+  backgroundColor = "transparent",
+): ExcalidrawElement {
+  const [e] = convertToExcalidrawElements(
+    [
+      {
+        type: "rectangle",
+        x,
+        y,
+        width: ancho,
+        height: alto,
+        strokeColor,
+        backgroundColor,
+        fillStyle: "solid",
+        strokeWidth: 1,
+        strokeStyle: "solid",
+        roughness: 0,
+        opacity: 100,
+        roundness: null,
+        customData,
+      } as unknown as Esqueleto,
+    ],
+    { regenerateIds: true },
+  );
+  return e as ExcalidrawElement;
+}
+
+/** Un icono ya buscado: su nombre de Phosphor, su grosor, sus trazos y su parte de dentro. */
+export type IconoListo = { nombre: string; peso: string; trazos: (string | [string, number])[]; dentro?: string[] };
+
+export function construirIconoMcp(p: PiezaIcono, icono: IconoListo): ExcalidrawElement {
+  const lado = p.lado ?? 48;
+  const relleno = p.relleno && p.relleno !== "ninguno" ? p.relleno.toLowerCase() : "transparent";
+  return pieza(
+    p.x,
+    p.y,
+    lado,
+    lado,
+    // la parte de dentro solo si lleva relleno (como `prepararIconos`, al darle uno)
+    { pizarraIcono: relleno === "transparent" ? { nombre: icono.nombre, peso: icono.peso, trazos: icono.trazos } : icono },
+    (p.color ?? tinta()).toLowerCase(),
+    relleno,
+  );
+}
+
+/** Los datos de un gráfico del MCP, comprobados por vendor (`pizarraGraficoDe`) con su letra. */
+export function graficoListo(p: Pick<PiezaGrafico, "grafico" | "datos" | "series" | "colores" | "valores" | "maximo" | "tamano" | "letra">) {
+  const base = graficoDeMcp(p);
+  const tema = coloresDelTema();
+  const g = {
+    ...base,
+    // sin colores pedidos: los de la Pizarra o los del tema (la paleta «Del tema», como «Más elementos»)
+    ...(!base.colores && tema ? { colores: paletasGrafico()[0].colores } : {}),
+    ...(p.letra ? { letra: LETRAS[p.letra] } : {}),
+  };
+  return pizarraGraficoDe({ type: "rectangle", customData: { pizarraGrafico: g } });
+}
+
+export function construirGraficoMcp(p: PiezaGrafico): { elemento: ExcalidrawElement; avisos: string[] } {
+  const g = graficoListo(p);
+  if (!g) throw new Error("gráfico: sus datos no valen");
+  const avisos: string[] = [];
+  if (p.series && !["barras", "barrasH", "lineas"].includes(g.tipo)) {
+    avisos.push("las `series` solo se ven en barras, barrasTumbadas y lineas: se usa la primera");
+  }
+  const ancho = p.ancho ?? 360;
+  let alto = p.alto ?? 240;
+  // «progreso»: una barra por dato, crece lo que pidan (como en su barra de encima)
+  if (g.tipo === "progreso") alto = Math.max(alto, pizarraAltoProgreso(g, ancho));
+  return { elemento: pieza(p.x, p.y, ancho, alto, { pizarraGrafico: g }, tinta()), avisos };
+}
+
+/** Los datos de una tabla del MCP: comprobados por vendor, con su letra, el Modo datos y sus filas crecidas con su texto. */
+export function tablaLista(
+  p: Pick<PiezaTabla, "filas" | "cabecera" | "colorCabecera" | "rayas" | "borde" | "anchos" | "tamano" | "ancho" | "letra" | "modoDatos">,
+  /** la letra que ya tenía (su número de familia), si no se pide otra */
+  familia?: number,
+) {
+  const tema = coloresDelTema();
+  const hecha = tablaDeMcp(p, {
+    ...PIZARRA_ESTILO_TABLA,
+    ...(tema ? { colorCabecera: tema.tinta, borde: rayasTablaDe(tema) } : {}),
+  });
+  const letra = p.letra ? LETRAS[p.letra] : familia;
+  const conLetra = { ...hecha.tabla, ...(letra ? { letra } : {}) };
+  const limpia = pizarraTablaDe({ type: "rectangle", customData: { pizarraTabla: conLetra } });
+  if (!limpia) return null;
+  let tabla = limpia;
+  if (p.modoDatos) {
+    // cada columna con el tipo que parece tener (como al encender «Modo datos»)
+    const desde = tabla.estilo.cabecera ? 1 : 0;
+    tabla = { ...tabla, datos: { tipos: tabla.columnas.map((_, c) => adivinarTipo(tabla.celdas.slice(desde).map((f) => f[c]?.texto ?? ""))) } };
+  }
+  // cada fila, lo que pida su texto (con la letra de la tabla)
+  const crecida = conAltos(tabla, { width: hecha.ancho, height: hecha.alto });
+  return { tabla: crecida.tabla, ancho: hecha.ancho, alto: crecida.height };
+}
+
+export function construirTablaMcp(p: PiezaTabla): ExcalidrawElement {
+  const t = tablaLista(p);
+  if (!t) throw new Error("tabla: sus datos no valen");
+  return pieza(p.x, p.y, t.ancho, t.alto, { pizarraTabla: t.tabla }, tinta(), "#ffffff");
+}
+
+/** Una imagen ya preparada (`pizarraPrepararImagen`): su archivo y su tamaño natural. */
+export type ImagenLista = { fileId: string; ancho: number; alto: number };
+
+export function construirImagenMcp(p: PiezaImagen, imagen: ImagenLista): ExcalidrawElement {
+  const caja = cajaDeImagen(imagen, { ancho: p.ancho, alto: p.alto });
+  const [e] = convertToExcalidrawElements(
+    [{ type: "image", x: p.x, y: p.y, width: caja.ancho, height: caja.alto, fileId: imagen.fileId } as unknown as Esqueleto],
+    { regenerateIds: true },
+  );
+  return e as ExcalidrawElement;
 }
 
 export type { Pieza };

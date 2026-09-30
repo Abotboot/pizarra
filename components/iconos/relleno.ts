@@ -18,8 +18,8 @@ import { cargarGrosor, trazosDe } from "./datos";
 /** Los grosores de antes que ya no lo son, y la opacidad de su relleno. */
 const DE_ANTES: Record<string, number> = { fill: 100, duotone: 20 };
 
-/** La parte de dentro de un icono (sus caminos), de los «Dos tonos». */
-const dentroDe = (duotono: Record<string, string | (string | [string, number])[]>, nombre: string) =>
+/** La parte de dentro de un icono (sus caminos), de los «Dos tonos» (también el MCP, Plan 18). */
+export const dentroDe =(duotono: Record<string, string | (string | [string, number])[]>, nombre: string) =>
   (trazosDe(duotono, nombre) ?? []).flatMap((t) => (typeof t === "string" ? [] : [t[0]]));
 
 /** El relleno que se VE en un icono (el de antes, calculado). */

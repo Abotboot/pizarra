@@ -91,8 +91,10 @@ una imagen y una ficha) y una mezcla, su barrita (Relleno, Borde, Agrupar, Aline
 funciona igual en todas partes (Tamaño, Letra, Formato, colores, interruptores, casillas, menús
 «⋯», Escape), con las piezas de `components/comunes/`. Y el **MCP de la Pizarra**
 (Plan 14, el objetivo de fondo): Claude Code y Codex montan tableros PIEZA A PIEZA
-(formas con texto, textos con formato, notas, flechas enganchadas, grupos, páginas y diagramas
-Mermaid; las piezas del Plan 13, todavía no) mientras el usuario lo ve; quien dibuja es la
+(las 18 formas con texto y foto dentro, textos con formato y tamaño por palabra, notas, flechas
+enganchadas, grupos, páginas, diagramas Mermaid y, desde el **Plan 18** (2026-09-30), iconos,
+gráficos, tablas, imágenes de un archivo o una dirección web y el tema de colores; aún no
+vídeos, audios, documentos ni redes) mientras el usuario lo ve; quien dibuja es la
 PESTAÑA abierta, con las funciones de siempre, y lo guarda por el camino de siempre (sin
 choques); si no está abierta, el MCP la abre. El detalle y lo verificado, en `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
@@ -243,6 +245,11 @@ Lo que vale para cualquier tarea de este repo (el caso completo, en el historial
   algo (varias líneas, bordes por casilla…), repasar la matriz: cada tipo, cada ventanita,
   varias elegidas, girada, deshacer y lo tecleado sin salir de la casilla. Y si es grande, un
   revisor aparte antes de entregar (2026-09-29: encontró 11 fallos de este tipo).
+
+- **Lo que se pinta en HTML ENCIMA de la pizarra y es del tablero (no un botón) se encoge
+  con el zoom**: el lienzo lo hace solo, el HTML no. Los nombres de los grupos medían 14 px en
+  pantalla con cualquier zoom y, al alejar, se pisaban (2026-09-30). Los botones y las barras,
+  en cambio, se quedan de su tamaño, como en Miro y Canva.
 
 *(Lo genérico —compilar ≠ funcionar, el lint con ruido, las pestañas ocultas— está en el
 CLAUDE.md universal.)*
@@ -427,7 +434,11 @@ lib/
                     `anfitrionPermitido` (solo tu ordenador: localhost, *.localhost,
                     127.0.0.1, ::1; AU-3, el truco del «DNS rebinding»)
   cuerpo.ts         leer el cuerpo de una petición con TOPE (se corta al pasarlo: 413;
-                    AU-7). `TOPE_DOCUMENTO` 25 MB, `TOPE_ORDEN_MCP` 5 MB
+                    AU-7). `TOPE_DOCUMENTO` 25 MB, `TOPE_ORDEN_MCP` 9,8 MB (Plan 18: con
+                    imágenes; por debajo de los 10 MB que deja pasar el proxy de Next)
+  imagenes.ts       PURO (Plan 18): `firmaValida` (¿los bytes son de ese tipo de imagen?, la
+                    usa la ruta de subir imágenes) y `tipoDeImagen` (el tipo por los bytes:
+                    lo usa el MCP)
   limpiar.ts        PURO: `sinCaracteresNulos` (Postgres no admite `\u0000`: AU-12)
   pestana.ts        la LLAVE DE PESTAÑA (AU-6): galleta `pizarra_pestana` firmada con
                     `PIZARRA_MCP_LLAVE` (Web Crypto, sin guardar nada). Sin ella, el canal
@@ -849,12 +860,25 @@ components/
                       (`paginas.salir()`) y contestar el estado DE VERDAD. Leer, añadir,
                       cambiar (las flechas siguen a la pieza; las de codo se rehacen; un grupo
                       crece), borrar, página nueva, Mermaid con el estilo de la Pizarra, ver
-                      (PNG) y encajar
+                      (PNG), encajar y, Plan 18, el tema (`components/temas/aplicarTema.ts`,
+                      el mismo que usa el panel). Busca los iconos por palabra y prepara las
+                      imágenes (`pizarraPrepararImagen`) ANTES de montar la tanda; sus
+                      archivos, con `addFiles` justo después (los sube el guardado)
     construir.ts      cada pieza del MCP → elementos, con lo que ya hay: `construirForma`,
                       `convertToExcalidrawElements` (el `label` mide y centra el texto de una
                       forma o nota), el rectángulo de `crearNota`, el marco de «Agrupar» y
                       `pizarraEngancharFlecha`. Rehacer un texto de dentro: con el MISMO
-                      `label` (restore no vuelve a medir sin reparar las uniones)
+                      `label` (restore no vuelve a medir sin reparar las uniones). Plan 18:
+                      las siluetas (con su `pizarraSilueta` ANTES de medir), la foto de una
+                      forma (`conFoto`/`sinFoto`), el tamaño por trozo (`size`, proporción de
+                      la letra de la caja), iconos, gráficos y tablas (el rectángulo de
+                      `meterPieza` en su x, y, pasado por el limpiador de vendor) e imágenes.
+                      La tinta por defecto, la del tema (`tinta()`)
+    (lib/mcp/piezas.ts, PURO: el esquema del MCP → los datos de un gráfico y de una
+                      tabla, `#rgb` → `#rrggbb`, el tamaño de una imagen y de un trozo)
+    (mcp/imagenes.mjs: el programa del MCP lee las imágenes, archivo o dirección
+                      http/https, con tope de 7 MB por tanda, y las manda en `imagenes` de
+                      la orden; el servidor no pide nada fuera y el navegador tampoco)
   comunes/encajar.ts  ⭐ LO QUE SE ABRE, SIEMPRE A LA VISTA (AU-1, AU-10, AU-11): ventanitas,
                     listas, menús y letreros de las barras y paneles se abren encima si no
                     caben debajo, se corren de lado y, si no caben de ninguna forma, con su
@@ -1472,9 +1496,13 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
 "El MCP: una herramienta nueva,
  qué recibe, lo que lee la IA"  → mcp/herramientas.mjs (las herramientas), lib/mcp/esquemas.ts
                                    (qué vale: lo comparten MCP, servidor y pestaña) y
-                                   mcp/guia.md (la guía de estilo que lee la IA). Una pieza del
-                                   Plan 13: una entrada más en `Pieza` y su constructor en
-                                   components/mcp/construir.ts (hoy, «todavía no disponible»)
+                                   mcp/guia.md (la guía de estilo que lee la IA). Una pieza
+                                   nueva: una entrada más en `Pieza` (y sus campos en `Cambio`,
+                                   o zod los tira), su constructor en components/mcp/construir.ts,
+                                   su rama en `anadir`/`cambiar`/`resumen` de ejecutar.ts y su
+                                   línea en la guía. Lo que aún no pone: `PIEZAS_EN_ESPERA`.
+                                   Tras cambiar mcp/, reiniciar el programa del MCP (su lista de
+                                   herramientas se hace al arrancar). Pruebas MCP-15…
 "El MCP no llega a la pizarra /
  «sin pestaña» / 401 / 504"     → mcp/cliente.mjs (dónde está la Pizarra: `PIZARRA_URL`; la
                                    llave de `.env.local`), las rutas app/api/mcp/ y
@@ -1627,11 +1655,11 @@ barra de Excalidraw en vertical, que ya no se ve). Si se toca `BarraHerramientas
 |---|---|---|
 | BH-1 | Márgenes de «Encajar todo» | `pizarraMargenes` en el ordenador: 80 a la izquierda (barra 64 + 16), 72 arriba, 16 abajo; en el móvil, abajo 72 (la barra, `data-pizarra-abajo`: 757 − 701 + 16) y arriba 76. Y encajando de verdad (3 cosas lejos): lo dibujado en x 83 → 1690 e y 96 → 1176 de 1709 × 1192, al 22 %; Mayús+1 deja la MISMA vista |
 | BH-2 | Paneles | Los 7 en x 72 (barra 64 + 8) y a la altura de su botón; los altos, subidos hasta 16 px del final (Dibujo con «A mi gusto»: 310 → 1176 en 1192). Deslizar o pulsar la barra no cierra Adjuntar, Notas ni Redes; otro botón (Texto, Bloquear) o tocar la pizarra, sí |
-| BH-3 | Ordenador (1709 × 1229) | Barra 48 × 545 en x 16 (desde el Plan 13, con el «+», 48 × 602: MS-1), CENTRADA: y 323,5 con la franja plegada (lienzo 1192) y 287 con ella abierta (1119). Botones de 40 e iconos de 24. La de Excalidraw, `visibility: hidden` y 0 de sus botones alcanzables; el aviso de ayuda, centrado arriba (y 72). Panel de colores en x 72, Apuntes en (72, 64) hasta 16 px del final, minimapa en x 72 con su borde de abajo a 16 del final. Atajos R, O, D, A, P, X, T, E, K, 1-8, 0 marcan la barra y Q el candado. Zen y solo lectura: no sale; al salir, sí. Los 11 botones ponen su herramienta, la marcan y devuelven el foco al lienzo. El nombre al pasar el RATÓN: 8 px a la derecha de la barra (72) y centrado en el botón; con el dedo o el lápiz, no sale. «Adjuntar → Imagen» llama a `setActiveTool({ type: "image", insertOnCanvasDirectly: true })` (espía). Con los Apuntes abiertos, paneles y minimapa en x 440 (432 + 8). Tema oscuro: barra, botones y estuche con el fondo de las islas (35, 35, 41), iconos claros, el elegido (58, 58, 64). 68 peticiones, 0 fuera de localhost; 0 errores en la consola |
+| BH-3 | Ordenador (1709 × 1229) | Barra 48 × 545 en x 16 (desde el Plan 13, con el «+», 48 × 602: MS-1), CENTRADA: y 323,5 con la franja plegada (lienzo 1192) y 287 con ella abierta (1119). Botones de 40 e iconos de 24. La de Excalidraw, `visibility: hidden` y 0 de sus botones alcanzables; sin avisos de ayuda desde el 2026-09-30 (`.HintViewer` con `display: none`; antes, centrado arriba, y 72). Panel de colores en x 72, Apuntes en (72, 64) hasta 16 px del final, minimapa en x 72 con su borde de abajo a 16 del final. Atajos R, O, D, A, P, X, T, E, K, 1-8, 0 marcan la barra y Q el candado. Zen y solo lectura: no sale; al salir, sí. Los 11 botones ponen su herramienta, la marcan y devuelven el foco al lienzo. El nombre al pasar el RATÓN: 8 px a la derecha de la barra (72) y centrado en el botón; con el dedo o el lápiz, no sale. «Adjuntar → Imagen» llama a `setActiveTool({ type: "image", insertOnCanvasDirectly: true })` (espía). Con los Apuntes abiertos, paneles y minimapa en x 440 (432 + 8). Tema oscuro: barra, botones y estuche con el fondo de las islas (35, 35, 41), iconos claros, el elegido (58, 58, 64). 68 peticiones, 0 fuera de localhost; 0 errores en la consola |
 | BH-4 | Portátil | 1366 × 657, franja abierta (lienzo 547): compacta 40 × 449 en y 60 → 509 (con 36) e iconos de 19,2. 1280 × 609 (lienzo 499): se desliza, 40 × 423 (60 → 483), sin barra de lado, `data-mas` «fin» y, al final, «inicio»; «Grupo» se alcanza; la rueda encima no mueve la pizarra |
 | BH-5 | Tablet | 768 × 954: vertical 44 × 497, centrada; 1024 × 700: vertical, cabe |
 | BH-6 | Móvil, barra | 375 × 812: 359 × 48 en x 8, 8 px encima del final del lienzo (701 → 749 de 757); botones de 40 e iconos de 24; el orden acaba en «Grupo, Bloquear» y sin raya; fila deslizable (524 de 351), `data-mas` «fin» y difuminado; `scrollWidth` 375. Sin la barra ni el candado de Excalidraw; biblioteca y mano, sí. De 375 a 740 de ancho: vertical 48 × 545 con «Mis pizarras»; a 700: abajo, centrada (532), sin recargar |
-| BH-7 | Móvil, arriba | Fila de Excalidraw en y 16 (347 × 52): ☰ (22, 24), «←» cuadrado 36 en x 66 (en su centro, él mismo), el punto del guardado, y deshacer/rehacer a la derecha. Con algo elegido: «←» 66 → 124 y la paleta desde 132 (no se pisan). La paleta abre sus propiedades DEBAJO de la fila (68 → 679) sin tapar la barra (701). El ☰ abre hacia abajo (80 → 525). «Sin conexión»: su texto debajo de la fila (y 72). Aviso de ayuda con Flecha en y 80. «Volver al contenido» en 617 → 663 (encima de la barra) y funciona. La biblioteca, abierta, tapa a «←». Página bloqueada: la barra se va y en la fila solo el ☰ (con «←» y el punto al lado); al desbloquear, vuelve. Tema oscuro: barra y fila (35, 35, 41) |
+| BH-7 | Móvil, arriba | Fila de Excalidraw en y 16 (347 × 52): ☰ (22, 24), «←» cuadrado 36 en x 66 (en su centro, él mismo), el punto del guardado, y deshacer/rehacer a la derecha. Con algo elegido: «←» 66 → 124 y la paleta desde 132 (no se pisan). La paleta abre sus propiedades DEBAJO de la fila (68 → 679) sin tapar la barra (701). El ☰ abre hacia abajo (80 → 525). «Sin conexión»: su texto debajo de la fila (y 72). Sin avisos de ayuda (desde el 2026-09-30; antes, con Flecha, en y 80). «Volver al contenido» en 617 → 663 (encima de la barra) y funciona. La biblioteca, abierta, tapa a «←». Página bloqueada: la barra se va y en la fila solo el ☰ (con «←» y el punto al lado); al desbloquear, vuelve. Tema oscuro: barra y fila (35, 35, 41) |
 | BH-8 | Móvil, hojas | Las 7: x 8, 359 de ancho, 8 px encima de la barra, alto máximo el 60 % (454) con desplazamiento dentro; nada se sale. Formas y Notas en 6 × 2. Con Dibujo: tocar la pizarra la PLIEGA (`display: none`), el trazo sale con su lápiz (`customData.pizarraLapiz`) y sigue el lápiz; tocar Dibujo la abre y otra vez la pliega. 844 × 390 (hoja de 828 × 195) y 375 × 667, caben |
 | BH-9 | Móvil, herramientas | Cuadrado de un toque: 120 × 120, `roughness 0` y escribiendo dentro. Estrella arrastrada: 120 × 96 con `customData.pizarraForma`. Un segundo dedo a media forma: 0 formas. Nota: 200 × 200 en el centro, escribiendo, y la hoja se cierra. Flecha de un toque: 160 de largo con punta. Láser: hoja, se pliega al tocar y 0 cosas en la pizarra. Forma perfecta con el dedo quieto: rectángulo limpio de 181 × 121 (`roughness 0`) |
 | BH-10 | Lo de siempre | Las 11 de node, tipos, lint y `npm run build` sin errores |
@@ -2053,7 +2081,7 @@ o el «Agrupar» de `BarraForma.tsx`, `useClicBloqueado.ts` o lo de los grupos e
 | GR-1 | Botón | El último de la barra nueva, debajo de «Adjuntar», y la barra mide 48 × 457 (N-1) |
 | GR-2 | Crear | «Grupo» marcado y herramienta `frame`; arrastrar de (380,280) a (740,420) → marco 360 × 140, fondo `#ffffff`, borde `#1b1b1f` de 1,5, opacidad 100, «Grupo · 2 cosas»: las 2 formas enteras dentro, la que queda a medias FUERA; vuelve a Selección |
 | GR-3 | Agrupar | Dos formas → «Agrupar lo elegido (Ctrl+G)» en su barra. Forma + elipse + texto → la barrita de las mezclas (desde el 2026-09-29; antes, solo «Agrupar» y el panel de Excalidraw); al pulsar, grupo a 24 de ellas (376, 576, 386 × 108) con las 3 dentro, elegido y el último de la lista; UN Ctrl+Z lo quita; Ctrl+G igual y sin grupos invisibles (`groupIds` vacíos) |
-| GR-4 | Nombre | El lápiz abre la casilla (`editingFrame`); «Ideas» → «Ideas · 2 cosas»; a zoom 0,25, 1 y 2 mide 14 px y 18 de alto EN PANTALLA, peso 500, `#1b1b1f`; ancho máximo 200 / 360 / 720 px (el del grupo en pantalla, mínimo 200) |
+| GR-4 | Nombre | El lápiz abre la casilla (`editingFrame`); «Ideas» → «Ideas · 2 cosas»; peso 500, `#1b1b1f`. **Se encoge con el zoom como todo el tablero** (2026-09-30, Alejandro: al alejar, los nombres de los grupos se pisaban): 18 de alto a zoom 1 → 36 a 2, 9 a 0,5, 4,5 a 0,25 y 1,8 a 0,1, a 3 × zoom de su grupo, y nunca más ancho que él (mínimo 200 de la pizarra): tres grupos de 248 separados 48, 0 nombres que se pisan del 10 % al 200 %. Cambiándolo, la casilla nunca baja de 14 px en pantalla. Arrastrar el grupo por su nombre a zoom 0,5: el grupo y lo de dentro +100/+62 |
 | GR-5 | Color | La barra: Cambiar el nombre, Color del grupo, Plegar, Desagrupar, candado, «⋯»; 48 px encima y centrada. Los 9 en UNA fila con su nombre («Azul muy claro»…) → `#e6f1fb` sólido, pintado DEBAJO de lo de dentro y de lo de al lado; UN Ctrl+Z → `#ffffff`, rehacer → azul |
 | GR-6 | Elegir | Clic en un hueco → el grupo elegido; arrastrar desde un hueco (sin nada elegido) → el tablero se mueve (60, 40) y el grupo no (desde el 2026-09-28, como Miro: el recuadro de selección); arrastrar desde el nombre 50/50 → grupo y lo de dentro +50/+50 |
 | GR-7 | Meter y sacar | Soltar una forma dentro → entra («3 cosas»); sacarla arrastrando → fuera («2 cosas») y el grupo no encoge |
@@ -2078,7 +2106,7 @@ lo de la carpeta en `vendor/` (ver `PIZARRA.md`, Plan 9), se repiten:
 | CP-2 | Clic y doble clic | Un clic → elegida, con esquinas y «Desplegar», SIN abrirse; doble clic → 428 × 128, 0 textos nuevos; UN Ctrl+Z → carpeta otra vez |
 | CP-3 | Estirar | Esquina (cursor `nwse-resize`) → 360 × 240 (proporción 1,5 exacta), lo de dentro en su sitio y en el grupo; UN Ctrl+Z / rehacer |
 | CP-4 | Recordar y mínimo | Estirada a 360 × 240 → desplegar 428 × 128 → plegar 360 × 240. Encogida del todo → 90 × 60; Ctrl+Z → 360 × 240 |
-| CP-5 | Nombre | Largo → «Ideas para la ca…» antes del «+»; a zoom 0,2 (letra de dentro < 11 px) la etiqueta de 14 px encima; a zoom 1, ninguna; el lápiz → casilla DENTRO (32 px, color del grupo) y Enter guarda |
+| CP-5 | Nombre | Largo → «Ideas para la ca…» antes del «+»; sin etiqueta encima con ningún zoom (desde el 2026-09-30: el nombre de dentro se encoge con la carpeta; antes, a zoom 0,2, una de 14 px encima); el lápiz → casilla DENTRO (32 px, color del grupo) y Enter guarda |
 | CP-6 | Exportar | SVG: el contorno, el «+», «Ideas para la ca…» y «3 cosas», sin etiqueta encima ni lo de dentro; PNG con el color de la carpeta y 0 puntitos |
 | CP-7 | Lo de antes | Mover la carpeta +100 → lo escondido +100; una forma soltada encima no entra; guardar y recargar → igual (con `carpeta` y `plegado`); bloqueada: doble clic no la abre y un clic la elige con solo el candado; abierta: etiqueta encima, un clic en un hueco la elige, clic en vacío deselecciona; tema oscuro |
 
@@ -2108,6 +2136,8 @@ fabricados). Si se toca `pizarraPintarPuntos`, `renderSnaps.ts`, `snapping.ts` o
 | GU-3 | Ctrl | Ctrl pulsado a mitad del arrastre → suelta, sin imán ni rayas (547, 301). ⚠️ Ctrl pulsado AL EMPEZAR es otro gesto de Excalidraw (no mueve la forma) |
 | GU-4 | Estirar | Lado izquierdo arrastrado hasta 7 px del borde de otra → 400 exacto y las rayas estables en cada movimiento mientras sigue enganchada (antes parpadeaban); también por abajo |
 | GU-5 | Siempre encendidas (2026-09-28) | Al abrir una pizarra, `objectsSnapModeEnabled` verdadero; Alt+S → sigue verdadero; Ctrl+' pone y quita la cuadrícula y sigue verdadero (**control**: Ctrl+' sí cambia la cuadrícula, así que las teclas llegan); en el clic derecho en vacío NO sale «Ajustar a objetos»; y el imán engancha (soltada a 303 → 300) |
+| MA-5 | El «+» copia el giro (2026-09-30) | Trapecio girado 180° → la copia del «+» (y su silueta gris) sale girada 180°; un rectángulo a 30° → la copia a 30°. «La misma forma» del menú al soltar en un hueco, también. Vendor `pizarraNuevoNodo` (flowchart.ts), `Silueta` (VistaUnir.tsx), UnirFormas.tsx |
+| GU-6 | Huecos iguales DEBAJO, con decimales (2026-09-30) | Tres trapecios en columna con medidas con decimales (copia de la pizarra de Alejandro: alto 150,917…, girados 180°): arrastrando el de abajo píxel a píxel, en la posición de hueco igual (y −104) salen las 2 rayas `gap` (antes 0: la pieza se pegaba pero la raya no salía; vendor `snapping.ts`, `side_bottom` sin redondear). Probar SIEMPRE con decimales: con medidas enteras el fallo no se ve |
 | PU-5 | Del 1 % al 500 % | A 0,01 · 0,013 · 0,037 · 0,3 · 1 · 2,7 · 4,7 · 5 (desplazamiento no redondo): 0 puntos deformes y 0 píxeles de otro color |
 
 **Las pruebas del puntero láser** (2026-09-28, pestaña oculta y gestos fabricados). Si se toca
@@ -2287,6 +2317,14 @@ lo que usan (`construirForma`, `crearNota`, el guardado de las páginas), se rep
 | MCP-13 | Lo que la IA manda mal (2026-09-29, con Codex de verdad) | `negrita: true` en la propia pieza (texto, forma, nota o cambio) → todo el texto en negrita; un campo que no existe (`alineacion`, `ancho` en una nota) → sigue la tanda y vuelve en los `avisos` con su parecido («¿querías «alinear»?», «lado») |
 | MCP-14 | Ninguna palabra partida (2026-09-29) | Rombo de 120 con «Fotosíntesis», óvalo de 100 con «Clorofila», rectángulo de 100 con «Supercalifragilístico» a 24 y cambiar un texto a «Electroencefalograma»: cada forma crece lo justo (con su aviso) y la palabra va en una línea. Mermaid horizontal y vertical con «MCP» en un rombo, «Guardado» en un óvalo y «Electroencefalograma»: 0 palabras partidas, la misma letra (20) en todo y lo de los lados apartado (0 cajas pisadas; las flechas, a su borde) |
 | MCP-12 | Lo de siempre | `npm run probar:mcp` (12 de 12), tipos y lint sin errores |
+| MCP-15 | Plan 18: una tanda con TODO (2026-09-30, cliente del SDK por stdio, pestaña oculta) | 25 piezas en 10,8 s: las 6 siluetas con su texto en su caja de dentro, una flecha a un cilindro (llega a su tapa curva), un hueco para foto y un círculo con foto de un archivo, 3 iconos por palabra y por nombre («casa» → house, «dinero» → coins; uno con relleno), los 6 gráficos (barras con 2 series y leyenda; «progreso» de alto 60 crece a 192), 2 tablas (una fila larga en negrita crece; otra en Modo datos con sus tipos) y 3 imágenes (archivo de 2400 × 1600 → 480 × 320; dirección local y de fuera). `pizarra_ver`: todo bien |
+| MCP-16 | Errores (misma tanda) | icono que no existe, archivo que no es imagen, imagen de 9,3 MB (tope 7), dirección 404, `ftp://`, 13 datos, `video` → cada uno su aviso y lo demás puesto |
+| MCP-17 | Deshacer y guardar | UN Ctrl+Z quita la tanda entera (31 → 0), rehacer la devuelve; en la BD las 31, 3 imágenes (webp, png y jpeg reducida a 33 KB) y 2 fotos; recargar: las 31 y todas las imágenes cargan; 60 peticiones, 0 fuera |
+| MCP-18 | Cambiar (una orden) | foto en el hueco desde una dirección, quitar otra foto (con relleno), gráfico de circular a barras con otros datos y color, icono a estrella naranja, relleno a otro icono, «progreso» a 6 datos (crece), tabla con rayas, cabecera azul y letra 18, título con «+120 %» a 80; texto a un gráfico → aviso «no lleva texto». Deshacer: UN paso |
+| MCP-19 | Tema (`pizarra_tema`) | «oceano» en 2 páginas: las dos en la BD (fondo `#f5fafc`, rellenos recoloreados); otra vez → «ya tenía el tema»; lo puesto después, con su tinta (`#0b2537`); con una página bloqueada y un tema propio, esa no cambia y lo dice; `deshacerTodas` («Deshacer» del aviso) vuelve al anterior. El panel del ☰ sigue igual (Bosque → `#f7f8f3`) |
+| MCP-20 | Letras cargadas | En una pestaña RECIÉN abierta, la tabla con la casilla larga en negrita sale ya de su alto justo (221; antes, con la negrita sin cargar, una línea corta y «…»: ahora el MCP carga negrita y cursiva antes de medir) |
+| MCP-22 | Revisor aparte (7 arreglos) | Un error de imagen larguísimo (dirección firmada) ya no tumba la tanda (antes 400: el error pasaba de 500 letras); `leer` da las casillas ENTERAS, con su formato y los `anchos`, y `cambiar` las `filas` respeta el formato de cada casilla dada como texto, los anchos, el grosor de las rayas y el Modo datos; un relleno quita la foto (como la barra) y `foto: "ninguna"` sin foto no toca el relleno; `borde` en un icono o un gráfico → aviso (antes desaparecían); `grosor: 4` en una flecha → 4 (antes tumbaba el cambio); un emoji como icono → aviso (antes «acorn»); ruta de Git Bash (`/c/Users/…`) → vale; sin GIF (se reducía como PNG y la subida lo rechazaba); `tema` mira antes que la copia esté al día; lo que se busca (iconos, imágenes) se carga ANTES de tomar la escena y se espera otra vez a que estés libre |
+| MCP-21 | Lo de siempre | `probar:mcp` 18 de 18 y las 24 de node, tipos, lint y `npm run build`; Mermaid (rombo 230, P17-9) y nota como antes; la foto a mano (`pizarraPonerFoto`) igual: 2000 × 1000 → 1440 × 720 y «Tipo de archivo no admitido» |
 
 ⚠️ **Con dos pestañas de la misma pizarra, el MCP le habla a la ÚLTIMA que se conectó.** La otra
 no se entera de lo nuevo: si luego se le manda una orden (al cerrar la última), contesta

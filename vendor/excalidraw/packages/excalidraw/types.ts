@@ -798,6 +798,7 @@ export interface ExcalidrawImperativeAPI {
   pizarraCambiarTipo: InstanceType<typeof App>["pizarraCambiarTipo"];
   // PIZARRA (Plan 13): la foto dentro de una forma
   pizarraPonerFoto: InstanceType<typeof App>["pizarraPonerFoto"];
+  pizarraPrepararImagen: InstanceType<typeof App>["pizarraPrepararImagen"];
   pizarraAdmiteFoto: InstanceType<typeof App>["pizarraAdmiteFoto"];
   /** PIZARRA (notas): terminar de escribir como un Escape (el Tab de las notas). */
   pizarraTerminarTexto: InstanceType<typeof App>["pizarraTerminarTexto"];

@@ -35,8 +35,10 @@ export declare const pizarraTextoCosas: (n: number) => string;
 export declare const PIZARRA_CARPETA_ANCHO = 240;
 export declare const PIZARRA_CARPETA_ALTO = 160;
 /**
- * Por debajo de esta letra EN PANTALLA (px), el nombre de dentro no se lee: se
- * escribe también encima de la carpeta, con la letra de siempre.
+ * Por debajo de esta letra EN PANTALLA (px), el nombre de dentro no se lee: al
+ * CAMBIARLO, la casilla va encima de la carpeta (y no dentro). Sin cambiarlo, no
+ * hay etiqueta encima desde el 2026-09-30: el nombre se encoge con el zoom, como
+ * todo el tablero.
  */
 export declare const PIZARRA_CARPETA_LETRA_MINIMA = 11;
 /** Lo más pequeña que se puede dejar al estirarla. */

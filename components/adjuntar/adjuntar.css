@@ -176,8 +176,3 @@ body .excalidraw:has(.pizarra-adjunto-elegido) .context-menu li[data-testid="fli
 body .excalidraw:has(.pizarra-adjunto-elegido) .context-menu li[data-testid="flipVertical"] {
   display: none;
 }
-/* Y la ayuda de arriba («Haz doble clic en la imagen o pulsa ENTER para
-   recortarla»): en una ficha, el doble clic y Enter la REPRODUCEN (Plan 11). */
-body .excalidraw:has(.pizarra-adjunto-elegido) .HintViewer {
-  visibility: hidden;
-}

@@ -5,10 +5,9 @@ import { IconX } from "@tabler/icons-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import type { CambioTodas } from "../paginas/usePaginas";
-import { temaAElementos } from "./aplicar";
+import { aplicarTema } from "./aplicarTema";
 import { TEMA_PIZARRA, TEMAS, TONOS, temaPropio, type Tema } from "./catalogo";
-import { crearRecolor } from "./recolorear";
-import { setTemaElegido, suscribirTema, temaElegido } from "./eleccion";
+import { suscribirTema, temaElegido } from "./eleccion";
 import "./temas.css";
 
 /**
@@ -84,27 +83,10 @@ export function PanelTemas({
 
   const aplicar = async (nuevo: Tema) => {
     if (trabajando) return;
-    const anterior = temaElegido();
-    if (JSON.stringify(anterior) === JSON.stringify(nuevo)) return;
     setTrabajando(true);
     try {
-      const hecho = await cambiarTodas(
-        (elementos) => ({ elementos: temaAElementos(elementos, anterior, nuevo, TEMAS), fondo: nuevo.fondo }),
-        `Tema «${nuevo.nombre}» aplicado`,
-        () => setTemaElegido(anterior),
-      );
-      if (hecho) {
-        setTemaElegido(nuevo);
-        // lo siguiente que se dibuje con los colores de Excalidraw, también
-        const r = crearRecolor(anterior, nuevo);
-        const s = api.getAppState();
-        api.updateScene({
-          appState: {
-            currentItemStrokeColor: r(s.currentItemStrokeColor),
-            currentItemBackgroundColor: r(s.currentItemBackgroundColor),
-          },
-        });
-      }
+      // lo mismo que hace el MCP (Plan 18): components/temas/aplicarTema.ts
+      await aplicarTema(api, cambiarTodas, nuevo);
     } finally {
       setTrabajando(false);
     }

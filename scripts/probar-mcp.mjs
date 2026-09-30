@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { _reiniciar, conectar, desconectar, mandar, pestanasDe, responder } from "../lib/mcp/relevo.ts";
 import { anchoParaPalabra, cajaDeGrupo, ladoHacia, piezasEnMedio, pisadas, puntoDeBorde, puntoDeCurva, rodeo, segmentoCruzaCaja, sinFondos } from "../lib/mcp/geometria.ts";
-import { campoParecido, camposDeMas, comprobarPieza, conFormatoDeTodo, Orden, Pieza, textoPlano, z } from "../lib/mcp/esquemas.ts";
+import { campoParecido, camposDeMas, Cambio, comprobarPieza, conFormatoDeTodo, Orden, Pieza, textoPlano, z } from "../lib/mcp/esquemas.ts";
+import { cajaDeImagen, celdaDeMcp, colorLargo, graficoDeMcp, proporcionDeTamano, tablaDeMcp } from "../lib/mcp/piezas.ts";
+import { firmaValida, tipoDeImagen } from "../lib/imagenes.ts";
 
 const cerca = (a, b, margen = 0.01) => Math.abs(a - b) <= margen;
 
@@ -104,7 +106,7 @@ test("geometría: lado de un codo, curva, pisadas y caja de grupo", () => {
   assert.deepEqual(cajaDeGrupo([a, { x: 200, y: 0, ancho: 50, alto: 50 }]), { x: -24, y: -24, ancho: 298, alto: 148 });
 });
 
-test("esquemas: piezas que valen, que no y las del Plan 13", () => {
+test("esquemas: piezas que valen y que no", () => {
   assert.equal(comprobarPieza({ tipo: "forma", forma: "rombo", x: 0, y: 0, texto: "¿Sí?" }).ok, true);
   assert.equal(comprobarPieza({ tipo: "nota", x: 0, y: 0, color: "verde", texto: "Idea" }).ok, true);
   assert.equal(comprobarPieza({ tipo: "flecha", desde: "a", hasta: { x: 5, y: 5 }, estilo: "codo" }).ok, true);
@@ -116,13 +118,14 @@ test("esquemas: piezas que valen, que no y las del Plan 13", () => {
     texto: { parrafos: [{ lista: "puntos", trozos: [{ texto: "hola ", negrita: true }, { texto: "mundo", color: "#e03131" }] }] },
   });
   assert.equal(texto.ok, true);
-  const malo = comprobarPieza({ tipo: "forma", forma: "trapecio", x: 0, y: 0 });
+  const malo = comprobarPieza({ tipo: "forma", forma: "embudo", x: 0, y: 0 });
   assert.equal(malo.ok, false);
   assert.match(malo.motivo, /forma/);
   // AU-22 (auditoría 3): en la Pizarra existen; el MCP aún no sabe ponerlas, y lo dice
-  const espera = comprobarPieza({ tipo: "tabla", x: 0, y: 0 });
+  const espera = comprobarPieza({ tipo: "video", x: 0, y: 0 });
   assert.equal(espera.ok, false);
   assert.match(espera.motivo, /el MCP todavía no sabe ponerlas/);
+  assert.match(comprobarPieza({ tipo: "foto", x: 0, y: 0 }).motivo, /«imagen»/);
   assert.equal(comprobarPieza({ tipo: "nota", x: 0, y: 0, color: "#ff0000" }).ok, false);
   assert.equal(comprobarPieza({ tipo: "texto", x: 0, y: 0, texto: { parrafos: [{ trozos: [{ texto: "x", enlace: "javascript:alert(1)" }] }] } }).ok, false);
 });
@@ -238,4 +241,111 @@ test("Plan 17: la flecha de vuelta rodea lo que hay en medio", () => {
   assert.equal(segmentoCruzaCaja([0, 50], [500, 50], { x: 100, y: 0, ancho: 100, alto: 100 }), true);
   assert.equal(segmentoCruzaCaja([0, 0], [500, 0], { x: 100, y: 0, ancho: 100, alto: 100 }), false);
   assert.equal(segmentoCruzaCaja([0, 50], [90, 50], { x: 100, y: 0, ancho: 100, alto: 100 }), false);
+});
+
+// ── Plan 18: el MCP usa toda la pizarra ──────────────────────────────────────
+
+test("Plan 18: siluetas, foto, iconos, gráficos, tablas e imágenes valen", () => {
+  for (const forma of ["pildora", "paralelogramo", "cilindro", "documento", "trapecio", "flechaProceso"]) {
+    assert.equal(comprobarPieza({ tipo: "forma", forma, x: 0, y: 0, texto: "Datos" }).ok, true, forma);
+  }
+  assert.equal(comprobarPieza({ tipo: "forma", forma: "circulo", x: 0, y: 0, foto: "hueco" }).ok, true);
+  assert.equal(comprobarPieza({ tipo: "forma", forma: "circulo", x: 0, y: 0, foto: { archivo: "C:/fotos/yo.jpg" } }).ok, true);
+  assert.equal(comprobarPieza({ tipo: "forma", forma: "circulo", x: 0, y: 0, foto: "otra" }).ok, false);
+  assert.equal(comprobarPieza({ tipo: "icono", icono: "casa", x: 0, y: 0, grosor: "grueso", relleno: "#fff3a3" }).ok, true);
+  assert.equal(comprobarPieza({ tipo: "icono", icono: "casa", x: 0, y: 0, grosor: "gordo" }).ok, false);
+  const grafico = { tipo: "grafico", grafico: "barrasTumbadas", x: 0, y: 0, datos: [{ etiqueta: "A", valor: 3 }] };
+  assert.equal(comprobarPieza(grafico).ok, true);
+  const muchos = comprobarPieza({ ...grafico, datos: Array.from({ length: 13 }, (_, i) => ({ etiqueta: `${i}`, valor: i })) });
+  assert.equal(muchos.ok, false);
+  assert.match(muchos.motivo, /como mucho 12 datos/);
+  assert.equal(comprobarPieza({ tipo: "tabla", x: 0, y: 0, filas: [["A", "B"], ["1", { texto: "2", negrita: true, alinear: "derecha" }]] }).ok, true);
+  assert.equal(comprobarPieza({ tipo: "tabla", x: 0, y: 0, filas: [] }).ok, false);
+  assert.equal(comprobarPieza({ tipo: "imagen", x: 0, y: 0, url: "https://ejemplo.com/a.png" }).ok, true);
+  assert.match(comprobarPieza({ tipo: "imagen", x: 0, y: 0 }).motivo, /falta «archivo» o «url»/);
+  assert.equal(comprobarPieza({ tipo: "imagen", x: 0, y: 0, url: "ftp://ejemplo.com/a.png" }).ok, false);
+  // un trozo con su tamaño
+  assert.equal(comprobarPieza({ tipo: "texto", x: 0, y: 0, texto: { parrafos: [{ trozos: [{ texto: "49", tamano: 64 }] }] } }).ok, true);
+});
+
+test("Plan 18: sin avisos falsos de campos, y los cambios y órdenes nuevos", () => {
+  // antes, un tipo desconocido caía en «forma» y avisaba de «filas» o «celdas»
+  assert.deepEqual(camposDeMas(Pieza, { tipo: "tabla", x: 0, y: 0, filas: [["a"]] }), []);
+  assert.deepEqual(
+    camposDeMas(Pieza, { tipo: "grafico", grafico: "barras", x: 0, y: 0, datos: [{ etiqueta: "a", valor: 1 }], leyenda: true }).map((d) => d.campo),
+    ["leyenda"],
+  );
+  assert.equal(Cambio.safeParse({ id: "a", filas: [["x"]], foto: "ninguna", icono: "cohete", datos: [{ etiqueta: "a", valor: 1 }] }).success, true);
+  assert.equal(Orden.safeParse({ tipo: "tema", tema: "oceano" }).success, true);
+  assert.equal(Orden.safeParse({ tipo: "tema", tema: "marron" }).success, false);
+  const propio = { fondo: "#fff", tinta: "#111", colores: ["#f00", "#f80", "#e00", "#0a0", "#00f", "#80f"] };
+  assert.equal(Orden.safeParse({ tipo: "tema", tema: propio }).success, true);
+  assert.equal(Orden.safeParse({ tipo: "tema", tema: { ...propio, colores: ["#f00"] } }).success, false);
+  const imagenes = { "C:/a.png": { datos: "iVBORw0KGgo=", tipo: "image/png", nombre: "a.png" }, "https://x/y.png": { error: "404" } };
+  assert.equal(Orden.safeParse({ tipo: "anadir", piezas: [{}], imagenes }).success, true);
+  assert.equal(Orden.safeParse({ tipo: "anadir", piezas: [{}], imagenes: { a: { datos: "x", tipo: "image/tiff", nombre: "a" } } }).success, false);
+});
+
+test("Plan 18: traducir gráficos y tablas a lo que guarda la Pizarra", () => {
+  assert.equal(colorLargo("#AbC"), "#aabbcc");
+  assert.equal(colorLargo("#1971C2"), "#1971c2");
+  const g = graficoDeMcp({
+    grafico: "barrasTumbadas",
+    datos: [{ etiqueta: "Ene", valor: 3, otros: [5] }],
+    series: [{ nombre: "Ventas", color: "#f00" }, { nombre: "Gastos" }],
+    colores: ["#0f0"],
+    valores: false,
+    tamano: 20,
+  });
+  assert.equal(g.tipo, "barrasH");
+  assert.deepEqual(g.colores, ["#00ff00"]);
+  assert.deepEqual(g.series, [{ nombre: "Ventas", color: "#ff0000" }, { nombre: "Gastos" }]);
+  assert.equal(g.valores, false);
+  assert.equal(g.tam, 20);
+  assert.deepEqual(g.datos[0].otros, [5]);
+  assert.deepEqual(celdaDeMcp({ texto: "x", alinear: "derecha", relleno: "#eee" }), { texto: "x", relleno: "#eeeeee", alinear: "right" });
+  const base = { cabecera: true, colorCabecera: "#1b1b1f", rayas: false, borde: "#ced4da" };
+  // filas cortas se completan; anchos por defecto 120; alto de fila vacía = letra × 2,4
+  const t = tablaDeMcp({ filas: [["A", "B", "C"], ["1"]] }, base);
+  assert.deepEqual(t.tabla.celdas[1], [{ texto: "1" }, { texto: "" }, { texto: "" }]);
+  assert.equal(t.ancho, 360);
+  assert.equal(t.alto, 2 * 16 * 2.4);
+  // con `ancho`, repartido; con `anchos` y `ancho`, en proporción
+  assert.deepEqual(tablaDeMcp({ filas: [["A", "B"]], ancho: 500 }, base).tabla.columnas, [250, 250]);
+  assert.deepEqual(tablaDeMcp({ filas: [["A", "B"]], anchos: [100, 300], ancho: 800 }, base).tabla.columnas, [200, 600]);
+  assert.deepEqual(tablaDeMcp({ filas: [["A", "B", "C"]], anchos: [200], ancho: 600 }, base).tabla.columnas, [200, 200, 200]);
+  assert.equal(tablaDeMcp({ filas: [["A"]], cabecera: false, borde: "#f00" }, base).tabla.estilo.borde, "#ff0000");
+});
+
+test("Plan 18: tamaño de una imagen y de un trozo de texto", () => {
+  assert.deepEqual(cajaDeImagen({ ancho: 1440, alto: 960 }, {}), { ancho: 480, alto: 320 });
+  assert.deepEqual(cajaDeImagen({ ancho: 200, alto: 100 }, {}), { ancho: 200, alto: 100 });
+  assert.deepEqual(cajaDeImagen({ ancho: 200, alto: 100 }, { ancho: 400 }), { ancho: 400, alto: 200 });
+  assert.deepEqual(cajaDeImagen({ ancho: 200, alto: 100 }, { alto: 50 }), { ancho: 100, alto: 50 });
+  assert.deepEqual(cajaDeImagen({ ancho: 0, alto: 0 }, {}), { ancho: 300, alto: 150 });
+  assert.equal(proporcionDeTamano(64, 24), 2.6667);
+  assert.equal(proporcionDeTamano(24, 24), null);
+  assert.equal(proporcionDeTamano(1, 400), 0.05);
+});
+
+test("Plan 18: reconocer una imagen por sus bytes", () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+  assert.equal(tipoDeImagen(png), "image/png");
+  assert.equal(tipoDeImagen(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0])), "image/jpeg");
+  const webp = new TextEncoder().encode("RIFF\0\0\0\0WEBPVP8 ");
+  assert.equal(tipoDeImagen(webp), "image/webp");
+  assert.equal(tipoDeImagen(new TextEncoder().encode('<?xml version="1.0"?>\n<!-- hola -->\n<svg xmlns="http://www.w3.org/2000/svg"></svg>')), "image/svg+xml");
+  assert.equal(tipoDeImagen(new TextEncoder().encode("<html><body>no</body></html>")), null);
+  assert.equal(tipoDeImagen(new TextEncoder().encode('{"iconos":[]}')), null);
+  assert.equal(firmaValida("image/png", png), true);
+  assert.equal(firmaValida("image/png", new Uint8Array([1, 2, 3])), false);
+});
+
+test("Plan 18 (revisión): grosor en número o en palabra, sin GIF y errores de imagen largos", () => {
+  assert.equal(Cambio.safeParse({ id: "flecha", grosor: 4 }).success, true);
+  assert.equal(Cambio.safeParse({ id: "icono", grosor: "fino" }).success, true);
+  assert.equal(Cambio.safeParse({ id: "icono", grosor: "gordo" }).success, false);
+  assert.equal(Orden.safeParse({ tipo: "anadir", piezas: [{}], imagenes: { a: { datos: "x", tipo: "image/gif", nombre: "a" } } }).success, false);
+  // un error largo (una dirección firmada) no tumba la orden entera
+  assert.equal(Orden.safeParse({ tipo: "anadir", piezas: [{}], imagenes: { ["https://x/" + "a".repeat(1900)]: { error: "e".repeat(600) } } }).success, true);
 });

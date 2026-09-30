@@ -16697,7 +16697,7 @@ var getGapSnaps = (selectedElements, dragOffset, app, event, nearestSnapsX, near
       }
       const [, , , endMaxY] = gap.endBounds;
       const distanceToEndElementY = round2(minY - endMaxY);
-      const sideOffsetBottom = gap.length - distanceToEndElementY;
+      const sideOffsetBottom = round2(gap.length - distanceToEndElementY);
       if (Math.abs(sideOffsetBottom) <= minOffset.y) {
         if (Math.abs(sideOffsetBottom) < minOffset.y) {
           nearestSnapsY.length = 0;
@@ -29346,7 +29346,7 @@ var parseFileContents = async (blob) => {
   let contents;
   if (blob.type === MIME_TYPES.png) {
     try {
-      return await (await import("./data/image-BLOFME7G.js")).decodePngMetadata(blob);
+      return await (await import("./data/image-CLNJKCOI.js")).decodePngMetadata(blob);
     } catch (error) {
       if (error.message === "INVALID") {
         throw new ImageSceneDataError(
@@ -30516,4 +30516,4 @@ export {
   getNormalizedZoom,
   getNormalizedGridStep
 };
-//# sourceMappingURL=chunk-UNYIHCVN.js.map
+//# sourceMappingURL=chunk-SNLBML4V.js.map

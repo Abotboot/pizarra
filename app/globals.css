@@ -37,10 +37,9 @@ body.pizarra-moviendo .excalidraw canvas {
    quitar con una opción (no la tiene la 0.18.1): se esconde con CSS, sin tocar
    el paquete (Golden Rule #1).
    - Ordenador: con `visibility`, que la saca de los clics y de la tabulación
-     sin sacarla de su sitio, y deja a la vista SOLO los avisos de ayuda
-     («Haz clic para…»), que viven dentro de ella: se quedan en su sitio,
-     centrados debajo de la fila de arriba. Todos sus atajos siguen (viven en
-     Excalidraw, no en su barra).
+     sin sacarla de su sitio. Todos sus atajos siguen (viven en Excalidraw, no
+     en su barra). Sus avisos de ayuda, que viven dentro de ella, tampoco salen
+     desde el 2026-09-30 (la regla de abajo).
    - Móvil: su fila de herramientas de arriba, fuera; y el candado de su columna
      de la derecha, porque el nuestro ya va en la barra (la biblioteca y la
      mano se quedan).
@@ -49,8 +48,12 @@ body.pizarra-moviendo .excalidraw canvas {
 body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .shapes-section {
   visibility: hidden;
 }
-body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .shapes-section .HintViewer {
-  visibility: visible;
+/* Los avisos de ayuda de Excalidraw («Para mover el lienzo, mantenga la rueda
+   del ratón…», «Haz clic para…», «Pulsa Escape…»), FUERA en el ordenador y en
+   el móvil (2026-09-30, Alejandro: «No tienen que aparecer estas frases»; en
+   Miro y Canva no hay). */
+body .excalidraw .HintViewer {
+  display: none;
 }
 /* «Guardado» y «Biblioteca», a la derecha (sin esto, con la columna del centro
    vacía se iban al centro de la pantalla: medido el 2026-09-26). */
@@ -100,7 +103,7 @@ body .excalidraw.excalidraw--mobile .mobile-misc-tools-container .ToolIcon__lock
    - En la fila: ☰, el hueco de «←» y el punto del guardado
      (components/BotonMisPizarras.tsx pone `--pizarra-volver-ancho`), lo de
      Excalidraw y, a la derecha, deshacer y rehacer (decisión A de Alejandro).
-   - Los avisos de ayuda, debajo de la fila; los de «Copiado»…, encima de la barra. */
+   - Los avisos de «Copiado»…, encima de la barra (los de ayuda, fuera). */
 body .excalidraw.excalidraw--mobile .App-bottom-bar {
   align-items: flex-start;
   padding-bottom: 64px;
@@ -130,9 +133,6 @@ body .excalidraw.excalidraw--mobile .App-toolbar-content .dropdown-menu--mobile 
   bottom: auto;
   max-height: calc(100dvh - 220px);
   overflow-y: auto;
-}
-body .excalidraw.excalidraw--mobile .App-top-bar .HintViewer {
-  margin-top: 64px;
 }
 body .excalidraw.excalidraw--mobile .Toast {
   bottom: 72px;
@@ -1475,7 +1475,9 @@ body .excalidraw .pizarra-barra-forma__boton--texto {
   width: 240px;
 }
 /* El nombre: «Ideas · 3 cosas» y el lápiz (al pasar el ratón o con el grupo
-   elegido). Mide lo mismo en la pantalla con cualquier zoom (extra E). */
+   elegido). Se encoge y crece con el zoom, como todo el tablero (2026-09-30,
+   Alejandro: al alejar se pisaban; antes medía lo mismo en pantalla, extra E):
+   lo encoge vendor con `scale` (App.tsx, `renderFrameNames`). */
 .excalidraw .pizarra-grupo-nombre {
   display: flex;
   align-items: center;

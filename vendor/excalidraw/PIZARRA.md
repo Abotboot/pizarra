@@ -257,6 +257,7 @@ abre**. `customData.pizarraGrupo.carpeta = { ancho, alto }` recuerda su tamaño.
 |---|---|
 | `renderer/staticScene.ts` | `pizarraPintarPuntos`: el fondo de puntitos calcado de Canva (2 × 2 px, `#cad1da`, cada 16 de pizarra; a menos de 10 px en pantalla, uno de cada dos). Solo en pantalla (ni al exportar ni en la miniatura) y sin la cuadrícula de Excalidraw. Cada punto en su píxel entero y todo copiado a píxel entero: todos los puntos iguales con cualquier zoom (con un patrón, un zoom no redondo los deformaba; pintarlos uno a uno en cada fotograma tardaba hasta 14 ms, medido). Desde el zoom como Canva, una FILA por zoom copiada fila a fila (ver abajo); antes, una hoja de la pantalla entera |
 | `renderer/renderSnaps.ts` | Las rayas del «ajustar a objetos» como las de Miro: azul `#3859ff`, discontinuas 4/4 que se pasan 16 px de cada punta, sin crucecitas; el hueco igual, un segmento con patilla en cada punta. A zoom 100 % con pantalla normal, medio píxel de lado (nítidas) |
+| `element/flowchart.ts` | `pizarraNuevoNodo`: la forma nueva del «+», Ctrl + flecha y Tab, girada COMO la de origen (`angle`; antes salía siempre derecha). Pedido por Alejandro el 2026-09-30 |
 | `snapping.ts` | `snapResizingElements`: las rayas al ESTIRAR, con la caja ya ajustada (Excalidraw usaba la del movimiento anterior: llegaban un paso tarde y parpadeaban, medido) |
 
 El «ajustar a objetos» se enciende POR FUERA: `objectsSnapModeEnabled: true` en el `initialData` de `components/Pizarra.tsx` (no se guarda con la pizarra; con Ctrl pulsado a mitad del arrastre se mueve suelto). Desde el 2026-09-28, además, SIEMPRE encendido (ver «las guías, siempre encendidas», abajo).
@@ -520,6 +521,18 @@ nativas, de silueta y de dibujo (no en notas). El relleno pasa a gris liso (`#e9
 | `element/pizarraGoma.ts` (nuevo, PURO: `npm run probar:goma`) | Las cuentas de la goma: puntos absolutos (girados), densificar sin perder cuáles son del trazo de verdad, marcar lo que toca un tramo, los trozos que quedan (2 puntos o más) y sus puntos |
 | `element/pizarraUnir.ts` | `pizarraFlechaEntre(…, carril)`: su tramo más largo, llevado al carril con un `fixedSegment` (como arrastrarlo a mano): la flecha de vuelta del MCP rodea lo de en medio y sigue a las formas |
 | `index.tsx` | Exporta `setPizarraBorrador`, `getPizarraBorrador`, `pizarraEncoge`, `pizarraTopeDe`, `pizarraLetraMaxima`, `pizarraMigrarAjuste`, `PIZARRA_TINTA_OSCURA` y `pizarraCrecerConSuTexto` |
+
+## Qué hemos cambiado (Plan 18, 2026-09-30: el MCP usa toda la pizarra)
+
+Lo demás del Plan 18 (iconos, gráficos, tablas, siluetas, foto, tamaño por trozo, imágenes y
+tema desde el MCP) es código de FUERA (`components/mcp/`, `lib/mcp/`, `mcp/`). Aquí, una sola
+función:
+
+| Archivo | Qué |
+|---|---|
+| `snapping.ts` | `getGapSnaps`, «huecos iguales» con la pieza DEBAJO (`side_bottom`): su cuenta, redondeada como la de los otros tres lados. Fallo de Excalidraw de fábrica: con medidas con decimales daba ~1e-13 en vez de 0 y la raya no salía nunca (la pieza sí se pegaba). Medido en una copia de la pizarra de Alejandro |
+| `components/App.tsx`, `types.ts` | `pizarraPrepararImagen(file)` (en la API): una imagen preparada como las que se sueltan (el SVG limpiado, su id por su contenido, reducida a 1440 px, el tope de 4 MB) con su tamaño natural, **sin meterla**: `{ archivo, ancho, alto }` o `{ error }`. Sale de `pizarraPonerFoto`, que ahora la usa (mismo comportamiento y mismos mensajes de error); la usa también el MCP, que mete la imagen con su tanda en UN paso de deshacer |
+| `components/App.tsx`, `element/pizarraGrupo.ts` | `renderFrameNames`: el nombre de un grupo (y su «N cosas» y el lápiz) se ENCOGE con el zoom como todo el tablero (2026-09-30, Alejandro: al alejar se pisaban): `transform: scale(zoom)` con origen abajo a la izquierda, el hueco `nameOffsetY` × zoom y el ancho máximo `max(ancho del grupo, 200)` de la pizarra. Cambiándolo, la casilla nunca baja de 14 px en pantalla (`escalaNombre`). Plegado, sin etiqueta encima con ningún zoom (`PIZARRA_CARPETA_LETRA_MINIMA` ya solo decide dónde va la casilla al cambiarlo). Los avisos de ayuda (`HintViewer`) se esconden por fuera, con CSS (`app/globals.css`) |
 
 ## Lo que no se puede romper
 

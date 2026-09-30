@@ -1,8 +1,27 @@
 # Project Status
 
-**Última actualización:** 2026-09-30 (PLAN 17 HECHO, probado por él y SUBIDO a `main`: «+» y Ctrl + flecha sin flecha; fuera «Notas», toda forma encoge la letra sin mínimo; borrador «A trozos»; la flecha del MCP que rodea. Antes, ese día: la auditoría 3, ya en `main` en b9af64a)
+**Última actualización:** 2026-09-30 (PLAN 18 HECHO y SUBIDO a `main` (falta que lo pruebe él): el MCP usa toda la pizarra; con él, los nombres de grupo que se encogen con el zoom, sin avisos de ayuda, la raya de huecos iguales y el «+» que copia el giro. Antes, ese día: el Plan 17, probado por él y SUBIDO; y la auditoría 3, en `main` en b9af64a)
 
 ## Dónde estamos
+
+**HECHO el 2026-09-30, probado desde aquí y SUBIDO a `main` (falta que lo pruebe él): PLAN 18, el MCP
+usa toda la pizarra** ([[decision-mcp-tableros]]). Lo que pidió meter: gráficos, iconos y tablas;
+las 6 siluetas; el hueco para foto (y foto) dentro de una forma; una palabra de otro tamaño
+(`tamano` en un trozo); imágenes de un archivo del ordenador o de una dirección web; y el tema de
+colores (`pizarra_tema`). Herramienta nueva `iconos_buscar`. Las imágenes las lee el PROGRAMA del
+MCP (mcp/imagenes.mjs; hasta 7 MB por tanda) y la pestaña las reduce con la función nueva de vendor
+`pizarraPrepararImagen`. Probado (tabla MCP-15…MCP-21 de `CLAUDE.md`): una tanda de 25 piezas de
+todos los tipos en un paso de deshacer, cambios, tema en 2 páginas, errores con su aviso, 0
+peticiones fuera. Un fallo encontrado al probar y arreglado: la negrita sin cargar al medir una
+tabla (fila corta y «…»). Un revisor aparte encontró 7 fallos más: arreglados y medidos (MCP-22); uno de ANTES, sin tocar: un GIF soltado a mano podría no subirse nunca (se dejó una tarea aparte; el MCP ya no acepta GIF). Fuera, para más adelante: vídeos, audios, documentos, redes, plegar
+grupos, bloquear y «Apuntes»; las plantillas, en otro plan.
+
+**HECHO el 2026-09-30, probado desde aquí y SUBIDO a `main` (pedido por él: «que todo se empequeñezca
+de manera simétrica, igual que en Miro y Canva»):** el nombre de cada grupo y su «N cosas» se
+encogen y crecen con el zoom (antes medían 14 px en pantalla y al alejar se pisaban; vendor
+`renderFrameNames` con `scale`), sin etiqueta encima de un grupo plegado; y FUERA todos los
+avisos de ayuda de Excalidraw («Para mover el lienzo…», CSS en globals.css). Medido: GR-4 y CP-5
+de `CLAUDE.md`. Él tiene que recargar su pestaña (F5) para verlo.
 
 **HECHO el 2026-09-30, probado por él y SUBIDO a `main`: PLAN 17**, los 4 cambios que
 pidió anotar ([[cambios-pendientes]]): (1) el «+» (clic) y Ctrl + flecha crean la forma SIN flecha

@@ -53,8 +53,14 @@ disponible»): es lo siguiente.**
   todo campo que no existe vuelve en los `avisos`) y Mermaid partía palabras («MC / P»; ahora la
   caja crece y lo de los lados se aparta). Pruebas MCP-13 y MCP-14 de `CLAUDE.md`. Él borra lo de
   la prueba de su pizarra.
-- Plantillas (cerebro, fases…): NO hechas; siguiente plan, sobre maqueta con él.
-- **Mejora HECHA el 2026-09-30 (Plan 17, sin commit), elegida por él (opción C, sobre dibujo):** la flecha de
+- **Plan 18 (2026-09-30), HECHO y SUBIDO, decidido por él punto a punto:** el MCP pone también
+  gráficos, iconos, tablas, las 6 siluetas, el hueco para foto / foto dentro de una forma, una
+  palabra de otro tamaño, imágenes (archivo o dirección; las metió él: «mete lo de imágenes») y el
+  TEMA de colores (lo metió él: «incluye… el tema de colores»). Quedan fuera, para más adelante:
+  vídeos, audios, documentos, redes, plegar grupos, bloquear, «Apuntes».
+- Plantillas (cerebro, fases…): NO hechas; siguiente plan, sobre maqueta con él. Son los 5
+  diseños del kit de Nico: cómo volver a enseñárselos, abajo.
+- **Mejora HECHA el 2026-09-30 (Plan 17, subido), elegida por él (opción C, sobre dibujo):** la flecha de
   VUELTA de un ciclo (de la última caja a la primera). Hoy el MCP la traza recta por encima de las
   cajas del medio (y en codo tampoco la aparta; además, en codo no admite texto). El apaño usado
   en la prueba (flecha suelta por debajo, con puntos `{x, y}`) no sigue a las cajas al moverlas.
@@ -72,3 +78,9 @@ ejemplo de AUTOMIRO (A cerebro, B fases, C serpiente, D duelo, E cadena), casi t
 textos, cifras, flechas y marcos que ya existen; faltan de verdad el **hueco para foto**, la
 **Barra** y el **trapecio** (embudo). Su kit (skill + 5 ejemplos) es de otro: inspiración,
 nunca copiarlo. Los enlaces están en su manual (`Downloads/MANUAL_ AUTOMIRO - AUTOSETTER™.pdf`).
+**Para enseñarle las 5 plantillas** (A El Cerebro … E La Cadena, `.dc.html`): vienen en el zip
+«kit-miro-autosetter» (69 KB, Drive, id `10gNPhnd-naVu5fVaV0tZpYE3SIZfshGt`; descargable con
+`curl -L "https://drive.usercontent.google.com/download?id=…&export=download"`), carpeta
+«KIT MIRO NICO». Se descomprime en el scratchpad y se sirve con `python -m http.server 3400
+--bind 127.0.0.1`: sus pestañas apuntan a `http://localhost:3400/Miro%20A%20-%20El%20Cerebro.dc.html`.
+El servidor muere con la sesión (2026-09-30: dejaron de cargar por eso) y no queda nada en disco.

@@ -114,14 +114,20 @@ export function Silueta({
   modelo?: ExcalidrawElement;
 }) {
   const [x, y] = aPantalla(vista, [caja.x, caja.y]);
+  const ancho = caja.ancho * vista.zoom;
+  const alto = caja.alto * vista.zoom;
+  // girada como la de origen (2026-09-30: la copia sale con su giro)
+  const grados = ((modelo?.angle ?? 0) * 180) / Math.PI;
   return (
-    <Figura
-      forma={forma}
-      redondeada={redondeada}
-      volteo={modelo ? volteoDe(modelo) : undefined}
-      caja={{ x, y, ancho: caja.ancho * vista.zoom, alto: caja.alto * vista.zoom }}
-      trazo={{ stroke: GRIS, fill: "rgba(138, 138, 147, 0.12)", strokeWidth: 1.5, strokeDasharray: "6 4" }}
-    />
+    <g transform={grados ? `rotate(${grados} ${x + ancho / 2} ${y + alto / 2})` : undefined}>
+      <Figura
+        forma={forma}
+        redondeada={redondeada}
+        volteo={modelo ? volteoDe(modelo) : undefined}
+        caja={{ x, y, ancho, alto }}
+        trazo={{ stroke: GRIS, fill: "rgba(138, 138, 147, 0.12)", strokeWidth: 1.5, strokeDasharray: "6 4" }}
+      />
+    </g>
   );
 }
 

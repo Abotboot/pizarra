@@ -47,4 +47,9 @@ export async function leerJsonConTope(request: Request, maxBytes: number): Promi
 
 /** Topes de cada ruta: un documento grande (2.000 cosas) pesa ~1,2 MB; las imágenes van aparte. */
 export const TOPE_DOCUMENTO = 25 * 1024 * 1024;
-export const TOPE_ORDEN_MCP = 5 * 1024 * 1024;
+/**
+ * Plan 18: una orden del MCP puede llevar imágenes (hasta 7 MB, en base64 ~9,4
+ * MB: mcp/imagenes.mjs). Por debajo de los 10 MB que deja pasar el proxy de
+ * Next (`proxyClientMaxBodySize`), sin tocar su configuración.
+ */
+export const TOPE_ORDEN_MCP = Math.floor(9.8 * 1024 * 1024);

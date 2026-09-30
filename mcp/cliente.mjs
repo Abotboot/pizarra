@@ -73,7 +73,8 @@ export async function abrirYEsperar(pizarra) {
 }
 
 /** Las órdenes que se pueden repetir sin peligro si se pierde la respuesta. */
-const REPETIBLES = new Set(["estado", "leer", "ver", "encajar", "cambiar", "borrar", "anadir", "mermaid"]);
+// (el tema también: ponerlo otra vez, si ya estaba, no cambia nada)
+const REPETIBLES = new Set(["estado", "leer", "ver", "encajar", "cambiar", "borrar", "anadir", "mermaid", "tema"]);
 
 /** Espera (hasta 30 s) a que la pestaña de la pizarra vuelva a estar (se recargó). */
 async function esperarPestana(pizarra) {
@@ -112,6 +113,7 @@ export async function ordenar(pizarra, orden) {
   if (r.estado === 200) return r.datos.resultado;
   if (r.estado === 404) throw new Error("Esa pizarra no existe o está en la papelera.");
   if (r.estado === 400) throw new Error(`La orden no vale: ${r.datos?.detalle ?? "revisa los datos"}`);
+  if (r.estado === 413) throw new Error("La tanda pesa demasiado (las imágenes, como mucho 7 MB por tanda): pártela en varias.");
   const puedeQueSi = "Puede que SÍ se hiciera: mira con `pizarra_leer` antes de repetirlo.";
   if (r.estado === 504) throw new Error(`La pestaña de la pizarra no contestó a tiempo (¿se colgó o se está recargando?). ${puedeQueSi}`);
   if (r.estado === 409) throw new Error("La pizarra no está abierta en ninguna pestaña.");
