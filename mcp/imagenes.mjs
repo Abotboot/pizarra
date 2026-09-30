@@ -94,14 +94,24 @@ async function leerDireccion(direccion, queda) {
   throw new Error("la dirección redirige demasiadas veces");
 }
 
-/** Las fuentes de imagen de unas piezas o unos cambios (lo que la pestaña buscará por su clave). */
+/**
+ * Las fuentes de imagen de unas piezas, unos cambios o el contenido de una
+ * plantilla (lo que la pestaña buscará por su clave). Plan 19: también las de
+ * DENTRO (las capturas y el avatar de una plantilla o de un bloque).
+ */
 export function fuentesDe(lista) {
   const fuentes = [];
-  for (const x of Array.isArray(lista) ? lista : []) {
-    if (!x || typeof x !== "object") continue;
+  const mirar = (x, hondo) => {
+    if (!x || typeof x !== "object" || hondo > 8) return;
+    if (Array.isArray(x)) {
+      for (const y of x) mirar(y, hondo + 1);
+      return;
+    }
     if (x.tipo === "imagen") fuentes.push(x);
     if (x.foto && typeof x.foto === "object") fuentes.push(x.foto);
-  }
+    for (const [k, y] of Object.entries(x)) if (k !== "foto" && y && typeof y === "object") mirar(y, hondo + 1);
+  };
+  mirar(lista, 0);
   // solo claves que caben (una de más de 2.000 letras, esa pieza ya no vale: su aviso lo da la pestaña)
   return fuentes.filter((f) => typeof (f.archivo ?? f.url) === "string" && (f.archivo ?? f.url).length <= 2000);
 }

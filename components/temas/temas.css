@@ -1,4 +1,4 @@
-/* ── «Tema de colores» (Plan 13, components/temas/PanelTemas.tsx) ─────────────
+/* ── «Estilo» (Plan 20; antes «Tema de colores», Plan 13: PanelTemas.tsx) ─────
    Arriba a la izquierda, debajo del ☰, con el aspecto de los paneles de la
    barra (fondo de isla, sombra, radio, relleno 10, título gris). */
 
@@ -115,4 +115,148 @@ body .excalidraw .pizarra-temas__tema:disabled {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
+}
+
+/* ── Plan 20: «Estilo» ─────────────────────────────────────────────────────── */
+/* con el editor abierto (3 A: controles a la izquierda, ejemplo a la derecha), más ancho */
+.pizarra-temas--editor {
+  width: min(580px, calc(100vw - 32px));
+}
+.pizarra-temas__seccion {
+  margin-top: 2px;
+  color: var(--color-gray-50);
+  font-size: 12px;
+}
+.pizarra-temas__celda {
+  position: relative;
+  display: flex;
+}
+.pizarra-temas__celda .pizarra-temas__tema {
+  flex: 1;
+  min-width: 0;
+}
+.pizarra-temas__celda .pizarra-temas__tema > span:last-child {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* el «⋯» de cada estilo: en su esquina de abajo a la derecha, al pasar o elegido */
+body .excalidraw .pizarra-temas__mas {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+}
+.pizarra-temas__celda:hover .pizarra-temas__mas,
+body .excalidraw .pizarra-temas__mas:focus-visible,
+body .excalidraw .pizarra-temas__mas[aria-expanded="true"] {
+  opacity: 1;
+}
+/* sin ratón (móvil, tableta) no hay «pasar por encima»: siempre a la vista */
+@media (hover: none) {
+  body .excalidraw .pizarra-temas__mas {
+    opacity: 1;
+  }
+}
+.pizarra-temas__menu {
+  position: absolute;
+  z-index: 6;
+  top: 100%;
+  right: 0;
+  min-width: 140px;
+  /* el menú de la barra (su margen negativo, fuera) */
+  margin: 2px 0 0 !important;
+  padding: 4px;
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  border-radius: var(--border-radius-lg);
+}
+.pizarra-temas__confirmar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--border-radius-lg);
+  background-color: var(--color-surface-low);
+  font-size: 13px;
+}
+.pizarra-estilo-editor {
+  display: grid;
+  grid-template-columns: 206px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.pizarra-estilo-editor__acciones {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.pizarra-estilo-editor__acciones .pizarra-boton {
+  white-space: nowrap;
+}
+.pizarra-estilo-editor__controles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pizarra-estilo-editor__campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+/* solo el nombre del campo, en el gris de ayuda (lo de dentro, con su color) */
+.pizarra-estilo-editor__campo > span:first-child {
+  color: var(--color-gray-50);
+}
+.pizarra-estilo-editor__acentos {
+  display: flex;
+  gap: 6px;
+}
+body .excalidraw .pizarra-estilo-editor__acento {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  filter: var(--theme-filter);
+}
+body .excalidraw .pizarra-estilo-editor__acento[aria-pressed="true"] {
+  outline: 2px solid var(--icon-fill-color);
+  outline-offset: 1px;
+}
+.pizarra-estilo-editor__error {
+  color: var(--color-danger);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.pizarra-estilo-editor__vista {
+  position: sticky;
+  top: 0;
+}
+/* el tablero de ejemplo (VistaEstilo.tsx): sus colores son los del estilo */
+.pizarra-estilo-vista {
+  box-sizing: border-box;
+  padding: 14px;
+  border: 1px solid var(--default-border-color);
+  border-radius: var(--border-radius-lg);
+  filter: var(--theme-filter);
+}
+/* en el móvil, uno debajo de otro */
+@media (max-width: 600px) {
+  .pizarra-estilo-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* En el móvil (Plan 12: la fila del ☰ arriba y la barra ABAJO, 701 → 749 de
+   757): debajo de la fila del ☰ y 8 px por encima de la barra */
+.excalidraw--mobile .pizarra-temas {
+  top: 76px;
+  max-height: calc(100% - 76px - 64px);
 }

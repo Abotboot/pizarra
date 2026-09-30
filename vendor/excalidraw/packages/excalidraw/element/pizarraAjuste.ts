@@ -91,13 +91,31 @@ export const pizarraLetraMaxima = (caja: {
 
 /**
  * El margen interior de una forma que fue NOTA (`pizarraTexto.nota`): el 7 %
- * del lado corto, como tenía (así su texto se parte igual que antes). `null` en
- * las demás (el de Excalidraw, 5 px).
+ * del lado corto, como tenía (así su texto se parte igual que antes); o el
+ * pedido (`pizarraTexto.margen`, Plan 19). `null` en las demás (el de
+ * Excalidraw, 5 px).
  */
-export const pizarraMargenDe = (caja: Caja): number | null =>
-  caja?.customData?.pizarraTexto?.nota
+export const pizarraMargenDe = (caja: Caja): number | null => {
+  // PIZARRA (Plan 19): un margen PEDIDO (`pizarraTexto.margen`, px de la
+  // pizarra): las cajas de las plantillas llevan más aire que los 5 px de
+  // Excalidraw (las de Nico, 9-16). Lo pone el MCP solo en rectángulos
+  const pedido = caja?.customData?.pizarraTexto?.margen;
+  // solo en un rectángulo sin silueta: si luego se cambia de forma (un círculo,
+  // una píldora), manda lo suyo
+  if (
+    caja?.type === "rectangle" &&
+    !caja.customData?.pizarraSilueta &&
+    typeof pedido === "number" &&
+    Number.isFinite(pedido) &&
+    pedido >= 0 &&
+    pedido <= 200
+  ) {
+    return pedido;
+  }
+  return caja?.customData?.pizarraTexto?.nota
     ? Math.min(caja.width, caja.height) * NOTA_MARGEN
     : null;
+};
 
 /**
  * La MARCA de una forma nueva: `customData.pizarraTexto` (vacío = «Auto»). Sin

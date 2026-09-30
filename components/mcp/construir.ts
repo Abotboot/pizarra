@@ -27,7 +27,7 @@ import { ESQUINA_NOTA, TINTA_NOTA } from "../formas/coloresNota";
 import { paletasGrafico } from "../graficos/paletas";
 import { conAltos } from "../tabla/cambios";
 import { adivinarTipo } from "../tabla/datos";
-import { coloresDelTema } from "../temas/eleccion";
+import { coloresDelTema, estiloElegido } from "../temas/eleccion";
 import { rayasTablaDe } from "../temas/paletas";
 import {
   COLORES_GRUPO_MCP,
@@ -48,6 +48,7 @@ import {
   type PiezaTexto,
   type TextoRico,
 } from "@/lib/mcp/esquemas";
+import { TITULO_DESDE } from "@/lib/estilos/modelo";
 import { cajaDeImagen, graficoDeMcp, proporcionDeTamano, tablaDeMcp } from "@/lib/mcp/piezas";
 import {
   anchoParaPalabra,
@@ -85,6 +86,16 @@ type Esqueleto = NonNullable<Parameters<typeof convertToExcalidrawElements>[0]>[
 /** La tinta: la del tema de la pizarra, si tiene (Plan 18), o el negro de la Pizarra (#1b1b1f). */
 export const tinta = () => coloresDelTema()?.tinta ?? TINTA_NOTA;
 const LETRA_POR_DEFECTO = LETRAS.Inter;
+/**
+ * La letra de una pieza: la pedida o, si no, la del ESTILO de la pizarra (Plan
+ * 20: títulos desde 36 con la de títulos, lo demás con la del texto), como lo
+ * que se dibuja a mano; sin letras en el estilo, Inter.
+ */
+const letraDe = (letra: string | undefined, tamano: number): number => {
+  if (letra) return LETRAS[letra] ?? LETRA_POR_DEFECTO;
+  const l = estiloElegido().letras;
+  return (l && LETRAS[tamano >= TITULO_DESDE ? l.titulo : l.cuerpo]) || LETRA_POR_DEFECTO;
+};
 const TAMANO_POR_DEFECTO = 18;
 /** El hueco entre una flecha y la pieza a la que llega (como `PIZARRA_SEPARACION_FLECHA`). */
 const HUECO_FLECHA = 6;
@@ -198,8 +209,10 @@ export function cajaSinPartir(
   rico: RichText | null,
   fontSize: number,
   fontFamily: number,
+  /** Plan 19: el margen de dentro pedido (si no, los 5 px de Excalidraw) */
+  margen?: number,
 ): Caja | null {
-  const necesita = anchoParaPalabra(tipo, palabraMasAncha(texto, rico, fontSize, fontFamily));
+  const necesita = anchoParaPalabra(tipo, palabraMasAncha(texto, rico, fontSize, fontFamily), margen);
   if (necesita <= caja.ancho) return caja;
   if (necesita > Math.max(TOPE_ANCHO_PALABRA, caja.ancho)) return null;
   return { ...caja, x: caja.x - (necesita - caja.ancho) / 2, ancho: necesita };
@@ -294,18 +307,26 @@ export function construirFormaMcp(p: PiezaForma, fotoId: string | null = null): 
     ...estilo,
     // las de silueta, sin esquinas redondeadas (como `conEsquinasDe`)
     roundness: p.esquinas && tipo !== "ellipse" && !silueta ? { type: tipo === "rectangle" ? 3 : 2 } : null,
-    // Plan 18: su silueta ANTES de medir el texto (así va en su caja de dentro, como `construirForma`)
-    ...(silueta ? { customData: { pizarraSilueta: silueta } } : {}),
+    // Plan 18: su silueta ANTES de medir el texto (así va en su caja de dentro, como `construirForma`).
+    // Plan 19: dada la vuelta (`volteo`) y, en un rectángulo, su margen de dentro
+    // (vendor `pizarraMargenDe`), también antes de medir
+    customData: {
+      ...(silueta ? { pizarraSilueta: silueta } : {}),
+      ...(silueta && (p.volteo?.h || p.volteo?.v) ? { pizarraSiluetaVolteo: { h: !!p.volteo.h, v: !!p.volteo.v } } : {}),
+      ...(p.margen !== undefined && tipo === "rectangle" && !silueta ? { pizarraTexto: { margen: p.margen } } : {}),
+    },
   };
   if (p.texto && FORMAS_CON_TEXTO.has(p.forma)) {
     const fontSize = p.tamano ?? TAMANO_POR_DEFECTO;
     const { texto, rico } = textoConFormato(conFormatoDeTodo(p.texto, p), fontSize);
     const oscuro = relleno !== "transparent" && luz(relleno) < 0.3;
-    const fontFamily = LETRAS[p.letra ?? "Inter"] ?? LETRA_POR_DEFECTO;
+    const fontFamily = letraDe(p.letra, fontSize);
     // una palabra nunca se parte: la forma se ensancha antes (el aviso de que
     // creció lo da `anadir`, comparando con lo pedido). Una silueta no: su hueco
     // para el texto es otro (si no cabe, la letra baja y se avisa)
-    const sinPartir = silueta ? { x: p.x, y: p.y, ancho, alto } : cajaSinPartir(tipo, { x: p.x, y: p.y, ancho, alto }, texto, rico, fontSize, fontFamily);
+    const sinPartir = silueta
+      ? { x: p.x, y: p.y, ancho, alto }
+      : cajaSinPartir(tipo, { x: p.x, y: p.y, ancho, alto }, texto, rico, fontSize, fontFamily, p.margen);
     if (!sinPartir) avisos.push("una palabra es tan larga que no cabe ni ensanchando la forma: se parte");
     else Object.assign(esqueleto, { x: sinPartir.x, width: sinPartir.ancho });
     esqueleto.label = {
@@ -316,7 +337,7 @@ export function construirFormaMcp(p: PiezaForma, fotoId: string | null = null): 
       fontFamily,
       strokeColor: (p.colorTexto ?? (oscuro ? "#ffffff" : tinta())).toLowerCase(),
       textAlign: p.alinearTexto === "izquierda" ? "left" : p.alinearTexto === "derecha" ? "right" : "center",
-      verticalAlign: "middle",
+      verticalAlign: p.alinearVertical === "arriba" ? "top" : p.alinearVertical === "abajo" ? "bottom" : "middle",
     };
   }
   const hechos = unoSolo(convertToExcalidrawElements([esqueleto as Esqueleto], { regenerateIds: true }));
@@ -340,7 +361,7 @@ export function construirTextoMcp(p: PiezaTexto): ExcalidrawElement[] {
         originalText: texto,
         ...(rico ? { richText: rico } : {}),
         fontSize: p.tamano ?? TAMANO_POR_DEFECTO,
-        fontFamily: LETRAS[p.letra ?? "Inter"] ?? LETRA_POR_DEFECTO,
+        fontFamily: letraDe(p.letra, p.tamano ?? TAMANO_POR_DEFECTO),
         strokeColor: (p.color ?? tinta()).toLowerCase(),
         // «left» al CREARLO: con «center», Excalidraw toma la x como el centro
         textAlign: "left",
@@ -375,6 +396,14 @@ type CambiosDeTexto = {
   colorTexto?: string;
   tamano?: number;
   letra?: string;
+  /** Plan 20: la letra por su número (la de antes de un estilo puede no tener nombre en `LETRAS`) */
+  familia?: number;
+  /**
+   * Plan 20: la forma se queda de su tamaño (un estilo cambia la letra, no la
+   * geometría: si no, sus flechas y su grupo se quedarían atrás). Si la palabra
+   * no cabe, la letra se encoge, como en toda forma desde el Plan 17.
+   */
+  sinCrecer?: boolean;
 };
 
 const MARCA_DE: Record<"negrita" | "cursiva" | "subrayado" | "tachado", "bold" | "italic" | "underline" | "strike"> = {
@@ -431,7 +460,7 @@ export function rehacerTextoSuelto(t: ExcalidrawTextElement, c: CambiosDeTexto):
         originalText: nuevo.texto,
         ...(nuevo.rico ? { richText: nuevo.rico } : {}),
         fontSize: c.tamano ?? t.fontSize,
-        fontFamily: c.letra ? LETRAS[c.letra] : t.fontFamily,
+        fontFamily: c.familia ?? (c.letra ? LETRAS[c.letra] : t.fontFamily),
         textAlign: "left",
       } as unknown as Esqueleto,
     ],
@@ -470,13 +499,13 @@ export function rehacerTextoDentro(
   const nuevo = c.texto
     ? textoConFormato(c.texto, fontSize)
     : { texto: viejo.originalText, rico: c.rico !== undefined ? c.rico : (viejo.richText ?? null) };
-  const fontFamily = c.letra ? LETRAS[c.letra] : viejo.fontFamily;
+  const fontFamily = c.familia ?? (c.letra ? LETRAS[c.letra] : viejo.fontFamily);
   // AU-18 (auditoría 3): el texto de una FLECHA no mueve la flecha (antes se
   // ensanchaba como una caja y la flecha se corría de lado 26 px)
   const esFlecha = forma.type === "arrow" || forma.type === "line";
   // una palabra nunca se parte: la forma se ensancha por su centro. Una silueta
   // no (su hueco para el texto es otro)
-  const conHuecoPropio = esFlecha || !!(forma.customData as { pizarraSilueta?: unknown } | undefined)?.pizarraSilueta;
+  const conHuecoPropio = esFlecha || !!c.sinCrecer || !!(forma.customData as { pizarraSilueta?: unknown } | undefined)?.pizarraSilueta;
   const caja =
     (!conHuecoPropio &&
       cajaSinPartir(forma.type, { x: forma.x, y: forma.y, ancho: forma.width, alto: forma.height }, nuevo.texto, nuevo.rico, fontSize, fontFamily)) ||
@@ -526,9 +555,7 @@ export function rehacerTextoDentro(
       esFlecha
         ? { boundElements: unidas }
         : {
-            x: hecha.x,
-            width: hecha.width,
-            height: hecha.height,
+            ...(c.sinCrecer ? {} : { x: hecha.x, width: hecha.width, height: hecha.height }),
             boundElements: unidas,
             ...(pizarraTexto ? { customData: { ...forma.customData, pizarraTexto } } : {}),
           },
@@ -572,7 +599,7 @@ export function construirNotaMcp(p: PiezaNota): ExcalidrawElement[] {
       originalText: texto,
       ...(rico ? { richText: rico } : {}),
       fontSize: tope,
-      fontFamily: LETRA_POR_DEFECTO,
+      fontFamily: letraDe(undefined, tope),
       strokeColor: tinta(),
       textAlign: "center",
       verticalAlign: "middle",
@@ -633,7 +660,9 @@ export function construirFlechaMcp(
   const b = "punto" in hasta ? hasta.punto : puntoDeBorde(siluetaDe(hasta.elemento), centroDe(desde), HUECO_FLECHA);
   const estilo = p.estilo ?? "recta";
   const puntos: Punto[] =
-    estilo === "curva" ? [[0, 0], puntoDeCurva([0, 0], [b[0] - a[0], b[1] - a[1]]), [b[0] - a[0], b[1] - a[1]]] : [[0, 0], [b[0] - a[0], b[1] - a[1]]];
+    estilo === "curva"
+      ? [[0, 0], puntoDeCurva([0, 0], [b[0] - a[0], b[1] - a[1]], p.curvatura ?? 0.15), [b[0] - a[0], b[1] - a[1]]]
+      : [[0, 0], [b[0] - a[0], b[1] - a[1]]];
   const conPuntas = estilo !== "linea";
   const esqueleto: Record<string, unknown> = {
     type: "arrow",
@@ -649,7 +678,12 @@ export function construirFlechaMcp(
     endArrowhead: conPuntas ? PUNTA[p.puntaFin ?? "flecha"] : null,
   };
   if (p.texto) {
-    esqueleto.label = { text: p.texto, fontSize: 16, fontFamily: LETRA_POR_DEFECTO, strokeColor: (p.color ?? tinta()).toLowerCase() };
+    esqueleto.label = {
+      text: p.texto,
+      fontSize: p.tamano ?? 16,
+      fontFamily: letraDe(p.letra, p.tamano ?? 16),
+      strokeColor: (p.colorTexto ?? p.color ?? tinta()).toLowerCase(),
+    };
   }
   const hechos = convertToExcalidrawElements([esqueleto as Esqueleto], { regenerateIds: true });
   const flecha = hechos.find((e) => e.type === "arrow") as ExcalidrawArrowElement;
@@ -730,7 +764,7 @@ export function graficoListo(p: Pick<PiezaGrafico, "grafico" | "datos" | "series
     ...base,
     // sin colores pedidos: los de la Pizarra o los del tema (la paleta «Del tema», como «Más elementos»)
     ...(!base.colores && tema ? { colores: paletasGrafico()[0].colores } : {}),
-    ...(p.letra ? { letra: LETRAS[p.letra] } : {}),
+    ...(p.letra || estiloElegido().letras ? { letra: letraDe(p.letra, 0) } : {}),
   };
   return pizarraGraficoDe({ type: "rectangle", customData: { pizarraGrafico: g } });
 }
@@ -760,7 +794,8 @@ export function tablaLista(
     ...PIZARRA_ESTILO_TABLA,
     ...(tema ? { colorCabecera: tema.tinta, borde: rayasTablaDe(tema) } : {}),
   });
-  const letra = p.letra ? LETRAS[p.letra] : familia;
+  // la pedida, la que ya tenía o, en una nueva, la del texto del estilo
+  const letra = p.letra ? LETRAS[p.letra] : (familia ?? (estiloElegido().letras ? letraDe(undefined, 0) : undefined));
   const conLetra = { ...hecha.tabla, ...(letra ? { letra } : {}) };
   const limpia = pizarraTablaDe({ type: "rectangle", customData: { pizarraTabla: conLetra } });
   if (!limpia) return null;

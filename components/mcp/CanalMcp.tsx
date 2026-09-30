@@ -4,6 +4,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useRef } from "react";
 import { Orden } from "@/lib/mcp/esquemas";
 import type { ControlPaginas } from "../paginas/usePaginas";
+import { enCola } from "./cola";
 import { ejecutar, ErrorMcp } from "./ejecutar";
 
 /**
@@ -64,7 +65,6 @@ export function CanalMcp({
     const canal = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(CANAL) : null;
     let foco = document.visibilityState === "visible" ? Date.now() : 0;
     let cerrado = false;
-    let cola = Promise.resolve();
 
     const contestar = (orden: string, cuerpo: Record<string, unknown>) =>
       fetch("/api/mcp/respuesta", {
@@ -84,7 +84,7 @@ export function CanalMcp({
         void contestar(id, { ok: false, motivo: "orden que no se entiende" });
         return;
       }
-      cola = cola.then(async () => {
+      void enCola(async () => {
         try {
           const resultado = await ejecutar({ api, pizarraId, paginas: () => control.current }, orden);
           await contestar(id, { ok: true, resultado });

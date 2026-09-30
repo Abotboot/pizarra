@@ -1,0 +1,39 @@
+/* Plan 20: la plantilla en solo lectura (VisorPlantilla.tsx). Lo de arriba, a la
+   altura de la fila del menú de una pizarra (16 px del borde, 40 de alto). */
+
+/* sin el ☰ de Excalidraw: aquí no hay nada que exportar, guardar ni cambiar */
+.pizarra-visor [data-testid="main-menu-trigger"] {
+  display: none;
+}
+.excalidraw .pizarra-visor__volver {
+  left: 16px;
+  top: 16px;
+  height: 40px;
+}
+body .excalidraw .pizarra-visor__volver .pizarra-volver__boton {
+  height: 40px;
+  text-decoration: none;
+}
+body .excalidraw .pizarra-visor__usar {
+  position: absolute;
+  z-index: 3;
+  top: 16px;
+  right: 16px;
+  width: auto;
+  height: 40px;
+  padding: 0 16px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.excalidraw .pizarra-visor__fallo {
+  position: absolute;
+  z-index: 3;
+  top: 72px;
+  left: 16px;
+  font-size: 13px;
+  color: var(--color-danger, #db6965);
+}
+/* en el móvil, la flecha sola (como «← Mis pizarras») */
+.excalidraw.excalidraw--mobile .pizarra-visor__volver .pizarra-volver__nombre {
+  display: none;
+}

@@ -74,7 +74,7 @@ export async function abrirYEsperar(pizarra) {
 
 /** Las órdenes que se pueden repetir sin peligro si se pierde la respuesta. */
 // (el tema también: ponerlo otra vez, si ya estaba, no cambia nada)
-const REPETIBLES = new Set(["estado", "leer", "ver", "encajar", "cambiar", "borrar", "anadir", "mermaid", "tema"]);
+const REPETIBLES = new Set(["estado", "leer", "ver", "encajar", "cambiar", "borrar", "anadir", "mermaid", "tema", "plantilla", "estilo"]);
 
 /** Espera (hasta 30 s) a que la pestaña de la pizarra vuelva a estar (se recargó). */
 async function esperarPestana(pizarra) {
@@ -100,7 +100,7 @@ async function esperarPestana(pizarra) {
  * repetir sin peligro (dicen cómo tiene que quedar, no cuánto mover).
  */
 export async function ordenar(pizarra, orden) {
-  if ((orden.tipo === "anadir" || orden.tipo === "mermaid") && !orden.tanda) orden = { ...orden, tanda: randomUUID() };
+  if ((orden.tipo === "anadir" || orden.tipo === "mermaid" || orden.tipo === "plantilla") && !orden.tanda) orden = { ...orden, tanda: randomUUID() };
   let r = await pedir("/api/mcp/orden", { method: "POST", cuerpo: { pizarra, orden } });
   if (r.estado === 409 && r.datos?.motivo === "sin-pestana") {
     await abrirYEsperar(pizarra);

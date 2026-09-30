@@ -60,6 +60,31 @@ disponible»): es lo siguiente.**
   vídeos, audios, documentos, redes, plegar grupos, bloquear, «Apuntes».
 - Plantillas (cerebro, fases…): NO hechas; siguiente plan, sobre maqueta con él. Son los 5
   diseños del kit de Nico: cómo volver a enseñárselos, abajo.
+- **DECIDIDO el 2026-09-30 (plantillas y estilos, en dos tandas):**
+  - **Las 5 plantillas de Nico son PÚBLICAS y también de Alejandro** («son mías también»): se
+    CONVIERTEN en plantillas de la Pizarra (no solo inspiración; corrige lo que decía abajo).
+  - **Tanda 1 (la base):** las 5 convertidas, cada una con su ESTRUCTURA y su ESTILO por separado
+    (cualquier estilo con cualquier estructura); la Pizarra coloca sola las piezas (4 pasos o 9,
+    alineadas); bloques hechos (cifra grande, tarjeta con icono, veredicto, franja de
+    conclusión…); repaso automático al terminar (nada pisado, nada ilegible).
+  - **Tanda 2:** apartado «Plantillas» en la barra lateral del panel; crear una pizarra desde una
+    plantilla; el cliente crea SU estilo (desde cero o «guardar el estilo de esta pizarra»); y en
+    el MCP «monta esta pizarra con mi estilo X».
+  - **Tanda 1 HECHA el 2026-09-30 (Plan 19, sin commit)**: elegidas sobre dibujo las etiquetas
+    amarillas RECTAS (1 A) y el remate rosa en RECTÁNGULO (2 A), como en sus tableros (su guía
+    decía torcidas y paralelogramo). Lo de los reels (pruebas, tarjeta de cierre, testimonio),
+    solo si viene en el contenido. Estado y pruebas: [[project_status]], tabla P19- de CLAUDE.md.
+  - **Tanda 2, elegido sobre dibujo el 2026-09-30 (1 A, 2 A, 3 A):** (1) el apartado
+    «Plantillas» de la barra lateral es UNA página en dos filas: «De ejemplo» (las 5) y «Mis
+    estilos» con «+ Crear estilo»; (2) «Nueva pizarra» PREGUNTA: «En blanco» o una de las
+    plantillas (como Miro y Canva); (3) el editor de un estilo: controles a la izquierda (fondo,
+    tinta, acento, etiqueta, remate, letra, tamaño de títulos) y a la derecha un tablero de
+    ejemplo que cambia al momento. Y en las dos formas, «Guardar el estilo de esta pizarra» desde
+    el ☰ de una pizarra. Aún SIN planear (falta que diga «planea la tanda 2»).
+  - **Las 5 de Nico, de ejemplo para todo usuario nuevo, INTOCABLES** (las mismas para todos: una
+    mejora nuestra les llega a todos); para cambiarlas, «Duplicar» → la copia es suya. Se monta
+    ya aunque no haya cuentas («quiero salir a mercado»), preparado para que con el login cada
+    cliente vea solo lo suyo.
 - **Mejora HECHA el 2026-09-30 (Plan 17, subido), elegida por él (opción C, sobre dibujo):** la flecha de
   VUELTA de un ciclo (de la última caja a la primera). Hoy el MCP la traza recta por encima de las
   cajas del medio (y en codo tampoco la aparta; además, en codo no admite texto). El apaño usado
@@ -76,11 +101,18 @@ compuestas donde el ojo ve cosas separadas.
 compuesta (o un grupo que la simula), preguntarse cómo lo ve el usuario. De los 5 tableros de
 ejemplo de AUTOMIRO (A cerebro, B fases, C serpiente, D duelo, E cadena), casi todo son cajas,
 textos, cifras, flechas y marcos que ya existen; faltan de verdad el **hueco para foto**, la
-**Barra** y el **trapecio** (embudo). Su kit (skill + 5 ejemplos) es de otro: inspiración,
-nunca copiarlo. Los enlaces están en su manual (`Downloads/MANUAL_ AUTOMIRO - AUTOSETTER™.pdf`).
+**Barra** y el **trapecio** (embudo). Su kit (skill + 5 ejemplos): ~~de otro, nunca copiarlo~~ —
+CORREGIDO por Alejandro el 2026-09-30: son públicas y suyas también; se convierten en plantillas de
+la Pizarra. Los enlaces están en su manual (`Downloads/MANUAL_ AUTOMIRO - AUTOSETTER™.pdf`).
 **Para enseñarle las 5 plantillas** (A El Cerebro … E La Cadena, `.dc.html`): vienen en el zip
 «kit-miro-autosetter» (69 KB, Drive, id `10gNPhnd-naVu5fVaV0tZpYE3SIZfshGt`; descargable con
 `curl -L "https://drive.usercontent.google.com/download?id=…&export=download"`), carpeta
 «KIT MIRO NICO». Se descomprime en el scratchpad y se sirve con `python -m http.server 3400
 --bind 127.0.0.1`: sus pestañas apuntan a `http://localhost:3400/Miro%20A%20-%20El%20Cerebro.dc.html`.
 El servidor muere con la sesión (2026-09-30: dejaron de cargar por eso) y no queda nada en disco.
+
+**2026-09-30, Alejandro, sobre las plantillas del panel:** «las plantillas solamente los clientes
+las van a poder ver, no las van a poder editar ni nada». Por eso: un clic en una plantilla la ABRE
+como una pizarra en solo lectura (moverse y zoom; `/plantilla/<id>`), y «Usar esta plantilla» crea
+una pizarra NUEVA del cliente con la copia (esa sí se edita). Antes pidió «ver en grande» NO:
+«quiero poder entrar a la pizarra y verla como cualquier otra pizarra».

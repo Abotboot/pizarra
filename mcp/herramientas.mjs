@@ -4,7 +4,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { buscarIconos } from "../components/iconos/buscar.ts";
-import { Cambio, Letra, Pieza, TemaMcp, z } from "../lib/mcp/esquemas.ts";
+import { Cambio, CONTENIDOS, EstiloMcp, Letra, Pieza, PLANTILLAS_MCP, TemaMcp, z } from "../lib/mcp/esquemas.ts";
+import { EJEMPLOS, PLANTILLAS_INFO } from "../lib/plantillas/ejemplos.ts";
 import { abrirYEsperar, direccionDe, esId, ordenar, pedir } from "./cliente.mjs";
 import { fuentesDe, leerImagenes } from "./imagenes.mjs";
 
@@ -35,6 +36,20 @@ const texto = (valor) => ({ content: [{ type: "text", text: typeof valor === "st
 async function conImagenes(orden, lista) {
   const fuentes = fuentesDe(lista);
   return fuentes.length ? { ...orden, imagenes: await leerImagenes(fuentes) } : orden;
+}
+
+/**
+ * Plan 20: los estilos (de fábrica y los del usuario), para elegir con cuál montar
+ * (`pizarra_plantilla`, `pizarra_estilo`). Sin la Pizarra arrancada, los de fábrica.
+ */
+async function listaDeEstilos() {
+  try {
+    const r = await pedir("/api/mcp/estilos");
+    if (r.estado === 200) return { ...r.datos, consejo: "«nico» es el de los tableros de Nico (por defecto en las plantillas); los temas solo cambian colores" };
+  } catch {
+    // sin conexión: los de fábrica
+  }
+  return { fabrica: ["pizarra", "nico", "pastel", "oceano", "bosque", "atardecer", "corporativo", "lavanda", "tierra"] };
 }
 
 /** El índice de los iconos de la Pizarra (public/iconos, lo hace scripts/preparar-iconos.mjs). */
@@ -114,6 +129,72 @@ export const HERRAMIENTAS = [
     },
   },
   {
+    nombre: "pizarra_plantilla",
+    descripcion:
+      "Monta un tablero ENTERO con una de las 5 plantillas (la Pizarra coloca cada pieza sola: alineadas, del mismo tamaño, sin pisarse, en UN paso de deshacer). Tú solo das el CONTENIDO, en la clave de la plantilla elegida: `cerebro` (una idea central con 3-6 ramas), `fases` (2-8 fases en Z), `serpiente` (3-7 pasos que suben y bajan), `duelo` (antes / después) o `cadena` (carriles por actor × momentos). Es INSPIRACIÓN, no molde: pon tantas fases, pasos o ramas como pida el contenido, y las secciones opcionales (cifras, conclusión, pruebas, tarjeta de cierre, testimonio) solo si las tienes. `estilo`: «nico» (por defecto), «pizarra» o cualquier otro estilo de la Pizarra o del usuario, por su nombre (`plantillas_ver` los lista). Antes de la primera, `plantillas_ver` con la elegida: su contenido de ejemplo. Devuelve la caja del tablero, la `ref` → id de cada pieza (para retocarlas con `piezas_cambiar`) y avisos.",
+    esquema: z.object({
+      pizarra: PizarraRef,
+      pagina: Pagina.optional(),
+      estilo: EstiloMcp.optional(),
+      x: z.number().finite().optional().describe("Esquina de arriba a la izquierda; si no, en una página vacía (0, 0) y, si tiene cosas, a su derecha"),
+      y: z.number().finite().optional(),
+      cerebro: CONTENIDOS.cerebro.optional(),
+      fases: CONTENIDOS.fases.optional(),
+      serpiente: CONTENIDOS.serpiente.optional(),
+      duelo: CONTENIDOS.duelo.optional(),
+      cadena: CONTENIDOS.cadena.optional(),
+    }),
+    // el contenido lo comprueba la pestaña con su esquema (con un error que dice qué campo falla)
+    entrada: z.object({
+      pizarra: PizarraRef,
+      pagina: Pagina.optional(),
+      estilo: EstiloMcp.optional(),
+      x: z.number().finite().optional(),
+      y: z.number().finite().optional(),
+      ...Object.fromEntries(PLANTILLAS_MCP.map((id) => [id, z.unknown().optional()])),
+    }),
+    async hacer(args) {
+      const elegidas = PLANTILLAS_MCP.filter((id) => args[id] !== undefined);
+      if (elegidas.length !== 1) {
+        throw new Error(`Da UNA plantilla con su contenido: ${PLANTILLAS_MCP.join(", ")} (has dado ${elegidas.length ? elegidas.join(" y ") : "ninguna"}).`);
+      }
+      const plantilla = elegidas[0];
+      const id = await idDe(args.pizarra);
+      const orden = {
+        tipo: "plantilla",
+        plantilla,
+        contenido: args[plantilla],
+        ...(args.pagina ? { pagina: args.pagina } : {}),
+        ...(args.estilo ? { estilo: args.estilo } : {}),
+        ...(args.x !== undefined ? { x: args.x } : {}),
+        ...(args.y !== undefined ? { y: args.y } : {}),
+      };
+      return texto(await ordenar(id, await conImagenes(orden, args[plantilla])));
+    },
+  },
+  {
+    nombre: "plantillas_ver",
+    descripcion:
+      "Las 5 plantillas de tablero (para `pizarra_plantilla`): sin nada, cuándo usar cada una; con `plantilla`, qué contenido pide (su esquema) y un EJEMPLO entero para copiar su forma. No hace falta la pizarra abierta.",
+    esquema: z.object({ plantilla: z.enum(PLANTILLAS_MCP).optional() }),
+    async hacer({ plantilla }) {
+      if (!plantilla) {
+        return texto({
+          plantillas: PLANTILLAS_MCP.map((id) => ({ id, ...PLANTILLAS_INFO[id] })),
+          estilos: await listaDeEstilos(),
+          consejo: "Elige por la FORMA del contenido y no repitas la misma dos veces seguidas. Cifras, solo las que te den.",
+        });
+      }
+      return texto({
+        id: plantilla,
+        ...PLANTILLAS_INFO[plantilla],
+        esquema: z.toJSONSchema(CONTENIDOS[plantilla], { io: "input" }),
+        ejemplo: EJEMPLOS[plantilla],
+        refs: "Cada pieza sale con su ref (titulo, subtitulo, cifra1…, fase3, fase3-num, fase3-p-1, paso2, rama1, antes2, eje2, despues2, c2-3 (carril 2, momento 3), conclusion, cta…): la respuesta de `pizarra_plantilla` da su id.",
+      });
+    },
+  },
+  {
     nombre: "piezas_cambiar",
     descripcion:
       "Cambia piezas que ya están (por su id): sitio, tamaño, texto (se vuelve a medir y centrar), colores, letra, tamaño de letra, nombre de un grupo, la foto de una forma, el dibujo de un icono, los datos de un gráfico y las filas de una tabla. Las flechas enganchadas siguen a la pieza; un grupo crece si algo se le sale. Un solo paso de deshacer.",
@@ -168,9 +249,18 @@ export const HERRAMIENTAS = [
     },
   },
   {
+    nombre: "pizarra_estilo",
+    descripcion:
+      "Cambia el ESTILO de toda la pizarra (todas las páginas, menos las bloqueadas), como «Estilo» del menú ☰: los COLORES (cada uno al de su papel en el estilo nuevo, y el fondo) y, si el estilo trae letras (como «nico»), las LETRAS de los textos (los grandes, a la de títulos). Un estilo de fábrica o uno del usuario, por nombre o id (`plantillas_ver` los lista). El usuario lo deshace con el aviso «Deshacer». Lo que se ponga después sale con él.",
+    esquema: z.object({ pizarra: PizarraRef, estilo: EstiloMcp }),
+    async hacer({ pizarra, estilo }) {
+      return texto(await ordenar(await idDe(pizarra), { tipo: "estilo", estilo }));
+    },
+  },
+  {
     nombre: "pizarra_tema",
     descripcion:
-      "Cambia el TEMA DE COLORES de toda la pizarra (todas las páginas, menos las bloqueadas), como «Tema de colores» del menú: cada color pasa al de su mismo papel en el tema nuevo y el fondo cambia. El usuario lo deshace con el aviso «Deshacer». Lo que se ponga después sale con los colores del tema.",
+      "Como `pizarra_estilo` pero solo con COLORES (uno de los temas, o uno propio `{ fondo, tinta, colores }`): cada color pasa al de su mismo papel y el fondo cambia; las letras se quedan como estén. Para cambiar también las letras, `pizarra_estilo`.",
     esquema: z.object({ pizarra: PizarraRef, tema: TemaMcp }),
     async hacer({ pizarra, tema }) {
       return texto(await ordenar(await idDe(pizarra), { tipo: "tema", tema }));

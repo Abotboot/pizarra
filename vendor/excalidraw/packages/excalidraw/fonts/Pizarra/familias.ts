@@ -28,6 +28,9 @@ export const PIZARRA_FONT_FAMILY = {
   "Permanent Marker": 33,
   "Roboto Mono": 34,
   "IBM Plex Mono": 35,
+  "Archivo": 36,
+  "Archivo Black": 37,
+  "Courier Prime": 38,
 } as const;
 
 export type PizarraFontCategory = "sans" | "serif" | "display" | "hand" | "mono";
@@ -60,4 +63,7 @@ export const PIZARRA_FONT_CATEGORY: Record<number, PizarraFontCategory> = {
   33: "hand",
   34: "mono",
   35: "mono",
+  36: "sans",
+  37: "display",
+  38: "mono",
 };

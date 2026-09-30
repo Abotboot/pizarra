@@ -47,7 +47,7 @@ Desde el 2026-09-27 el lienzo es una **copia propia** de Excalidraw 0.18.1 con c
 
 ---
 
-## Las 26 fuentes añadidas (Plan 4)
+## Las 29 fuentes añadidas (Plan 4; Archivo, Archivo Black y Courier Prime, Plan 19)
 
 Se sirven desde la propia Pizarra (`public/fonts/Pizarra/`), cada una con su licencia al
 lado, en `vendor/excalidraw/packages/excalidraw/fonts/Pizarra/<Fuente>/LICENSE`.
@@ -55,7 +55,8 @@ lado, en `vendor/excalidraw/packages/excalidraw/fonts/Pizarra/<Fuente>/LICENSE`.
 - **SIL Open Font License 1.1**: Roboto, Open Sans, Noto Sans, IBM Plex Sans, PT Sans,
   PT Sans Narrow, Roboto Condensed, Inter, Montserrat, PT Serif, Noto Serif, EB Garamond,
   IBM Plex Serif, Abril Fatface, Bangers, Titan One, Fredoka, Graduate, Gravitas One,
-  Rammetto One, Nixie One, Caveat, Roboto Mono e IBM Plex Mono.
+  Rammetto One, Nixie One, Caveat, Roboto Mono, IBM Plex Mono, Archivo, Archivo Black y
+  Courier Prime.
 - **Apache 2.0**: Permanent Marker y Roboto Slab.
 
 ---

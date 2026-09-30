@@ -87,8 +87,9 @@ export const puntoDeBorde = (s: Silueta, hacia: Punto, aparte = 0): Punto => {
  * mitad), con 1 de más por su redondeo. Así una palabra nunca se parte
  * (medido el 2026-09-29: «MCP» en un rombo de Mermaid salió «MC / P»).
  */
-export const anchoParaPalabra = (tipo: string, palabra: number): number => {
-  const conMargen = palabra + 10 + 1;
+export const anchoParaPalabra = (tipo: string, palabra: number, margen = 5): number => {
+  // Plan 19: con el margen de dentro pedido (un rectángulo de plantilla); si no, los 5 px de Excalidraw
+  const conMargen = palabra + margen * 2 + 1;
   if (tipo === "ellipse") return Math.ceil(conMargen * Math.SQRT2);
   if (tipo === "diamond") return Math.ceil(conMargen * 2);
   return Math.ceil(conMargen);

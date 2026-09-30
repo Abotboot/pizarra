@@ -149,7 +149,10 @@ var PIZARRA_FONT_FAMILY = {
   "Caveat": 32,
   "Permanent Marker": 33,
   "Roboto Mono": 34,
-  "IBM Plex Mono": 35
+  "IBM Plex Mono": 35,
+  "Archivo": 36,
+  "Archivo Black": 37,
+  "Courier Prime": 38
 };
 var PIZARRA_FONT_CATEGORY = {
   10: "sans",
@@ -177,7 +180,10 @@ var PIZARRA_FONT_CATEGORY = {
   32: "hand",
   33: "hand",
   34: "mono",
-  35: "mono"
+  35: "mono",
+  36: "sans",
+  37: "display",
+  38: "mono"
 };
 
 // constants.ts
@@ -252,7 +258,7 @@ var FONT_FAMILY = {
   "Lilita One": 7,
   "Comic Shanns": 8,
   "Liberation Sans": 9,
-  // PIZARRA: las 26 fuentes añadidas (del 10 al 35). Ver fonts/Pizarra.
+  // PIZARRA: las 29 fuentes añadidas (del 10 al 38; 36-38, Plan 19). Ver fonts/Pizarra.
   ...PIZARRA_FONT_FAMILY
 };
 var FONT_FAMILY_FALLBACKS = {
@@ -7461,6 +7467,60 @@ var ibm_plex_mono_latin_ext_700_normal_default = "./fonts/Pizarra/IBMPlexMono/ib
 // fonts/Pizarra/IBMPlexMono/ibm-plex-mono-latin-ext-700-italic.woff2
 var ibm_plex_mono_latin_ext_700_italic_default = "./fonts/Pizarra/IBMPlexMono/ibm-plex-mono-latin-ext-700-italic.woff2";
 
+// fonts/Pizarra/Archivo/archivo-latin-400-normal.woff2
+var archivo_latin_400_normal_default = "./fonts/Pizarra/Archivo/archivo-latin-400-normal.woff2";
+
+// fonts/Pizarra/Archivo/archivo-latin-400-italic.woff2
+var archivo_latin_400_italic_default = "./fonts/Pizarra/Archivo/archivo-latin-400-italic.woff2";
+
+// fonts/Pizarra/Archivo/archivo-latin-700-normal.woff2
+var archivo_latin_700_normal_default = "./fonts/Pizarra/Archivo/archivo-latin-700-normal.woff2";
+
+// fonts/Pizarra/Archivo/archivo-latin-700-italic.woff2
+var archivo_latin_700_italic_default = "./fonts/Pizarra/Archivo/archivo-latin-700-italic.woff2";
+
+// fonts/Pizarra/Archivo/archivo-latin-ext-400-normal.woff2
+var archivo_latin_ext_400_normal_default = "./fonts/Pizarra/Archivo/archivo-latin-ext-400-normal.woff2";
+
+// fonts/Pizarra/Archivo/archivo-latin-ext-400-italic.woff2
+var archivo_latin_ext_400_italic_default = "./fonts/Pizarra/Archivo/archivo-latin-ext-400-italic.woff2";
+
+// fonts/Pizarra/Archivo/archivo-latin-ext-700-normal.woff2
+var archivo_latin_ext_700_normal_default = "./fonts/Pizarra/Archivo/archivo-latin-ext-700-normal.woff2";
+
+// fonts/Pizarra/Archivo/archivo-latin-ext-700-italic.woff2
+var archivo_latin_ext_700_italic_default = "./fonts/Pizarra/Archivo/archivo-latin-ext-700-italic.woff2";
+
+// fonts/Pizarra/ArchivoBlack/archivo-black-latin-400-normal.woff2
+var archivo_black_latin_400_normal_default = "./fonts/Pizarra/ArchivoBlack/archivo-black-latin-400-normal.woff2";
+
+// fonts/Pizarra/ArchivoBlack/archivo-black-latin-ext-400-normal.woff2
+var archivo_black_latin_ext_400_normal_default = "./fonts/Pizarra/ArchivoBlack/archivo-black-latin-ext-400-normal.woff2";
+
+// fonts/Pizarra/CourierPrime/courier-prime-latin-400-normal.woff2
+var courier_prime_latin_400_normal_default = "./fonts/Pizarra/CourierPrime/courier-prime-latin-400-normal.woff2";
+
+// fonts/Pizarra/CourierPrime/courier-prime-latin-400-italic.woff2
+var courier_prime_latin_400_italic_default = "./fonts/Pizarra/CourierPrime/courier-prime-latin-400-italic.woff2";
+
+// fonts/Pizarra/CourierPrime/courier-prime-latin-700-normal.woff2
+var courier_prime_latin_700_normal_default = "./fonts/Pizarra/CourierPrime/courier-prime-latin-700-normal.woff2";
+
+// fonts/Pizarra/CourierPrime/courier-prime-latin-700-italic.woff2
+var courier_prime_latin_700_italic_default = "./fonts/Pizarra/CourierPrime/courier-prime-latin-700-italic.woff2";
+
+// fonts/Pizarra/CourierPrime/courier-prime-latin-ext-400-normal.woff2
+var courier_prime_latin_ext_400_normal_default = "./fonts/Pizarra/CourierPrime/courier-prime-latin-ext-400-normal.woff2";
+
+// fonts/Pizarra/CourierPrime/courier-prime-latin-ext-400-italic.woff2
+var courier_prime_latin_ext_400_italic_default = "./fonts/Pizarra/CourierPrime/courier-prime-latin-ext-400-italic.woff2";
+
+// fonts/Pizarra/CourierPrime/courier-prime-latin-ext-700-normal.woff2
+var courier_prime_latin_ext_700_normal_default = "./fonts/Pizarra/CourierPrime/courier-prime-latin-ext-700-normal.woff2";
+
+// fonts/Pizarra/CourierPrime/courier-prime-latin-ext-700-italic.woff2
+var courier_prime_latin_ext_700_italic_default = "./fonts/Pizarra/CourierPrime/courier-prime-latin-ext-700-italic.woff2";
+
 // fonts/Pizarra/index.ts
 var PIZARRA_FONTS = [
   {
@@ -7783,6 +7843,45 @@ var PIZARRA_FONTS = [
       { uri: ibm_plex_mono_latin_ext_400_italic_default, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "400", style: "italic" } },
       { uri: ibm_plex_mono_latin_ext_700_normal_default, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "700", style: "normal" } },
       { uri: ibm_plex_mono_latin_ext_700_italic_default, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "700", style: "italic" } }
+    ]
+  },
+  {
+    name: "Archivo",
+    family: 36,
+    metrics: { unitsPerEm: 1e3, ascender: 878, descender: -210, lineHeight: 1.15 },
+    faces: [
+      { uri: archivo_latin_400_normal_default, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "400", style: "normal" } },
+      { uri: archivo_latin_400_italic_default, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "400", style: "italic" } },
+      { uri: archivo_latin_700_normal_default, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "700", style: "normal" } },
+      { uri: archivo_latin_700_italic_default, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "700", style: "italic" } },
+      { uri: archivo_latin_ext_400_normal_default, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "400", style: "normal" } },
+      { uri: archivo_latin_ext_400_italic_default, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "400", style: "italic" } },
+      { uri: archivo_latin_ext_700_normal_default, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "700", style: "normal" } },
+      { uri: archivo_latin_ext_700_italic_default, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "700", style: "italic" } }
+    ]
+  },
+  {
+    name: "Archivo Black",
+    family: 37,
+    metrics: { unitsPerEm: 1e3, ascender: 878, descender: -210, lineHeight: 1.15 },
+    faces: [
+      { uri: archivo_black_latin_400_normal_default, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "400", style: "normal" } },
+      { uri: archivo_black_latin_ext_400_normal_default, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "400", style: "normal" } }
+    ]
+  },
+  {
+    name: "Courier Prime",
+    family: 38,
+    metrics: { unitsPerEm: 2048, ascender: 1600, descender: -700, lineHeight: 1.15 },
+    faces: [
+      { uri: courier_prime_latin_400_normal_default, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "400", style: "normal" } },
+      { uri: courier_prime_latin_400_italic_default, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "400", style: "italic" } },
+      { uri: courier_prime_latin_700_normal_default, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "700", style: "normal" } },
+      { uri: courier_prime_latin_700_italic_default, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "700", style: "italic" } },
+      { uri: courier_prime_latin_ext_400_normal_default, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "400", style: "normal" } },
+      { uri: courier_prime_latin_ext_400_italic_default, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "400", style: "italic" } },
+      { uri: courier_prime_latin_ext_700_normal_default, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "700", style: "normal" } },
+      { uri: courier_prime_latin_ext_700_italic_default, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "700", style: "italic" } }
     ]
   }
 ];
@@ -18740,7 +18839,13 @@ var pizarraLetraMaxima = (caja) => {
   const unidad = Math.min(caja.width, caja.height) / PIZARRA_AJUSTE_PASOS;
   return Math.round(PIZARRA_AJUSTE_LETRA_AUTO * PIZARRA_AJUSTE_PASOS) * unidad;
 };
-var pizarraMargenDe = (caja) => caja?.customData?.pizarraTexto?.nota ? Math.min(caja.width, caja.height) * NOTA_MARGEN : null;
+var pizarraMargenDe = (caja) => {
+  const pedido = caja?.customData?.pizarraTexto?.margen;
+  if (caja?.type === "rectangle" && !caja.customData?.pizarraSilueta && typeof pedido === "number" && Number.isFinite(pedido) && pedido >= 0 && pedido <= 200) {
+    return pedido;
+  }
+  return caja?.customData?.pizarraTexto?.nota ? Math.min(caja.width, caja.height) * NOTA_MARGEN : null;
+};
 var pizarraConMarcaDeAjuste = (type, customData) => {
   if (!pizarraTipoConTexto(type)) {
     return customData;
@@ -29346,7 +29451,7 @@ var parseFileContents = async (blob) => {
   let contents;
   if (blob.type === MIME_TYPES.png) {
     try {
-      return await (await import("./data/image-CLNJKCOI.js")).decodePngMetadata(blob);
+      return await (await import("./data/image-M44LZWVC.js")).decodePngMetadata(blob);
     } catch (error) {
       if (error.message === "INVALID") {
         throw new ImageSceneDataError(
@@ -30516,4 +30621,4 @@ export {
   getNormalizedZoom,
   getNormalizedGridStep
 };
-//# sourceMappingURL=chunk-SNLBML4V.js.map
+//# sourceMappingURL=chunk-KQCDFGF7.js.map

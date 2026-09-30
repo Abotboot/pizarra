@@ -2,7 +2,9 @@
 
 import { IconLayoutGrid, IconList, IconMenu2, IconPlus, IconTrashX } from "@tabler/icons-react";
 import { useSearchParams } from "next/navigation";
-import { accionNuevaPizarra, accionVaciarPapelera } from "@/app/acciones";
+import { useCallback, useState } from "react";
+import { accionVaciarPapelera } from "@/app/acciones";
+import { ElegirPlantilla } from "./ElegirPlantilla";
 import { normalizar } from "@/lib/fechas";
 import type { Carpeta, PizarraResumen } from "@/lib/tipos-pizarra";
 import { ElementoPizarra } from "./ElementoPizarra";
@@ -45,7 +47,10 @@ export function VistaPizarras({
   // (En «recientes» se respeta el orden en que llegan: el servidor ya las manda
   // por última edición, o por fecha de borrado en la papelera.)
 
-  const nueva = () => ejecutar(() => accionNuevaPizarra(carpetaActual));
+  // Plan 20 (2 A): «Nueva pizarra» pregunta: en blanco o con una plantilla (y su estilo)
+  const [eligiendo, setEligiendo] = useState(false);
+  const nueva = () => setEligiendo(true);
+  const cerrarEleccion = useCallback(() => setEligiendo(false), []);
 
   const vaciar = async () => {
     const si = await confirmar({
@@ -165,6 +170,7 @@ export function VistaPizarras({
           ))}
         </div>
       )}
+      {eligiendo && <ElegirPlantilla carpeta={carpetaActual} alCerrar={cerrarEleccion} />}
     </>
   );
 }

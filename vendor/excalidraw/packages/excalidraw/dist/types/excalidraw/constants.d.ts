@@ -125,6 +125,9 @@ export declare const FONT_FAMILY: {
     "Permanent Marker": 33;
     "Roboto Mono": 34;
     "IBM Plex Mono": 35;
+    Archivo: 36;
+    "Archivo Black": 37;
+    "Courier Prime": 38;
     Virgil: number;
     Helvetica: number;
     Cascadia: number;

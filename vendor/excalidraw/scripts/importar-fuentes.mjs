@@ -1,5 +1,5 @@
-// PIZARRA: importa las 26 fuentes nuevas (elegidas por Alejandro el 2026-09-26:
-// las 24 gratuitas de Miro + Inter y Montserrat) desde los paquetes de
+// PIZARRA: importa las 29 fuentes nuevas (26 elegidas por Alejandro el 2026-09-26:
+// las 24 gratuitas de Miro + Inter y Montserrat; y 3 del Plan 19) desde los paquetes de
 // Fontsource y genera su registro para Excalidraw.
 //
 // Se corre UNA vez (o al cambiar la lista): `node scripts/importar-fuentes.mjs`.
@@ -54,6 +54,12 @@ const FUENTES = [
   ["Permanent Marker", "permanent-marker", "hand"],
   ["Roboto Mono", "roboto-mono", "mono"],
   ["IBM Plex Mono", "ibm-plex-mono", "mono"],
+  // PIZARRA (Plan 19, 2026-09-30): las de las plantillas de Nico (su guía de
+  // estilo: Archivo Black para los titulares, Archivo para el cuerpo y Courier
+  // Prime para los encargos). AL FINAL: los números de las de arriba no cambian
+  ["Archivo", "archivo", "sans"],
+  ["Archivo Black", "archivo-black", "display"],
+  ["Courier Prime", "courier-prime", "mono"],
 ];
 const PRIMER_NUMERO = 10;
 const SUBCONJUNTOS = ["latin", "latin-ext"];

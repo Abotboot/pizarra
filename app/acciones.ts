@@ -16,6 +16,7 @@ import {
   restaurarPizarra,
   vaciarPapelera,
 } from "@/lib/pizarras";
+import { PLANTILLAS_MCP } from "@/lib/mcp/esquemas";
 
 /**
  * Las acciones del panel (Inicio, Favoritos, Carpetas, Papelera).
@@ -38,10 +39,20 @@ const Nombre = z
 /** Todas las vistas del panel comparten la barra lateral: se refrescan juntas. */
 const refrescar = () => revalidatePath("/", "layout");
 
-export async function accionNuevaPizarra(carpetaId: string | null) {
-  const id = await crearPizarra(carpetaId === null ? null : Id.parse(carpetaId));
+/**
+ * Una pizarra nueva y abrirla. Plan 20: con una PLANTILLA y un ESTILO (la
+ * ventana de «Nueva pizarra»): la pestaña, al abrirla, monta la plantilla con
+ * su contenido de ejemplo y ese estilo (components/plantillas/usePlantillaInicial.ts).
+ */
+export async function accionNuevaPizarra(carpetaId: string | null, plantilla?: string | null, estilo?: string | null) {
+  // todo comprobado ANTES de crearla (si no, un error dejaba una «Sin título» suelta)
+  const carpeta = carpetaId === null ? null : Id.parse(carpetaId);
+  const query = new URLSearchParams();
+  if (plantilla) query.set("plantilla", z.enum(PLANTILLAS_MCP).parse(plantilla));
+  if (estilo) query.set("estilo", z.string().trim().min(1).max(120).parse(estilo));
+  const id = await crearPizarra(carpeta);
   refrescar();
-  redirect(`/p/${id}`);
+  redirect(`/p/${id}${query.size ? `?${query}` : ""}`);
 }
 
 export async function accionRenombrarPizarra(id: string, nombre: string) {

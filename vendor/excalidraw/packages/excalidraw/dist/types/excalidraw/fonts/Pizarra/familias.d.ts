@@ -26,6 +26,9 @@ export declare const PIZARRA_FONT_FAMILY: {
     readonly "Permanent Marker": 33;
     readonly "Roboto Mono": 34;
     readonly "IBM Plex Mono": 35;
+    readonly Archivo: 36;
+    readonly "Archivo Black": 37;
+    readonly "Courier Prime": 38;
 };
 export type PizarraFontCategory = "sans" | "serif" | "display" | "hand" | "mono";
 /** Para agrupar el selector de fuentes. */

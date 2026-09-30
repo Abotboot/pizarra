@@ -56,8 +56,9 @@ export declare const pizarraLetraMaxima: (caja: {
 }) => number;
 /**
  * El margen interior de una forma que fue NOTA (`pizarraTexto.nota`): el 7 %
- * del lado corto, como tenía (así su texto se parte igual que antes). `null` en
- * las demás (el de Excalidraw, 5 px).
+ * del lado corto, como tenía (así su texto se parte igual que antes); o el
+ * pedido (`pizarraTexto.margen`, Plan 19). `null` en las demás (el de
+ * Excalidraw, 5 px).
  */
 export declare const pizarraMargenDe: (caja: Caja) => number | null;
 /**

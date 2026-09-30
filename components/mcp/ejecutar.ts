@@ -30,9 +30,11 @@ import { cargarDuotono, dentroDe } from "../iconos/relleno";
 import type { ControlPaginas } from "../paginas/usePaginas";
 import { conAltos, medidasPx } from "../tabla/cambios";
 import { adivinarTipo } from "../tabla/datos";
-import { aplicarTema } from "../temas/aplicarTema";
+import { aplicarEstilo, aplicarTema, letraDeLoNuevo } from "../temas/aplicarTema";
+import { cargarLetras } from "../temas/letras";
 import { TEMA_POR_ID, temaPropio } from "../temas/catalogo";
-import { temaElegido } from "../temas/eleccion";
+import { estiloElegido, setEstiloElegido, temaElegido } from "../temas/eleccion";
+import { estiloDeFabrica, estiloDePlantilla, type EstiloPizarra } from "@/lib/estilos/modelo";
 import {
   claveDeImagen,
   comprobarPieza,
@@ -89,6 +91,11 @@ import {
   type ImagenLista,
 } from "./construir";
 import { conGruposCrecidos } from "../grupos/meter";
+import { CONTENIDOS, type PiezaSimple } from "@/lib/mcp/esquemas";
+import { estiloDe, type Estilo } from "@/lib/plantillas/estilos";
+import { Refs } from "@/lib/plantillas/maquetar";
+import { aPiezas, expandirBloque, montarPlantilla } from "@/lib/plantillas/montar";
+import { medirEnPestana, olvidarMedidas } from "./medir";
 
 /**
  * Lo que hace la PESTAÑA con cada orden del MCP (Plan 14). La recibe
@@ -415,6 +422,8 @@ async function leer(ctx: Contexto, pagina?: string) {
     fondo: dibujo.fondo,
     // Plan 18: el tema de colores puesto (el de este navegador: components/temas/eleccion.ts)
     tema: temaElegido().id,
+    // Plan 20: el estilo entero (colores y letras)
+    estilo: estiloElegido().nombre,
     piezas,
   };
 }
@@ -519,16 +528,67 @@ const tipoDe = (e: ExcalidrawElement) =>
           ? "imagen"
           : (pizarraPiezaDe(e) ?? "forma");
 
-async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: string, imagenes?: Readonly<Record<string, ImagenDatos>>) {
+/**
+ * Plan 19: lo que cambia cuando la tanda es una PLANTILLA. `fondo`: el fondo de
+ * la página, en el mismo paso de deshacer (solo si la página estaba vacía).
+ * `sinRodeo`: sin flechas en codo automáticas (cada una sería su propio paso
+ * de deshacer; la plantilla ya las pone por donde no pisan). `sinPisadas`: lo
+ * que se pisa ya lo miró el repaso de la plantilla (sus fondos, a propósito).
+ */
+type OpcionesAnadir = { fondo?: string; sinRodeo?: boolean; sinPisadas?: boolean };
+
+async function anadir(
+  ctx: Contexto,
+  piezasEnBruto: readonly unknown[],
+  tanda?: string,
+  imagenes?: Readonly<Record<string, ImagenDatos>>,
+  opciones: OpcionesAnadir = {},
+) {
   const { api } = ctx;
   const repetida = yaPuesta(ctx, tanda);
   if (repetida) return repetida;
   const avisos: string[] = [];
-  const piezas: Pieza[] = [];
+  const piezas: PiezaSimple[] = [];
+  // Plan 20: el estilo de cada BLOQUE, cualquiera (de fábrica o del usuario),
+  // resuelto y con sus letras cargadas ANTES de medir
+  const estilosDeBloque = new Map<string, Estilo | null>();
+  for (const b of piezasEnBruto as ({ tipo?: unknown; estilo?: unknown } | null)[]) {
+    if (b?.tipo !== "bloque" || typeof b.estilo !== "string" || estilosDeBloque.has(b.estilo)) continue;
+    const r = await resolverEstilo(b.estilo);
+    if (r?.letras) await cargarLetras(r.letras);
+    estilosDeBloque.set(b.estilo, r ? estiloDePlantilla(r) : null);
+  }
+  // Plan 19: un BLOQUE se deshace aquí en sus piezas (medidas en esta pestaña);
+  // su `ref`, en su pieza principal. Los nombres que se inventan no chocan con
+  // los de la tanda
+  const refs = new Refs();
+  for (const b of piezasEnBruto) {
+    const ref = (b as { ref?: unknown } | null)?.ref;
+    if (typeof ref === "string") refs.usar(ref);
+  }
+  // lo de DETRÁS de un bloque (la caja de un testimonio, el marco de una tarjeta):
+  // lo que va dentro no cuenta como «se pisan»
+  const fondosDeBloque = new Set<string>();
+  // y las piezas de DENTRO de un bloque (todas menos la principal): su sitio lo puso
+  // el bloque a propósito (el texto de un paso, 4 px más abajo que su número)
+  const dentroDeBloque = new Set<string>();
+  // cada bloque con nombre, todas sus piezas: un grupo que lo contiene se las lleva todas
+  const piezasDeBloque = new Map<string, string[]>();
   piezasEnBruto.forEach((bruta, i) => {
     const r = comprobarPieza(bruta);
-    if (r.ok) piezas.push(r.pieza);
-    else avisos.push(`pieza ${i + 1}: ${r.motivo}`);
+    if (!r.ok) avisos.push(`pieza ${i + 1}: ${r.motivo}`);
+    else if (r.pieza.tipo === "bloque") {
+      const pedido = r.pieza.estilo;
+      const resuelto = pedido ? estilosDeBloque.get(pedido) : undefined;
+      if (pedido && !resuelto) avisos.push(`pieza ${i + 1}: no hay ningún estilo «${pedido}» (\`plantillas_ver\` los lista): sale con «pizarra»`);
+      const h = expandirBloque(r.pieza, medirEnPestana, refs, resuelto ?? (pedido ? estiloDe("pizarra") : undefined));
+      if (r.pieza.ref) piezasDeBloque.set(r.pieza.ref, h.nodos.map((n) => n.pieza.ref).filter((x): x is string => !!x));
+      for (const n of h.nodos) {
+        if (n.fondo && n.pieza.ref) fondosDeBloque.add(n.pieza.ref);
+        if (n.pieza.ref && n.pieza.ref !== r.pieza.ref) dentroDeBloque.add(n.pieza.ref);
+      }
+      piezas.push(...aPiezas(h));
+    } else piezas.push(r.pieza);
   });
   const refsVistas = new Set<string>();
   for (const p of piezas) {
@@ -654,7 +714,7 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: 
       continue;
     }
     // Plan 17: entre dos piezas, si pasaría por encima de otras, en codo por fuera
-    const porFuera = "elemento" in desde && "elemento" in hasta ? rodeoEntre(desde.elemento, hasta.elemento) : undefined;
+    const porFuera = !opciones.sinRodeo && "elemento" in desde && "elemento" in hasta ? rodeoEntre(desde.elemento, hasta.elemento) : undefined;
     if ((p.estilo === "codo" || porFuera) && "elemento" in desde && "elemento" in hasta) {
       codos.push({ p, desde: desde.elemento.id, hasta: hasta.elemento.id, rodeo: porFuera });
       if (porFuera && p.estilo !== "codo") {
@@ -677,7 +737,8 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: 
     if (p.tipo !== "grupo") continue;
     const dentro: ExcalidrawElement[] = [];
     let mal = false;
-    for (const x of p.contiene) {
+    const contiene = p.contiene.flatMap((x) => piezasDeBloque.get(x) ?? [x]);
+    for (const x of contiene) {
       const e = porRef.has(x) ? actual(porRef.get(x)!.principal.id) : actual(x);
       if (!e) {
         avisos.push(`grupo ${p.ref ?? p.nombre ?? ""}: no encuentro «${x}»`);
@@ -714,7 +775,7 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: 
     ...nuevas.flatMap((n) => n.elementos).map(marcar),
     ...marcos.map(marcar),
   ];
-  if (final.length !== escena.length) api.pizarraReemplazarConHistorial(final);
+  if (final.length !== escena.length) api.pizarraReemplazarConHistorial(final, opciones.fondo ? { viewBackgroundColor: opciones.fondo } : undefined);
   // Plan 18: los archivos de las imágenes y las fotos, después de meterlas (como
   // «Adjuntar»): el guardado de siempre los sube antes que la página
   if (archivos.size) api.addFiles([...archivos.values()]);
@@ -773,7 +834,18 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: 
     return { ref: n.ref, id: e.id, tipo: n.tipo, ...redondear(caja), ...(n.info ?? {}) };
   });
   const cajas = resultado.filter((r) => r.tipo !== "flecha").map((r) => ({ id: r.ref ?? r.id, caja: r as Caja, esGrupo: r.tipo === "grupo" }));
-  for (const [a, b] of pisadas(cajas)) avisos.push(`«${a}» y «${b}» se pisan`);
+  if (!opciones.sinPisadas) {
+    const cajaDe = new Map(cajas.map((x) => [x.id, x.caja] as const));
+    const dentroDeFondo = (fondo: string, otra: string) => {
+      const f = cajaDe.get(fondo);
+      const o = cajaDe.get(otra);
+      return !!f && !!o && fondosDeBloque.has(fondo) && o.x >= f.x - 1 && o.y >= f.y - 1 && o.x + o.ancho <= f.x + f.ancho + 1 && o.y + o.alto <= f.y + f.alto + 1;
+    };
+    for (const [a, b] of pisadas(cajas)) if (!dentroDeFondo(a, b) && !dentroDeFondo(b, a)) avisos.push(`«${a}» y «${b}» se pisan`);
+  }
+  // Plan 19: el REPASO de lo puesto a mano (en una plantilla ya lo hizo el motor):
+  // letra que no se lee y piezas CASI alineadas (1-7 px: se ve torcido)
+  if (!opciones.sinPisadas) avisos.push(...avisosDeRepaso(resultado.filter((r) => !r.ref || !dentroDeBloque.has(r.ref)), enEscena, nuevas));
   // AU-50 (auditoría 3): también si una pieza nueva tapa algo que YA estaba en
   // la página (antes solo se miraban las nuevas entre ellas). Un grupo o una
   // forma que la contiene entera no cuenta: es a propósito
@@ -798,6 +870,139 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: 
     }
   }
   return { piezas: resultado, avisos };
+}
+
+/**
+ * Plan 19: lo que el repaso mira en una tanda puesta a mano (conservador: solo
+ * lo que se ve feo seguro). Una letra por debajo de 12 px y dos piezas de la
+ * misma columna o fila que casi empiezan en el mismo sitio (1-7 px), como mucho
+ * 5 avisos de cada.
+ */
+function avisosDeRepaso(
+  resultado: readonly { ref?: string; id: string; tipo: string; x: number; y: number; ancho: number; alto: number }[],
+  enEscena: ReadonlyMap<string, ExcalidrawElement>,
+  nuevas: readonly Nueva[],
+): string[] {
+  const avisos: string[] = [];
+  const letra: string[] = [];
+  for (const n of nuevas) {
+    const textos = n.elementos.filter((e) => e.type === "text");
+    for (const t0 of textos) {
+      const t = (enEscena.get(t0.id) ?? t0) as ExcalidrawTextElement;
+      if (t.fontSize < 11.5) letra.push(`«${n.ref ?? n.principal.id}»: letra de ${Math.round(t.fontSize * 10) / 10}, se lee mal (como poco 12)`);
+    }
+  }
+  avisos.push(...letra.slice(0, 5));
+  const cajas = resultado.filter((r) => !["flecha", "grupo"].includes(r.tipo));
+  const casi: string[] = [];
+  for (let i = 0; i < cajas.length; i++) {
+    for (let j = i + 1; j < cajas.length; j++) {
+      const a = cajas[i];
+      const b = cajas[j];
+      const contiene = (p: typeof a, q: typeof a) => q.x >= p.x && q.y >= p.y && q.x + q.ancho <= p.x + p.ancho && q.y + q.alto <= p.y + p.alto;
+      if (contiene(a, b) || contiene(b, a)) continue;
+      const dx = Math.abs(a.x - b.x);
+      const dy = Math.abs(a.y - b.y);
+      const encima = Math.min(Math.abs(a.y + a.alto - b.y), Math.abs(b.y + b.alto - a.y)) < 200;
+      const alLado = Math.min(Math.abs(a.x + a.ancho - b.x), Math.abs(b.x + b.ancho - a.x)) < 200;
+      if (dx >= 1 && dx <= 7 && encima) casi.push(`«${a.ref ?? a.id}» y «${b.ref ?? b.id}» casi en la misma columna (x ${a.x} y ${b.x}): iguálalas`);
+      else if (dy >= 1 && dy <= 7 && alLado) casi.push(`«${a.ref ?? a.id}» y «${b.ref ?? b.id}» casi en la misma fila (y ${a.y} y ${b.y}): iguálalas`);
+    }
+  }
+  avisos.push(...casi.slice(0, 5));
+  return avisos;
+}
+
+// ── Plantillas (Plan 19) y estilos (Plan 20) ─────────────────────────────────
+
+const sinTildes = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+/** Un estilo por su nombre o su id: de fábrica o del usuario (se pide a `/api/estilos`). */
+async function resolverEstilo(clave: string): Promise<EstiloPizarra | null> {
+  const deFabrica = estiloDeFabrica(clave);
+  if (deFabrica) return deFabrica;
+  try {
+    const r = await fetch("/api/estilos", { cache: "no-store" });
+    if (!r.ok) return null;
+    const { estilos } = (await r.json()) as { estilos: EstiloPizarra[] };
+    return estilos.find((e) => e.id === clave) ?? estilos.find((e) => sinTildes(e.nombre) === sinTildes(clave)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Una plantilla ENTERA: el contenido se comprueba con su esquema, el motor
+ * (lib/plantillas/) coloca todo MIDIENDO aquí cada texto, y se mete con
+ * `anadir` (un paso de deshacer, sus flechas enganchadas, sus fotos). Sitio: el
+ * pedido; si no, en una página vacía (0, 0) y, si ya tiene cosas, a su derecha.
+ * El fondo del estilo, solo si la página estaba vacía (en el mismo paso).
+ */
+async function plantilla(ctx: Contexto, orden: Extract<Orden, { tipo: "plantilla" }>) {
+  const esquema = CONTENIDOS[orden.plantilla];
+  const r = esquema.safeParse(orden.contenido);
+  if (!r.success) {
+    const fallos = r.error.issues.slice(0, 5).map((i) => `${i.path.join(".") || "contenido"}: ${i.message}`);
+    throw new ErrorMcp(`el contenido de «${orden.plantilla}» no vale: ${fallos.join(" · ")} (mira \`plantillas_ver\`)`);
+  }
+  const vivos = ctx.api.getSceneElements().filter((e) => !e.isDeleted);
+  const vacia = vivos.length === 0;
+  let x = orden.x;
+  let y = orden.y;
+  if (x === undefined || y === undefined) {
+    if (vacia) {
+      x ??= 0;
+      y ??= 0;
+    } else {
+      const caja = cajaDePuntos(vivos.flatMap((e) => {
+        const c = cajaDeElemento(e);
+        return [[c.x, c.y], [c.x + c.ancho, c.y + c.alto]] as Punto[];
+      }));
+      x ??= Math.round(caja.x + caja.ancho + 160);
+      y ??= Math.round(caja.y);
+    }
+  }
+  olvidarMedidas();
+  // Plan 20: cualquier estilo (de fábrica o tuyo), con sus letras cargadas antes de medir
+  const estiloPizarra = await resolverEstilo(orden.estilo ?? "nico");
+  if (!estiloPizarra) throw new ErrorMcp(`no hay ningún estilo «${orden.estilo}» (mira \`plantillas_ver\`)`);
+  await cargarLetras(estiloPizarra.letras);
+  olvidarMedidas();
+  const estilo = estiloDePlantilla(estiloPizarra);
+  const lienzo = montarPlantilla(orden.plantilla, r.data, estilo, medirEnPestana, x, y);
+  const avisos = [...lienzo.avisos];
+  if (!vacia && orden.estilo !== "pizarra" && estilo.fondo.toLowerCase() !== (ctx.api.getAppState().viewBackgroundColor ?? "").toLowerCase()) {
+    avisos.push(`la página ya tenía cosas: su fondo no se ha cambiado (el estilo «${estilo.id}» va sobre ${estilo.fondo})`);
+  }
+  const hecho = await anadir(ctx, aPiezas(lienzo), orden.tanda, orden.imagenes, {
+    fondo: vacia ? estilo.fondo : undefined,
+    sinRodeo: true,
+    sinPisadas: true,
+  });
+  // si algo creció o su letra bajó, el motor midió mal: se dice (no debería pasar)
+  for (const a of hecho.avisos) avisos.push(/creció|la letra bajó/.test(a) ? `plantilla: medida desajustada: ${a}` : a);
+  // en una pizarra NUEVA (una sola página, vacía), el estilo de la plantilla pasa
+  // a ser el de la pizarra (lo nuevo, con él). Con más páginas no: las otras
+  // seguirían con sus colores y el panel marcaría otro estilo
+  if (vacia && ctx.paginas().lista.length === 1 && estiloElegido().id !== estiloPizarra.id) {
+    setEstiloElegido(estiloPizarra);
+    ctx.api.updateScene({ appState: { currentItemFontFamily: letraDeLoNuevo(estiloPizarra) } });
+  }
+  const piezas = hecho.piezas as { ref?: string; id: string; tipo: string; x: number; y: number; ancho: number; alto: number }[];
+  // repetida (ya estaba puesta): la caja de lo que se puso, no la de ahora (se calculó a la derecha)
+  const repetida = hecho.avisos.some((a) => a.includes("ya estaba puesta"));
+  const caja = repetida
+    ? cajaDePuntos(piezas.flatMap((q) => [[q.x, q.y], [q.x + q.ancho, q.y + q.alto]] as Punto[]))
+    : lienzo.caja;
+  return {
+    plantilla: orden.plantilla,
+    estilo: estilo.id,
+    caja: redondear(caja),
+    piezas: piezas.length,
+    // la ref y el id de cada pieza, para retocarla con `piezas_cambiar`
+    refs: Object.fromEntries(piezas.filter((q) => q.ref).map((q) => [q.ref, q.id])),
+    avisos,
+  };
 }
 
 // ── Cambiar ──────────────────────────────────────────────────────────────────
@@ -1386,10 +1591,20 @@ async function ver(ctx: Contexto, ancho = 1400, pagina?: string) {
  */
 async function letrasListas(orden: Orden) {
   const nombres = new Set<string>(["Inter"]);
+  // Plan 20: las del estilo de la pizarra (lo que no pide letra sale con ellas)
+  const delEstilo = estiloElegido().letras;
+  if (delEstilo) Object.values(delEstilo).forEach((l) => nombres.add(l));
   const mirar = (x: unknown) => {
     if (x && typeof x === "object" && typeof (x as { letra?: unknown }).letra === "string") nombres.add((x as { letra: string }).letra);
   };
-  if (orden.tipo === "anadir") orden.piezas.forEach(mirar);
+  if (orden.tipo === "anadir") {
+    orden.piezas.forEach(mirar);
+    // Plan 19: las letras del estilo de cada bloque
+    for (const b of orden.piezas as { tipo?: unknown; estilo?: unknown }[]) {
+      if (b && b.tipo === "bloque") Object.values(estiloDe(typeof b.estilo === "string" ? b.estilo : "pizarra").letras).forEach((l) => nombres.add(l));
+    }
+  }
+  if (orden.tipo === "plantilla") Object.values(estiloDe(orden.estilo ?? "nico").letras).forEach((l) => nombres.add(l));
   if (orden.tipo === "cambiar") orden.cambios.forEach(mirar);
   if (orden.tipo === "mermaid" && orden.letra) nombres.add(orden.letra);
   try {
@@ -1433,7 +1648,8 @@ export async function ejecutar(ctx: Contexto, orden: Orden): Promise<unknown> {
     case "anadir":
     case "cambiar":
     case "borrar":
-    case "mermaid": {
+    case "mermaid":
+    case "plantilla": {
       await irAPagina(ctx, orden.pagina);
       comprobarEscribible(ctx);
       await esperarLibre(api);
@@ -1446,7 +1662,9 @@ export async function ejecutar(ctx: Contexto, orden: Orden): Promise<unknown> {
             ? await cambiar(ctx, orden.cambios, orden.imagenes)
             : orden.tipo === "borrar"
               ? borrar(ctx, orden.ids)
-              : await mermaid(ctx, orden.mermaid, orden.x, orden.y, orden.letra, orden.tanda);
+              : orden.tipo === "plantilla"
+                ? await plantilla(ctx, orden)
+                : await mermaid(ctx, orden.mermaid, orden.x, orden.y, orden.letra, orden.tanda);
       const guardado = await guardar(ctx);
       return { ...r, pagina: ctx.paginas().actual, guardado };
     }
@@ -1457,6 +1675,24 @@ export async function ejecutar(ctx: Contexto, orden: Orden): Promise<unknown> {
       await irAPagina(ctx, orden.pagina);
       api.pizarraEncajarTodo();
       return { ok: true };
+    case "estilo": {
+      // Plan 20: lo mismo que «Estilo» del menú ☰ (colores y letras), en TODAS las páginas
+      if (ctx.paginas().estado === "papelera") throw new ErrorMcp("la pizarra está en la papelera");
+      await esperarLibre(api);
+      await comprobarAlDia(ctx);
+      const nuevo = await resolverEstilo(orden.estilo);
+      if (!nuevo) throw new ErrorMcp(`no hay ningún estilo «${orden.estilo}» (mira \`plantillas_ver\`)`);
+      const hecho = await aplicarEstilo(api, ctx.paginas().cambiarTodas, nuevo);
+      if (hecho === "no") throw new ErrorMcp("no se pudo poner el estilo (inténtalo otra vez)");
+      const avisos: string[] = [];
+      if (hecho === "igual") avisos.push(`la pizarra ya tenía el estilo «${nuevo.nombre}»`);
+      const bloqueadas = ctx.paginas().lista.filter((x) => x.bloqueada).length;
+      if (bloqueadas && hecho === "hecho") {
+        avisos.push(bloqueadas === 1 ? "una página está bloqueada: esa no cambia" : `${bloqueadas} páginas están bloqueadas: esas no cambian`);
+      }
+      const guardado = hecho === "hecho" ? await guardar(ctx) : ctx.paginas().estado;
+      return { estilo: nuevo.nombre, letras: nuevo.letras ?? null, paginas: ctx.paginas().lista.length, avisos, guardado };
+    }
     case "tema": {
       // Plan 18: lo mismo que «Tema de colores» del menú ☰, en TODAS las páginas
       if (ctx.paginas().estado === "papelera") throw new ErrorMcp("la pizarra está en la papelera");

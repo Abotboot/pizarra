@@ -34,6 +34,8 @@
     "probar:auditoria": "node --experimental-strip-types --no-warnings --test scripts/probar-auditoria.mjs",
     "probar:goma": "node --experimental-strip-types --no-warnings --test scripts/probar-goma.mjs",
     "probar:ajuste": "node --experimental-strip-types --no-warnings --test scripts/probar-ajuste.mjs",
+    "probar:plantillas": "node --experimental-strip-types --no-warnings --test scripts/probar-plantillas.mjs",
+    "probar:estilos": "node --experimental-strip-types --no-warnings --test scripts/probar-estilos.mjs",
     "fuentes": "node scripts/copiar-fuentes.mjs",
     "iconos": "node scripts/preparar-iconos.mjs",
     "excalidraw:construir": "npm --prefix vendor/excalidraw run construir && node scripts/usar-excalidraw-propio.mjs"

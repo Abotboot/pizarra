@@ -534,6 +534,16 @@ función:
 | `components/App.tsx`, `types.ts` | `pizarraPrepararImagen(file)` (en la API): una imagen preparada como las que se sueltan (el SVG limpiado, su id por su contenido, reducida a 1440 px, el tope de 4 MB) con su tamaño natural, **sin meterla**: `{ archivo, ancho, alto }` o `{ error }`. Sale de `pizarraPonerFoto`, que ahora la usa (mismo comportamiento y mismos mensajes de error); la usa también el MCP, que mete la imagen con su tanda en UN paso de deshacer |
 | `components/App.tsx`, `element/pizarraGrupo.ts` | `renderFrameNames`: el nombre de un grupo (y su «N cosas» y el lápiz) se ENCOGE con el zoom como todo el tablero (2026-09-30, Alejandro: al alejar se pisaban): `transform: scale(zoom)` con origen abajo a la izquierda, el hueco `nameOffsetY` × zoom y el ancho máximo `max(ancho del grupo, 200)` de la pizarra. Cambiándolo, la casilla nunca baja de 14 px en pantalla (`escalaNombre`). Plegado, sin etiqueta encima con ningún zoom (`PIZARRA_CARPETA_LETRA_MINIMA` ya solo decide dónde va la casilla al cambiarlo). Los avisos de ayuda (`HintViewer`) se esconden por fuera, con CSS (`app/globals.css`) |
 
+## Qué hemos cambiado (Plan 19, 2026-09-30: plantillas)
+
+Las plantillas (las 5 de Nico, sus estilos, los bloques y el repaso) son código de FUERA
+(`lib/plantillas/`, `components/mcp/`). Aquí, dos cosas:
+
+| Archivo | Qué |
+|---|---|
+| `scripts/importar-fuentes.mjs`, `package.json` | 3 fuentes más, AL FINAL de `FUENTES` (números 36-38; las de antes no cambian): **Archivo** (sans, normal y negrita, recta y cursiva), **Archivo Black** (display, un solo peso: sin negrita) y **Courier Prime** (mono). Las de la guía de estilo de Nico. Paquetes `@fontsource/archivo`, `archivo-black` y `courier-prime` 5.3.0. El diff de `fonts/Pizarra/index.ts` y `familias.ts`: solo altas. Licencia OFL (en su `LICENSE`, `THIRD-PARTY-NOTICES.md` y `/creditos`) |
+| `element/pizarraAjuste.ts` | `pizarraMargenDe`: primero, un margen PEDIDO (`customData.pizarraTexto.margen`, px, 0-200): las cajas de las plantillas llevan más aire que los 5 px de Excalidraw. Lo usan `getBoundTextMaxWidth/Height` y `getContainerCoords` (lo mismo que el de las notas de antes). El MCP solo lo pone en rectángulos |
+
 ## Lo que no se puede romper
 
 - **Un texto SIN formato va por el código original, entero.** Medido el 2026-09-27: la misma

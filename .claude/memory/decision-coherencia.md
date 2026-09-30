@@ -40,3 +40,11 @@ la tabla sí es un estado (la casilla sin color propio). Con otro tema, dos nota
 caerían en el mismo color toman otro libre de la paleta.
 
 Relacionado: [[decision-tabla-nueva]], [[decision-iconos-color]], [[decision-piezas-nuevas]].
+
+**2026-09-30 (Plan 20), lo mismo en el PANEL:** el apartado «Plantillas» salió primero con tarjetas
+propias (descripción larga y botón negro «Usar esta plantilla») y Alejandro lo paró con una captura
+de «Tus pizarras»: «La pestaña de plantillas tiene que ser coherente». Rehecho con la MISMA tarjeta
+(miniatura, nombre, una línea y «⋯» con el menú flotante del panel), medida igual que la de Inicio,
+y la lista de «Estilo» con el `selector` de «Recientes».
+**Cómo aplicarlo:** antes de diseñar una vista nueva del panel (o de la pizarra), buscar la vista
+hermana que ya existe y calcarla; lo distinto, solo si hace falta y con su motivo.

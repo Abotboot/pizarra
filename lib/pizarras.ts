@@ -34,7 +34,7 @@ import type {
 
 // ── Guardias ────────────────────────────────────────────────────────────────
 
-const TABLAS = { pizarras: "wb_pizarras", carpetas: "wb_carpetas", paginas: "wb_paginas" } as const;
+const TABLAS = { pizarras: "wb_pizarras", carpetas: "wb_carpetas", paginas: "wb_paginas", estilos: "wb_estilos" } as const;
 const ESPACIO_ARCHIVOS = "wb-archivos";
 
 function tabla(nombre: string): string {
@@ -1325,4 +1325,65 @@ export async function restaurarPagina(
     paginas = await listarPaginas(pizarraId);
   }
   return { tipo: "hecho", pagina, paginas };
+}
+
+
+// ── Estilos del cliente (Plan 20, tabla wb_estilos: migración 0005) ─────────
+//
+// Los de FÁBRICA (Pizarra, Nico, los 7 temas) no están aquí: viven en el código
+// (lib/estilos/modelo.ts). Aquí solo los que crea el cliente. Sin cuentas todavía:
+// `propietario` vacío y se ven todos; cuando llegue el login, se filtra AQUÍ (y
+// solo aquí) por el suyo.
+
+export type FilaEstilo = { id: string; nombre: string; datos: unknown; actualizado_en: string };
+
+/** Los estilos del cliente, por nombre. */
+export async function listarEstilos(): Promise<FilaEstilo[]> {
+  const { data, error } = await db("estilos").select("id, nombre, datos, actualizado_en").order("nombre");
+  if (error) throw new Error(`No se pudieron listar los estilos: ${error.message}`);
+  return data as FilaEstilo[];
+}
+
+/** Un estilo del cliente por su id (o `null`). */
+export async function leerEstilo(id: string): Promise<FilaEstilo | null> {
+  if (!esIdPizarra(id)) return null;
+  const { data, error } = await db("estilos").select("id, nombre, datos, actualizado_en").eq("id", id).maybeSingle();
+  if (error) throw new Error(`No se pudo leer el estilo: ${error.message}`);
+  return (data as FilaEstilo | null) ?? null;
+}
+
+/**
+ * Crea un estilo. `datos` ya comprobado (app/api/estilos): se guarda con SU id
+ * (el de la fila) dentro, para que el estilo se reconozca en cualquier sitio.
+ */
+export async function crearEstilo(nombre: string, datos: Record<string, unknown>): Promise<FilaEstilo> {
+  const id = crypto.randomUUID();
+  const { data, error } = await db("estilos")
+    .insert({ id, nombre, datos: { ...datos, id, nombre, propio: true } })
+    .select("id, nombre, datos, actualizado_en")
+    .single();
+  if (error) throw new Error(`No se pudo crear el estilo: ${error.message}`);
+  return data as FilaEstilo;
+}
+
+/** Cambia un estilo (su nombre y, si se dan, sus datos). */
+export async function cambiarEstilo(id: string, nombre: string, datos?: Record<string, unknown>): Promise<FilaEstilo | null> {
+  if (!esIdPizarra(id)) return null;
+  const actual = await leerEstilo(id);
+  if (!actual) return null;
+  const nuevos = { ...((datos ?? actual.datos) as Record<string, unknown>), id, nombre, propio: true };
+  const { data, error } = await db("estilos")
+    .update({ nombre, datos: nuevos, actualizado_en: new Date().toISOString() })
+    .eq("id", id)
+    .select("id, nombre, datos, actualizado_en");
+  if (error) throw new Error(`No se pudo cambiar el estilo: ${error.message}`);
+  return (data?.[0] as FilaEstilo | undefined) ?? null;
+}
+
+/** Borra un estilo (las pizarras que lo usaban se quedan con sus colores y letras). */
+export async function borrarEstilo(id: string): Promise<boolean> {
+  if (!esIdPizarra(id)) return false;
+  const { data, error } = await db("estilos").delete().eq("id", id).select("id");
+  if (error) throw new Error(`No se pudo borrar el estilo: ${error.message}`);
+  return data.length === 1;
 }

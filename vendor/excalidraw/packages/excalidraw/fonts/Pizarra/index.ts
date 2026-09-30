@@ -140,6 +140,24 @@ import f25_4 from "./IBMPlexMono/ibm-plex-mono-latin-ext-400-normal.woff2";
 import f25_5 from "./IBMPlexMono/ibm-plex-mono-latin-ext-400-italic.woff2";
 import f25_6 from "./IBMPlexMono/ibm-plex-mono-latin-ext-700-normal.woff2";
 import f25_7 from "./IBMPlexMono/ibm-plex-mono-latin-ext-700-italic.woff2";
+import f26_0 from "./Archivo/archivo-latin-400-normal.woff2";
+import f26_1 from "./Archivo/archivo-latin-400-italic.woff2";
+import f26_2 from "./Archivo/archivo-latin-700-normal.woff2";
+import f26_3 from "./Archivo/archivo-latin-700-italic.woff2";
+import f26_4 from "./Archivo/archivo-latin-ext-400-normal.woff2";
+import f26_5 from "./Archivo/archivo-latin-ext-400-italic.woff2";
+import f26_6 from "./Archivo/archivo-latin-ext-700-normal.woff2";
+import f26_7 from "./Archivo/archivo-latin-ext-700-italic.woff2";
+import f27_0 from "./ArchivoBlack/archivo-black-latin-400-normal.woff2";
+import f27_1 from "./ArchivoBlack/archivo-black-latin-ext-400-normal.woff2";
+import f28_0 from "./CourierPrime/courier-prime-latin-400-normal.woff2";
+import f28_1 from "./CourierPrime/courier-prime-latin-400-italic.woff2";
+import f28_2 from "./CourierPrime/courier-prime-latin-700-normal.woff2";
+import f28_3 from "./CourierPrime/courier-prime-latin-700-italic.woff2";
+import f28_4 from "./CourierPrime/courier-prime-latin-ext-400-normal.woff2";
+import f28_5 from "./CourierPrime/courier-prime-latin-ext-400-italic.woff2";
+import f28_6 from "./CourierPrime/courier-prime-latin-ext-700-normal.woff2";
+import f28_7 from "./CourierPrime/courier-prime-latin-ext-700-italic.woff2";
 
 import type { ExcalidrawFontFaceDescriptor } from "../Fonts";
 import type { FontMetadata } from "../FontMetadata";
@@ -472,6 +490,45 @@ export const PIZARRA_FONTS: PizarraFont[] = [
       { uri: f25_5, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "400", style: "italic" } },
       { uri: f25_6, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "700", style: "normal" } },
       { uri: f25_7, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "700", style: "italic" } },
+    ],
+  },
+  {
+    name: "Archivo",
+    family: 36,
+    metrics: { unitsPerEm: 1000, ascender: 878, descender: -210, lineHeight: 1.15 } as FontMetadata["metrics"],
+    faces: [
+      { uri: f26_0, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "400", style: "normal" } },
+      { uri: f26_1, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "400", style: "italic" } },
+      { uri: f26_2, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "700", style: "normal" } },
+      { uri: f26_3, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "700", style: "italic" } },
+      { uri: f26_4, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "400", style: "normal" } },
+      { uri: f26_5, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "400", style: "italic" } },
+      { uri: f26_6, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "700", style: "normal" } },
+      { uri: f26_7, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "700", style: "italic" } },
+    ],
+  },
+  {
+    name: "Archivo Black",
+    family: 37,
+    metrics: { unitsPerEm: 1000, ascender: 878, descender: -210, lineHeight: 1.15 } as FontMetadata["metrics"],
+    faces: [
+      { uri: f27_0, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "400", style: "normal" } },
+      { uri: f27_1, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "400", style: "normal" } },
+    ],
+  },
+  {
+    name: "Courier Prime",
+    family: 38,
+    metrics: { unitsPerEm: 2048, ascender: 1600, descender: -700, lineHeight: 1.15 } as FontMetadata["metrics"],
+    faces: [
+      { uri: f28_0, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "400", style: "normal" } },
+      { uri: f28_1, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "400", style: "italic" } },
+      { uri: f28_2, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "700", style: "normal" } },
+      { uri: f28_3, descriptors: { unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", weight: "700", style: "italic" } },
+      { uri: f28_4, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "400", style: "normal" } },
+      { uri: f28_5, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "400", style: "italic" } },
+      { uri: f28_6, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "700", style: "normal" } },
+      { uri: f28_7, descriptors: { unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF", weight: "700", style: "italic" } },
     ],
   },
 ];

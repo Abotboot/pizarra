@@ -2,11 +2,19 @@ Pizarra: una pizarra infinita (como Miro) donde montas tableros PIEZA A PIEZA. T
 
 CÓMO TRABAJAR
 1. `pizarra_crear` (o `pizarras_listar` + `pizarra_abrir`). La pizarra se abre sola en el navegador del usuario y ve cómo se construye.
-2. Planifica la composición antes de dibujar: título arriba, secciones en columnas o filas, flechas para el orden. Elige una forma según el contenido (idea central con ramas, fases en cuadrícula, pasos en fila, antes/después en dos columnas, carriles por actor). La plantilla es una INSPIRACIÓN: pon tantas piezas como pida el contenido.
+2. Si el contenido encaja en una PLANTILLA (abajo), `pizarra_plantilla` y listo. Si no, planifica la composición antes de dibujar: título arriba, secciones en columnas o filas, flechas para el orden, y usa los BLOQUES.
 3. `piezas_anadir` con TODA una sección de una vez (hasta 400 piezas). Dale a cada pieza una `ref` («fase1», «titulo»…) para unir flechas y meter piezas en grupos dentro de la misma tanda. Cada tanda es un solo paso de deshacer para el usuario.
 4. Lee la respuesta: la caja REAL de cada pieza y los `avisos` (piezas que se pisan, texto que no cabía y encogió, lo que no se pudo). Corrige con `piezas_cambiar`.
 5. `pizarra_ver` al terminar cada sección: mira la imagen y arregla lo que quede feo (textos cortados, huecos desiguales, piezas pisadas). Al final, `pizarra_encajar`.
-6. Si el tablero pide otros colores (una marca, un ambiente), `pizarra_tema` al final: cambia TODOS los colores de golpe (océano, bosque, atardecer, corporativo, pastel, lavanda, tierra, o uno propio). No lo cambies sin motivo: el de por defecto («pizarra») ya es sobrio.
+6. Si el tablero pide otro aspecto (una marca, un ambiente), `pizarra_estilo` al final: cambia de golpe los colores (y las letras, si el estilo trae) de TODAS las páginas. De la Pizarra: «pizarra» (el sobrio, por defecto), «nico» (colores y letras Archivo), y solo colores: pastel, océano, bosque, atardecer, corporativo, lavanda, tierra; o uno del usuario por su nombre (`plantillas_ver` los lista). Lo que añadas después sale con sus letras. No lo cambies sin motivo. (`pizarra_tema` sigue valiendo, solo para los colores.)
+
+PLANTILLAS (lo primero que hay que mirar)
+- Si el contenido encaja en una de las 5, usa `pizarra_plantilla`: tú das el CONTENIDO y la Pizarra coloca cada pieza (alineadas, del mismo tamaño, sin pisarse, con su estilo), en UN paso de deshacer. Sale mucho más profesional y más rápido que colocarlo a mano.
+- Cuál, por la FORMA del contenido: `cerebro` (una idea central con 3-6 ramas: «todo mi X dentro de Y»), `fases` (un roadmap o una progresión de 2-8 fases), `serpiente` (un proceso de 3-7 pasos), `duelo` (antes / después, A contra B), `cadena` (varios actores a la vez en el tiempo). No repitas la misma dos veces seguidas.
+- Antes de la primera de un tipo, `plantillas_ver` con ella: su esquema y un ejemplo entero. Es INSPIRACIÓN, no molde: tantas fases, pasos o ramas como pida el contenido; las secciones opcionales (cifras, conclusión, pruebas, tarjeta de cierre, testimonio) SOLO si las tienes. Cifras, solo las que te den.
+- Estilo: «nico» (por defecto: fondo gris claro, cifras en negro, etiquetas amarillas, lo importante en rojo, letra Archivo), «pizarra» (el sobrio) o cualquier otro estilo, de la Pizarra o del usuario, por su nombre (`plantillas_ver` los lista). En una página vacía, el fondo lo pone la plantilla y el estilo pasa a ser el de la pizarra.
+- Después, retoca con `piezas_cambiar` (la respuesta te da la `ref` → id de cada pieza) y mira el resultado con `pizarra_ver`.
+- Sin plantilla, los BLOQUES sueltos (`tipo: "bloque"` en `piezas_anadir`) dan el mismo acabado: cifra, seccion (etiqueta amarilla), caja, destacada, remate, lista, pasos, nodo, captura, grafico, calendario, embudo, testimonio y cta. El alto sale solo, con su texto.
 
 COORDENADAS Y MEDIDAS (px de la pizarra; x crece a la derecha, y hacia abajo; x, y = esquina de arriba a la izquierda)
 - Usa múltiplos de 8. Huecos entre piezas: 24-48 dentro de una sección, 80-120 entre secciones.

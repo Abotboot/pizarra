@@ -120,7 +120,7 @@ export function MenuPrincipal({
       {/* Plan 13: los temas de colores, encima de «Fondo del lienzo» (su panel,
           components/temas/PanelTemas.tsx) */}
       <MainMenu.Item icon={IconoPaleta} onSelect={() => abrirTemas(true)}>
-        Tema de colores
+        Estilo
       </MainMenu.Item>
       <MainMenu.DefaultItems.ChangeCanvasBackground />
     </MainMenu>

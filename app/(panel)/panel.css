@@ -226,6 +226,21 @@
   font-size: 13px; box-shadow: var(--p-sombra);
 }
 
+/* ── Plan 20: «Nueva pizarra» (ElegirPlantilla.tsx) y el apartado «Plantillas» ── */
+.confirmar.elegir { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; }
+.elegir__rejilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0 14px; }
+.elegir__opcion {
+  display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--p-borde); border-radius: 10px;
+  background: var(--p-fondo); color: var(--p-texto); font: inherit; text-align: left; cursor: pointer;
+}
+.elegir__opcion:hover { border-color: var(--p-borde-fuerte); }
+.elegir__opcion[aria-pressed="true"] { border-color: var(--p-principal); box-shadow: 0 0 0 1px var(--p-principal); }
+.elegir__imagen { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border-radius: 6px; background: var(--p-miniatura); }
+.elegir__imagen--blanco { display: grid; place-items: center; color: var(--p-tenue); border: 1px dashed var(--p-borde-fuerte); box-sizing: border-box; }
+.elegir__nombre { font-size: 13px; font-weight: 500; }
+.elegir__estilo { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--p-suave); }
+.elegir__nota { margin: 10px 0 16px; font-size: 13px; color: var(--p-suave); line-height: 1.5; min-height: 2.9em; }
+
 /* ── Móvil ──────────────────────────────────────────────────────────────────
    Medido a 375 px (2026-09-26): la barra lateral se comía 232 px y la tarjeta
    y «Nueva pizarra» se salían de la pantalla. Aquí la barra se esconde y se
@@ -254,6 +269,8 @@
   .rejilla { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
   .fila { grid-template-columns: minmax(0, 1fr) 64px; }
   .fila__dato, .lista__cabecera > span:nth-child(2), .lista__cabecera > span:nth-child(3) { display: none; }
+  /* «Nueva pizarra»: 2 por fila (6 opciones = 3 filas iguales) */
+  .elegir__rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* En pantallas táctiles no hay «pasar el ratón»: el «⋯» de las carpetas, siempre a la vista. */

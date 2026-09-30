@@ -84,6 +84,10 @@ const FUENTES_OFL = [
   "Caveat",
   "Roboto Mono",
   "IBM Plex Mono",
+  // Plan 19: las de las plantillas
+  "Archivo",
+  "Archivo Black",
+  "Courier Prime",
 ];
 const FUENTES_APACHE = ["Permanent Marker", "Roboto Slab"];
 

@@ -13,8 +13,10 @@
 > decisiones, preferencias). Este archivo describe la arquitectura estática; la memoria
 > describe qué ha pasado y por qué se decidió lo que se decidió.
 
-**Estado:** corre en local. Panel «Mis pizarras» (Inicio, Favoritos, Carpetas, Papelera),
-cada pizarra se guarda sola en Supabase, y el texto se escribe como en Miro (26 fuentes,
+**Estado:** corre en local. Panel «Mis pizarras» (Inicio, Favoritos, **Plantillas**, Carpetas, Papelera;
+«Nueva pizarra» pregunta: en blanco o una de las 5 plantillas, con su estilo; y cada plantilla se
+ABRE como una pizarra, solo para ver — Plan 20),
+cada pizarra se guarda sola en Supabase, y el texto se escribe como en Miro (29 fuentes,
 tamaños de Miro, negrita, color, resaltado, listas y enlaces también por palabra) gracias a
 una copia propia de Excalidraw en `vendor/excalidraw/`. **Una sola barra de herramientas,
 la nuestra** (`components/BarraHerramientas.tsx`, Plan 12): la de Excalidraw ya no se ve; la
@@ -83,8 +85,9 @@ barra con «Más elementos» (**Tabla** con «Modo datos», **Gráfico** de 6 ti
 Phosphor: ~1.400 en 6 grosores, buscables en español), **6 formas de silueta** en «Formas»
 (píldora, paralelogramo, cilindro, documento, trapecio, flecha de proceso: con texto dentro),
 **«Alinear y repartir»** junto a «Agrupar», **foto dentro de una forma** (hueco «Suelta aquí tu
-foto», recortada con su silueta), **tamaño por palabra** y **«Tema de colores»** en el ☰ (8 y el
-tuyo, en todas las páginas). Y **sin el panel de estilo de Excalidraw** en el ordenador
+foto», recortada con su silueta), **tamaño por palabra** y **«Estilo»** en el ☰ (Plan 20; antes «Tema de colores»: los 8
+temas, **Nico** con sus letras Archivo y los **tuyos**, guardados en la base de datos; en todas
+las páginas, y lo nuevo sale con él). Y **sin el panel de estilo de Excalidraw** en el ordenador
 (2026-09-29, maqueta A): cada cosa elegida lleva su barra encima (también un trazo a mano,
 una imagen y una ficha) y una mezcla, su barrita (Relleno, Borde, Agrupar, Alinear, candado,
 «⋯»). Y todo **coherente** (Plan 15, 2026-09-29): lo que hace lo mismo se ve y
@@ -94,7 +97,11 @@ funciona igual en todas partes (Tamaño, Letra, Formato, colores, interruptores,
 (las 18 formas con texto y foto dentro, textos con formato y tamaño por palabra, notas, flechas
 enganchadas, grupos, páginas, diagramas Mermaid y, desde el **Plan 18** (2026-09-30), iconos,
 gráficos, tablas, imágenes de un archivo o una dirección web y el tema de colores; aún no
-vídeos, audios, documentos ni redes) mientras el usuario lo ve; quien dibuja es la
+vídeos, audios, documentos ni redes) mientras el usuario lo ve; y desde el **Plan 19**
+(2026-09-30) monta tableros ENTEROS con **plantillas** (las 5 de Nico: el Cerebro, las Fases,
+la Serpiente, el Duelo y la Cadena, con cualquier estilo desde el Plan 20): la IA da el contenido y
+la Pizarra coloca cada pieza, medida, en un paso de deshacer; y **bloques** sueltos (cifra,
+etiqueta, caja, remate, pasos, embudo, calendario…); quien dibuja es la
 PESTAÑA abierta, con las funciones de siempre, y lo guarda por el camino de siempre (sin
 choques); si no está abierta, el MCP la abre. El detalle y lo verificado, en `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
@@ -331,7 +338,7 @@ Por defecto Excalidraw pide sus fuentes a un **CDN externo (esm.run)**. Eso romp
 de que la pizarra sea privada. Por eso:
 
 1. `scripts/copiar-fuentes.mjs` copia las fuentes a `public/fonts`, enganchado a `predev` y
-   `prebuild` para que no se pueda olvidar. Incluye las **26 añadidas** del Plan 4 (en
+   `prebuild` para que no se pueda olvidar. Incluye las **29 añadidas** (26 del Plan 4 y Archivo, Archivo Black y Courier Prime del Plan 19) (en
    `public/fonts/Pizarra/`, con negrita y cursiva donde existen: 84 archivos medidos).
 2. `components/CargadorPizarra.tsx` pone `window.EXCALIDRAW_ASSET_PATH = "/"` **dentro del
    cargador de `dynamic`**, no en un import: los imports se izan y Excalidraw se cargaría
@@ -373,13 +380,17 @@ app/
   layout.tsx        html/body a pantalla completa, sin scroll del navegador
   (panel)/          ⭐ «Mis pizarras»: la barra lateral común + las cuatro vistas
     layout.tsx        barra lateral + contenido (lee carpetas en el servidor)
-    page.tsx          Inicio (/) · favoritas/ · carpetas/[id]/ · papelera/
+    page.tsx          Inicio (/) · favoritas/ · plantillas/ (Plan 20) · carpetas/[id]/ · papelera/
     panel.css         TODO el aspecto del panel: tokens en blanco y negro (.panel)
   acciones.ts       Server Actions del panel (crear, renombrar, favorita, mover,
                     papelera, eliminar para siempre, carpetas). Validadas con Zod
   p/[id]/page.tsx   una pizarra. El SERVIDOR solo mira que exista y su nombre (el
                     título de la pestaña); sus páginas las pide el lienzo, sin caché
   p/[id]/not-found.tsx  «Esta pizarra no está» (no existe o está en la papelera)
+  plantilla/[id]/page.tsx  (Plan 20) una de las 5 plantillas, SOLO PARA VER (moverse y zoom): la
+                    pinta components/plantillas/VisorPlantilla.tsx con `viewModeEnabled` y lo de
+                    public/plantillas/<id>.json. «← Plantillas» y «Usar esta plantilla»
+                    (→ /plantillas?usar=<id>, que abre «Nueva pizarra» con ella elegida)
   not-found.tsx     «Esta página no existe» (sin esto, Next la da en inglés)
   creditos/         «Créditos» (Plan 13): lo de otros que usa la Pizarra y su licencia
                     (Phosphor lo pide; la enlaza el panel de iconos). Con creditos.css
@@ -414,10 +425,28 @@ app/
                     publicación y su PORTADA ya bajada. Origen (403), id (404), enlace de las
                     4 redes (400 con el motivo), 20/min por pizarra y 60 en total (429),
                     pizarra viva (404), no disponible (404), red caída (502)
+  api/estilos/route.ts, api/estilos/[id]/route.ts  (Plan 20) los estilos «Tuyos»: GET lista,
+                    POST crear, GET/PATCH/DELETE uno. Origen (403), tope 16 KB (413), forma
+                    comprobada (`lib/estilos/filas.ts`), 502 si la base de datos falla. Y
+                    api/mcp/estilos (con la llave del MCP): los de fábrica y los tuyos
   globals.css       Tailwind + estilos propios DENTRO de la pizarra (menú, aviso,
                     botón «← Mis pizarras») + Excalidraw en blanco y negro
 lib/
   pizarras.ts       ⭐ EL ÚNICO que habla con Supabase, con el guardia wb_ (regla #7)
+  plantillas → components/plantillas/ (Plan 20): usePlantillaInicial.ts (la plantilla que se
+                    monta sola al abrir una pizarra nueva, en la MISMA cola que el MCP:
+                    components/mcp/cola.ts), CargadorVisor.tsx + VisorPlantilla.tsx + visor.css
+                    (verla en solo lectura). public/plantillas/<id>.png (miniatura) y <id>.json
+                    (lo dibujado, FIJO: si cambia el motor o el estilo Nico, se rehacen: montar
+                    las 5 con `pizarra_plantilla` estilo «nico» en una pizarra de PRUEBAS, una por
+                    página, y bajar `GET /api/pizarras/<id>/paginas` → `{ version, fondo,
+                    elementos }` sin `pizarraMcp`; la miniatura, con `pizarra_ver` y PIL a 800 × 500)
+  estilos/          (Plan 20, PURO, `npm run probar:estilos`) UN ESTILO = colores (el `Tema` de
+                    siempre) + letras opcionales (títulos desde 36 y texto) + color de «lo
+                    importante». modelo.ts: los 9 de fábrica (Pizarra, Nico y los 7 temas),
+                    `estiloDePlantilla` (un estilo → el de lib/plantillas), `estiloPropio` (lo
+                    del editor), `estiloDesdePizarra` («Guardar el estilo de esta pizarra»).
+                    filas.ts: una fila de `wb_estilos` ↔ un estilo
   env.ts            variables del servidor (server-only)
   escritura.ts      «Pasar a texto»: la ÚNICA pieza que habla con Gemini (server-only).
                     Clave por cabecera, nunca en la dirección; AI Studio o Vertex
@@ -769,14 +798,26 @@ components/
                     columnas en cualquier sitio), editando.ts, tabla.css. En Modo datos la
                     cabecera DIBUJA el tipo (Aa, #, ●, calendario) y la flecha del orden
                     (vendor element/pizarraTabla.ts)
-  temas/            «Tema de colores» (en el ☰, MenuPrincipal.tsx): PanelTemas.tsx (8 temas
-                    y «Crear el tuyo»: fondo, tinta y 6 colores; los claros y medios salen
-                    solos), catalogo.ts (cada color con su PAPEL: fondo, tinta, gris, 6
+  temas/            «Estilo» (Plan 20; antes «Tema de colores»), en el ☰ (MenuPrincipal.tsx):
+                    PanelTemas.tsx («De la Pizarra» y «Tuyos», cada uno con su «⋯»: Cambiar…,
+                    Duplicar y Borrar solo en los tuyos; «Crear el tuyo» y «Guardar el estilo de
+                    esta pizarra»), EditorEstilo.tsx (opción 3 A: controles a la izquierda —
+                    nombre, fondo, tinta, 6 colores, «lo importante», letras— y VistaEstilo.tsx,
+                    un tablero de ejemplo, a la derecha), letras.ts (las letras de un estilo en
+                    cada texto, gráfico y tabla, con la de antes en `pizarraLetraAntes` para
+                    devolverla; por PIEZA: un Ctrl+Z no la desordena), aplicarTema.ts
+                    (`aplicarEstilo`: colores + letras + lo siguiente que se dibuje, en todas las
+                    páginas; «igual» solo si la página no cambiaría; lo usan el panel y el MCP;
+                    `aplicarTema`, el `pizarra_tema` del MCP: SOLO colores, las letras se quedan.
+                    Un estilo cambia la letra, NUNCA el tamaño de una forma —`sinCrecer`: la letra
+                    se encoge— para que flechas y grupos no se queden atrás),
+                    catalogo.ts catalogo.ts (cada color con su PAPEL: fondo, tinta, gris, 6
                     claros, 6 medios, 6 fuertes), recolorear.ts (PURO, `npm run
                     probar:temas`: cada color al de su mismo papel, si no es de ninguno al
                     más parecido; la letra de dentro, legible), aplicar.ts (formas, notas,
                     grupos, palabras de color, resaltados, iconos, gráficos y tablas),
-                    eleccion.ts (`pizarra-tema:<pizarra>` en localStorage), paletas.ts (las
+                    eleccion.ts (el ESTILO elegido, `pizarra-tema:<pizarra>` en localStorage),
+                    paletas.ts (las
                     de las barras salen del tema). Se aplica a TODAS las páginas
                     (`usePaginas.cambiarTodas` + `guardado.cambiarFuera`): en la de la vista,
                     UN Ctrl+Z; el aviso «Tema «X» aplicado · Deshacer» (8 s) lo quita de
@@ -878,7 +919,27 @@ components/
                       tabla, `#rgb` → `#rrggbb`, el tamaño de una imagen y de un trozo)
     (mcp/imagenes.mjs: el programa del MCP lee las imágenes, archivo o dirección
                       http/https, con tope de 7 MB por tanda, y las manda en `imagenes` de
-                      la orden; el servidor no pide nada fuera y el navegador tampoco)
+                      la orden; el servidor no pide nada fuera y el navegador tampoco;
+                      Plan 19: también las de DENTRO de una plantilla o un bloque)
+    medir.ts          (Plan 19) medir un texto en la pestaña como lo dibujará Excalidraw
+                      (`construirTextoMcp` partido a su ancho + `palabraMasAncha`), para el
+                      motor de las plantillas. Se olvida lo medido al empezar cada orden
+    (lib/plantillas/, PURO, `npm run probar:plantillas`, Plan 19: las PLANTILLAS. La IA da
+                      el contenido; esto coloca cada pieza MEDIDA (una caja sale del alto
+                      que pide su texto y nunca más estrecha que su palabra más ancha) y
+                      devuelve piezas del MCP con su `ref`, que mete `anadir` en UN paso:
+                      tipos.ts, estilos.ts (ESTRUCTURA y ESTILO aparte: «nico», el de su
+                      guía, y «pizarra»), maquetar.ts (caja con texto, texto, flecha,
+                      columna, mover), bloques.ts (cifra, etiqueta, caja, destacada,
+                      remate, lista, pasos, nodo, captura, gráfico, calendario, embudo,
+                      testimonio, tarjeta de cierre), secciones.ts (cabecera, raya,
+                      columna de un lado, cierre), estructuras/{cerebro,fases,serpiente,
+                      duelo,cadena}.ts (las 5, con las medidas de sus `.dc.html`),
+                      repaso.ts (nada pisado, letra legible, flechas que no cruzan piezas),
+                      montar.ts (`montarPlantilla`, `expandirBloque`) y ejemplos.ts (un
+                      contenido por plantilla, para `plantillas_ver`). Las flechas y
+                      líneas se ponen DESPUÉS de las formas (encima): lo que tenga que
+                      quedar detrás, como la espina del Duelo, va como forma)
   comunes/encajar.ts  ⭐ LO QUE SE ABRE, SIEMPRE A LA VISTA (AU-1, AU-10, AU-11): ventanitas,
                     listas, menús y letreros de las barras y paneles se abren encima si no
                     caben debajo, se corren de lado y, si no caben de ninguna forma, con su
@@ -1121,7 +1182,8 @@ public/pdfjs/       GENERADO por el script. No se edita a mano
 public/iconos/      GENERADO por preparar-iconos.mjs (fuera de git y del lint)
 THIRD-PARTY-NOTICES.md  las licencias de lo de otros (también en /creditos)
 db/migrations/      0001_wb_guardado.sql, 0002_wb_adjuntos.sql, 0003_wb_notas.sql y
-                    0004_wb_paginas.sql (+ .deshacer.sql; el de la 0004 pierde las páginas 2
+                    0004_wb_paginas.sql y 0005_wb_estilos.sql (Plan 20, los estilos «Tuyos»;
+                    aplicada el 2026-09-30 con AI Studio idéntico antes y después) (+ .deshacer.sql; el de la 0004 pierde las páginas 2
                     y siguientes). Aplicadas vía MCP
 docs/               auto-blindaje.md (errores) · auditorias.md (qué se ha revisado)
                     · separar-de-ai-studio.md (la mudanza futura, paso a paso)
@@ -1476,9 +1538,14 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    seleccion.ts, ControlesTabla.tsx (la barra) y cambios.ts.
                                    Lo dibujado (grosor, letra legible, marcas del tipo): vendor
                                    element/pizarraTabla.ts (`npm run probar:tabla`). Pruebas TC-…
-"Tema de colores: un color mal,
- no cambia otra página, el
- «Deshacer» del aviso"          → components/temas/ (recolorear.ts: `npm run probar:temas`) y
+"El estilo (antes tema de
+ colores): un color mal, las
+ letras, no cambia otra página,
+ el «Deshacer» del aviso, los
+ tuyos"                         → components/temas/ (aplicarTema.ts, letras.ts; los colores:
+                                   recolorear.ts, `npm run probar:temas`), lib/estilos/ (`npm run
+                                   probar:estilos`), las rutas api/estilos y `wb_estilos` en
+                                   lib/pizarras.ts. Pruebas P20-…; y
                                    `cambiarTodas`/`deshacerTodas` en paginas/usePaginas.ts +
                                    `cambiarFuera` en paginas/guardado.ts. Pruebas TM-…
 "Un control se ve o funciona
@@ -1511,6 +1578,23 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
 "Una pieza del MCP sale mal"    → components/mcp/construir.ts (cómo se hace) y ejecutar.ts
                                    (cómo se mete y se guarda). Mirarla con `pizarra_ver` y con
                                    `window.__pizarra` en la pestaña
+"El apartado «Plantillas», la
+ ventana «Nueva pizarra», la
+ plantilla que se monta sola"   → components/panel/GaleriaPlantillas.tsx (tarjetas como las de
+                                   «Tus pizarras»: ElementoPizarra.tsx), ElegirPlantilla.tsx,
+                                   `accionNuevaPizarra` (app/acciones.ts) y
+                                   components/plantillas/usePlantillaInicial.ts. Las miniaturas,
+                                   public/plantillas/*.png (sacadas de la Pizarra con Nico). P20-…
+"Una plantilla: dónde va cada
+ cosa, sus medidas, sus colores,
+ un bloque, una letra"          → lib/plantillas/ (estructuras/ el reparto de cada una;
+                                   estilos.ts los colores, letras y tamaños; bloques.ts cada
+                                   bloque; secciones.ts cabecera y cierre). Añadir el caso a
+                                   scripts/probar-plantillas.mjs y `npm run probar:plantillas`;
+                                   después, en la pestaña (P19-…): «creció» o «la letra bajó» en
+                                   los avisos = la medida falla (¿letra sin cargar?:
+                                   `letrasListas`). Lo que la IA puede pedir, en la sección
+                                   «Plan 19» de lib/mcp/esquemas.ts (`CONTENIDOS`, `PiezaBloque`)
 ```
 
 ### Cómo se prueba desde aquí (comprobado, no volver a descubrirlo)
@@ -2326,6 +2410,53 @@ lo que usan (`construirForma`, `crearNota`, el guardado de las páginas), se rep
 | MCP-22 | Revisor aparte (7 arreglos) | Un error de imagen larguísimo (dirección firmada) ya no tumba la tanda (antes 400: el error pasaba de 500 letras); `leer` da las casillas ENTERAS, con su formato y los `anchos`, y `cambiar` las `filas` respeta el formato de cada casilla dada como texto, los anchos, el grosor de las rayas y el Modo datos; un relleno quita la foto (como la barra) y `foto: "ninguna"` sin foto no toca el relleno; `borde` en un icono o un gráfico → aviso (antes desaparecían); `grosor: 4` en una flecha → 4 (antes tumbaba el cambio); un emoji como icono → aviso (antes «acorn»); ruta de Git Bash (`/c/Users/…`) → vale; sin GIF (se reducía como PNG y la subida lo rechazaba); `tema` mira antes que la copia esté al día; lo que se busca (iconos, imágenes) se carga ANTES de tomar la escena y se espera otra vez a que estés libre |
 | MCP-21 | Lo de siempre | `probar:mcp` 18 de 18 y las 24 de node, tipos, lint y `npm run build`; Mermaid (rombo 230, P17-9) y nota como antes; la foto a mano (`pizarraPonerFoto`) igual: 2000 × 1000 → 1440 × 720 y «Tipo de archivo no admitido» |
 
+**Las pruebas de las plantillas** (Plan 19, 2026-09-30, en pizarras PRUEBAS del 3000 con la
+pestaña oculta y el programa del MCP de verdad por stdio). Si se toca `lib/plantillas/`,
+`components/mcp/medir.ts`, la rama `plantilla` o los bloques de `ejecutar.ts`, o el margen de
+vendor (`pizarraMargenDe`), se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| P19-1 | Motor (node) | `probar:plantillas` 24 de 24: los 5 ejemplos valen; cada plantilla con los 2 estilos, con lo mínimo y lo máximo (fases 2/3/8, pasos 3/7, ramas 3/6, filas 3/8, carriles 2×3 y 5×7), textos larguísimos y todo el cierre: 0 avisos del repaso, piezas que valen, refs únicas y las de las flechas existen, posiciones enteras; los 14 bloques en los 2 estilos; un campo de más dentro de un bloque se avisa |
+| P19-2 | Las 5 en la pestaña (estilo nico) | Fases 73 piezas, Serpiente 48, Duelo 31, Cadena 45, Cerebro 53: 0 avisos (ni «creció» ni «la letra bajó»: la medida de la pestaña coincide); en una pestaña RECIÉN abierta, igual (las letras se cargan antes) |
+| P19-3 | Deshacer | Dos Fases seguidas: UN Ctrl+Z quita la segunda entera (218 → 109), otro la primera y el fondo vuelve a blanco (#f4f4f4 → #ffffff); rehacer, las dos y el fondo |
+| P19-4 | Recargar | 520 elementos y 272 textos: 0 cambios de letra ni de alto |
+| P19-5 | Estilo «pizarra» y lo completo | La Serpiente en «pizarra» (Inter, azul) sin avisos; un Duelo con diferencia, conclusión, pruebas (una con foto de un archivo), tarjeta de cierre y testimonio (avatar con foto): 49 piezas, las fotos dentro de su marco; en una página con cosas, el fondo NO cambia y lo avisa |
+| P19-7 | Con Codex de verdad | «monta con Las Fases» + un texto de 6 líneas: `plantillas_ver` → `pizarra_leer` → UNA `pizarra_plantilla` → `pizarra_encajar` → `pizarra_ver`; tablero de 4 fases con plazos, entregables, la alerta del cuello de botella, 3 cifras (una héroe) y la conclusión, sin retoques |
+| P19-9 | Revisor aparte (arreglos) | La `ref` de un bloque va a su CAJA (la tarjeta de un testimonio, no su comilla: una flecha llega a 520 × 119) y un grupo que lo contiene se lleva el bloque entero (7 piezas); un salto de la cadena sale de la última caja de su celda (0 avisos con 3 cajas); el título largo de la tarjeta de cierre se parte y no pisa su captura; el embudo se estrecha menos si una palabra no cabe y ningún nivel baja de 52; las cifras de la cabecera en filas y la palabra enorme del duelo más pequeña (nada se sale de 3460); saltos, celdas y uniones de más, avisados; el margen solo en rectángulos sin silueta (vendor); las ramas del cerebro se llaman `rama1…`; la curva se mira por donde pasa de verdad; «casi alineadas» no avisa de lo que va dentro de otra cosa; una tanda repetida devuelve la caja de lo puesto |
+| P19-8 | Privacidad y lo de siempre | 74 peticiones, 0 fuera (las 9 de las letras nuevas, desde la Pizarra); las 25 de node, tipos, lint y `npm run build` |
+| P19-6 | Bloques sueltos | Los 14 en los 2 estilos en una tanda (142 piezas): se ven bien; lo de dentro de su caja no cuenta como «se pisan»; una flecha a la `ref` de un bloque llega a su pieza principal |
+
+**Las pruebas de los estilos y del apartado «Plantillas»** (Plan 20, 2026-09-30, en pizarras
+PRUEBAS del 3000 con la pestaña oculta, el panel pulsado desde la consola y el MCP por stdio). Si
+se toca `lib/estilos/`, `components/temas/`, `components/panel/{GaleriaPlantillas,ElegirPlantilla}`,
+`usePlantillaInicial.ts`, `accionNuevaPizarra`, las rutas `api/estilos` o `letraDe` del MCP, se
+repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| P20-1 | «Plantillas» | 5 tarjetas IGUALES a las de «Tus pizarras» (222 × 198, imagen 137, pie 59, «⋯» 30 × 30): nombre, una línea y su «⋯» («Ver la plantilla», «Usar esta plantilla», «Usar en una carpeta ›» con las carpetas). Clic en la tarjeta → la plantilla abierta (P20-10); «Usar…» → la ventana «Nueva pizarra» con ella elegida (y esa carpeta) |
+| P20-10 | Verla sin poder cambiarla (Alejandro: «las plantillas solamente las van a poder ver») | /plantilla/<id> de las 5: 200 (109, 90, 87, 54, 71 piezas); una que no existe, 404. Modo vista (`excalidraw--view-mode`), sin barra ni ☰; Ctrl+A + Supr no cambian nada. «← Plantillas» y «Usar esta plantilla» de 40 a 16 px del borde; «Usar…» → /plantillas?usar=fases con la ventana abierta en Las Fases y Nico; al cerrarla, la dirección sin `?usar`. Móvil (375): la flecha sola y el botón sin pisarse, `scrollWidth` 375. 46 peticiones, 0 fuera |
+| P20-2 | «Nueva pizarra» | «En blanco» + las 5 (3 por fila; 2 en el móvil) y «Estilo» con el `selector` del panel (el de «Recientes»): en blanco, Pizarra; con plantilla, Nico (el elegido a mano se queda). «Crear» con Las Fases y Nico → `/p/<id>?plantilla=fases&estilo=nico` → 109 piezas en Nico, la dirección sin `?plantilla`, UN Ctrl+Z las quita (109 → 0) y rehacer; letra de lo nuevo Archivo (36); al recargar, 109 y no se vuelve a montar |
+| P20-3 | ☰ «Estilo», de fábrica | 9 filas (Pizarra, Nico y los 7), la puesta marcada. Nico en una página con Inter: título ≥ 36 → Archivo Black (37), lo demás Archivo (36), tabla y gráfico 36, mismos tamaños, fondo #f4f4f4 y «Estilo «Nico» aplicado · Deshacer». Pizarra → Nico → Pizarra: los 10 elementos IDÉNTICOS (letra, tamaño, caja, colores, texto) |
+| P20-4 | Deshacer | Nico y Ctrl+Z → idéntico a antes (fondo incluido); Nico otra vez → se aplica (la memoria del estilo no manda: letras y colores se deciden por pieza). Tras un Ctrl+Z que deja la memoria desfasada, elegir otro estilo deja cada pieza bien |
+| P20-5 | MCP | `pizarra_estilo` «nico» → letras Archivo; `piezas_anadir` sin letra → título 37, caja 36, tabla 36; `pizarra_tema` «oceano» sigue (solo colores; «nico» no es un tema: 400); `plantillas_ver` lista `estilos.fabrica` (y `tuyos`) |
+| P20-6 | Editor 3 A | «Crear el tuyo»: controles a la izquierda y el ejemplo a la derecha; «Cancelar» y «Guardar y aplicar» a lo ancho, en una línea |
+| P20-7 | Móvil (375) | «Plantillas»: `scrollWidth` 375, tarjetas de 328; la ventana cabe (645 de alto, «Crear» en 707 de 812); «Estilo»: de 76 a 693 (la barra en 701) y el editor a 343 de ancho |
+| P20-8 | Privacidad y lo de siempre | 59 peticiones, 0 fuera; las 26 de node (`probar:estilos` 7 de 7), tipos, lint y `next build` |
+| P20-9 | «Tuyos» (con `wb_estilos`) | «Crear el tuyo» (fondo #fff8e7, Archivo Black y Roboto Slab; el ejemplo cambia al momento) → «Guardar y aplicar»: en la BD con `tema.id` «propio» y solo sus claves, aplicado (título 37, texto 22) y marcado en «Tuyos». «⋯» de uno de fábrica: solo «Duplicar»; de uno tuyo: «Cambiar…», «Duplicar», «Eliminar» en rojo (con iconos, como las barras). Cambiar el nombre, Duplicar Nico («Nico (copia)» con sus letras) y Eliminar con su pregunta. Escape: la pregunta, el menú, el editor y, al final, el panel; en la casilla del nombre, deshace lo tecleado. «Guardar el estilo de esta pizarra» saca fondo y letras. MCP: `pizarra_estilo` «nico (COPIA)» lo encuentra; uno que no existe, error; `plantillas_ver` lo lista. Rutas: sin origen 403 al escribir, estilo roto 400 |
+| P20-11 | Revisor aparte (14 arreglos) | «Deshacer» del aviso con 2 páginas: en la otra página, un texto por forma (antes, duplicados) y de vuelta a Inter; Nico cambia la letra de la otra página (Archivo) y las formas y flechas se quedan de su tamaño (240 × 100, 148). Volver a un estilo sin letras carga ANTES las de antes de todas las páginas; `pizarra_tema` deja las letras; un bloque suelto acepta cualquier estilo (o avisa); una plantilla en una página vacía de una pizarra con más páginas no cambia el estilo de la pizarra; `accionNuevaPizarra` comprueba antes de crear; un texto que no se puede rehacer se queda como estaba; el «⋯» siempre a la vista en táctil; la plantilla inicial va en la cola del MCP |
+
+⚠️ **Un estilo de solo colores (los 7 temas, Pizarra) NO cambia las letras de lo que NACIÓ con
+otras** (una plantilla montada en Nico, lo que el MCP puso con Nico): solo devuelve las que un
+estilo cambió (`pizarraLetraAntes`). Es a propósito («sin letras, no toca las letras»).
+⚠️ **Una letra más ancha (Archivo Black) alarga los textos sueltos** y pueden tocar lo de al lado:
+un estilo no mueve cajas.
+⚠️ **Si el MCP abre la pizarra de pruebas en la ventana de Alejandro** (porque la tuya no estaba en
+ella), las órdenes siguientes van ahí y responden «copia VIEJA»: para probar el MCP, crear la
+pizarra con `mcp-cli.mjs crear` y abrirla ANTES en tu pestaña.
+
+
 ⚠️ **Con dos pestañas de la misma pizarra, el MCP le habla a la ÚLTIMA que se conectó.** La otra
 no se entera de lo nuevo: si luego se le manda una orden (al cerrar la última), contesta
 «recarga la pizarra» en vez de escribir encima de su copia vieja.
@@ -2333,6 +2464,15 @@ no se entera de lo nuevo: si luego se le manda una orden (al cerrar la última),
 terminal no tiene la sesión iniciada (401). Codex sí: `codex exec` con
 `-c mcp_servers.pizarra.default_tools_approval_mode='"approve"'` (sin eso, cancela las
 herramientas porque no hay nadie para aprobarlas).
+⚠️ **Codex no está en el PATH** (2026-09-30): es el de su aplicación,
+`%LOCALAPPDATA%\OpenAI\Codex\bin\<versión>\codex.exe`. Con `--skip-git-repo-check` y la
+entrada CERRADA (`< /dev/null`): si no, se queda esperando «Reading additional input from
+stdin». Y **nunca parar Codex por su NOMBRE** (`Stop-Process codex`): la aplicación de Codex
+de Alejandro corre un `codex.exe app-server` y se lo lleva por delante (pasó el 2026-09-30; se
+volvió a abrir solo). Parar solo el proceso lanzado, por su id.
+⚠️ **Para que el MCP no abra pestañas en la ventana de Alejandro**: crear la pizarra de pruebas
+por la API, abrirla en la pestaña propia y darle a Codex su id (con la pestaña conectada, el MCP
+no abre nada).
 ⚠️ **Tocar un archivo que usa la pizarra con una pestaña abierta en `npm run dev` la vuelve a
 cargar y puede subir su dibujo viejo** (el fallo ya conocido de `docs/auto-blindaje.md`):
 parecía un fallo del deshacer del MCP y no lo era. Probar sin tocar código entre medias.
@@ -2460,7 +2600,7 @@ texto en `vendor/excalidraw/` (ver su `PIZARRA.md`), se repiten:
 
 | # | Qué | Tiene que pasar |
 |---|---|---|
-| T-1 | Las 26 fuentes | Cada una carga en normal, negrita, cursiva y negrita cursiva desde `localhost` y cambia el ancho del texto; el selector las agrupa (De Excalidraw, Sin remates, Con remates, Llamativas, A mano, De código), en orden y SIN comillas |
+| T-1 | Las 29 fuentes (26 del Plan 4 + 3 del Plan 19) | Cada una carga en normal, negrita, cursiva y negrita cursiva desde `localhost` y cambia el ancho del texto; el selector las agrupa (De Excalidraw, Sin remates, Con remates, Llamativas, A mano, De código), en orden y SIN comillas |
 | T-2 | Tamaños | Los 12 de Miro en la lista y uno escrito a mano (30); el texto se vuelve a partir y la forma que lo contiene crece |
 | T-3 | Formato a toda la caja (sin escribir) | Ctrl+B/I/U, Ctrl+Mayús+S; se guarda en `wb_pizarras` y al volver a abrir los textos son idénticos (mismo JSON) |
 | T-4 | Formato a UNA palabra | En el SVG exportado solo esa palabra lleva `font-weight="bold"` |
@@ -2626,6 +2766,8 @@ npm run probar:auditoria  # lo puro de la auditoría 3: nulos, versión de los A
                           # anfitrión permitido, cuerpo con tope y llave de pestaña
 npm run probar:goma       # Plan 17: el borrador «A trozos» (qué se lleva la goma)
 npm run probar:ajuste     # Plan 17: la letra que se ajusta a la forma y lo de antes al abrir
+npm run probar:plantillas # Plan 19: el motor de las plantillas y los bloques (medida falsa)
+npm run probar:estilos    # Plan 20: los estilos (de fábrica, propios, a plantilla y de la pizarra)
 (cd mcp && npm install)       # las dependencias del MCP (su SDK), la primera vez.
                               # ⚠️ DESDE DENTRO de mcp/: `npm --prefix mcp install` desde la
                               # raíz le añade `"pizarra": "file:.."` (medido)

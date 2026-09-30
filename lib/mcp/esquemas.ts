@@ -89,6 +89,10 @@ export const LETRAS: Readonly<Record<string, number>> = {
   "Permanent Marker": 33,
   "Roboto Mono": 34,
   "IBM Plex Mono": 35,
+  // Plan 19: las de las plantillas de Nico. «Archivo Black» solo tiene un peso: sin negrita
+  Archivo: 36,
+  "Archivo Black": 37,
+  "Courier Prime": 38,
 };
 export const Letra = z
   .enum(Object.keys(LETRAS) as [string, ...string[]])
@@ -299,13 +303,18 @@ export function camposDeMas(esquema: z.ZodType, valor: unknown, ruta = ""): Camp
   }
   if (!valor || typeof valor !== "object") return [];
   if (e instanceof z.ZodUnion) {
-    const opciones = (e.options as readonly z.ZodType[]).map(desenvolver).filter((o) => o instanceof z.ZodObject) as z.ZodObject[];
-    const disc = (e.def as { discriminator?: string }).discriminator;
-    const elegida =
-      (disc &&
-        opciones.find((o) => (o.shape[disc] as z.ZodType | undefined)?.safeParse((valor as Record<string, unknown>)[disc]).success)) ||
-      opciones.find((o) => o.safeParse(valor).success) ||
-      opciones[0];
+    // Plan 19: con uniones DENTRO de uniones (los bloques: `tipo: "bloque"` y luego
+    // `bloque: "cifra"`…), todas sus opciones en una lista, y se elige la que casa
+    // con TODOS sus campos fijos (los literales)
+    const hojas = (u: z.ZodUnion): z.ZodObject[] =>
+      (u.options as readonly z.ZodType[]).map(desenvolver).flatMap((o) => (o instanceof z.ZodUnion ? hojas(o) : o instanceof z.ZodObject ? [o] : []));
+    const opciones = hojas(e);
+    const v = valor as Record<string, unknown>;
+    const casanFijos = (o: z.ZodObject) => {
+      const fijos = Object.entries(o.shape as Record<string, z.ZodType>).filter(([, s]) => s instanceof z.ZodLiteral);
+      return fijos.length > 0 && fijos.every(([k, s]) => s.safeParse(v[k]).success);
+    };
+    const elegida = opciones.find(casanFijos) || opciones.find((o) => o.safeParse(valor).success) || opciones[0];
     return elegida ? camposDeMas(elegida, valor, ruta) : [];
   }
   if (!(e instanceof z.ZodObject)) return [];
@@ -377,6 +386,13 @@ export const PiezaForma = z.object({
   alinearTexto: Alinear.optional(),
   ...FormatoDeTodo,
   opacidad: z.number().min(0).max(100).optional(),
+  // Plan 19 (plantillas): el aire de dentro, dónde va el texto y la silueta dada la vuelta
+  margen: z.number().min(0).max(200).optional().describe("Rectángulo: el aire entre el borde y el texto, en px (por defecto 5)"),
+  alinearVertical: z.enum(["arriba", "centro", "abajo"]).optional().describe("Dónde va el texto de dentro, en vertical (por defecto, centrado)"),
+  volteo: z
+    .object({ h: z.boolean().optional(), v: z.boolean().optional() })
+    .optional()
+    .describe("Las de silueta, dadas la vuelta: `v` de arriba abajo (un trapecio estrecho arriba), `h` de lado"),
 });
 
 export const PiezaTexto = z.object({
@@ -434,6 +450,11 @@ export const PiezaFlecha = z.object({
   grosor: z.number().min(0.5).max(20).optional(),
   trazo: TrazoLinea.optional(),
   texto: z.string().min(1).max(500).optional().describe("Texto sobre la flecha (p. ej. «Sí», «después»)"),
+  // Plan 19 (plantillas): lo que se curva (las de la serpiente, alternando) y la letra de su texto
+  curvatura: z.number().min(-0.6).max(0.6).optional().describe("«curva»: cuánto se curva y hacia qué lado (−0,6 a 0,6; por defecto 0,15)"),
+  letra: Letra.optional().describe("La letra de su texto (por defecto Inter)"),
+  tamano: Tamano.optional().describe("El tamaño de su texto (por defecto 16)"),
+  colorTexto: Color.optional().describe("El color de su texto (por defecto, el de la flecha)"),
 });
 
 export const PiezaGrupo = z.object({
@@ -553,6 +574,296 @@ export const PiezaImagen = z.object({
   alto: z.number().positive().max(20000).optional(),
 });
 
+// ── Plan 19: bloques y plantillas ────────────────────────────────────────────
+
+/** Los 2 estilos de fábrica (lib/plantillas/estilos.ts). */
+export const ESTILOS_MCP = ["nico", "pizarra"] as const;
+export const EstiloMcp = z
+  .string()
+  .min(1)
+  .max(120)
+  .describe(
+    "El nombre o el id de un estilo: de fábrica («nico»: fondo gris claro, cifras en negro, etiquetas amarillas, lo importante en rojo, letra Archivo; «pizarra»: el sobrio; y los temas pastel, oceano, bosque, atardecer, corporativo, lavanda, tierra) o uno del usuario (los da `plantillas_ver`)",
+  );
+
+/** Un punto de una lista: un texto, o { titulo, texto } («Lo corto · y el detalle»), y si va DESTACADO (caja roja). */
+export const Punto = z.union([
+  z.string().min(1).max(400),
+  z.object({
+    titulo: z.string().min(1).max(120).optional().describe("Lo primero, en negrita"),
+    texto: z.string().min(1).max(400).optional(),
+    destacado: z.boolean().optional().describe("En la caja roja (lo que duele, lo importante). Si ninguno lo dice, el ÚLTIMO de cada lista va destacado"),
+  }),
+]);
+export type PuntoMcp = z.infer<typeof Punto>;
+
+export const Metrica = z.object({
+  valor: z.string().min(1).max(40).describe("La cifra, tal cual se ve («31 h», «×3», «16 %»)"),
+  etiqueta: z.string().min(1).max(80).optional().describe("Lo que es, en pequeño encima"),
+  heroe: z.boolean().optional().describe("LA cifra que manda (una por fila): con borde rojo"),
+});
+
+/** Un gráfico pequeño dentro de una plantilla o de un bloque. */
+export const GraficoMini = z.object({
+  titulo: z.string().min(1).max(120).optional(),
+  grafico: z.enum(["barras", "barrasTumbadas", "lineas", "progreso", "circular", "anillo"]),
+  datos: z.array(z.object({ etiqueta: z.string().max(80), valor: Numero })).min(1).max(MAX_DATOS_GRAFICO),
+  maximo: z.number().positive().optional(),
+});
+
+const Captura = z.object({
+  pie: z.string().min(1).max(160).optional().describe("Lo que es (debajo del hueco)"),
+  foto: Foto.optional().describe("Por defecto «hueco» (el usuario suelta ahí su captura)"),
+});
+
+const Calendario = z.object({
+  dias: z.number().int().min(1).max(31).describe("Cuántos días (7 una semana, 30 un mes)"),
+  marcados: z.array(z.number().int().min(1).max(31)).optional().describe("Los días llenos (negro)"),
+  destacados: z.array(z.number().int().min(1).max(31)).optional().describe("Los días en rojo"),
+  titulo: z.string().min(1).max(120).optional(),
+});
+
+/** La tarjeta de cierre (lo que se lleva quien lo ve). */
+const CtaDatos = z.object({
+  titulo: z.string().min(1).max(120),
+  etiqueta: z.string().min(1).max(60).optional().describe("La etiqueta amarilla junto al título («LEAD MAGNET»)"),
+  entregables: z.array(Punto).min(1).max(6),
+  palabra: z.string().min(1).max(40).optional().describe("La palabra clave («comenta SISTEMA»), resaltada en amarillo"),
+  captura: Captura.optional(),
+});
+
+/** Lo de más de una fase, un paso o una columna: un gráfico, un embudo, un calendario, una cifra o una frase en código. */
+export const Extra = z.union([
+  z.object({ grafico: GraficoMini }),
+  z.object({ embudo: z.array(z.string().min(1).max(80)).min(2).max(6).describe("De arriba (lo más ancho) a abajo") }),
+  z.object({ calendario: Calendario }),
+  z.object({ cifra: Metrica }),
+  z.object({ codigo: z.string().min(1).max(600).describe("Un encargo o un texto «tal cual», en letra de máquina sobre rosa") }),
+  z.object({ captura: Captura }),
+]);
+export type ExtraMcp = z.infer<typeof Extra>;
+
+const BloqueComun = {
+  tipo: z.literal("bloque"),
+  ref: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,30}$/, "letras, números, - o _ (hasta 30)")
+    .optional()
+    .describe("Nombre propio del bloque en esta tanda (va a su pieza principal: las flechas pueden ir a él)"),
+  ...Sitio,
+  ancho: z.number().positive().max(4000).optional().describe("Su ancho; el alto sale solo, con su texto"),
+  estilo: EstiloMcp.optional().describe("Por defecto «pizarra»"),
+};
+
+export const PiezaBloque = z.discriminatedUnion("bloque", [
+  z.object({ ...BloqueComun, bloque: z.literal("cifra"), ...Metrica.shape }).describe("Una cifra grande sobre negro con su etiqueta pequeña"),
+  z.object({ ...BloqueComun, bloque: z.literal("seccion"), texto: z.string().min(1).max(80) }).describe("La etiqueta amarilla de una sección («LO QUE ENTRA»)"),
+  z.object({ ...BloqueComun, bloque: z.literal("caja"), punto: Punto }).describe("Una caja blanca con borde fino («Lo corto · y el detalle»)"),
+  z.object({ ...BloqueComun, bloque: z.literal("destacada"), punto: Punto }).describe("La caja roja: lo que duele o lo importante"),
+  z.object({ ...BloqueComun, bloque: z.literal("remate"), texto: z.string().min(1).max(300) }).describe("La frase de remate, en rosa"),
+  z
+    .object({ ...BloqueComun, bloque: z.literal("lista"), etiqueta: z.string().min(1).max(80).optional(), puntos: z.array(Punto).min(1).max(12) })
+    .describe("Una etiqueta y una columna de cajas (la última, destacada)"),
+  z
+    .object({ ...BloqueComun, bloque: z.literal("pasos"), etiqueta: z.string().min(1).max(80).optional(), pasos: z.array(z.string().min(1).max(300)).min(1).max(10) })
+    .describe("Pasos numerados: un cuadrado negro con su número y el texto al lado (el último, en rojo)"),
+  z
+    .object({
+      ...BloqueComun,
+      bloque: z.literal("nodo"),
+      texto: z.string().min(1).max(60),
+      sub: z.string().min(1).max(80).optional(),
+      lado: z.number().min(40).max(600).optional(),
+      acento: z.boolean().optional().describe("En el color de acento (rojo en «nico») en vez de la tinta"),
+    })
+    .describe("Un círculo relleno con su texto (el centro de un cerebro, el número de un paso)"),
+  z.object({ ...BloqueComun, bloque: z.literal("captura"), ...Captura.shape, alto: z.number().positive().max(4000).optional() }).describe("Un hueco para una captura, con marco rojo y su pie"),
+  z.object({ ...BloqueComun, bloque: z.literal("grafico"), ...GraficoMini.shape }).describe("Un gráfico pequeño en su caja, con título"),
+  z.object({ ...BloqueComun, bloque: z.literal("calendario"), ...Calendario.shape }).describe("Una rejilla de días (una semana, un mes) con los llenos y los destacados"),
+  z.object({ ...BloqueComun, bloque: z.literal("embudo"), niveles: z.array(z.string().min(1).max(80)).min(2).max(6) }).describe("Un embudo de niveles, de lo más ancho a lo más estrecho"),
+  z
+    .object({
+      ...BloqueComun,
+      bloque: z.literal("testimonio"),
+      cita: z.string().min(1).max(400),
+      nombre: z.string().min(1).max(80),
+      rol: z.string().min(1).max(120).optional(),
+      foto: Foto.optional().describe("El avatar; por defecto, un hueco redondo"),
+    })
+    .describe("Una cita con su comilla roja, el avatar, el nombre y el cargo"),
+  z
+    .object({ ...BloqueComun, bloque: z.literal("cta"), ...CtaDatos.shape })
+    .describe("La tarjeta de cierre: título, lo que se lleva y la palabra clave, con marco rojo"),
+]);
+export type PiezaBloque = z.infer<typeof PiezaBloque>;
+export const BLOQUES_MCP = PiezaBloque.options.map((o) => o.shape.bloque.value);
+
+// Las secciones que comparten las 5 plantillas (todas opcionales: SOLO salen si vienen)
+const Cabecera = {
+  antetitulo: z.string().min(1).max(60).optional().describe("La etiqueta negra de encima del título («PROCESO · 5 PASOS»)"),
+  titulo: z.string().min(1).max(160).describe("El titular (con «\\n» para partirlo en dos líneas)"),
+  subtitulo: z.string().min(1).max(200).optional().describe("Debajo, en el color de acento"),
+  metricas: z.array(Metrica).min(1).max(5).optional().describe("Las cifras de la cabecera (una, `heroe`)"),
+};
+const Cierre = {
+  conclusion: z.string().min(1).max(300).optional().describe("La frase de remate grande, en rosa"),
+  pruebas: z
+    .object({
+      etiqueta: z.string().min(1).max(80).optional(),
+      capturas: z.array(Captura).min(1).max(4),
+    })
+    .optional()
+    .describe("La cadena de pruebas: huecos para capturas unidos con flechas rojas"),
+  cta: CtaDatos.optional()
+    .describe("La tarjeta de cierre (lo que se lleva quien lo ve)"),
+  testimonio: z
+    .object({ cita: z.string().min(1).max(400), nombre: z.string().min(1).max(80), rol: z.string().min(1).max(120).optional(), foto: Foto.optional() })
+    .optional(),
+};
+const Columna = z.object({
+  etiqueta: z.string().min(1).max(80).optional(),
+  puntos: z.array(Punto).max(10).optional(),
+  pasos: z.array(z.string().min(1).max(300)).max(8).optional().describe("Pasos numerados"),
+  frase: z.string().min(1).max(300).optional().describe("Una frase en rosa"),
+  extra: Extra.optional(),
+});
+
+export const ContenidoCerebro = z.object({
+  ...Cabecera,
+  centro: z.object({
+    etiqueta: z.string().min(1).max(40).optional().describe("La etiqueta roja de encima («EL CEREBRO»)"),
+    nombre: z.string().min(1).max(40),
+    sub: z.string().min(1).max(80).optional(),
+  }),
+  etiquetaRamas: z.string().min(1).max(80).optional().describe("El texto de las flechas que salen del centro"),
+  ramas: z
+    .array(
+      z.object({
+        nombre: z.string().min(1).max(40),
+        puntos: z.array(Punto).min(1).max(8),
+        resultado: z.string().min(1).max(60).optional().describe("La cifra que sale de esa rama (en negro, debajo)"),
+      }),
+    )
+    .min(3)
+    .max(6),
+  izquierda: Columna.optional().describe("La columna de la izquierda (lo que entra al cerebro)"),
+  derecha: Columna.optional().describe("La columna de la derecha (cómo se monta)"),
+  ...Cierre,
+});
+export const ContenidoFases = z.object({
+  ...Cabecera,
+  lectura: z.string().min(1).max(160).optional().describe("Cómo se lee («LEE EN Z: izquierda, derecha, abajo»)"),
+  fases: z
+    .array(
+      z.object({
+        nombre: z.string().min(1).max(40),
+        rango: z.string().min(1).max(30).optional().describe("Cuándo («días 1-7»)"),
+        alerta: z.string().min(1).max(40).optional().describe("Una etiqueta roja («cuello de botella»)"),
+        puntos: z.array(Punto).min(1).max(8),
+        extra: Extra.optional(),
+        entregable: z.string().min(1).max(200).optional().describe("Lo que sale de la fase («ENTREGABLE · …»)"),
+      }),
+    )
+    .min(2)
+    .max(8),
+  ...Cierre,
+});
+export const ContenidoSerpiente = z.object({
+  ...Cabecera,
+  frase: z.string().min(1).max(200).optional().describe("La frase rosa de la cabecera (el problema)"),
+  lectura: z.string().min(1).max(160).optional(),
+  pasos: z
+    .array(
+      z.object({
+        nombre: z.string().min(1).max(30),
+        etiqueta: z.string().min(1).max(40).optional().describe("Cuánto cuesta o cuánto dura («2 h · 1 vez»)"),
+        puntos: z.array(Punto).min(1).max(6),
+        extra: Extra.optional(),
+      }),
+    )
+    .min(3)
+    .max(7),
+  uniones: z.array(z.string().min(1).max(60)).max(6).optional().describe("El texto de las flechas entre pasos (del 1.º al 2.º, del 2.º al 3.º…)"),
+  fallos: z
+    .object({ titulo: z.string().min(1).max(120), puntos: z.array(z.string().min(1).max(300)).min(1).max(6), remate: z.string().min(1).max(200).optional() })
+    .optional()
+    .describe("Qué se rompe si te saltas un paso (pasos numerados en un marco rojo)"),
+  ...Cierre,
+});
+const Lado = z.object({
+  antetitulo: z.string().min(1).max(60).optional(),
+  palabra: z.string().min(1).max(30).describe("La palabra enorme de ese lado («IMPROVISA», «SISTEMA»)"),
+});
+export const ContenidoDuelo = z.object({
+  antes: Lado,
+  despues: Lado,
+  tesis: z.string().min(1).max(200).optional().describe("La frase que va en la barra negra, entre los dos lados"),
+  cabeceras: z.object({ antes: z.string().max(60), eje: z.string().max(40), despues: z.string().max(60) }).partial().optional(),
+  filas: z
+    .array(
+      z.object({
+        eje: z.string().min(1).max(30).describe("Qué se compara (en amarillo, en el medio)"),
+        antes: z.object({ titulo: z.string().min(1).max(80), detalle: z.string().min(1).max(200).optional() }),
+        despues: z.object({ titulo: z.string().min(1).max(80), detalle: z.string().min(1).max(200).optional() }),
+      }),
+    )
+    .min(3)
+    .max(8),
+  marcador: z
+    .array(z.object({ etiqueta: z.string().min(1).max(40), antes: z.string().min(1).max(30), despues: z.string().min(1).max(30) }))
+    .min(1)
+    .max(4)
+    .optional()
+    .describe("Las cifras de cada lado, abajo del duelo"),
+  diferencia: Columna.extend({ titulo: z.string().min(1).max(120) }).optional().describe("El marco rojo de «la única diferencia real»"),
+  pasos: z
+    .object({ etiqueta: z.string().min(1).max(80).optional(), items: z.array(z.object({ titulo: z.string().min(1).max(80), detalle: z.string().min(1).max(200).optional() })).min(1).max(5) })
+    .optional()
+    .describe("Cómo pasarse de lado: tarjetas numeradas"),
+  ...Cierre,
+});
+export const ContenidoCadena = z.object({
+  ...Cabecera,
+  frase: z.string().min(1).max(200).optional(),
+  lectura: z.string().min(1).max(160).optional(),
+  tiempos: z.array(z.string().min(1).max(30)).min(3).max(7).describe("Las columnas: los momentos («Día 1», «Semana 2»…)"),
+  carriles: z
+    .array(
+      z.object({
+        nombre: z.string().min(1).max(30).describe("Quién («CLIENTE», «LA MÁQUINA», «TÚ»)"),
+        sub: z.string().min(1).max(80).optional(),
+        estilo: z.enum(["normal", "destacado", "vacio"]).optional().describe("«destacado»: sus cajas en rojo; «vacio»: huecos discontinuos (lo que ya no haces)"),
+        celdas: z.array(z.array(z.string().min(1).max(200)).max(3)).describe("Una lista por columna (vacía = nada en ese momento)"),
+      }),
+    )
+    .min(2)
+    .max(5),
+  saltos: z
+    .array(z.object({ columna: z.number().int().min(1).max(7), desde: z.number().int().min(1).max(5), hasta: z.number().int().min(1).max(5), texto: z.string().min(1).max(80).optional() }))
+    .max(4)
+    .optional()
+    .describe("Flechas rojas de un carril a otro en una columna (carriles y columnas, contando desde 1)"),
+  reglas: z
+    .object({ titulo: z.string().min(1).max(120), puntos: z.array(z.string().min(1).max(300)).min(1).max(6), remate: z.string().min(1).max(200).optional() })
+    .optional(),
+  ...Cierre,
+});
+
+export const PLANTILLAS_MCP = ["cerebro", "fases", "serpiente", "duelo", "cadena"] as const;
+export type IdPlantilla = (typeof PLANTILLAS_MCP)[number];
+export const CONTENIDOS: Readonly<Record<IdPlantilla, z.ZodObject>> = {
+  cerebro: ContenidoCerebro,
+  fases: ContenidoFases,
+  serpiente: ContenidoSerpiente,
+  duelo: ContenidoDuelo,
+  cadena: ContenidoCadena,
+};
+export type ContenidoCerebro = z.infer<typeof ContenidoCerebro>;
+export type ContenidoFases = z.infer<typeof ContenidoFases>;
+export type ContenidoSerpiente = z.infer<typeof ContenidoSerpiente>;
+export type ContenidoDuelo = z.infer<typeof ContenidoDuelo>;
+export type ContenidoCadena = z.infer<typeof ContenidoCadena>;
+
 export const Pieza = z.discriminatedUnion("tipo", [
   PiezaForma,
   PiezaTexto,
@@ -563,8 +874,11 @@ export const Pieza = z.discriminatedUnion("tipo", [
   PiezaGrafico,
   PiezaTabla,
   PiezaImagen,
+  PiezaBloque,
 ]);
 export type Pieza = z.infer<typeof Pieza>;
+/** Una pieza ya sin bloques (los bloques se deshacen en piezas antes de construir). */
+export type PiezaSimple = Exclude<Pieza, PiezaBloque>;
 export type PiezaForma = z.infer<typeof PiezaForma>;
 export type PiezaTexto = z.infer<typeof PiezaTexto>;
 export type PiezaNota = z.infer<typeof PiezaNota>;
@@ -667,6 +981,8 @@ export const Orden = z.discriminatedUnion("tipo", [
   }),
   z.object({ tipo: z.literal("cambiar"), pagina: Id.optional(), cambios: z.array(Cambio).min(1).max(400), imagenes: Imagenes.optional() }),
   z.object({ tipo: z.literal("tema"), tema: TemaMcp }),
+  // Plan 20: un estilo (de fábrica o del usuario, por nombre o id): colores y letras
+  z.object({ tipo: z.literal("estilo"), estilo: EstiloMcp }),
   z.object({ tipo: z.literal("borrar"), pagina: Id.optional(), ids: z.array(z.string().min(1).max(64)).min(1).max(400) }),
   z.object({
     tipo: z.literal("mermaid"),
@@ -676,6 +992,18 @@ export const Orden = z.discriminatedUnion("tipo", [
     y: Numero.optional(),
     letra: Letra.optional(),
     tanda: Tanda.optional(),
+  }),
+  // Plan 19: una plantilla entera (el contenido se comprueba en la pestaña con su esquema: `CONTENIDOS`)
+  z.object({
+    tipo: z.literal("plantilla"),
+    pagina: Id.optional(),
+    plantilla: z.enum(PLANTILLAS_MCP),
+    estilo: EstiloMcp.optional(),
+    x: Numero.optional(),
+    y: Numero.optional(),
+    contenido: z.unknown(),
+    tanda: Tanda.optional(),
+    imagenes: Imagenes.optional(),
   }),
   z.object({ tipo: z.literal("ver"), pagina: Id.optional(), ancho: z.number().int().min(200).max(2000).optional() }),
   z.object({ tipo: z.literal("encajar"), pagina: Id.optional() }),

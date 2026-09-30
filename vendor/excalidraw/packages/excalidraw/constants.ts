@@ -139,7 +139,7 @@ export const FONT_FAMILY = {
   "Lilita One": 7,
   "Comic Shanns": 8,
   "Liberation Sans": 9,
-  // PIZARRA: las 26 fuentes añadidas (del 10 al 35). Ver fonts/Pizarra.
+  // PIZARRA: las 29 fuentes añadidas (del 10 al 38; 36-38, Plan 19). Ver fonts/Pizarra.
   ...PIZARRA_FONT_FAMILY,
 };
 

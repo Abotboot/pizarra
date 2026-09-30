@@ -1,8 +1,31 @@
 # Project Status
 
-**Última actualización:** 2026-09-30 (PLAN 18 HECHO y SUBIDO a `main` (falta que lo pruebe él): el MCP usa toda la pizarra; con él, los nombres de grupo que se encogen con el zoom, sin avisos de ayuda, la raya de huecos iguales y el «+» que copia el giro. Antes, ese día: el Plan 17, probado por él y SUBIDO; y la auditoría 3, en `main` en b9af64a)
+**Última actualización:** 2026-09-30 (PLAN 20 HECHO, SIN commit: estilos, apartado «Plantillas» con las plantillas solo para ver y «Nueva pizarra» con plantilla; migración 0005 aplicada. Antes: PLAN 19 hecho sin commit; PLAN 18 HECHO y SUBIDO a `main` (falta que lo pruebe él): el MCP usa toda la pizarra; con él, los nombres de grupo que se encogen con el zoom, sin avisos de ayuda, la raya de huecos iguales y el «+» que copia el giro. Antes, ese día: el Plan 17, probado por él y SUBIDO; y la auditoría 3, en `main` en b9af64a)
 
 ## Dónde estamos
+
+**HECHO el 2026-09-30, probado desde aquí, SIN commit: PLAN 20, plantillas (tanda 2)**
+([[decision-mcp-tableros]]). UN concepto, **«Estilo»** en el ☰ (sustituye a «Tema de colores»: los
+8 temas, Nico con letras Archivo y los «Tuyos», en `wb_estilos`: migración 0005 APLICADA con su
+«ok», AI Studio idéntico antes y después). Aplicar un estilo cambia colores y letras en todas las
+páginas, por PIEZA (un Ctrl+Z no lo desordena), sin cambiar el tamaño de nada; lo nuevo (a mano y
+del MCP) sale con sus letras. Editor 3 A. En el panel, **«Plantillas»** con tarjetas IGUALES a las
+de «Tus pizarras» (lo pidió él: «tiene que ser coherente»); un clic ABRE la plantilla como una
+pizarra **solo para ver** (él: «los clientes solamente las van a poder ver»; «Usar esta plantilla»
+crea una pizarra suya con la copia); **«Nueva pizarra»** pregunta en blanco o plantilla + estilo.
+MCP `pizarra_estilo`. Un revisor aparte encontró 14 fallos: arreglados y medidos (P20-11). Falta
+que lo pruebe él y el commit (Plan 19 y 20 juntos) cuando lo pida.
+
+**HECHO el 2026-09-30, probado desde aquí, SIN commit: PLAN 19, plantillas (tanda 1)**
+([[decision-mcp-tableros]]). Las 5 de Nico (cerebro, fases, serpiente, duelo, cadena) como
+plantillas de la Pizarra: la IA da el CONTENIDO (`pizarra_plantilla`, `plantillas_ver`) y el motor
+puro `lib/plantillas/` coloca cada pieza MEDIDA en la pestaña (`components/mcp/medir.ts`), en un
+paso de deshacer; estilos «nico» (su guía; etiquetas rectas y remate en rectángulo, elegidos 1 A y
+2 A) y «pizarra»; 14 bloques sueltos (`tipo: "bloque"`); repaso. 3 letras nuevas (Archivo, Archivo
+Black, Courier Prime, números 36-38) y el margen de dentro de un rectángulo (vendor
+`pizarraMargenDe`). Probado: tabla P19- de `CLAUDE.md` (0 avisos en las 5, recargar igual, un
+Ctrl+Z por plantilla, Codex de verdad a la primera). Falta la tanda 2 (barra lateral
+«Plantillas», estilos del cliente, «Duplicar»).
 
 **HECHO el 2026-09-30, probado desde aquí y SUBIDO a `main` (falta que lo pruebe él): PLAN 18, el MCP
 usa toda la pizarra** ([[decision-mcp-tableros]]). Lo que pidió meter: gráficos, iconos y tablas;

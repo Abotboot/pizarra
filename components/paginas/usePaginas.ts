@@ -80,6 +80,17 @@ export type CambioTodas = (
   elementos: readonly ExcalidrawElement[],
   fondo: string,
 ) => { elementos: ExcalidrawElement[]; fondo: string };
+/**
+ * `cambiarTodas`. `preparar` (Plan 20), si viene, recibe lo de TODAS las páginas
+ * que se van a cambiar antes de cambiar ninguna (cargar las letras que el
+ * cambio va a medir: `cambio` no puede esperar).
+ */
+export type CambiarTodas = (
+  cambio: CambioTodas,
+  mensaje: string,
+  alDeshacer?: () => void,
+  preparar?: (paginas: readonly (readonly ExcalidrawElement[])[]) => Promise<void>,
+) => Promise<boolean>;
 
 /** Un respiro para que Excalidraw asiente lo último (sin el freno de las pestañas ocultas). */
 const respiro = () =>
@@ -781,7 +792,7 @@ export function usePaginas({
    * conflicto o borrada en otra pestaña se salta. Deja el aviso con «Deshacer».
    */
   const cambiarTodas = useCallback(
-    async (cambio: CambioTodas, mensajeTema: string, alDeshacer?: () => void) => {
+    async (...[cambio, mensajeTema, alDeshacer, preparar]: Parameters<CambiarTodas>) => {
       let mensaje = mensajeTema;
       if (!api) return false;
       // AU-34 (auditoría 3): una página BLOQUEADA no se toca (y ahí no hay Ctrl+Z)
@@ -789,6 +800,15 @@ export function usePaginas({
       const ids = listaRef.current.map((p) => p.id).filter((id) => !bloqueadas.has(id));
       for (const id of ids) {
         if (id !== guardado.paginaActual()) await asegurarDibujo(id);
+      }
+      if (preparar) {
+        await preparar(
+          ids.map((id) => {
+            if (id === guardado.paginaActual()) return api.getSceneElements();
+            const m = memoria.get(id);
+            return ((m?.elementos ?? m?.documento?.elements) ?? []) as readonly ExcalidrawElement[];
+          }),
+        );
       }
       const registro: NonNullable<typeof antesDeTodas.current>["paginas"] = [];
       const actualId = guardado.paginaActual();
@@ -843,9 +863,13 @@ export function usePaginas({
       const despues = new Map(r.despues.map((e) => [e.id, e.version] as const));
       return actuales.map((e) => {
         const previo = antes.get(e.id);
-        return previo && despues.get(e.id) === e.version && previo.version !== e.version
-          ? newElementWith(previo, {})
-          : e;
+        if (!previo) {
+          // Plan 20: lo que NACIÓ con el cambio (un texto de dentro rehecho con
+          // otra letra lleva id nuevo) se va, si nadie lo ha tocado después; si
+          // no, quedaría encima del viejo resucitado
+          return despues.get(e.id) === e.version && !e.isDeleted ? newElementWith(e, { isDeleted: true }) : e;
+        }
+        return despues.get(e.id) === e.version && previo.version !== e.version ? newElementWith(previo, {}) : e;
       });
     };
     for (const r of registro) {

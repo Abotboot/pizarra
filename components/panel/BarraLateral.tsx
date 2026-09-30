@@ -9,6 +9,7 @@ import {
   IconPlus,
   IconSearch,
   IconStar,
+  IconTemplate,
   IconTrash,
 } from "@tabler/icons-react";
 import Link from "next/link";
@@ -105,6 +106,11 @@ export function BarraLateral({ carpetas }: { carpetas: Carpeta[] }) {
         <Link href={conBusqueda("/favoritas")} className={`nav ${ruta === "/favoritas" ? "nav--activo" : ""}`}>
           <IconStar size={17} stroke={1.75} />
           Favoritos
+        </Link>
+        {/* Plan 20: las plantillas de ejemplo */}
+        <Link href={conBusqueda("/plantillas")} className={`nav ${ruta === "/plantillas" ? "nav--activo" : ""}`}>
+          <IconTemplate size={17} stroke={1.75} />
+          Plantillas
         </Link>
 
         <div className="nav" style={{ cursor: "default" }}>

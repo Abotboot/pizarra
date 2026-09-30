@@ -25,7 +25,8 @@ import { BarraPieza } from "./piezas/BarraPieza";
 import { CapaPiezas } from "./piezas/CapaPiezas";
 import { CapaTabla } from "./tabla/CapaTabla";
 import { EditorTabla } from "./tabla/EditorTabla";
-import { setPizarraDelTema } from "./temas/eleccion";
+import { estiloElegido, setPizarraDelTema } from "./temas/eleccion";
+import { letraDeLoNuevo } from "./temas/aplicarTema";
 import { PanelTemas } from "./temas/PanelTemas";
 import { IndicadorGuardado } from "./IndicadorGuardado";
 import { MenuPrincipal } from "./MenuPrincipal";
@@ -46,6 +47,7 @@ import { useRuedaRaton } from "./useRuedaRaton";
 import { EnlaceAlPasar } from "./texto/EnlaceAlPasar";
 import { tamanoTextoNuevo } from "./texto/tamano";
 import { CanalMcp } from "./mcp/CanalMcp";
+import { usePlantillaInicial } from "./plantillas/usePlantillaInicial";
 
 /** Lo que el servidor pinta de una pizarra: solo su nombre (los dibujos, del navegador). */
 export type PizarraAbierta = Pick<PizarraInicial, "id" | "nombre" | "notas">;
@@ -150,6 +152,9 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
       // a mitad del arrastre se mueve suelto. Su dibujo, como el de Miro, en
       // vendor (renderer/renderSnaps.ts)
       objectsSnapModeEnabled: true,
+      // Plan 20: la letra de lo nuevo, la del estilo de esta pizarra (Excalidraw no
+      // la guarda: se vuelve a poner al abrir cada página)
+      ...(estiloElegido().letras ? { currentItemFontFamily: letraDeLoNuevo(estiloElegido()) } : {}),
     }),
     [tema],
   );
@@ -205,6 +210,9 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
   // (Gemini, vía el servidor) y se vuelve texto. Aquí y no en el estuche: si
   // escribes y pulsas Escape, se lee igual.
   const leyendo = usePasarATexto(api, pizarra.id);
+
+  // Plan 20: recién creada con una plantilla (`?plantilla=`), se monta sola
+  usePlantillaInicial(api, pizarra.id, paginas);
 
   // Solo en `npm run dev`: deja la pizarra accesible desde la consola como
   // `window.__pizarra`, para MEDIR comportamientos (posición del tablero,
