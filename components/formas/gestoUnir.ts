@@ -14,7 +14,7 @@ import type { Lado, Punto } from "./geometriaUnir";
  *   dónde se soltó, en coordenadas de la escena (el menú sigue al tablero).
  */
 export type GestoUnir =
-  | { fase: "pulsado"; origenId: string; lado: Lado; pointerId: number; inicio: Punto }
+  | { fase: "pulsado"; origenId: string; lado: Lado; pointerId: number; inicio: Punto; tactil?: boolean }
   | { fase: "arrastrando"; origenId: string; lado: Lado; pointerId: number; cliente: Punto }
   | { fase: "menu"; origenId: string; lado: Lado; punto: Punto };
 

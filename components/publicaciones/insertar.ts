@@ -1,3 +1,4 @@
+import { idNuevo } from "@/lib/idNuevo";
 import { convertToExcalidrawElements } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, FileId } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -59,7 +60,7 @@ export async function insertarPublicacion(
   const centro = donde ?? centroDeLaVista(s);
   const ancho = ficha.ancho / zoom;
   const alto = ficha.alto / zoom;
-  const fileId = `ficha-${crypto.randomUUID()}` as FileId;
+  const fileId = `ficha-${idNuevo()}` as FileId;
   const archivo: BinaryFileData = {
     id: fileId,
     dataURL: ficha.dataURL as BinaryFileData["dataURL"],
@@ -70,7 +71,7 @@ export async function insertarPublicacion(
     [
       {
         type: "image",
-        id: crypto.randomUUID(),
+        id: idNuevo(),
         fileId,
         x: centro.x - ancho / 2,
         y: centro.y - alto / 2,

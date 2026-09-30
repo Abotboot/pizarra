@@ -55,6 +55,13 @@ body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .shapes-section {
 body .excalidraw .HintViewer {
   display: none;
 }
+/* «Explorar bibliotecas» de la Biblioteca, FUERA (2026-09-30, Alejandro): llevaba
+   a la web de Excalidraw, con dibujos a mano. Sale abajo del panel (su barra
+   entera, con su raya) y, con la biblioteca vacía, junto al «⋯» (este se queda). */
+body .excalidraw .library-menu-browse-button,
+body .excalidraw .library-menu-control-buttons--at-bottom {
+  display: none;
+}
 /* «Guardado» y «Biblioteca», a la derecha (sin esto, con la columna del centro
    vacía se iban al centro de la pantalla: medido el 2026-09-26). */
 body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .layer-ui__wrapper__top-right {
@@ -66,9 +73,10 @@ body .excalidraw:not(.excalidraw--mobile) .App-menu_top > .layer-ui__wrapper__to
    tabla), con un trazo, una imagen o una ficha, escribiendo en una tabla o el
    texto de una flecha… Ahora cada cosa lleva su barra ENCIMA
    (components/formas/BarraForma.tsx y components/piezas/BarraPieza.tsx), y una
-   mezcla, su barrita. En el MÓVIL se queda: allí no hay barras encima, es la
-   paleta de la fila de arriba (y allí no es `.App-menu__left`). «Encajar todo»
-   no lo cuenta escondido (`pizarraMargenes` mide 0). */
+   mezcla, su barrita. En el MÓVIL (donde es la paleta de la fila de arriba y no
+   `.App-menu__left`), fuera también desde el Plan 21: allí la barra de la pieza
+   va abajo (bloque «Plan 21» al final). «Encajar todo» no lo cuenta escondido
+   (`pizarraMargenes` mide 0). */
 body .excalidraw:not(.excalidraw--mobile) .App-menu__left {
   display: none;
 }
@@ -2003,4 +2011,157 @@ body .excalidraw .pizarra-boton-icono[aria-disabled="true"] {
    a su sitio (3) */
 .pizarra-barra-forma:has(.pizarra-barra-forma__ventanita, .pizarra-barra-forma__menu, .pizarra-tamano__lista) {
   z-index: 5;
+}
+
+/* ── Plan 21: la barra de encima de las piezas, en el MÓVIL (opción B) ─────────
+   La MISMA barra que en el ordenador (components/formas/BarraForma.tsx y
+   components/piezas/BarraPieza.tsx, con `data-movil`), ABAJO, en el sitio de la
+   de herramientas, que se esconde mientras haya algo elegido. Botones de 40 e
+   iconos de 24, como la de herramientas del móvil; se desliza con el dedo y el
+   difuminado (`data-mas`) va con dos velos pegados a los lados (una máscara en la
+   barra recortaría también sus hojas). Sube con el teclado (`--pizarra-teclado`,
+   components/comunes/useTeclado.ts). Centrada SIN `transform`: con él, sus hojas
+   (`position: fixed`) quedarían dentro de la barra y se recortarían. */
+body .excalidraw .pizarra-barra-forma[data-movil] {
+  top: auto;
+  bottom: calc(8px + var(--pizarra-teclado, 0px));
+  left: 8px;
+  right: 8px;
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  margin-inline: auto;
+  box-sizing: border-box;
+  transform: none;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+body .excalidraw .pizarra-barra-forma[data-movil]::-webkit-scrollbar {
+  display: none;
+}
+body .excalidraw .pizarra-barra-forma[data-movil] > * {
+  flex-shrink: 0;
+}
+/* los velos del difuminado: pegados a cada lado, sin ocupar sitio ni tocarse */
+body .excalidraw .pizarra-barra-forma[data-movil]::before,
+body .excalidraw .pizarra-barra-forma[data-movil]::after {
+  content: "";
+  position: sticky;
+  z-index: 1;
+  flex: 0 0 24px;
+  align-self: stretch;
+  margin: -4px 0;
+  pointer-events: none;
+  opacity: 0;
+}
+body .excalidraw .pizarra-barra-forma[data-movil]::before {
+  order: -1;
+  left: -4px;
+  margin-right: -24px;
+  background: linear-gradient(to right, var(--island-bg-color), transparent);
+}
+body .excalidraw .pizarra-barra-forma[data-movil]::after {
+  order: 99;
+  right: -4px;
+  margin-left: -24px;
+  background: linear-gradient(to left, var(--island-bg-color), transparent);
+}
+body .excalidraw .pizarra-barra-forma[data-movil][data-mas="inicio"]::before,
+body .excalidraw .pizarra-barra-forma[data-movil][data-mas="ambos"]::before,
+body .excalidraw .pizarra-barra-forma[data-movil][data-mas="fin"]::after,
+body .excalidraw .pizarra-barra-forma[data-movil][data-mas="ambos"]::after {
+  opacity: 1;
+}
+body .excalidraw .pizarra-barra-forma[data-movil] .pizarra-barra-forma__boton,
+body .excalidraw .pizarra-barra-forma[data-movil] .pizarra-tamano__boton {
+  height: 40px;
+  min-width: 40px;
+}
+body .excalidraw .pizarra-barra-forma[data-movil] .pizarra-barra-forma__boton:not(.pizarra-barra-forma__boton--ancho) {
+  width: 40px;
+}
+body .excalidraw .pizarra-barra-forma[data-movil] .pizarra-barra-forma__boton > svg:not(.pizarra-barra-forma__flecha) {
+  width: 24px;
+  height: 24px;
+}
+body .excalidraw .pizarra-barra-forma[data-movil] .pizarra-barra-forma__muestra,
+body .excalidraw .pizarra-barra-forma[data-movil] .pizarra-barra-forma__aro {
+  width: 22px;
+  height: 22px;
+}
+/* Con el dedo, el «pasar por encima» se quedaría pegado */
+@media (hover: none) {
+  body .excalidraw .pizarra-barra-forma[data-movil] .pizarra-barra-forma__boton:hover:not([aria-pressed="true"]) {
+    background-color: transparent;
+  }
+}
+/* Sus ventanitas y las listas de Letra y Tamaño de la fila: HOJAS a todo el
+   ancho, 8 px encima de la barra (su alto, 48), como las de las herramientas
+   (`data-hoja`): como mucho el 60 % del lienzo y con desplazamiento dentro. Una
+   lista DENTRO de una ventanita (en su caja) se queda en ella. Lo fijo se mide
+   desde la ventana: el sitio del lienzo, en las `--pizarra-fijo-*` (useTeclado). */
+body .excalidraw .pizarra-barra-forma[data-movil] .pizarra-barra-forma__ventanita,
+body .excalidraw
+  .pizarra-barra-forma[data-movil]
+  .pizarra-tamano:not(.pizarra-tamano--caja, .pizarra-barra-forma__ventanita *)
+  > .pizarra-tamano__lista {
+  position: fixed;
+  z-index: 5;
+  top: auto;
+  bottom: calc(var(--pizarra-fijo-abajo, 0px) + 64px + var(--pizarra-teclado, 0px));
+  left: calc(var(--pizarra-fijo-izquierda, 0px) + 8px);
+  right: calc(var(--pizarra-fijo-derecha, 0px) + 8px);
+  width: auto;
+  min-width: 0;
+  max-height: calc(var(--pizarra-fijo-alto, 60vh) * 0.6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  translate: none;
+}
+body .excalidraw .pizarra-barra-forma[data-movil] .pizarra-barra-forma__ventanita > * {
+  max-width: 360px;
+  margin-inline: auto;
+}
+/* Con algo elegido, la barra de la pieza en vez de la de herramientas (y sus
+   hojas); al soltarlo, vuelven. */
+body .excalidraw.excalidraw--mobile:has(.pizarra-barra-forma[data-movil]) .pizarra-barra,
+body .excalidraw.excalidraw--mobile:has(.pizarra-barra-forma[data-movil]) [data-hoja]:not(.pizarra-elegir-grafico) {
+  display: none;
+}
+/* Los «+» de los lados, también en el móvil: el círculo, igual; lo que se toca,
+   40 px; y arrastrarlo no mueve el tablero. */
+body .excalidraw.excalidraw--mobile .pizarra-formas__mas {
+  touch-action: none;
+}
+body .excalidraw.excalidraw--mobile .pizarra-formas__mas::before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+}
+/* Fuera el panel de estilo de Excalidraw del móvil (su botón de la paleta en la
+   fila de arriba y su hoja): lo hace la barra de la pieza. */
+body .excalidraw.excalidraw--mobile .App-mobile-menu,
+body .excalidraw.excalidraw--mobile .App-toolbar-content button.pizarra-mantener-edicion[aria-label="Editar"] {
+  display: none;
+}
+
+/* «Elige el gráfico» (Plan 21, components/pegar/CapaPegarDatos.tsx): al pegar de
+   una hoja de cálculo algo que encaja en un gráfico. En el sitio del pegado, con
+   el aspecto de las ventanitas de las barras; en el móvil, hoja encima de la
+   barra de herramientas (como sus paneles). */
+body .excalidraw .pizarra-elegir-grafico {
+  z-index: 5;
+  width: 226px;
+}
+body .excalidraw .pizarra-elegir-grafico[data-hoja] {
+  top: auto;
+  left: 8px;
+  right: 8px;
+  bottom: calc(64px + var(--pizarra-teclado, 0px));
+  width: auto;
+  max-height: 60%;
 }

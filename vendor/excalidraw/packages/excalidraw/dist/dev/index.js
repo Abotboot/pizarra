@@ -593,6 +593,7 @@ import {
   pizarraSiluetaRuta,
   pizarraSiluetaTramos,
   pizarraSinEscondidos,
+  pizarraSinTemblor,
   pizarraTablaAltosNecesarios,
   pizarraTablaDe,
   pizarraTablaMedidas,
@@ -714,7 +715,7 @@ import {
   wrapText,
   youtubeIcon,
   zoomAreaIcon
-} from "./chunk-KQCDFGF7.js";
+} from "./chunk-E5PMKYRV.js";
 import {
   define_import_meta_env_default
 } from "./chunk-XVLJCLW2.js";
@@ -756,7 +757,7 @@ var globImport_locales_json = __glob({
   "./locales/de-DE.json": () => import("./locales/de-DE-DMRXZ2SZ.js"),
   "./locales/el-GR.json": () => import("./locales/el-GR-HIKPLEXI.js"),
   "./locales/en.json": () => import("./locales/en-OZCJJ2HN.js"),
-  "./locales/es-ES.json": () => import("./locales/es-ES-SAQBTNDX.js"),
+  "./locales/es-ES.json": () => import("./locales/es-ES-JFIMOWXM.js"),
   "./locales/eu-ES.json": () => import("./locales/eu-ES-3TOEU5DE.js"),
   "./locales/fa-IR.json": () => import("./locales/fa-IR-527GAKUP.js"),
   "./locales/fi-FI.json": () => import("./locales/fi-FI-M3WLVDFP.js"),
@@ -7904,7 +7905,7 @@ var exportCanvas = async (type, elements, appState, files, {
     let blob = canvasToBlob(tempCanvas);
     if (appState.exportEmbedScene) {
       blob = blob.then(
-        (blob2) => import("./data/image-M44LZWVC.js").then(
+        (blob2) => import("./data/image-HLNQ45L2.js").then(
           ({ encodePngMetadata }) => encodePngMetadata({
             blob: blob2,
             metadata: serializeAsJSON(elements, appState, files, "local")
@@ -37072,6 +37073,7 @@ export {
   pizarraSiluetaPoligono,
   pizarraSiluetaRuta,
   pizarraSiluetaTramos,
+  pizarraSinTemblor,
   pizarraTablaAltosNecesarios,
   pizarraTablaDe,
   pizarraTablaMedidas,

@@ -63,6 +63,7 @@ import { isFiniteNumber, pointFrom } from "@excalidraw/math";
 import { detectLineHeight } from "../element/textMeasurements";
 // PIZARRA (Plan 17): las notas y las formas de antes, a lo de ahora
 import { pizarraMigrarAjuste } from "../element/pizarraAjuste";
+import { pizarraEsLineaRecta } from "../element/pizarraRecto";
 import {
   updateElbowArrowPoints,
   validateElbowPoints,
@@ -176,7 +177,10 @@ const restoreElementWithProperties = <
     fillStyle: element.fillStyle || DEFAULT_ELEMENT_PROPS.fillStyle,
     strokeWidth: element.strokeWidth || DEFAULT_ELEMENT_PROPS.strokeWidth,
     strokeStyle: element.strokeStyle ?? DEFAULT_ELEMENT_PROPS.strokeStyle,
-    roughness: element.roughness ?? DEFAULT_ELEMENT_PROPS.roughness,
+    // PIZARRA (2026-09-30): las flechas y líneas de antes, rectas (pizarraRecto.ts)
+    roughness: pizarraEsLineaRecta(extra.type || element.type)
+      ? 0
+      : element.roughness ?? DEFAULT_ELEMENT_PROPS.roughness,
     opacity:
       element.opacity == null ? DEFAULT_ELEMENT_PROPS.opacity : element.opacity,
     angle: element.angle || (0 as Radians),

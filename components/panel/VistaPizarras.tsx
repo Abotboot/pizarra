@@ -81,6 +81,8 @@ export function VistaPizarras({
           {pizarras.length > 0 && (
             <>
               <select
+                // la marca del autorrelleno de Chrome del iPhone (como el buscador)
+                suppressHydrationWarning
                 className="selector"
                 aria-label="Ordenar"
                 value={orden}

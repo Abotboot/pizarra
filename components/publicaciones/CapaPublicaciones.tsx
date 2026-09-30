@@ -21,6 +21,7 @@ import { estaEscondido, gruposPlegados } from "../grupos/catalogo";
 import { paginaBloqueada } from "../paginas/eventos";
 import { alSonarOtro, avisarQueSuena } from "../reproduciendo";
 import { alAbrirFicha } from "../abrirFicha";
+import { registrarPegadorDelMenu } from "../comunes/pegarMenu";
 import { insertarPublicacion } from "./insertar";
 import "./redes.css";
 
@@ -75,9 +76,6 @@ const ANCHO_MINIMO: Record<Red, number> = { instagram: 326, x: 250, youtube: 0, 
 const TRAS_PREPARADO_MS = 1500;
 /** Si la red no dice nada, se enseña igual (tras cargar la página del reproductor). */
 const COMO_MUCHO_MS: Record<Red, number> = { instagram: 2500, x: 2500, youtube: 5000, tiktok: 5000 };
-
-/** Los clics que la Pizarra le vuelve a mandar al menú de Excalidraw: no se cogen otra vez. */
-const reenviados = new WeakSet<Event>();
 
 const editable = (t: EventTarget | null) =>
   t instanceof HTMLElement && !!t.closest("input, textarea, select, [contenteditable='true']");
@@ -233,7 +231,6 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
     const contenedor = () => document.querySelector<HTMLElement>(".excalidraw");
     let pulsado: { x: number; y: number; id: number } | null = null;
     let puntero: { x: number; y: number } | null = null;
-    let menu: { x: number; y: number } | null = null;
     let pegarTexto = false;
 
     const escena = (clientX: number, clientY: number) => viewportCoordsToSceneCoords({ clientX, clientY }, api.getAppState());
@@ -333,38 +330,15 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
       pegarPublicacion(texto, puntero);
     };
 
-    // El clic derecho: dónde, para pegar ahí
-    const alMenu = (e: MouseEvent) => {
-      if (e.target instanceof HTMLCanvasElement && e.target.closest(".excalidraw")) menu = { x: e.clientX, y: e.clientY };
-    };
-
-    // «Pegar» en el menú del clic derecho: Excalidraw lee el portapapeles él
-    // mismo. Se coge el clic antes que él: si es un enlace de las 4 redes, su
-    // ficha; si no (o no se puede leer), se le devuelve el clic tal cual.
-    const alElegirEnMenu = (e: MouseEvent) => {
-      if (reenviados.has(e)) return;
-      const opcion = e.target instanceof Element ? e.target.closest<HTMLElement>('.context-menu li[data-testid="paste"]') : null;
-      if (!opcion) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      const devolver = () => {
-        const otro = new MouseEvent("click", { bubbles: true, cancelable: true });
-        reenviados.add(otro);
-        opcion.dispatchEvent(otro);
-      };
-      void navigator.clipboard
-        .readText()
-        .then((texto) => {
-          const limpio = texto.trim();
-          if (!reconocerEnlace(limpio).ok || !opcion.isConnected) {
-            devolver();
-            return;
-          }
-          api.updateScene({ appState: { contextMenu: null } });
-          pegarPublicacion(limpio, menu ?? puntero ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 });
-        })
-        .catch(devolver);
-    };
+    // «Pegar» en el menú del clic derecho: si es un enlace de las 4 redes, su
+    // ficha (la pieza común, components/comunes/pegarMenu.ts; si no, lo de siempre)
+    const quitarDelMenu = registrarPegadorDelMenu((texto, donde) => {
+      const limpio = texto.trim();
+      if (!reconocerEnlace(limpio).ok) return false;
+      api.updateScene({ appState: { contextMenu: null } });
+      pegarPublicacion(limpio, donde);
+      return true;
+    });
 
     const alMover = (e: PointerEvent) => {
       puntero = { x: e.clientX, y: e.clientY };
@@ -379,8 +353,6 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
     window.addEventListener("keydown", alTeclear, true);
     window.addEventListener("keyup", alSoltarTecla, true);
     window.addEventListener("paste", alPegar, true);
-    window.addEventListener("contextmenu", alMenu, true);
-    window.addEventListener("click", alElegirEnMenu, true);
     window.addEventListener("pointermove", alMover, { capture: true, passive: true });
     return () => {
       window.removeEventListener("pointerdown", alPulsar, true);
@@ -389,8 +361,7 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
       window.removeEventListener("keydown", alTeclear, true);
       window.removeEventListener("keyup", alSoltarTecla, true);
       window.removeEventListener("paste", alPegar, true);
-      window.removeEventListener("contextmenu", alMenu, true);
-      window.removeEventListener("click", alElegirEnMenu, true);
+      quitarDelMenu();
       window.removeEventListener("pointermove", alMover, true);
     };
   }, [api, pizarraId, reproducir, parar]);

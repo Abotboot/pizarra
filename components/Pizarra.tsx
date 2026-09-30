@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { PizarraConPaginas, PizarraInicial } from "@/lib/tipos-pizarra";
 import { CapaAdjuntos } from "./adjuntar/CapaAdjuntos";
 import { CapaPublicaciones } from "./publicaciones/CapaPublicaciones";
+import { CapaPegarDatos } from "./pegar/CapaPegarDatos";
 import { BarraHerramientas } from "./BarraHerramientas";
 import { BotonMisPizarras } from "./BotonMisPizarras";
 import { BarraForma } from "./formas/BarraForma";
@@ -304,6 +305,8 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
       {/* Vídeos, audios y documentos: soltar, pegar, reproducir y subir. */}
       <CapaAdjuntos api={api} pizarraId={pizarra.id} />
       <CapaPublicaciones api={api} pizarraId={pizarra.id} />
+      {/* Plan 21: pegar de Excel o Google Sheets → gráfico o tabla de la Pizarra */}
+      <CapaPegarDatos api={api} />
       {/* La barra de herramientas (la de Excalidraw se esconde: Plan 12). */}
       <BarraHerramientas api={api} />
       {/* Las formas (Plan 6): poner una (clic, escribir al momento, las de

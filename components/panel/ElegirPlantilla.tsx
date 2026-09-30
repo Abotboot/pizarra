@@ -89,7 +89,9 @@ export function ElegirPlantilla({
         </div>
         <label className="elegir__estilo">
           <span>Estilo</span>
-          <select className="selector" aria-label="Estilo" value={estilo} onChange={(e) => {
+          {/* la marca del autorrelleno de Chrome del iPhone (como el buscador): con
+              `?usar=` esta ventana llega ya abierta desde el servidor */}
+          <select suppressHydrationWarning className="selector" aria-label="Estilo" value={estilo} onChange={(e) => {
               setEstilo(e.target.value);
               setEstiloAMano(true);
             }}>

@@ -90,7 +90,11 @@ temas, **Nico** con sus letras Archivo y los **tuyos**, guardados en la base de 
 las páginas, y lo nuevo sale con él). Y **sin el panel de estilo de Excalidraw** en el ordenador
 (2026-09-29, maqueta A): cada cosa elegida lleva su barra encima (también un trazo a mano,
 una imagen y una ficha) y una mezcla, su barrita (Relleno, Borde, Agrupar, Alinear, candado,
-«⋯»). Y todo **coherente** (Plan 15, 2026-09-29): lo que hace lo mismo se ve y
+«⋯»); y desde el **Plan 21** (2026-09-30) tampoco en el MÓVIL: allí la MISMA barra va ABAJO, en el
+sitio de la de herramientas (opción B), con sus ventanitas como hojas y los «+» también. Y nada
+«a mano»: las **flechas y líneas, rectas** (también las de antes, al abrir), sin «Explorar
+bibliotecas», y lo **pegado de Excel o Sheets** sale como gráfico (preguntando el tipo) o tabla de
+la Pizarra, nunca el gráfico a mano de Excalidraw. Y todo **coherente** (Plan 15, 2026-09-29): lo que hace lo mismo se ve y
 funciona igual en todas partes (Tamaño, Letra, Formato, colores, interruptores, casillas, menús
 «⋯», Escape), con las piezas de `components/comunes/`. Y el **MCP de la Pizarra**
 (Plan 14, el objetivo de fondo): Claude Code y Codex montan tableros PIEZA A PIEZA
@@ -940,6 +944,21 @@ components/
                       contenido por plantilla, para `plantillas_ver`). Las flechas y
                       líneas se ponen DESPUÉS de las formas (encima): lo que tenga que
                       quedar detrás, como la espina del Duelo, va como forma)
+  comunes/useMovil.ts, useDeslizar.ts, useTeclado.ts  (Plan 21) si es MÓVIL (la clase
+                    `excalidraw--mobile`), la fila que se desliza con su difuminado (`data-mas`) y
+                    dónde está el lienzo y lo que tapa el teclado (`--pizarra-teclado`,
+                    `--pizarra-fijo-*`): la barra de herramientas y las barras de encima de las
+                    piezas, que en el móvil van ABAJO (`data-movil`, CSS «Plan 21» al final de
+                    globals.css) con sus ventanitas y listas como HOJAS (`position: fixed`: dentro
+                    de una barra que se desliza, con `absolute` se recortarían)
+  comunes/pegarMenu.ts  (Plan 21) «Pegar» del clic derecho, compartido: cada capa que pega lo
+                    suyo (publicaciones, datos de una hoja) mira el texto; si ninguna, a Excalidraw
+  pegar/CapaPegarDatos.tsx  (Plan 21, en Pizarra.tsx) lo pegado de Excel o Google Sheets (Ctrl+V
+                    y clic derecho): gráfico → antes «Elige el gráfico» (6 tipos y «Como tabla»);
+                    si no, tabla con cabecera, donde se pega. Cómo se lee: lib/pegarDatos.ts
+                    (PURO, `npm run probar:pegar`: tabuladores, comillas de Excel, decimales en
+                    español, series, al revés, 30 × 30). Vendor ya no lo lee como hoja
+                    (`clipboard.ts`, `PIZARRA_HOJA_DE_CALCULO`)
   comunes/encajar.ts  ⭐ LO QUE SE ABRE, SIEMPRE A LA VISTA (AU-1, AU-10, AU-11): ventanitas,
                     listas, menús y letreros de las barras y paneles se abren encima si no
                     caben debajo, se corren de lado y, si no caben de ninguna forma, con su
@@ -1578,6 +1597,18 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
 "Una pieza del MCP sale mal"    → components/mcp/construir.ts (cómo se hace) y ejecutar.ts
                                    (cómo se mete y se guarda). Mirarla con `pizarra_ver` y con
                                    `window.__pizarra` en la pestaña
+"La barra de una pieza en el
+ MÓVIL: dónde va, sus hojas, las
+ herramientas que se esconden"  → `data-movil` en formas/BarraForma.tsx y piezas/BarraPieza.tsx
+                                   (`leerInfo`: ya no se esconde en el móvil), el bloque «Plan
+                                   21» al final de globals.css y comunes/useMovil, useDeslizar,
+                                   useTeclado. En encajar.ts, lo de `[data-movil]` no se mueve
+                                   (lo pone el CSS). Pruebas MV-…
+"Pegar de Excel o Sheets: sale
+ texto, otro gráfico o la tabla
+ mal"                           → lib/pegarDatos.ts (qué es: añadir el caso a
+                                   scripts/probar-pegar.mjs) y components/pegar/CapaPegarDatos.tsx
+                                   (cuándo se coge y cómo se mete). Pruebas PD-…
 "El apartado «Plantillas», la
  ventana «Nueva pizarra», la
  plantilla que se monta sola"   → components/panel/GaleriaPlantillas.tsx (tarjetas como las de
@@ -1918,7 +1949,7 @@ los `pizarra*` de la API en `App.tsx`, se repiten:
 | FO-14 | Arrastrando, igual que con un clic (2026-09-28) | Rectángulo, rombo y óvalo arrastrados: `roughness 0` y sin esquinas redondeadas YA a mitad del arrastre y al soltar, y en PANTALLA rectos (se mide con el repintado en marcha: en una pestaña oculta, `requestAnimationFrame` cambiado por `MessageChannel` durante el arrastre; sin eso no se pinta mientras se arrastra y el fallo no sale). Antes: datos rectos y en pantalla redondeado y a mano hasta recargar. Redondear después con «Borde» → «Esquinas» sigue funcionando |
 | FO-8 | El cuadrado (2026-09-28) | La cuadrícula empieza por Cuadrado, Rectángulo, Círculo, sin «Redondeado»; un clic → 120 × 120 centrado y escribiendo; «Cambiar forma» cuadrado → rectángulo → cuadrado: 120 → 120 × 75 → 120, mismo centro, con su texto; la cuadrícula marca la que es; con esquinas redondeadas, las conserva y UN Ctrl+Z lo devuelve; el «+» de un cuadrado crea otro igual |
 | BF-1 | Sale y se coloca | Centrada 48 px encima (desde el Plan 7: por encima del «+» de arriba; antes 40); se mueve con el tablero y el zoom; se esconde al arrastrar, estirar y girar, y al arrastrar un «+» |
-| BF-2 | Dónde no sale | Selección mezclada (forma + flecha, forma + texto…) → la barrita de las mezclas (desde el 2026-09-29: pruebas SP-); móvil (375, en `<iframe>`): ni barra ni «+» |
+| BF-2 | Dónde no sale | Selección mezclada (forma + flecha, forma + texto…) → la barrita de las mezclas (desde el 2026-09-29: pruebas SP-); móvil: desde el Plan 21, la barra ABAJO y los «+» también (pruebas MV-) |
 | BF-3 | Relleno | «Color de dentro» → `backgroundColor` y `fillStyle` liso; «Sin relleno» → `transparent` y la opacidad apagada; opacidad 50 (barra al soltar o casilla al salir) → `#rrggbb80` con `opacity` 100; en el PNG, rojo al 50 % sobre blanco = (255,127,127); el SVG lleva `#rrggbbaa`; no cambia el `currentItem*` |
 | BF-4 | Borde | Estilo (continuo, rayitas, puntos: se ven distintos), 4 grosores + barra (al soltar) y casilla (al salir, 45 → 20); esquinas (solo rectángulo y rombo); el color cambia el borde y NO el texto; no cambia el `currentItem*` |
 | BF-9 | Nombres y colores | Al pasar el ratón, la etiqueta negra 6 px encima y centrada: «Rojo», «Sin borde», «Discontinuo», «Amarillo claro»; también en el estuche; «Otro color…» abre el selector; en «Ya usados», #1b1b1f y #1e1e1e salen como UN negro |
@@ -2005,6 +2036,7 @@ marcado **(sin medir)** no se ha comprobado todavía:
 | FL-6 | Líneas de antes (tecla L) | Su barra sin puntas ni texto; «En codo» apagado con su motivo; Curva → `roundness` |
 | FL-7 | Teclas | A cambia el tipo y el panel lo marca; L marca «Línea»; Escape vuelve a Selección y cierra el panel |
 | FL-8 | Con las formas | El «+» de una forma crea la flecha enganchada, que lleva la barra de la flecha; forma + flecha elegidas → el panel de Excalidraw |
+| FL-9 | Rectas, nunca a mano (2026-09-30) | `currentItemRoughness` 0 al abrir; 3 flechas del botón «Flecha» y una línea (L) → `roughness` 0, y las puntas «Flecha», «Punto» y «Raya» rectas y el punto redondo (captura). 3 flechas guardadas con `roughness` 1 → al recargar, 0 en pantalla y la página sigue en su versión (abrir no guarda). Vendor `DEFAULT_ELEMENT_PROPS`, `element/pizarraRecto.ts` y `restore.ts`. Y la Biblioteca sin «Explorar bibliotecas» (`display: none`) y su texto de vacía sin mencionarlo |
 
 Y las de siempre que tocan: FO-1, BF-4 (el «Borde» comparte el estilo y el grosor con la
 flecha), MA-1, BF-2, N-2, tipos, lint y build.
@@ -2476,6 +2508,54 @@ no abre nada).
 ⚠️ **Tocar un archivo que usa la pizarra con una pestaña abierta en `npm run dev` la vuelve a
 cargar y puede subir su dibujo viejo** (el fallo ya conocido de `docs/auto-blindaje.md`):
 parecía un fallo del deshacer del MCP y no lo era. Probar sin tocar código entre medias.
+**Las pruebas del Plan 21** (2026-09-30, pizarra PRUEBAS del 3000, pestaña oculta; el móvil en un
+`<iframe>` de 375 × 812; gestos del dedo fabricados con `pointerType: "touch"`). Si se toca la barra
+de encima (BarraForma, BarraPieza), comunes/useMovil, useDeslizar, useTeclado, encajar.ts, el
+bloque «Plan 21» de globals.css, lib/pegarDatos.ts o components/pegar/, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| MV-1 | La barra abajo | Caja con texto elegida: su barra en 8 · 701, 359 × 48 (8 px del final del lienzo de 757), `data-movil`, `data-pizarra-abajo`; la barra de herramientas `display: none`; nada elegido → vuelve (`flex`) y la de la pieza se va. `scrollWidth` 375 |
+| MV-2 | Las variantes | Forma (13 botones, desliza 696/359 con `data-mas` «fin»), texto, flecha, gráfico, tabla (desliza), icono, grupo y mezcla («Varias cosas»): todas abajo, en lugar de las herramientas |
+| MV-3 | Hojas | «Relleno»: hoja 8 · 358, 359 × 336, 8 px encima de la barra, `position: fixed`; «Rojo claro» → `#ffc6c6` y UN Ctrl+Z vuelve a `#c6dcff`. «Letra»: hoja de 359 × 454 (60 % del lienzo), 8 px encima; Roboto → `fontFamily` 10 |
+| MV-4 | Los «+» | 4 con una forma; tocar (dedo) → otra forma + su texto, escribiendo, el tablero quieto; arrastrar (dedo) hasta el rombo → flecha enganchada a los dos (`startBinding`/`endBinding`), el tablero quieto |
+| MV-5 | Escribiendo | Dentro del rombo, «Formato → Negrita» con el dedo → negrita y se sigue escribiendo |
+| MV-6 | Sin Excalidraw | La fila de arriba: ☰, «←», Duplicar, Eliminar, deshacer; «Editar» (la paleta) `display: none` y sin `.App-mobile-menu` |
+| MV-7 | El PC, igual | Rombo elegido a 1705 × 1229: la barra 48 px encima, 40 de alto, sin `data-movil`, las herramientas a la vista, 4 «+». `visual.mjs` en 1709 × 1229: 1.017 aperturas, 0 cortadas (los 4 avisos de siempre de la pestaña oculta: «Tamaño» tarda y tapa a «Formato») |
+| PD-1 | Gráfico | Ctrl+V de «Mes/Ventas · Ene 10 · Feb 20,5 · Mar 15» con el ratón en el lienzo → «Elige el gráfico» en ese punto (900, 400; 226 de ancho) con los 6 tipos y «Como tabla»; «Barras» → gráfico centrado en el punto, datos 10 / 20,5 / 15, elegido, `roughness` 0; UN Ctrl+Z lo quita |
+| PD-2 | Tabla | 3 columnas de texto → tabla 3 × 3 con cabecera, sin preguntar; 40 × 40 → tabla de 30 × 30 y el aviso «Solo caben 30 filas y 30 columnas» |
+| PD-3 | Como siempre | Un párrafo de dos líneas y Ctrl+Mayús+V de datos → texto (el pegado de Excalidraw); lo de Excel (con su imagen) → la ventanita; Escape → nada |
+| PD-4 | Móvil | La ventanita, hoja 8 · 424, 359 × 269, 8 px encima de la barra de herramientas; `scrollWidth` 375 |
+| PD-5 | Node | `probar:pegar` 9 de 9 |
+| PD-6 | Revisor aparte (arreglos) | «Producto · 2023 · 2024» → series «2023» y «2024» (antes, «Producto» salía como un dato); un código con sangrías de tabulador y una lista con sangría → texto (antes, tabla); «600 123 456» no es un número; «2020 · 2021 · 2022» → la ventanita, y su «Como texto» lo pega tal cual (24, centrado, elegido); el «+» con el dedo, 10 px antes de contar como arrastre; en el móvil (también en una ventana estrecha con ratón) sin nombre al pasar |
+
+⚠️ **Sin probar desde aquí:** el teclado de verdad del móvil (`--pizarra-teclado`), el dedo de
+verdad y «Pegar» del clic derecho con datos (leer el portapapeles en una pestaña oculta no se
+deja). La prueba buena es la de Alejandro.
+
+**Probar en el teléfono de Alejandro por la wifi** (2026-09-30). Se para el `npm run dev` de
+siempre (por el puerto) y se arranca `PIZARRA_RED=<IP del ordenador> npx next dev -H 0.0.0.0 -p
+3000`, que abre `http://<IP>:3000`. `PIZARRA_RED` hace dos cosas: la deja pasar en
+`anfitrionPermitido` (lib/origen.ts) y la añade a `allowedDevOrigins` (next.config.ts). Al
+acabar, se para y se vuelve a `npm run dev`, solo en tu ordenador.
+- Sin «https» no hay `crypto.randomUUID`. Por eso se usa `idNuevo` (lib/idNuevo.ts).
+- El canal del MCP da 403: no hay `Origin` ni `Sec-Fetch-Site`. Es inofensivo.
+- ⚠️ **Chrome del iPhone pone sus marcas antes de que React arranque:** `__gcruniqueid` en los
+  `<input>` y `<select>`, y `__gcrremoteframetoken` en `<html>`. Eso saca el aviso rojo «A tree
+  hydrated but some attributes…», que solo existe en `npm run dev`. Lo quita
+  `suppressHydrationWarning` en esas etiquetas:
+  - el `<html>` de app/layout.tsx;
+  - el buscador de BarraLateral;
+  - «Ordenar» de VistaPizarras;
+  - «Estilo» de ElegirPlantilla.
+
+  Un campo NUEVO que el servidor pinte necesita lo mismo. El detalle de cada aviso del
+  teléfono llega al registro del servidor (`[browser]`).
+- **Cómo se reproduce sin el teléfono:** un `<Script strategy="beforeInteractive">` provisional
+  en app/layout.tsx que pone esas marcas, con un `MutationObserver` para los campos. Con
+  `?control` marca también `<body>`, que no tiene excepción: la prueba de control, cuyo aviso
+  sale SOLO con `<body>`. El aviso se lee en la consola de la pestaña. Luego se quita el script.
+
 **Las pruebas de «sin el panel de Excalidraw»** (2026-09-29, maqueta A, en una pizarra de
 pruebas del 3000 con la pestaña oculta y los botones pulsados desde la consola). Si se toca
 `leerInfo` o las barras nuevas de `BarraForma.tsx`, `abrirFicha.ts`, `lapices.ts` o la regla
@@ -2768,6 +2848,7 @@ npm run probar:goma       # Plan 17: el borrador «A trozos» (qué se lleva la 
 npm run probar:ajuste     # Plan 17: la letra que se ajusta a la forma y lo de antes al abrir
 npm run probar:plantillas # Plan 19: el motor de las plantillas y los bloques (medida falsa)
 npm run probar:estilos    # Plan 20: los estilos (de fábrica, propios, a plantilla y de la pizarra)
+npm run probar:pegar      # Plan 21: lo pegado de Excel o Sheets (gráfico, tabla o texto)
 (cd mcp && npm install)       # las dependencias del MCP (su SDK), la primera vez.
                               # ⚠️ DESDE DENTRO de mcp/: `npm --prefix mcp install` desde la
                               # raíz le añade `"pizarra": "file:.."` (medido)

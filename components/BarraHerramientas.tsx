@@ -16,6 +16,9 @@ import { PanelAdjuntar } from "./adjuntar/PanelAdjuntar";
 import { AnilloGoma, PanelBorrador } from "./borrador/PanelBorrador";
 import { getAjustesBorrador, suscribirAjustesBorrador } from "./borrador/ajustesBorrador";
 import { avisarBarra } from "./barraSitio";
+import { useDeslizar, type LadoMas } from "./comunes/useDeslizar";
+import { useMovil } from "./comunes/useMovil";
+import { useTeclado } from "./comunes/useTeclado";
 import { PanelRedes } from "./publicaciones/PanelRedes";
 import { PanelMas } from "./masElementos/PanelMas";
 import { EstucheDibujo } from "./EstucheDibujo";
@@ -123,9 +126,11 @@ type Estado = { tipo: Tipo; forma: boolean; flecha: IdFlecha | null; bloqueada: 
 type Nombre = { texto: string; left: number; top: number; arriba: boolean };
 
 export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null }) {
-  const [contenedor, setContenedor] = useState<HTMLElement | null>(null);
-  // En el móvil, abajo y en horizontal (lo decide Excalidraw: `excalidraw--mobile`)
-  const [horizontal, setHorizontal] = useState(false);
+  // El contenedor de Excalidraw y, en el móvil, abajo y en horizontal (lo decide
+  // Excalidraw: `excalidraw--mobile`; Plan 21, pieza común)
+  const { contenedor, movil: horizontal } = useMovil(!!api);
+  // Plan 21: lo que tapa el teclado del móvil (la barra de la pieza sube por encima)
+  useTeclado(horizontal, contenedor);
   const [estado, setEstado] = useState<Estado>({
     tipo: "selection",
     forma: false,
@@ -146,33 +151,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
   // se apunta CON QUÉ herramienta, y al cambiar de herramienta sale abierto.
   const [plegadaCon, setPlegadaCon] = useState<string | null>(null);
   // Deslizando: por qué lado de la fila hay más botones (el difuminado)
-  const [mas, setMas] = useState<"inicio" | "fin" | "ambos" | null>(null);
-
-  // El contenedor de Excalidraw, y si es móvil (su clase cambia al cambiar el
-  // tamaño, en un render suyo posterior: se mira la CLASE, no el tamaño).
-  useEffect(() => {
-    if (!api) return;
-    let temporizador = 0;
-    let intentos = 0;
-    let clase: MutationObserver | null = null;
-    const buscar = () => {
-      const c = document.querySelector<HTMLElement>(".excalidraw");
-      if (!c) {
-        if (++intentos < 60) temporizador = window.setTimeout(buscar, 50);
-        return;
-      }
-      const leer = () => setHorizontal(c.classList.contains("excalidraw--mobile"));
-      leer();
-      setContenedor(c);
-      clase = new MutationObserver(leer);
-      clase.observe(c, { attributes: true, attributeFilter: ["class"] });
-    };
-    buscar();
-    return () => {
-      window.clearTimeout(temporizador);
-      clase?.disconnect();
-    };
-  }, [api]);
+  const [mas, setMas] = useState<LadoMas>(null);
 
   // Con el láser puesto por su atajo (mantener la L), sin su panel
   const porAtajo = useSyncExternalStore(suscribirAtajoLaser, atajoLaserActivo, atajoLaserActivo);
@@ -221,36 +200,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
 
   // Deslizando: por qué lado hay más (el difuminado, `data-mas`); en el móvil,
   // la rueda vertical del ratón la desliza en horizontal; el nombre se quita.
-  useEffect(() => {
-    if (!fila) return;
-    const bordes = () => {
-      const antes = horizontal ? fila.scrollLeft : fila.scrollTop;
-      const visto = horizontal ? fila.clientWidth : fila.clientHeight;
-      const total = horizontal ? fila.scrollWidth : fila.scrollHeight;
-      const inicio = antes > 1;
-      const fin = antes + visto < total - 1;
-      setMas(inicio && fin ? "ambos" : inicio ? "inicio" : fin ? "fin" : null);
-    };
-    const alDeslizar = () => {
-      bordes();
-      setNombre(null);
-    };
-    const rueda = (e: WheelEvent) => {
-      if (!horizontal || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-      e.preventDefault();
-      fila.scrollLeft += e.deltaY;
-    };
-    // (el observador avisa también nada más empezar a observar)
-    fila.addEventListener("scroll", alDeslizar, { passive: true });
-    fila.addEventListener("wheel", rueda, { passive: false });
-    const tamano = new ResizeObserver(bordes);
-    tamano.observe(fila);
-    return () => {
-      fila.removeEventListener("scroll", alDeslizar);
-      fila.removeEventListener("wheel", rueda);
-      tamano.disconnect();
-    };
-  }, [fila, horizontal]);
+  useDeslizar(fila, horizontal, setMas, () => setNombre(null));
 
   if (!contenedor || !api || estado.oculta) return null;
 

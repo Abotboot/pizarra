@@ -67,6 +67,10 @@ export function encajar(el: HTMLElement) {
     el.style.overflowY = "";
     delete el.dataset.pizarraAlto;
   }
+  // Plan 21: en el MÓVIL, lo que se abre en la barra de una pieza es una HOJA
+  // abajo a todo el ancho (su sitio lo pone el CSS); solo el nombre al pasar el
+  // ratón se sigue colocando
+  if (el.closest("[data-movil]") && !el.matches(".pizarra-barra-forma__nombre")) return;
   const caja = el.getBoundingClientRect();
   if (!caja.width && !caja.height) return;
   const l = limitesDe(el);

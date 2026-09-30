@@ -96,6 +96,9 @@ export function BarraLateral({ carpetas }: { carpetas: Carpeta[] }) {
             aria-label="Buscar pizarras por nombre"
             defaultValue={busqueda}
             onChange={(e) => buscar(e.target.value)}
+            // Chrome del iPhone le pone su marca de autorrelleno (`__gcruniqueid`)
+            // antes de que React arranque: no es nuestra, que no avise (2026-09-30)
+            suppressHydrationWarning
           />
         </label>
 

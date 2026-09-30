@@ -192,7 +192,9 @@ export function UnirFormas({ api }: { api: ExcalidrawImperativeAPI | null }) {
       if (!g || g.fase === "menu" || e.pointerId !== g.pointerId) return;
       e.stopPropagation();
       const cliente: Punto = [e.clientX, e.clientY];
-      if (g.fase === "pulsado" && Math.hypot(cliente[0] - g.inicio[0], cliente[1] - g.inicio[1]) < UMBRAL_ARRASTRE) {
+      // Plan 21: con el dedo, un toque se mueve más sin querer (10 px en vez de 4)
+      const umbral = g.fase === "pulsado" && g.tactil ? 10 : UMBRAL_ARRASTRE;
+      if (g.fase === "pulsado" && Math.hypot(cliente[0] - g.inicio[0], cliente[1] - g.inicio[1]) < umbral) {
         return;
       }
       setGestoUnir({ fase: "arrastrando", origenId: g.origenId, lado: g.lado, pointerId: g.pointerId, cliente });

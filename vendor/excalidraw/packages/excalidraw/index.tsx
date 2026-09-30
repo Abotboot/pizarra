@@ -264,6 +264,8 @@ export {
   PIZARRA_TINTA_OSCURA,
 } from "./element/pizarraAjuste";
 export { pizarraCrecerConSuTexto } from "./element/textElement";
+// PIZARRA (2026-09-30): flechas y líneas siempre rectas
+export { pizarraSinTemblor } from "./element/pizarraRecto";
 // PIZARRA: formas perfectas y subrayado inteligente (Plan 5)
 export { pizarraEngancharFlecha } from "./element/pizarraFormas";
 export { getPizarraSubrayadoTexto } from "./element/pizarraSubrayado";

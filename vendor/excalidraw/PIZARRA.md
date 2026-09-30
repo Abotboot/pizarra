@@ -544,6 +544,24 @@ Las plantillas (las 5 de Nico, sus estilos, los bloques y el repaso) son código
 | `scripts/importar-fuentes.mjs`, `package.json` | 3 fuentes más, AL FINAL de `FUENTES` (números 36-38; las de antes no cambian): **Archivo** (sans, normal y negrita, recta y cursiva), **Archivo Black** (display, un solo peso: sin negrita) y **Courier Prime** (mono). Las de la guía de estilo de Nico. Paquetes `@fontsource/archivo`, `archivo-black` y `courier-prime` 5.3.0. El diff de `fonts/Pizarra/index.ts` y `familias.ts`: solo altas. Licencia OFL (en su `LICENSE`, `THIRD-PARTY-NOTICES.md` y `/creditos`) |
 | `element/pizarraAjuste.ts` | `pizarraMargenDe`: primero, un margen PEDIDO (`customData.pizarraTexto.margen`, px, 0-200): las cajas de las plantillas llevan más aire que los 5 px de Excalidraw. Lo usan `getBoundTextMaxWidth/Height` y `getContainerCoords` (lo mismo que el de las notas de antes). El MCP solo lo pone en rectángulos |
 
+## Qué hemos cambiado (2026-09-30: flechas rectas y sin «Explorar bibliotecas»)
+
+Alejandro: «lo que esté como hecho a mano y no sea recto no me gusta». Las flechas y las
+líneas salían con el temblor de Excalidraw («artista») y se notaba en su punta.
+
+| Archivo | Qué |
+|---|---|
+| `constants.ts` | `DEFAULT_ELEMENT_PROPS.roughness`: `ROUGHNESS.architect` (0), no `artist` (1). Es de donde sale `currentItemRoughness`: lo nuevo (flechas, líneas y todo lo que no lo ponía a mano) nace recto |
+| `element/pizarraRecto.ts` (nuevo, PURO) | `pizarraEsLineaRecta` (flecha o línea) y `pizarraSinTemblor` (una lista con las flechas y líneas de antes enderezadas, sin cambiar su versión: abrir no guarda nada). Exportado en `index.tsx`; lo usa `usePaginas` en el camino que no pasa por `restore` («¿Con cuál te quedas?») |
+| `data/restore.ts` | `restoreElementWithProperties`: una flecha o una línea sale SIEMPRE con `roughness: 0` (al abrir, al cambiar de página, al pegar). Medido: 3 flechas guardadas con temblor salen rectas al recargar y la página se queda en su versión |
+| `locales/es-ES.json` | `library.hint_emptyLibrary`: «Selecciona algo en la pizarra para añadirlo aquí.» (hablaba del botón «Explorar bibliotecas», que se esconde con CSS en `app/globals.css`) |
+
+## Qué hemos cambiado (Plan 21, 2026-09-30: pegar de una hoja de cálculo)
+
+| Archivo | Qué |
+|---|---|
+| `clipboard.ts` | `PIZARRA_HOJA_DE_CALCULO = false`: `parseClipboard` ya no lee lo pegado como hoja de cálculo, así que nunca sale el diálogo `pasteDialog` ni el gráfico a mano de `charts.ts`. Lo de Excel y Sheets lo coge antes la Pizarra (`components/pegar/CapaPegarDatos.tsx`) y sale como su gráfico o su tabla; si algo se escapara, se pega como texto. (El panel de estilo del MÓVIL y su botón de la paleta se esconden por fuera, con CSS en `app/globals.css`) |
+
 ## Lo que no se puede romper
 
 - **Un texto SIN formato va por el código original, entero.** Medido el 2026-09-27: la misma

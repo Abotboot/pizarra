@@ -17,7 +17,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className="h-full antialiased">
+    // Chrome del iPhone le pone su marca (`__gcrremoteframetoken`) antes de que React
+    // arranque: no es nuestra, que no avise (2026-09-30). Solo vale para ESTA etiqueta
+    <html lang="es" className="h-full antialiased" suppressHydrationWarning>
       <body className="h-full overflow-hidden">{children}</body>
     </html>
   );

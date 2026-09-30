@@ -191,6 +191,12 @@ export const copyToClipboard = async (
   );
 };
 
+// PIZARRA (Plan 21): lo pegado NUNCA se lee como hoja de cálculo. Lo de Excel y
+// Sheets lo coge antes la Pizarra (components/pegar/CapaPegarDatos.tsx) y sale
+// como SU gráfico o SU tabla; si algo se escapara, se pega como texto, pero nunca
+// el gráfico a mano de Excalidraw (charts.ts y su diálogo `pasteDialog`)
+const PIZARRA_HOJA_DE_CALCULO: boolean = false;
+
 const parsePotentialSpreadsheet = (
   text: string,
 ): { spreadsheet: Spreadsheet } | { errorMessage: string } | null => {
@@ -376,8 +382,11 @@ export const parseClipboard = async (
   try {
     // if system clipboard contains spreadsheet, use it even though it's
     // technically possible it's staler than in-app clipboard
+    // PIZARRA (Plan 21): nunca como hoja de cálculo (`PIZARRA_HOJA_DE_CALCULO`)
     const spreadsheetResult =
-      !isPlainPaste && parsePotentialSpreadsheet(parsedEventData.value);
+      PIZARRA_HOJA_DE_CALCULO &&
+      !isPlainPaste &&
+      parsePotentialSpreadsheet(parsedEventData.value);
 
     if (spreadsheetResult) {
       return spreadsheetResult;

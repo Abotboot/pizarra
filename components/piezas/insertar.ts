@@ -1,3 +1,4 @@
+import { idNuevo } from "@/lib/idNuevo";
 import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -10,8 +11,9 @@ import { conGruposCrecidos, conNuevos } from "../grupos/meter";
  * element/pizarraPiezas.ts), que dibuja la Pizarra.
  *
  * Como las notas (components/notas/crearNota.ts):
- * - En el CENTRO de lo que se ve y del mismo tamaño en PANTALLA con cualquier
- *   zoom (`ancho` y `alto` son px de pantalla: se dividen por el zoom).
+ * - En el CENTRO de lo que se ve (o, con `donde`, centrada en ese punto de la
+ *   pizarra: Plan 21, donde se pega) y del mismo tamaño en PANTALLA con
+ *   cualquier zoom (`ancho` y `alto` son px de pantalla: se dividen por el zoom).
  * - Elegida y en UN paso de deshacer (`pizarraReemplazarConHistorial` y la
  *   selección justo después, sin paso propio).
  */
@@ -23,24 +25,27 @@ export function meterPieza(
     customData,
     strokeColor = "#1b1b1f",
     backgroundColor = "transparent",
+    donde,
   }: {
     ancho: number;
     alto: number;
     customData: Record<string, unknown>;
     strokeColor?: string;
     backgroundColor?: string;
+    /** su centro, un punto de la pizarra (si no, el centro de lo que se ve) */
+    donde?: { x: number; y: number };
   },
 ): ExcalidrawElement {
   const s = api.getAppState();
   const zoom = s.zoom.value;
   const w = ancho / zoom;
   const h = alto / zoom;
-  const centro = centroDeLaVista(s);
+  const centro = donde ?? centroDeLaVista(s);
   const [pieza] = convertToExcalidrawElements(
     [
       {
         type: "rectangle",
-        id: crypto.randomUUID(),
+        id: idNuevo(),
         x: centro.x - w / 2,
         y: centro.y - h / 2,
         width: w,

@@ -24,6 +24,7 @@ export { setPizarraBorrador, getPizarraBorrador } from "./pizarraBorrador";
 export type { PizarraBorrador } from "./pizarraBorrador";
 export { pizarraEncoge, pizarraTopeDe, pizarraLetraMaxima, pizarraMigrarAjuste, PIZARRA_TINTA_OSCURA, } from "./element/pizarraAjuste";
 export { pizarraCrecerConSuTexto } from "./element/textElement";
+export { pizarraSinTemblor } from "./element/pizarraRecto";
 export { pizarraEngancharFlecha } from "./element/pizarraFormas";
 export { getPizarraSubrayadoTexto } from "./element/pizarraSubrayado";
 export { PIZARRA_FONT_CATEGORY } from "./fonts/Pizarra/familias";

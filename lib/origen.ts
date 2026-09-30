@@ -18,7 +18,16 @@ export function anfitrionPermitido(anfitrion: string | null | undefined): boolea
     .toLowerCase()
     .replace(/:\d+$/, "")
     .replace(/^\[(.*)\]$/, "$1");
-  return nombre === "localhost" || nombre.endsWith(".localhost") || nombre === "127.0.0.1" || nombre === "::1";
+  // Para PROBAR en el teléfono (2026-09-30): arrancando con `PIZARRA_RED=<la dirección
+  // del ordenador en la wifi>`, también esa. Sin ella (lo normal), solo tu ordenador
+  const red = process.env.PIZARRA_RED?.trim().toLowerCase();
+  return (
+    nombre === "localhost" ||
+    nombre.endsWith(".localhost") ||
+    nombre === "127.0.0.1" ||
+    nombre === "::1" ||
+    (!!red && nombre === red)
+  );
 }
 
 export function vieneDeLaPizarra(request: Request): boolean {

@@ -402,7 +402,9 @@ export const DEFAULT_ELEMENT_PROPS: {
   fillStyle: "solid",
   strokeWidth: 2,
   strokeStyle: "solid",
-  roughness: ROUGHNESS.artist,
+  // PIZARRA (2026-09-30): recto («arquitecto»), no a mano («artista»): las
+  // flechas y las líneas nuevas salían con temblor (element/pizarraRecto.ts)
+  roughness: ROUGHNESS.architect,
   opacity: 100,
   locked: false,
 };

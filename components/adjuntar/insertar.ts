@@ -1,3 +1,4 @@
+import { idNuevo } from "@/lib/idNuevo";
 import { convertToExcalidrawElements, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, FileId } from "@excalidraw/excalidraw/element/types";
 import type { AppState, BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -97,7 +98,7 @@ export async function adjuntar(
       const formato = formatoDe(fichero.name)!;
       const lectura = await leerArchivo(fichero, formato.tipo, formato.ext);
       const ficha = await dibujarFicha(lectura, fichero.name, formato.ext, BARRAS_ONDA);
-      const archivo = nombreArchivo(crypto.randomUUID(), formato.ext);
+      const archivo = nombreArchivo(idNuevo(), formato.ext);
       const datos: DatosAdjunto = {
         v: 1,
         tipo: formato.tipo,
@@ -131,7 +132,7 @@ export async function adjuntar(
   const ahora = Date.now();
   const archivosFicha: BinaryFileData[] = [];
   const nuevos = hechas.map((h, i) => {
-    const fileId = `ficha-${crypto.randomUUID()}` as FileId;
+    const fileId = `ficha-${idNuevo()}` as FileId;
     archivosFicha.push({
       id: fileId,
       dataURL: h.ficha.dataURL as BinaryFileData["dataURL"],
@@ -143,7 +144,7 @@ export async function adjuntar(
       [
         {
           type: "image",
-          id: crypto.randomUUID(),
+          id: idNuevo(),
           fileId,
           x,
           y: centro.y - alto / 2,

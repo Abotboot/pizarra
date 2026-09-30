@@ -179,7 +179,7 @@ var elementLink = {
 };
 var library = {
   noItems: "No hay elementos a\xF1adidos todav\xEDa...",
-  hint_emptyLibrary: "Seleccione un elemento en el lienzo para a\xF1adirlo aqu\xED, o instale una biblioteca del repositorio p\xFAblico, a continuaci\xF3n.",
+  hint_emptyLibrary: "Selecciona algo en la pizarra para a\xF1adirlo aqu\xED.",
   hint_emptyPrivateLibrary: "Seleccione un elemento del lienzo para a\xF1adirlo aqu\xED."
 };
 var search = {
@@ -714,4 +714,4 @@ export {
   userList,
   welcomeScreen
 };
-//# sourceMappingURL=es-ES-SAQBTNDX.js.map
+//# sourceMappingURL=es-ES-JFIMOWXM.js.map

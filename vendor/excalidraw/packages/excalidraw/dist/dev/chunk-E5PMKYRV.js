@@ -439,7 +439,9 @@ var DEFAULT_ELEMENT_PROPS = {
   fillStyle: "solid",
   strokeWidth: 2,
   strokeStyle: "solid",
-  roughness: ROUGHNESS.artist,
+  // PIZARRA (2026-09-30): recto («arquitecto»), no a mano («artista»): las
+  // flechas y las líneas nuevas salían con temblor (element/pizarraRecto.ts)
+  roughness: ROUGHNESS.architect,
   opacity: 100,
   locked: false
 };
@@ -23666,6 +23668,17 @@ var getExportSize = (elements, exportPadding, scale) => {
   return [width, height];
 };
 
+// element/pizarraRecto.ts
+var pizarraEsLineaRecta = (type) => type === "arrow" || type === "line";
+var pizarraSinTemblor = (elementos) => {
+  if (!elementos.some((e) => pizarraEsLineaRecta(e.type) && (e.roughness ?? 0) > 0)) {
+    return elementos;
+  }
+  return elementos.map(
+    (e) => pizarraEsLineaRecta(e.type) && (e.roughness ?? 0) > 0 ? { ...e, roughness: 0 } : e
+  );
+};
+
 // binaryheap.ts
 var BinaryHeap = class {
   constructor(scoreFunction) {
@@ -25211,7 +25224,8 @@ var restoreElementWithProperties = (element, extra) => {
     fillStyle: element.fillStyle || DEFAULT_ELEMENT_PROPS.fillStyle,
     strokeWidth: element.strokeWidth || DEFAULT_ELEMENT_PROPS.strokeWidth,
     strokeStyle: element.strokeStyle ?? DEFAULT_ELEMENT_PROPS.strokeStyle,
-    roughness: element.roughness ?? DEFAULT_ELEMENT_PROPS.roughness,
+    // PIZARRA (2026-09-30): las flechas y líneas de antes, rectas (pizarraRecto.ts)
+    roughness: pizarraEsLineaRecta(extra.type || element.type) ? 0 : element.roughness ?? DEFAULT_ELEMENT_PROPS.roughness,
     opacity: element.opacity == null ? DEFAULT_ELEMENT_PROPS.opacity : element.opacity,
     angle: element.angle || 0,
     x: extra.x ?? element.x ?? 0,
@@ -26083,6 +26097,7 @@ var copyToClipboard = async (elements, files, clipboardEvent) => {
     clipboardEvent
   );
 };
+var PIZARRA_HOJA_DE_CALCULO = false;
 var parsePotentialSpreadsheet = (text) => {
   const result = tryParseSpreadsheet(text);
   if (result.type === VALID_SPREADSHEET) {
@@ -26215,7 +26230,7 @@ var parseClipboard = async (event, isPlainPaste = false) => {
     };
   }
   try {
-    const spreadsheetResult = !isPlainPaste && parsePotentialSpreadsheet(parsedEventData.value);
+    const spreadsheetResult = PIZARRA_HOJA_DE_CALCULO && !isPlainPaste && parsePotentialSpreadsheet(parsedEventData.value);
     if (spreadsheetResult) {
       return spreadsheetResult;
     }
@@ -29451,7 +29466,7 @@ var parseFileContents = async (blob) => {
   let contents;
   if (blob.type === MIME_TYPES.png) {
     try {
-      return await (await import("./data/image-M44LZWVC.js")).decodePngMetadata(blob);
+      return await (await import("./data/image-HLNQ45L2.js")).decodePngMetadata(blob);
     } catch (error) {
       if (error.message === "INVALID") {
         throw new ImageSceneDataError(
@@ -30429,6 +30444,7 @@ export {
   fileOpen,
   fileSave,
   getSizeFromPoints,
+  pizarraSinTemblor,
   updateElbowArrowPoints,
   restoreElements,
   restoreAppState,
@@ -30621,4 +30637,4 @@ export {
   getNormalizedZoom,
   getNormalizedGridStep
 };
-//# sourceMappingURL=chunk-KQCDFGF7.js.map
+//# sourceMappingURL=chunk-E5PMKYRV.js.map

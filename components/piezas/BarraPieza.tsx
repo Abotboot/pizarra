@@ -16,6 +16,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { IconChevronDown, IconDots } from "@tabler/icons-react";
 import {
   Fragment,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -44,6 +45,7 @@ import { getSeleccionTabla, suscribirSeleccionTabla } from "../tabla/seleccion";
 import { cambiarPiezas } from "./insertar";
 import { opcionesMas } from "../comunes/menuMas";
 import { abreUnaLista, esCasillaDe } from "../comunes/escape";
+import { useDeslizar } from "../comunes/useDeslizar";
 import { ListaLetra } from "../comunes/ListaDesplegable";
 import { SelectorTamano } from "../formas/SelectorTamano";
 import "./piezas.css";
@@ -66,9 +68,9 @@ import { useEncajarAbiertos } from "../comunes/encajar";
  * - Y siempre, con 2 o más: «Agrupar» y «Alinear y repartir»; Bloquear y «⋯»
  *   (duplicar, eliminar, delante, detrás).
  *
- * Cada cambio, UN paso de deshacer. Solo en el ordenador (en el móvil no hay
- * barra de encima, como con las formas). Algo bloqueado: la barra de las formas
- * (solo el candado).
+ * Cada cambio, UN paso de deshacer. En el móvil (Plan 21, opción B), la misma
+ * barra ABAJO, en el sitio de la de herramientas, como la de las formas. Algo
+ * bloqueado: la barra de las formas (solo el candado).
  */
 
 const HUECO_ARRIBA = 48;
@@ -77,7 +79,7 @@ const MARGEN = 8;
 
 type Ventanita = "relleno" | "borde" | "tipo" | "datos" | "alinear" | "mas" | VentanitaTabla;
 
-type Info = { contenedor: HTMLElement; piezas: ExcalidrawElement[]; tipo: PizarraPieza };
+type Info = { contenedor: HTMLElement; piezas: ExcalidrawElement[]; tipo: PizarraPieza; movil: boolean };
 
 const sinFoco = (e: { preventDefault: () => void }) => e.preventDefault();
 
@@ -89,7 +91,7 @@ const comunDe = <T,>(piezas: readonly ExcalidrawElement[], leer: (e: ExcalidrawE
 
 function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
   const contenedor = document.querySelector<HTMLElement>(".excalidraw");
-  if (!contenedor || contenedor.classList.contains("excalidraw--mobile")) return null;
+  if (!contenedor) return null;
   const s = api.getAppState();
   if (
     s.zenModeEnabled ||
@@ -111,13 +113,13 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
   const tipo = pizarraPiezaDe(piezas[0]);
   if (!tipo || !piezas.every((e) => pizarraPiezaDe(e) === tipo) || piezas.every((e) => e.locked)) return null;
   if (piezas.some((e) => e.locked)) return null;
-  return { contenedor, piezas, tipo };
+  return { contenedor, piezas, tipo, movil: contenedor.classList.contains("excalidraw--mobile") };
 }
 
 const clave = (api: ExcalidrawImperativeAPI, info: Info | null) => {
   if (!info) return "";
   const s = api.getAppState();
-  return [info.piezas.map((e) => `${e.id}:${e.version}`).join(","), s.scrollX, s.scrollY, s.zoom.value].join("|");
+  return [info.piezas.map((e) => `${e.id}:${e.version}`).join(","), s.scrollX, s.scrollY, s.zoom.value, info.movil].join("|");
 };
 
 export function BarraPieza({ api }: { api: ExcalidrawImperativeAPI | null }) {
@@ -133,7 +135,15 @@ export function BarraPieza({ api }: { api: ExcalidrawImperativeAPI | null }) {
       }
     };
     mirar();
-    return api.onChange(mirar);
+    // Plan 21: al pasar a móvil (o volver), Excalidraw cambia su clase sin avisar
+    const contenedor = document.querySelector<HTMLElement>(".excalidraw");
+    const clase = new MutationObserver(mirar);
+    if (contenedor) clase.observe(contenedor, { attributes: true, attributeFilter: ["class"] });
+    const quitar = api.onChange(mirar);
+    return () => {
+      clase.disconnect();
+      quitar();
+    };
   }, [api]);
   // escribiendo en la tabla, su barra no (lo de la barra cambiaría la tabla
   // mientras el editor tiene la suya)
@@ -161,8 +171,21 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
   const [pos, setPos] = useState<{ left: number; top: number; encima: boolean } | null>(null);
   const [nombre, setNombre] = useState<{ texto: string; left: number } | null>(null);
   const barra = useRef<HTMLDivElement>(null);
+  // la barra como estado también, para deslizarla (Plan 21, en el móvil)
+  const [elBarra, setElBarra] = useState<HTMLDivElement | null>(null);
+  const ponerBarra = useCallback((el: HTMLDivElement | null) => {
+    barra.current = el;
+    setElBarra(el);
+  }, []);
   // AU-1 / AU-11: lo que se abre en la barra, siempre a la vista (la misma pieza que BarraForma)
   useEncajarAbiertos(barra);
+  // Plan 21: en el móvil se desliza con el dedo; por qué lado hay más, en `data-mas`
+  useDeslizar(info.movil ? elBarra : null, true, (mas) => {
+    const b = barra.current;
+    if (!b) return;
+    if (mas) b.dataset.mas = mas;
+    else delete b.dataset.mas;
+  });
   const nombres = useNombreAlPasar();
   const ids = piezas.map((e) => e.id);
   // «Ya usados», solo con una ventanita abierta (AU-31)
@@ -208,7 +231,8 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
   const abajo = (y2 + s.scrollY) * z;
   useLayoutEffect(() => {
     const b = barra.current;
-    if (!b) return;
+    // Plan 21: en el móvil no va encima de lo elegido: abajo, por CSS
+    if (!b || info.movil) return;
     const alto = b.offsetHeight;
     const ancho = b.offsetWidth;
     const encima = arriba - HUECO_ARRIBA - alto >= MARGEN;
@@ -222,7 +246,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
     const izquierda = Math.min(Math.max(centro - ancho / 2, MARGEN), Math.max(MARGEN, maximo));
     const left = Math.round(izquierda + ancho / 2);
     setPos((p) => (p && p.left === left && p.top === top && p.encima === encima ? p : { left, top, encima }));
-  }, [centro, arriba, abajo, contenedor, tipo, piezas.length]);
+  }, [centro, arriba, abajo, contenedor, tipo, piezas.length, info.movil]);
 
   const alLienzo = () => contenedor.focus({ preventScroll: true });
   type NombreAccion = Parameters<typeof api.pizarraEjecutarAccion>[0];
@@ -235,7 +259,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
     // llamarían desde un render según el lint)
     const b = e.currentTarget.closest(".pizarra-barra-pieza")?.getBoundingClientRect();
     const r = e.currentTarget.getBoundingClientRect();
-    if (!b || e.pointerType !== "mouse") return;
+    if (!b || e.pointerType !== "mouse" || info.movil) return;
     setNombre({ texto: etiqueta, left: r.left - b.left + r.width / 2 });
   };
   const boton = (
@@ -462,7 +486,11 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
       }
   }
 
-  const sitio = pos ? { left: pos.left, top: pos.top } : { left: centro, top: arriba, visibility: "hidden" as const };
+  const sitio = info.movil
+    ? undefined // Plan 21: en el móvil, abajo (lo pone el CSS con `data-movil`)
+    : pos
+      ? { left: pos.left, top: pos.top }
+      : { left: centro, top: arriba, visibility: "hidden" as const };
   // las mismas anchas que en la barra de las formas: «Formato» ancha como la
   // de un texto (AU-2, auditoría 3: 226 en todas) y «Alinear el texto»
   // estrecha, como la de un texto
@@ -472,11 +500,14 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
 
   return (
     <div
-      ref={barra}
+      ref={ponerBarra}
       className="pizarra-barra-forma pizarra-barra-pieza"
       role="toolbar"
       aria-label={tipo === "icono" ? "Icono" : tipo === "grafico" ? "Gráfico" : "Tabla"}
       data-debajo={pos && !pos.encima ? true : undefined}
+      // Plan 21: en el móvil, abajo, deslizando, y apartada al encajar (`pizarraMargenes`)
+      data-movil={info.movil || undefined}
+      data-pizarra-abajo={info.movil ? "" : undefined}
       style={sitio}
     >
       {esIcono && (
