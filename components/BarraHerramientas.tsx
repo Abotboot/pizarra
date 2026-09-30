@@ -13,8 +13,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { PanelAdjuntar } from "./adjuntar/PanelAdjuntar";
+import { AnilloGoma, PanelBorrador } from "./borrador/PanelBorrador";
+import { getAjustesBorrador, suscribirAjustesBorrador } from "./borrador/ajustesBorrador";
 import { avisarBarra } from "./barraSitio";
-import { PanelNotas } from "./notas/PanelNotas";
 import { PanelRedes } from "./publicaciones/PanelRedes";
 import { PanelMas } from "./masElementos/PanelMas";
 import { EstucheDibujo } from "./EstucheDibujo";
@@ -39,7 +40,6 @@ import {
   IconoGrupo,
   IconoLaser,
   IconoMas,
-  IconoNotas,
   IconoRedes,
   IconoSeleccion,
   IconoTexto,
@@ -70,9 +70,9 @@ import {
  *
  * Los botones: sin números de atajo; al pasar el RATÓN sale el nombre exacto
  * (con el dedo no: se quedaría puesto). «Dibujo», «Formas», «Flecha» y
- * «Láser» abren su panel mientras son la herramienta puesta; «Adjuntar»,
- * «Notas» y «Redes sociales», el suyo (nunca dos a la vez), y cualquier otro
- * botón lo cierra. Sin botón «Línea» (opción A de Alejandro): la línea es una
+ * «Láser» abren su panel mientras son la herramienta puesta; «Adjuntar» y
+ * «Redes sociales», el suyo (nunca dos a la vez), y cualquier otro botón lo
+ * cierra. Sin «Notas» desde el Plan 17 (una forma hace de nota). Sin botón «Línea» (opción A de Alejandro): la línea es una
  * flecha sin puntas, dentro de «Flecha».
  *
  * Y al final, detrás de una raya, el «+» de «Más elementos» (Plan 13, maqueta
@@ -82,7 +82,7 @@ import {
 
 type Tipo = AppState["activeTool"]["type"];
 type Herramienta = Exclude<Tipo, "custom">;
-type Accion = Herramienta | "formas" | "flechas" | "notas" | "redes" | "mas";
+type Accion = Herramienta | "formas" | "flechas" | "redes" | "mas";
 
 type Boton = {
   nombre: string;
@@ -107,7 +107,7 @@ const BOTONES: readonly Boton[] = [
   { nombre: "Formas", Icono: IconoFormas, tipos: [], herramienta: "formas" },
   // elegido: lo decide `flechaDeEstado` (también la línea de Excalidraw, tecla L)
   { nombre: "Flecha", Icono: IconoFlecha, tipos: [], herramienta: "flechas" },
-  { nombre: "Notas", Icono: IconoNotas, tipos: [], herramienta: "notas" },
+  // Sin «Notas» desde el Plan 17 (2026-09-30): cualquier forma hace de nota
   { nombre: "Texto", Icono: IconoTexto, tipos: ["text"], herramienta: "text" },
   { nombre: "Borrador", Icono: IconoBorrador, tipos: ["eraser"], herramienta: "eraser" },
   { nombre: "Adjuntar", Icono: IconoAdjuntar, tipos: ["image"], herramienta: "image" },
@@ -137,12 +137,11 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
   // La barra en sí (los paneles se colocan midiéndola) y la fila que se desliza
   const [barra, setBarra] = useState<HTMLDivElement | null>(null);
   const [fila, setFila] = useState<HTMLDivElement | null>(null);
-  // Los paneles de «Adjuntar», «Notas», «Redes sociales» y «Más elementos»
-  // (nunca dos a la vez)
-  const [panel, setPanel] = useState<"adjuntar" | "notas" | "redes" | "mas" | null>(null);
+  // Los paneles de «Adjuntar», «Redes sociales» y «Más elementos» (nunca dos a
+  // la vez)
+  const [panel, setPanel] = useState<"adjuntar" | "redes" | "mas" | null>(null);
   const cerrarPanel = useCallback(() => setPanel(null), []);
   const adjuntando = panel === "adjuntar";
-  const anotando = panel === "notas";
   // En el móvil, el panel de Dibujo, Formas, Flecha o Láser, plegado (decisión A):
   // se apunta CON QUÉ herramienta, y al cambiar de herramienta sale abierto.
   const [plegadaCon, setPlegadaCon] = useState<string | null>(null);
@@ -177,6 +176,10 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
 
   // Con el láser puesto por su atajo (mantener la L), sin su panel
   const porAtajo = useSyncExternalStore(suscribirAtajoLaser, atajoLaserActivo, atajoLaserActivo);
+  // Plan 17: el modo del borrador (su nombre al pasar el ratón). Leerlo aquí
+  // también pasa los ajustes guardados a Excalidraw al abrir la pizarra: así la
+  // tecla E y el borrador del lápiz digital usan lo elegido sin abrir el panel
+  const borrador = useSyncExternalStore(suscribirAjustesBorrador, getAjustesBorrador, getAjustesBorrador);
 
   // Qué herramienta hay puesta, en cada cambio (también con un atajo del teclado)
   useEffect(() => {
@@ -255,7 +258,8 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
   const conPanelPuesta = (herramienta: Accion) =>
     (herramienta === "formas" && estado.forma) ||
     (herramienta === "flechas" && estado.flecha !== null) ||
-    ((herramienta === "freedraw" || herramienta === "laser") && estado.tipo === herramienta);
+    ((herramienta === "freedraw" || herramienta === "laser" || herramienta === "eraser") &&
+      estado.tipo === herramienta);
 
   const elegir = (herramienta: Accion) => {
     // En el móvil, tocar la herramienta puesta pliega o abre su panel
@@ -263,7 +267,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       setPlegadaCon(plegada ? null : clave);
       return;
     }
-    if (herramienta === "image" || herramienta === "notas" || herramienta === "redes" || herramienta === "mas") {
+    if (herramienta === "image" || herramienta === "redes" || herramienta === "mas") {
       // Su panel; el lápiz, las formas… se sueltan (el panel se cerraría solo)
       const cual = herramienta === "image" ? "adjuntar" : herramienta;
       const abierto = panel === cual;
@@ -271,7 +275,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       setPanel(abierto ? null : cual);
       return;
     }
-    // cualquier otro botón cierra el panel de Adjuntar, Notas, Redes o «+»
+    // cualquier otro botón cierra el panel de Adjuntar, Redes o «+»
     setPanel(null);
     if (herramienta === "formas") {
       if (estado.forma) api.setActiveTool({ type: "selection" });
@@ -279,7 +283,10 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
     } else if (herramienta === "flechas") {
       if (estado.flecha) api.setActiveTool({ type: "selection" });
       else ponerFlecha(api, getFlechaElegida());
-    } else if ((herramienta === "freedraw" || herramienta === "laser") && estado.tipo === herramienta) {
+    } else if (
+      (herramienta === "freedraw" || herramienta === "laser" || herramienta === "eraser") &&
+      estado.tipo === herramienta
+    ) {
       api.setActiveTool({ type: "selection" });
     } else {
       api.setActiveTool({ type: herramienta });
@@ -325,6 +332,9 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
     alPulsar: () => void,
     icono: ReactNode,
     clase = "",
+    // Plan 17: el nombre al pasar el ratón, si no es el mismo (el `aria-label`
+    // no cambia: `useSitioPanel` busca el botón por él)
+    nombreAlPasar = texto,
   ) => (
     <button
       key={texto}
@@ -335,7 +345,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       // Sin quitarle el foco al lienzo: con el foco en el botón, la barra
       // espaciadora (mover el tablero en Excalidraw) lo volvería a pulsar.
       onMouseDown={(e) => e.preventDefault()}
-      onPointerEnter={(e) => mostrarNombre(e, texto)}
+      onPointerEnter={(e) => mostrarNombre(e, nombreAlPasar)}
       onPointerLeave={() => setNombre(null)}
       onClick={() => {
         alPulsar();
@@ -384,13 +394,13 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
                   ? estado.flecha !== null
                   : herramienta === "image"
                     ? adjuntando || tipos.includes(estado.tipo)
-                    : herramienta === "notas"
-                      ? anotando
-                      : herramienta === "redes"
-                        ? panel === "redes"
-                        : tipos.includes(estado.tipo),
+                    : herramienta === "redes"
+                      ? panel === "redes"
+                      : tipos.includes(estado.tipo),
               () => elegir(herramienta),
               <Icono />,
+              "",
+              herramienta === "eraser" && borrador.modo === "trozos" ? "Borrador · A trozos" : texto,
             ),
           )}
           {/* Plan 13: «Más elementos», al final y detrás de una raya (1 B) */}
@@ -406,6 +416,9 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       </div>
       {estado.tipo === "freedraw" && barra && <EstucheDibujo api={api} contenedor={contenedor} barra={barra} />}
       {estado.tipo === "laser" && !porAtajo && barra && <PanelLaser contenedor={contenedor} barra={barra} />}
+      {/* Plan 17: el borrador, «Entero» o «A trozos» (y su círculo junto al ratón) */}
+      {estado.tipo === "eraser" && barra && <PanelBorrador contenedor={contenedor} barra={barra} />}
+      {estado.tipo === "eraser" && <AnilloGoma api={api} contenedor={contenedor} />}
       {estado.forma && barra && (
         <PanelFormas api={api} contenedor={contenedor} barra={barra}>
           {/* los interruptores «Relleno» y «Borde» de las formas nuevas */}
@@ -418,7 +431,6 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       {adjuntando && barra && (
         <PanelAdjuntar api={api} contenedor={contenedor} barra={barra} alCerrar={cerrarPanel} />
       )}
-      {anotando && barra && <PanelNotas api={api} contenedor={contenedor} barra={barra} alCerrar={cerrarPanel} />}
       {panel === "redes" && barra && (
         <PanelRedes api={api} contenedor={contenedor} barra={barra} alCerrar={cerrarPanel} />
       )}

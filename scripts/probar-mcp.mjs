@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { _reiniciar, conectar, desconectar, mandar, pestanasDe, responder } from "../lib/mcp/relevo.ts";
-import { anchoParaPalabra, cajaDeGrupo, ladoHacia, pisadas, puntoDeBorde, puntoDeCurva } from "../lib/mcp/geometria.ts";
+import { anchoParaPalabra, cajaDeGrupo, ladoHacia, piezasEnMedio, pisadas, puntoDeBorde, puntoDeCurva, rodeo, segmentoCruzaCaja, sinFondos } from "../lib/mcp/geometria.ts";
 import { campoParecido, camposDeMas, comprobarPieza, conFormatoDeTodo, Orden, Pieza, textoPlano, z } from "../lib/mcp/esquemas.ts";
 
 const cerca = (a, b, margen = 0.01) => Math.abs(a - b) <= margen;
@@ -205,3 +205,37 @@ test("ancho para que una palabra no se parta (lo contrario de Excalidraw)", () =
   }
 });
 
+
+test("Plan 17: la flecha de vuelta rodea lo que hay en medio", () => {
+  // una fila de 5 cajas de 280 × 100, de 360 en 360
+  const cajas = [0, 360, 720, 1080, 1440].map((x) => ({ x, y: 0, ancho: 280, alto: 100 }));
+  const [primera, , , , ultima] = cajas;
+  const medio = cajas.slice(1, 4);
+  // la recta de la última a la primera pisa las 3 del medio; entre vecinas, ninguna
+  assert.equal(piezasEnMedio(ultima, primera, medio).length, 3);
+  assert.equal(piezasEnMedio(cajas[0], cajas[1], cajas.slice(2)).length, 0);
+  // un fondo que las contiene a todas no cuenta
+  assert.equal(piezasEnMedio(ultima, primera, [{ x: -50, y: -50, ancho: 2000, alto: 300 }]).length, 0);
+  // rodea por abajo, 40 por debajo de todas
+  assert.deepEqual(rodeo(ultima, primera, medio), { lado: "down", carril: 140 });
+  // una del medio que baja mucho: por arriba, que es más corto
+  assert.deepEqual(rodeo(ultima, primera, [...medio, { x: 720, y: 0, ancho: 280, alto: 300 }]), { lado: "up", carril: -40 });
+  // una que sobresale un poco por abajo y mucho por arriba: por abajo, pasándola
+  assert.deepEqual(rodeo(ultima, primera, [{ x: 720, y: -400, ancho: 280, alto: 540 }]), { lado: "down", carril: 180 });
+  // una rejilla de 3 filas: la vuelta de la del medio va ENTRE filas, sin tocar las de fuera
+  const fila = (y) => [0, 360, 720].map((x) => ({ x, y, ancho: 280, alto: 100 }));
+  const [f1, f2, f3] = [fila(0), fila(200), fila(400)];
+  assert.deepEqual(rodeo(f2[2], f2[0], [f2[1], ...f1, ...f3]), { lado: "down", carril: 340 });
+  // una pieza pegada debajo de una punta (su pata la pisaría): por el otro lado
+  assert.equal(rodeo(ultima, primera, [...medio, { x: 1440, y: 110, ancho: 280, alto: 50 }]).lado, "up");
+  // los fondos de una punta (un carril, un panel) no estorban
+  const carril = { x: -20, y: -20, ancho: 700, alto: 140 };
+  assert.deepEqual(sinFondos(primera, ultima, [carril, cajas[2]]), [cajas[2]]);
+  // en columna: por un lado
+  const col = [0, 200, 400].map((y) => ({ x: 0, y, ancho: 200, alto: 100 }));
+  assert.equal(rodeo(col[2], col[0], [col[1]]).lado, "right");
+  // el cruce: por dentro sí, rozando el borde no
+  assert.equal(segmentoCruzaCaja([0, 50], [500, 50], { x: 100, y: 0, ancho: 100, alto: 100 }), true);
+  assert.equal(segmentoCruzaCaja([0, 0], [500, 0], { x: 100, y: 0, ancho: 100, alto: 100 }), false);
+  assert.equal(segmentoCruzaCaja([0, 50], [90, 50], { x: 100, y: 0, ancho: 100, alto: 100 }), false);
+});

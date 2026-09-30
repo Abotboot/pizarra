@@ -12,7 +12,7 @@ import {
   vectorNormalize,
   vectorScale,
 } from "@excalidraw/math";
-import type { GlobalPoint, Radians } from "@excalidraw/math";
+import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
 
 import { toBrandedType } from "../utils";
 
@@ -26,8 +26,8 @@ import { updateElbowArrowPoints } from "./elbowArrow";
 import { LinearElementEditor } from "./linearElementEditor";
 import { mutateElement } from "./mutateElement";
 import { newArrowElement } from "./newElement";
-// PIZARRA (notas): sin borde (una nota), la flecha sale negra
-import { PIZARRA_NOTA_TINTA } from "./pizarraNota";
+// PIZARRA: sin borde (una forma «Sin borde»), la flecha sale negra
+import { PIZARRA_TINTA_OSCURA } from "./pizarraAjuste";
 import {
   pizarraConContorno,
   pizarraBordeEnEje,
@@ -39,7 +39,9 @@ import type { AppState } from "../types";
 import type {
   ElementsMap,
   ExcalidrawBindableElement,
+  ExcalidrawElbowArrowElement,
   ExcalidrawElement,
+  FixedSegment,
   NonDeletedSceneElementsMap,
   Ordered,
 } from "./types";
@@ -97,6 +99,11 @@ export const pizarraFlechaEntre = (
   ladoDestino: PizarraLado,
   mapa: ElementsMap,
   appState: AppState,
+  // PIZARRA (Plan 17): por dónde va su tramo largo (y si sale por arriba o
+  // abajo; x si sale por un lado), para RODEAR lo que hay en medio: la flecha
+  // de vuelta de un ciclo del MCP. Es lo mismo que arrastrar ese tramo a mano
+  // (un tramo fijo: al mover las formas, se queda y la flecha las sigue)
+  carril?: number,
 ) => {
   const a = pizarraPuntoDeLado(origen, ladoOrigen, PIZARRA_SEPARACION_FLECHA);
   const b = pizarraPuntoDeLado(destino, ladoDestino, PIZARRA_SEPARACION_FLECHA);
@@ -107,10 +114,10 @@ export const pizarraFlechaEntre = (
     y: a[1],
     startArrowhead: null,
     endArrowhead: appState.currentItemEndArrowhead,
-    // sin borde (una nota, o una forma «Sin borde») saldría invisible: negra
+    // sin borde (una forma «Sin borde») saldría invisible: negra
     strokeColor:
       origen.strokeColor === "transparent"
-        ? PIZARRA_NOTA_TINTA
+        ? PIZARRA_TINTA_OSCURA
         : origen.strokeColor,
     strokeStyle: origen.strokeStyle,
     strokeWidth: origen.strokeWidth,
@@ -142,11 +149,45 @@ export const pizarraFlechaEntre = (
   const update = updateElbowArrowPoints(flecha, conTodo, {
     points: flecha.points,
   });
-
-  return {
-    ...flecha,
-    ...update,
+  const trazada = { ...flecha, ...update } as ExcalidrawElbowArrowElement;
+  if (carril === undefined) {
+    return trazada;
+  }
+  // el tramo más largo en la dirección de la fila (en horizontal si sale por
+  // arriba o por abajo), llevado al carril
+  const horizontal = ladoOrigen === "up" || ladoOrigen === "down";
+  const puntos = trazada.points;
+  let indice = -1;
+  let largo = 0;
+  for (let i = 1; i < puntos.length; i++) {
+    const [x0, y0] = puntos[i - 1];
+    const [x1, y1] = puntos[i];
+    const esDeLaFila = horizontal ? y0 === y1 : x0 === x1;
+    const l = Math.abs(horizontal ? x1 - x0 : y1 - y0);
+    if (esDeLaFila && l > largo) {
+      indice = i;
+      largo = l;
+    }
+  }
+  if (indice < 0) {
+    return trazada;
+  }
+  const local = carril - (horizontal ? trazada.y : trazada.x);
+  const [x0, y0] = puntos[indice - 1];
+  const [x1, y1] = puntos[indice];
+  const tramo: FixedSegment = {
+    index: indice,
+    start: horizontal
+      ? pointFrom<LocalPoint>(x0, local)
+      : pointFrom<LocalPoint>(local, y0),
+    end: horizontal
+      ? pointFrom<LocalPoint>(x1, local)
+      : pointFrom<LocalPoint>(local, y1),
   };
+  const movida = updateElbowArrowPoints(trazada, conTodo, {
+    fixedSegments: [tramo],
+  });
+  return { ...trazada, ...movida };
 };
 
 /**

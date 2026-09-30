@@ -34,14 +34,15 @@ import {
 import type { ExtractSetType } from "../utility-types";
 import { measureText } from "./textMeasurements";
 import { measureTextElementText, wrapTextElementText } from "./richText";
-// PIZARRA: las notas adhesivas (ver pizarraNota.ts)
+// PIZARRA (Plan 17): la letra se ajusta a la forma (ver pizarraAjuste.ts;
+// antes, solo en las notas)
 import {
-  esPizarraNota,
-  pizarraLetraMaximaDeNota,
-  pizarraMargenNota,
-  PIZARRA_NOTA_LETRA_MINIMA,
-  PIZARRA_NOTA_PASOS,
-} from "./pizarraNota";
+  pizarraEncoge,
+  pizarraLetraMaxima,
+  pizarraMargenDe,
+  pizarraTopeDe,
+  PIZARRA_AJUSTE_PASOS,
+} from "./pizarraAjuste";
 import { esPizarraPieza } from "./pizarraPiezas";
 // PIZARRA (Plan 13): las formas de silueta (su texto, en su caja interior)
 import {
@@ -65,27 +66,28 @@ const pizarraInteriorDe = (container: ExcalidrawElement) => {
 };
 
 /**
- * PIZARRA: la LETRA que cabe en una nota: el tope (el tamaño elegido en la
- * barra o, en «Auto», el 12 % del lado) si cabe; si no, la más grande por
- * debajo (en pasos del lado ÷ 400) con la que el texto, partido y medido como
- * siempre (también con formato), cabe en la nota sin agrandarla y sin cortar
- * ninguna palabra por la mitad (si una sola palabra no cabe ni con la letra más
- * pequeña, entonces sí se corta). Solo depende
- * del texto, de su letra, del tope y del tamaño de la nota, NUNCA del tamaño que
- * tenía: así deshacer, rehacer y volver a medir dan siempre lo mismo y no
- * cambian la versión. Si ni con la más pequeña cabe, la más pequeña (el texto
- * se sale por abajo: la nota no crece).
+ * PIZARRA (Plan 17; antes `pizarraLetraDeNota`, solo en las notas): la LETRA
+ * que cabe en una forma: el tope (el tamaño elegido en «Tamaño» o, en «Auto»,
+ * el 20 % del lado) si cabe; si no, la más grande por debajo (en pasos del lado
+ * ÷ 400) con la que el texto, partido y medido como siempre (también con
+ * formato y tamaños por palabra, que son proporciones), cabe en la forma sin
+ * agrandarla y sin cortar ninguna palabra por la mitad (si una sola palabra no
+ * cabe ni así, entonces sí se corta). SIN mínimo (Alejandro, 2026-09-30: «que
+ * sea el propio usuario consciente»): el único suelo es un paso, para que la
+ * búsqueda acabe. Solo depende del texto, de su letra, del tope y del tamaño de
+ * la forma, NUNCA del tamaño que tenía: así deshacer, rehacer y volver a medir
+ * dan siempre lo mismo y no cambian la versión.
  */
-export const pizarraLetraDeNota = (
+export const pizarraLetraQueCabe = (
   textElement: ExcalidrawTextElement,
   container: ExcalidrawElement,
   originalText = textElement.originalText,
 ) => {
   const unidad =
-    Math.min(container.width, container.height) / PIZARRA_NOTA_PASOS;
-  const minima = Math.round(PIZARRA_NOTA_LETRA_MINIMA * PIZARRA_NOTA_PASOS);
-  // el tope: el tamaño elegido en la barra o, en «Auto», el 12 % del lado
-  const tope = pizarraLetraMaximaDeNota(container);
+    Math.min(container.width, container.height) / PIZARRA_AJUSTE_PASOS;
+  // el suelo: un paso (sin mínimo de verdad)
+  const minima = 1;
+  const tope = pizarraLetraMaxima(container);
   const anchoMax = getBoundTextMaxWidth(container, textElement);
   const altoMax = getBoundTextMaxHeight(
     container,
@@ -143,14 +145,19 @@ export const redrawTextBoundingBox = (
   container: ExcalidrawElement | null,
   elementsMap: ElementsMap,
   informMutation = true,
+  // PIZARRA (Plan 17): con `true`, como antes (la letra la de siempre y la forma
+  // crece hasta que cabe). Solo al CREAR una forma con su texto desde código
+  // (`convertToExcalidrawElements`: el MCP, Mermaid), que pide un tamaño
+  pizarraCrecer = false,
 ) => {
-  // PIZARRA: en una nota, la letra que cabe (y la caja no crece: ver abajo)
-  const esNota = !!container && esPizarraNota(container);
+  // PIZARRA (Plan 17): en una forma, la letra que cabe (y la forma no crece:
+  // ver abajo). Antes, solo en las notas
+  const esNota = !!container && pizarraEncoge(container) && !pizarraCrecer;
   const textElement =
     esNota && container
       ? {
           ...textElementIn,
-          fontSize: pizarraLetraDeNota(textElementIn, container),
+          fontSize: pizarraLetraQueCabe(textElementIn, container),
         }
       : textElementIn;
   let maxWidth = undefined;
@@ -161,7 +168,7 @@ export const redrawTextBoundingBox = (
     width: textElement.width,
     height: textElement.height,
     angle: container?.angle ?? textElement.angle,
-    // PIZARRA: el tamaño de la letra de una nota (el de siempre si no lo es)
+    // PIZARRA: el tamaño de la letra que cabe (el de siempre en una flecha)
     fontSize: textElement.fontSize,
   };
 
@@ -194,7 +201,7 @@ export const redrawTextBoundingBox = (
     );
     const maxContainerWidth = getBoundTextMaxWidth(container, textElement);
 
-    // PIZARRA: una nota no crece (la letra ya se ha encogido)
+    // PIZARRA (Plan 17): una forma no crece (la letra ya se ha encogido)
     if (
       !esNota &&
       !isArrowElement(container) &&
@@ -230,6 +237,36 @@ export const redrawTextBoundingBox = (
   }
 
   mutateElement(textElementIn, boundTextUpdates, informMutation);
+};
+
+/**
+ * PIZARRA (Plan 17): las formas de estas piezas CRECEN hasta que su texto cabe
+ * con la letra de su tope, como antes del Plan 17 (y no al revés). Solo para lo
+ * que se coloca solo con una letra común: un diagrama Mermaid del MCP, donde
+ * todas las cajas tienen que llevar la MISMA letra (MCP-14). Trabaja con
+ * COPIAS: la lista que recibe no se toca.
+ */
+export const pizarraCrecerConSuTexto = <T extends ExcalidrawElement>(
+  elementos: readonly T[],
+): T[] => {
+  const copias = elementos.map((e) => ({ ...e }));
+  const mapa = arrayToMap(copias);
+  for (const e of copias) {
+    if (!isTextElement(e) || !e.containerId) {
+      continue;
+    }
+    const forma = mapa.get(e.containerId);
+    if (!forma || !pizarraEncoge(forma)) {
+      continue;
+    }
+    mutateElement(
+      e as ExcalidrawTextElement,
+      { fontSize: pizarraTopeDe(forma) ?? e.fontSize },
+      false,
+    );
+    redrawTextBoundingBox(e, forma, mapa, false, true);
+  }
+  return copias;
 };
 
 export const bindTextToShapeAfterDuplication = (
@@ -290,10 +327,11 @@ export const handleBindTextResize = (
     if (!container) {
       return;
     }
-    // PIZARRA: al estirar una nota, la letra que cabe en su tamaño nuevo
-    const esNota = esPizarraNota(container);
+    // PIZARRA (Plan 17): al estirar una forma, la letra que cabe en su tamaño
+    // nuevo (antes, solo en las notas)
+    const esNota = pizarraEncoge(container);
     const fontSize = esNota
-      ? pizarraLetraDeNota(textElementIn, container)
+      ? pizarraLetraQueCabe(textElementIn, container)
       : textElementIn.fontSize;
     const textElement = esNota ? { ...textElementIn, fontSize } : textElementIn;
 
@@ -321,7 +359,7 @@ export const handleBindTextResize = (
       nextWidth = metrics.width;
     }
     // increase height in case text element height exceeds
-    // PIZARRA: salvo en una nota (no crece: la letra se ajusta)
+    // PIZARRA (Plan 17): salvo en una forma (no crece: la letra se ajusta)
     if (!esNota && nextHeight > maxHeight) {
       containerHeight = computeContainerDimensionForBoundText(
         nextHeight,
@@ -489,10 +527,9 @@ export const getContainerCenter = (
 };
 
 export const getContainerCoords = (container: NonDeletedExcalidrawElement) => {
-  // PIZARRA: el margen de una nota (el mismo que en getBoundTextMax*)
-  let offsetX = esPizarraNota(container)
-    ? pizarraMargenNota(container)
-    : BOUND_TEXT_PADDING;
+  // PIZARRA (Plan 17): el margen de una forma que fue nota (el mismo que en
+  // getBoundTextMax*); si no, el de siempre
+  let offsetX = pizarraMargenDe(container) ?? BOUND_TEXT_PADDING;
   let offsetY = offsetX;
   // PIZARRA (Plan 13): en una forma de silueta, dentro de su caja interior
   const interior = pizarraInteriorDe(container);
@@ -642,9 +679,10 @@ export const getBoundTextMaxWidth = (
     // Math.round(width / 2) - https://github.com/excalidraw/excalidraw/pull/6265
     return Math.round(width / 2) - BOUND_TEXT_PADDING * 2;
   }
-  // PIZARRA: el margen de una nota
-  if (esPizarraNota(container)) {
-    return width - pizarraMargenNota(container) * 2;
+  // PIZARRA (Plan 17): el margen de una forma que fue nota
+  const margenNota = pizarraMargenDe(container);
+  if (margenNota !== null) {
+    return width - margenNota * 2;
   }
   // PIZARRA (Plan 13): una forma de silueta, su caja interior
   const interior = pizarraInteriorDe(container);
@@ -677,9 +715,10 @@ export const getBoundTextMaxHeight = (
     // Math.round(height / 2) - https://github.com/excalidraw/excalidraw/pull/6265
     return Math.round(height / 2) - BOUND_TEXT_PADDING * 2;
   }
-  // PIZARRA: el margen de una nota
-  if (esPizarraNota(container)) {
-    return height - pizarraMargenNota(container) * 2;
+  // PIZARRA (Plan 17): el margen de una forma que fue nota
+  const margenNota = pizarraMargenDe(container);
+  if (margenNota !== null) {
+    return height - margenNota * 2;
   }
   // PIZARRA (Plan 13): una forma de silueta, su caja interior
   const interior = pizarraInteriorDe(container);

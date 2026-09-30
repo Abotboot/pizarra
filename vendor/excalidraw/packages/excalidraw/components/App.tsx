@@ -87,6 +87,8 @@ import {
   supportsResizeObserver,
   DEFAULT_COLLISION_THRESHOLD,
   DEFAULT_TEXT_ALIGN,
+  // PIZARRA (Plan 17): el texto de una flecha en codo del MCP
+  TEXT_ALIGN,
   ARROW_TYPE,
   DEFAULT_REDUCED_GLOBAL_ALPHA,
   isSafari,
@@ -180,6 +182,10 @@ import type {
   ExcalidrawTextElement,
   RichText,
   NonDeleted,
+  // PIZARRA (Plan 17): el texto de una flecha en codo del MCP
+  FontFamilyValues,
+  // PIZARRA (Plan 17): la foto de «antes» del borrador a trozos
+  OrderedExcalidrawElement,
   InitializedExcalidrawImageElement,
   ExcalidrawImageElement,
   FileId,
@@ -204,16 +210,12 @@ import {
   getRichTextLinkSegmentAt,
   hasRichText,
   setRichTextFontLoadedListener,
-  stripRichTextSizes,
   unifyRichTextSizes,
 } from "../element/richText";
-// PIZARRA: las notas adhesivas (y terminar de escribir desde fuera, su Tab)
+// PIZARRA: terminar de escribir desde fuera (el Tab de las formas)
 import { getActiveRichTextEditor } from "../element/richTextEditor";
-import {
-  esPizarraNota,
-  pizarraLetraMaximaDeNota,
-  PIZARRA_NOTA_TINTA,
-} from "../element/pizarraNota";
+// PIZARRA (Plan 17): la letra se ajusta a la forma (antes, solo en las notas)
+import { pizarraEncoge, pizarraLetraMaxima } from "../element/pizarraAjuste";
 import {
   PIZARRA_TINTA_CLARA,
   pizarraFondoOscuro,
@@ -221,8 +223,20 @@ import {
 // PIZARRA: los lápices del estuche de Dibujo
 import {
   getPizarraLapiz,
+  getPizarraTipoLapiz,
   PIZARRA_ANCHO_POR_STROKE_WIDTH,
 } from "../element/pizarraLapiz";
+// PIZARRA (Plan 17): el borrador «A trozos»
+import { getPizarraBorrador } from "../pizarraBorrador";
+import {
+  pizarraGomaAbsolutos,
+  pizarraGomaDensificar,
+  pizarraGomaIndices,
+  pizarraGomaMarcar,
+  pizarraGomaTrozos,
+  type PuntoGoma,
+} from "../element/pizarraGoma";
+import { randomId } from "../random";
 // PIZARRA: el tamaño de un texto suelto nuevo (botón «Texto», opción 3 B)
 import { getPizarraTamanoTextoNuevo } from "../element/pizarraTexto";
 import { getCenter, getDistance } from "../gesture";
@@ -503,7 +517,7 @@ const PIZARRA_ACCIONES: ReadonlySet<ActionName> = new Set<ActionName>([
   "changeArrowhead",
   "pizarraInvertirPuntas",
   // PIZARRA (notas): el tamaño de la letra de una nota
-  "pizarraTamanoNota",
+  "pizarraTopeTexto",
   // PIZARRA (Plan 8): «Agrupar» encima de lo elegido y Ctrl+G
   "wrapSelectionInFrame",
   // PIZARRA (Plan 13): «Alinear y repartir» junto a «Agrupar»
@@ -772,6 +786,11 @@ class App extends React.Component<AppProps, AppState> {
     streamline: 0.2,
     size: 5,
     keepHead: true,
+    // PIZARRA (Plan 17): con «A trozos», la estela del ancho de la goma
+    pizarraAlEmpezar: () =>
+      getPizarraBorrador().modo === "trozos"
+        ? { size: getPizarraBorrador().tamano / 2 }
+        : {},
     sizeMapping: (c) => {
       const DECAY_TIME = 200;
       const DECAY_LENGTH = 10;
@@ -2678,8 +2697,8 @@ class App extends React.Component<AppProps, AppState> {
       if (
         isTextElement(element) &&
         (hasRichText(element) ||
-          // PIZARRA: la letra de una nota se calcula midiendo
-          esPizarraNota(getContainerElement(element, elementsMap)))
+          // PIZARRA (Plan 17): la letra de una forma se calcula midiendo
+          pizarraEncoge(getContainerElement(element, elementsMap)))
       ) {
         const before = `${element.width},${element.height},${element.text}`;
         redrawTextBoundingBox(
@@ -4783,10 +4802,11 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   /**
-   * PIZARRA (notas): terminar de escribir como con Escape (se guarda el texto y
-   * queda elegida su caja), sin depender de que la tecla llegue: la barra de las
-   * formas se come el Escape si tiene una ventanita abierta. Lo usa el Tab de
-   * las notas (components/notas/useNotas.ts). `false` si no se estaba escribiendo.
+   * PIZARRA (notas, Plan 17): terminar de escribir como con Escape (se guarda
+   * el texto y queda elegida su caja), sin depender de que la tecla llegue: la
+   * barra de las formas se come el Escape si tiene una ventanita abierta. Lo usa
+   * el Tab de las formas (components/formas/useTabFormas.ts). `false` si no se
+   * estaba escribiendo.
    */
   public pizarraTerminarTexto = () => {
     const activo = getActiveRichTextEditor();
@@ -4822,16 +4842,22 @@ class App extends React.Component<AppProps, AppState> {
   /**
    * PIZARRA (Plan 6): el «+» de los lados de una forma, como Miro. Lo mismo que
    * Ctrl+flecha y soltar Ctrl (`onKeyDown` y `onKeyUp`), pero de una vez: otra
-   * forma igual (sin su texto) unida con una flecha, seleccionada, en UN paso
-   * de deshacer. Devuelve el id de la nueva, o `null`.
+   * forma igual (sin su texto), seleccionada, en UN paso de deshacer. Desde
+   * el Plan 17, SIN flecha que las una (la pone el usuario si la quiere).
+   * Devuelve el id de la nueva, o `null`.
    */
   public pizarraCrearNodoEnlazado = (
     direction: ReturnType<typeof getLinkDirectionFromKey>,
+    // PIZARRA (Plan 17): desde ESTA forma, aunque no esté elegida (el Tab de las
+    // formas: al terminar de escribir, la selección aún no se ha puesto)
+    desdeId?: string,
   ) => {
-    const selectedElements = getSelectedElements(
-      this.scene.getNonDeletedElementsMap(),
-      this.state,
-    );
+    const desde = desdeId
+      ? this.scene.getNonDeletedElementsMap().get(desdeId)
+      : undefined;
+    const selectedElements = desde
+      ? [desde]
+      : getSelectedElements(this.scene.getNonDeletedElementsMap(), this.state);
     if (
       selectedElements.length !== 1 ||
       !isFlowchartNodeElement(selectedElements[0])
@@ -5000,7 +5026,6 @@ class App extends React.Component<AppProps, AppState> {
       element.type === "ellipse" ||
       element.type === "diamond" ||
       isPizarraFormaCerrada(element)) &&
-    !esPizarraNota(element) &&
     !esPizarraPieza(element);
 
   /**
@@ -5297,6 +5322,19 @@ class App extends React.Component<AppProps, AppState> {
     destino:
       | { id: string; lado: PizarraLado }
       | { elemento: ExcalidrawElement; lado: PizarraLado },
+    // PIZARRA (Plan 17): el carril de su tramo largo (pizarraFlechaEntre), para
+    // que la flecha rodee lo que hay en medio (el MCP), y su TEXTO (una flecha
+    // en codo del MCP; antes se quedaba sin él)
+    opciones?: {
+      carril?: number;
+      texto?: {
+        texto: string;
+        fontSize: number;
+        fontFamily: FontFamilyValues;
+        strokeColor: string;
+        richText?: RichText | null;
+      };
+    },
   ) => {
     if (this.state.viewModeEnabled || this.state.editingTextElement) {
       return null;
@@ -5355,12 +5393,46 @@ class App extends React.Component<AppProps, AppState> {
       destino.lado,
       mapa as unknown as NonDeletedSceneElementsMap,
       this.state,
+      opciones?.carril,
     );
     const marco =
       origen.frameId && origen.frameId === destinoCopia.frameId
         ? origen.frameId
         : null;
-    const flechaFinal = marco ? { ...flecha, frameId: marco } : flecha;
+    let flechaFinal = marco ? { ...flecha, frameId: marco } : flecha;
+    // PIZARRA (Plan 17): su texto, enganchado y en su sitio (en el medio)
+    let etiqueta: ExcalidrawTextElement | null = null;
+    if (opciones?.texto?.texto) {
+      etiqueta = newTextElement({
+        x: 0,
+        y: 0,
+        text: opciones.texto.texto,
+        originalText: opciones.texto.texto,
+        fontSize: opciones.texto.fontSize,
+        fontFamily: opciones.texto.fontFamily,
+        strokeColor: opciones.texto.strokeColor,
+        richText: opciones.texto.richText ?? null,
+        textAlign: TEXT_ALIGN.CENTER,
+        verticalAlign: VERTICAL_ALIGN.MIDDLE,
+        containerId: flechaFinal.id,
+        frameId: flechaFinal.frameId,
+      });
+      flechaFinal = {
+        ...flechaFinal,
+        boundElements: [
+          ...(flechaFinal.boundElements ?? []),
+          { type: "text", id: etiqueta.id },
+        ],
+      };
+      const conFlecha = new Map(mapa);
+      conFlecha.set(flechaFinal.id, flechaFinal);
+      redrawTextBoundingBox(
+        etiqueta,
+        flechaFinal,
+        conFlecha as unknown as NonDeletedSceneElementsMap,
+        false,
+      );
+    }
 
     const nextElements: ExcalidrawElement[] = this.scene
       .getElementsIncludingDeleted()
@@ -5386,6 +5458,9 @@ class App extends React.Component<AppProps, AppState> {
       meter(destinoCopia);
     }
     meter(flechaFinal);
+    if (etiqueta) {
+      meter(etiqueta);
+    }
     this.pizarraReemplazarConHistorial(nextElements);
 
     const elegido = nuevo ? destinoCopia : flechaFinal;
@@ -6671,18 +6746,49 @@ class App extends React.Component<AppProps, AppState> {
       // PIZARRA (Plan 13): al terminar de escribir
       alTerminar = false,
     ) => {
+      // PIZARRA (Plan 17): en una FORMA (su letra se ajusta a ella), si al
+      // terminar todas las palabras tienen el mismo tamaño, ese pasa a ser su
+      // TOPE («Tamaño»): si no, la letra volvería a la de antes al medirla
+      const actual = this.scene
+        .getElementsIncludingDeleted()
+        .find((e) => e.id === element.id);
+      const formaAntes =
+        actual && isTextElement(actual)
+          ? getContainerElement(actual, elementsMap)
+          : null;
+      const unificadoForma =
+        alTerminar && formaAntes && pizarraEncoge(formaAntes) && actual
+          ? unifyRichTextSizes(nextRichText, (actual as ExcalidrawTextElement).fontSize)
+          : null;
+      const formaNueva =
+        unificadoForma && formaAntes
+          ? newElementWith(formaAntes, {
+              customData: {
+                ...formaAntes.customData,
+                pizarraTexto: {
+                  ...formaAntes.customData?.pizarraTexto,
+                  tope: unificadoForma.fontSize,
+                },
+              },
+            })
+          : null;
       this.scene.replaceAllElements([
         // Not sure why we include deleted elements as well hence using deleted elements map
         ...this.scene.getElementsIncludingDeleted().map((_element) => {
+          if (formaNueva && _element.id === formaNueva.id) {
+            return formaNueva;
+          }
           if (_element.id === element.id && isTextElement(_element)) {
-            const container = getContainerElement(_element, elementsMap);
-            // PIZARRA (Plan 13): en una nota no hay tamaños por palabra (su
-            // letra se ajusta sola); y al terminar, si todas las palabras
-            // tienen el mismo, ese pasa a ser el de la caja (se ve igual)
+            const container = formaNueva ?? getContainerElement(_element, elementsMap);
+            // PIZARRA (Plan 13): al terminar, si todas las palabras tienen el
+            // mismo tamaño, ese pasa a ser el de la caja (se ve igual). Desde
+            // el Plan 17, también en las formas (sus tamaños por palabra son
+            // proporciones: encogen con la letra de la forma; y el tamaño
+            // común, su tope: arriba)
             let richText = nextRichText;
             let fontSize = _element.fontSize;
-            if (richText && esPizarraNota(container)) {
-              richText = stripRichTextSizes(richText);
+            if (unificadoForma) {
+              ({ richText, fontSize } = unificadoForma);
             } else if (alTerminar) {
               const unificado = unifyRichTextSizes(richText, fontSize);
               if (unificado) {
@@ -7123,9 +7229,10 @@ class App extends React.Component<AppProps, AppState> {
 
     const lineHeight =
       existingTextElement?.lineHeight || getLineHeight(fontFamily);
-    // PIZARRA: en una nota, la letra grande (luego se ajusta al texto), negra y
-    // opaca, y la nota no se agranda
-    const esNota = !!container && esPizarraNota(container);
+    // PIZARRA (Plan 17): en una forma, la letra de su tope (luego se ajusta al
+    // texto) y la forma no se agranda (antes, solo en las notas)
+    const esNota =
+      !!container && !isArrowElement(container) && pizarraEncoge(container);
     // PIZARRA: un texto SUELTO nuevo (clic con «Texto», doble clic en vacío),
     // con el tamaño que diga la Pizarra: el mismo en pantalla con cualquier zoom
     const tamanoSuelto =
@@ -7138,14 +7245,12 @@ class App extends React.Component<AppProps, AppState> {
       !!container &&
       !isArrowElement(container) &&
       pizarraFondoOscuro(container);
-    const pizarraTinta = esNota
-      ? PIZARRA_NOTA_TINTA
-      : pizarraOscura
+    const pizarraTinta = pizarraOscura
       ? PIZARRA_TINTA_CLARA
       : this.state.currentItemStrokeColor;
     const fontSize =
       esNota && container
-        ? pizarraLetraMaximaDeNota(container)
+        ? pizarraLetraMaxima(container)
         : tamanoSuelto
         ? tamanoSuelto(this.state.zoom.value)
         : this.state.currentItemFontSize;
@@ -7201,7 +7306,7 @@ class App extends React.Component<AppProps, AppState> {
           strokeWidth: this.state.currentItemStrokeWidth,
           strokeStyle: this.state.currentItemStrokeStyle,
           roughness: this.state.currentItemRoughness,
-          opacity: esNota ? 100 : this.state.currentItemOpacity,
+          opacity: this.state.currentItemOpacity,
           text: "",
           fontSize,
           fontFamily,
@@ -8113,12 +8218,219 @@ class App extends React.Component<AppProps, AppState> {
     }
   };
 
+  /**
+   * PIZARRA (Plan 17): el borrador «A trozos» (pizarraBorrador.ts) en esta
+   * pasada: los trazos a mano que ha tocado (su original, sus puntos absolutos
+   * y densificados, lo que la goma ya se ha llevado y los trozos que hay ahora
+   * en la pizarra en su lugar). Se hace todo sin paso de deshacer y al SOLTAR
+   * se apunta como UNO (`pizarraGomaTerminar`).
+   */
+  private pizarraGoma: {
+    ultimo: { x: number; y: number };
+    cambio: boolean;
+    trazos: Map<
+      string,
+      {
+        original: ExcalidrawFreeDrawElement;
+        puntos: PuntoGoma[];
+        presiones: number[] | null;
+        esOriginal: Uint8Array;
+        quitar: Uint8Array;
+        radio: number;
+        trozos: string[];
+      }
+    >;
+  } | null = null;
+
+  /** PIZARRA (Plan 17): la goma pasa por el tramo a-b (en la pizarra). */
+  private pizarraGomaPasar = (
+    a: { x: number; y: number },
+    b: { x: number; y: number },
+  ) => {
+    const goma = this.pizarraGoma;
+    if (!goma) {
+      return;
+    }
+    const zoom = this.state.zoom.value;
+    const radioGoma = getPizarraBorrador().tamano / 2 / zoom;
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    const trozosPuestos = new Set(
+      [...goma.trazos.values()].flatMap((t) => t.trozos),
+    );
+    // los trazos a mano visibles y sin bloquear, cerca del tramo
+    const minX = Math.min(a.x, b.x);
+    const maxX = Math.max(a.x, b.x);
+    const minY = Math.min(a.y, b.y);
+    const maxY = Math.max(a.y, b.y);
+    for (const el of pizarraSinEscondidos(
+      this.scene.getNonDeletedElements(),
+      elementsMap,
+    )) {
+      if (
+        el.type !== "freedraw" ||
+        el.locked ||
+        goma.trazos.has(el.id) ||
+        trozosPuestos.has(el.id)
+      ) {
+        continue;
+      }
+      const grosor = el.strokeWidth * PIZARRA_ANCHO_POR_STROKE_WIDTH;
+      // el subrayador tiene las puntas planas; los demás, redondas (sobresalen
+      // medio grosor del corte: se quita ese medio grosor más)
+      const radio =
+        radioGoma +
+        (getPizarraTipoLapiz(el) === "subrayador" ? 0 : grosor / 2);
+      const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
+        el,
+        elementsMap,
+      );
+      const margen = radio + grosor;
+      if (
+        x2 + margen < minX ||
+        x1 - margen > maxX ||
+        y2 + margen < minY ||
+        y1 - margen > maxY
+      ) {
+        continue;
+      }
+      const absolutos = pizarraGomaAbsolutos(
+        el.x,
+        el.y,
+        el.points,
+        el.angle,
+        cx,
+        cy,
+      );
+      const denso = pizarraGomaDensificar(
+        absolutos,
+        !el.simulatePressure && el.pressures.length === el.points.length
+          ? el.pressures
+          : null,
+        // cada punto a lo sumo a 1/6 de la goma: el corte cae casi justo donde
+        // pasa (medido: con 1/3, 2 px de más a cada lado con una goma de 16)
+        Math.max(radioGoma / 6, 0.5 / zoom),
+      );
+      goma.trazos.set(el.id, {
+        original: el,
+        puntos: denso.puntos,
+        presiones: denso.presiones,
+        esOriginal: denso.original,
+        quitar: new Uint8Array(denso.puntos.length),
+        radio,
+        trozos: [],
+      });
+    }
+    // lo que se lleva este tramo, en cada trazo tocado
+    const cambiados: string[] = [];
+    for (const [id, t] of goma.trazos) {
+      if (
+        pizarraGomaMarcar(t.puntos, t.quitar, [a.x, a.y], [b.x, b.y], t.radio)
+      ) {
+        cambiados.push(id);
+      }
+    }
+    if (!cambiados.length) {
+      return;
+    }
+    goma.cambio = true;
+    // cada trazo cambiado: fuera (borrado) y en su sitio, sus trozos
+    const nuevos = new Map<string, ExcalidrawFreeDrawElement[]>();
+    const quitar = new Set<string>();
+    for (const id of cambiados) {
+      const t = goma.trazos.get(id)!;
+      t.trozos.forEach((trozo) => quitar.add(trozo));
+      const piezas = pizarraGomaTrozos(t.quitar).map(([desde, hasta]) => {
+        const indices = pizarraGomaIndices(desde, hasta, t.esOriginal);
+        const [x0, y0] = t.puntos[indices[0]];
+        const puntos = indices.map((i) =>
+          pointFrom<LocalPoint>(t.puntos[i][0] - x0, t.puntos[i][1] - y0),
+        );
+        const pieza = {
+          ...newElementWith(t.original, {
+            x: x0,
+            y: y0,
+            angle: 0 as Radians,
+            pressures: t.presiones ? indices.map((i) => t.presiones![i]) : [],
+            boundElements: null,
+            isDeleted: false,
+          }),
+          id: randomId(),
+        } as ExcalidrawFreeDrawElement;
+        // con `mutateElement` se recalculan su ancho y su alto (es una copia:
+        // no toca la escena)
+        mutateElement(
+          pieza,
+          { points: puntos, lastCommittedPoint: puntos[puntos.length - 1] },
+          false,
+        );
+        return pieza;
+      });
+      t.trozos = piezas.map((pieza) => pieza.id);
+      nuevos.set(id, piezas);
+    }
+    const siguientes: ExcalidrawElement[] = [];
+    for (const el of this.scene.getElementsIncludingDeleted()) {
+      if (quitar.has(el.id)) {
+        // los trozos de antes de este tramo: fuera del todo (nunca se guardan)
+        continue;
+      }
+      const piezas = nuevos.get(el.id);
+      if (piezas) {
+        siguientes.push(
+          el.isDeleted ? el : newElementWith(el, { isDeleted: true }),
+          ...piezas,
+        );
+      } else {
+        siguientes.push(el);
+      }
+    }
+    this.scene.replaceAllElements(syncInvalidIndices(siguientes));
+  };
+
+  /**
+   * PIZARRA (Plan 17): al soltar, lo borrado a trozos en UN paso de deshacer. La
+   * foto de «antes» se pone aquí, a mano (cada trazo tocado, entero; sin
+   * trozos): si algo la hubiera puesto a mitad de la pasada (un `updateScene`
+   * que no se deshace), el paso de deshacer traería los trozos intermedios en
+   * vez del trazo entero.
+   */
+  private pizarraGomaTerminar = () => {
+    const goma = this.pizarraGoma;
+    this.pizarraGoma = null;
+    if (!goma?.cambio) {
+      return;
+    }
+    const finales = this.scene.getElementsIncludingDeleted();
+    const trozos = new Set(
+      [...goma.trazos.values()].flatMap((t) => t.trozos),
+    );
+    const antes = finales
+      .filter((e) => !trozos.has(e.id))
+      .map((e) => goma.trazos.get(e.id)?.original ?? e);
+    this.store.updateSnapshot(
+      arrayToMap(antes) as unknown as Map<string, OrderedExcalidrawElement>,
+      this.state,
+    );
+    this.store.shouldCaptureIncrement();
+    this.scene.replaceAllElements(finales);
+  };
+
   private handleEraser = (
     event: PointerEvent,
     pointerDownState: PointerDownState,
     scenePointer: { x: number; y: number },
   ) => {
     this.eraserTrail.addPointToPath(scenePointer.x, scenePointer.y);
+
+    // PIZARRA (Plan 17): «A trozos»: la goma corta los trazos a mano por donde
+    // pasa (no se marca nada para borrar entero)
+    if (this.pizarraGoma) {
+      this.pizarraGomaPasar(this.pizarraGoma.ultimo, scenePointer);
+      this.pizarraGoma.ultimo = { ...scenePointer };
+      pointerDownState.lastCoords.x = scenePointer.x;
+      pointerDownState.lastCoords.y = scenePointer.y;
+      return;
+    }
 
     let didChange = false;
 
@@ -8725,6 +9037,20 @@ class App extends React.Component<AppProps, AppState> {
         pointerDownState.lastCoords.x,
         pointerDownState.lastCoords.y,
       );
+      // PIZARRA (Plan 17): «A trozos»: la goma empieza aquí (un clic ya borra
+      // lo que hay debajo del círculo)
+      // PIZARRA (Plan 17): si quedaba una pasada a medias (otro dedo), primero
+      // se apunta la suya, en su paso de deshacer
+      if (this.pizarraGoma) {
+        this.pizarraGomaTerminar();
+      }
+      if (getPizarraBorrador().modo === "trozos") {
+        const inicio = { ...pointerDownState.lastCoords };
+        this.pizarraGoma = { ultimo: inicio, cambio: false, trazos: new Map() };
+        this.pizarraGomaPasar(inicio, inicio);
+      } else {
+        this.pizarraGoma = null;
+      }
     }
 
     const onPointerMove =
@@ -11601,6 +11927,12 @@ class App extends React.Component<AppProps, AppState> {
       const pointerStart = this.lastPointerDownEvent;
       const pointerEnd = this.lastPointerUpEvent || this.lastPointerMoveEvent;
 
+      // PIZARRA (Plan 17): «A trozos»: lo cortado, en UN paso de deshacer
+      if (this.pizarraGoma) {
+        this.eraserTrail.endPath();
+        this.pizarraGomaTerminar();
+        return;
+      }
       if (isEraserActive(this.state) && pointerStart && pointerEnd) {
         this.eraserTrail.endPath();
 

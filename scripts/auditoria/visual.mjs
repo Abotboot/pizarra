@@ -142,11 +142,20 @@ export function medir(el, antes, { enPantalla = false } = {}) {
 // ── Preparar: una cosa de cada tipo ──────────────────────────────────────────
 
 const CASOS = {
-  forma: (e, t) => e.type === "rectangle" && !e.customData && t.some((x) => x.containerId === e.id),
+  // (Plan 17: toda forma lleva `customData.pizarraTexto`; una pieza o una silueta, no cuentan)
+  forma: (e, t) =>
+    e.type === "rectangle" &&
+    e.strokeColor !== "transparent" &&
+    !e.customData?.pizarraSilueta &&
+    !e.customData?.pizarraIcono &&
+    !e.customData?.pizarraGrafico &&
+    !e.customData?.pizarraTabla &&
+    t.some((x) => x.containerId === e.id),
   "forma-dibujo": (e) => e.type === "line" && !!e.customData?.pizarraForma,
   elipse: (e, t) => e.type === "ellipse" && t.some((x) => x.containerId === e.id),
   rombo: (e) => e.type === "diamond",
-  nota: (e) => !!e.customData?.pizarraNota,
+  // Plan 17: ya no hay notas; su sitio, un pósit (un cuadrado sin borde)
+  nota: (e) => e.type === "rectangle" && e.strokeColor === "transparent" && e.backgroundColor !== "transparent",
   texto: (e) => e.type === "text" && !e.containerId,
   "flecha-texto": (e, t) => e.type === "arrow" && t.some((x) => x.containerId === e.id),
   flecha: (e, t) => e.type === "arrow" && !t.some((x) => x.containerId === e.id),
@@ -235,7 +244,7 @@ export async function preparar() {
     nuevos.push({
       type: "rectangle", ...p, width: 200, height: 200, backgroundColor: "#fff3a3", fillStyle: "solid",
       strokeColor: "transparent", strokeWidth: 1, roughness: 0, roundness: { type: 3, value: 6 },
-      customData: { pizarraNota: { v: 1 } }, label: { text: "Una nota", strokeColor: "#1b1b1f", fontFamily: 17 },
+      label: { text: "Una nota", strokeColor: "#1b1b1f", fontFamily: 17 },
     });
   } else i++;
   if (!c.grupo) {
@@ -455,8 +464,8 @@ const visible = (e) => !!e && e.getBoundingClientRect().width > 0 && getComputed
 const PANELES = [
   ["Dibujo", ".pizarra-estuche:not(.pizarra-laser)", 226],
   ["Formas", ".pizarra-formas.pizarra-formas--con-estilo, .pizarra-formas:not(.pizarra-flechas):not(.pizarra-unir__menu)", 226],
-  ["Flecha", ".pizarra-formas.pizarra-flechas", 226],
-  ["Notas", ".pizarra-notas", 226],
+  ["Flecha", ".pizarra-formas.pizarra-flechas:not(.pizarra-borrador)", 226],
+  ["Borrador", ".pizarra-borrador", 226],
   ["Adjuntar", ".pizarra-adjuntar:not(.pizarra-mas)", 226],
   ["Redes sociales", ".pizarra-redes", 226],
   ["Láser", ".pizarra-estuche.pizarra-laser", 226],

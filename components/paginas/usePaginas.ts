@@ -6,6 +6,7 @@ import {
   exportToBlob,
   hashElementsVersion,
   newElementWith,
+  pizarraMigrarAjuste,
   restoreElements,
   serializeAsJSON,
 } from "@excalidraw/excalidraw";
@@ -897,7 +898,11 @@ export function usePaginas({
       }
       if (api && d.pagina === guardado.paginaActual()) {
         api.updateScene({
-          elements: d.documento.elements as Parameters<typeof api.updateScene>[0]["elements"],
+          // Plan 17: las notas y las formas de antes, a lo de ahora (sin pasar
+          // por el `restore` de Excalidraw, que es quien lo hace siempre)
+          elements: pizarraMigrarAjuste(
+            d.documento.elements as NonNullable<Parameters<typeof api.updateScene>[0]["elements"]>,
+          ),
           captureUpdate: CaptureUpdateAction.NEVER,
         });
       }

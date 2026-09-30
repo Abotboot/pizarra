@@ -25,7 +25,8 @@ import type { ExcalidrawTextElement } from "../element/types";
 import { paintIcon } from "../components/icons";
 import { CaptureUpdateAction } from "../store";
 import { getLineHeight } from "../fonts";
-import { esPizarraNota } from "../element/pizarraNota";
+// PIZARRA (Plan 17): la letra de una forma se ajusta a ella (su tope)
+import { pizarraEncoge } from "../element/pizarraAjuste";
 import { esPizarraPieza } from "../element/pizarraPiezas";
 
 // `copiedStyles` is exported only for tests.
@@ -82,13 +83,12 @@ export const actionPasteStyles = register({
     return {
       elements: elements.map((element) => {
         if (selectedElementIds.includes(element.id)) {
-          // PIZARRA (2026-09-29, auditoría 3, AU-37): una nota (su color es de
-          // su paleta de 12, sin borde y con sus esquinas), un Grupo (su color
-          // es el de su paleta de 9) y un icono, gráfico o tabla (su estilo va
-          // en `customData`) se quedan como están: solo el TEXTO de dentro de
-          // una nota toma el estilo (letra y color; el tamaño lo pone la nota)
+          // PIZARRA (2026-09-29, auditoría 3, AU-37): un Grupo (su color es el
+          // de su paleta de 9) y un icono, gráfico o tabla (su estilo va en
+          // `customData`) se quedan como están. Desde el Plan 17 ya no hay
+          // notas; el texto de dentro de una FORMA toma letra y color, y su
+          // tamaño lo sigue poniendo la forma (su tope)
           if (
-            esPizarraNota(element) ||
             isFrameLikeElement(element) ||
             esPizarraPieza(element)
           ) {
@@ -97,7 +97,7 @@ export const actionPasteStyles = register({
           const enNota =
             isTextElement(element) &&
             !!element.containerId &&
-            esPizarraNota(
+            pizarraEncoge(
               elements.find((e) => e.id === element.containerId) ?? null,
             );
           let elementStylesToCopyFrom = pastedElement;

@@ -30,7 +30,7 @@ import { PanelTemas } from "./temas/PanelTemas";
 import { IndicadorGuardado } from "./IndicadorGuardado";
 import { MenuPrincipal } from "./MenuPrincipal";
 import { Minimapa } from "./minimapa/Minimapa";
-import { useNotas } from "./notas/useNotas";
+import { useTabFormas } from "./formas/useTabFormas";
 import { ListaGrupos } from "./grupos/ListaGrupos";
 import { useGrupos } from "./grupos/useGrupos";
 import { Apuntes } from "./apuntes/Apuntes";
@@ -164,7 +164,7 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
   useClicBloqueado(api);
 
   // Notas: Tab escribiendo en una nota → la siguiente, a la derecha
-  useNotas(api);
+  useTabFormas(api);
 
   // Grupos (Plan 8): Ctrl+G agrupa lo elegido; Ctrl+Mayús+G desagrupa
   useGrupos(api);

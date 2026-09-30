@@ -188,9 +188,10 @@ body .excalidraw:not(.excalidraw--mobile) .layer-ui__wrapper__footer-left * {
      pantalla, ~19 en un portátil; el botón mide lo mismo */
   --pb-icono: calc(var(--lg-icon-size) * 1.2);
   --pb-arriba: calc(var(--lg-button-size) + 24px);
-  /* 13 botones, 14 huecos de 4, el relleno (8) y las dos rayas (1 + 8 cada
-     una): 602 con 40 (Plan 13: el «+» y su raya; antes 12 botones, 545) */
-  --pb-alto: calc(var(--pb-boton) * 13 + 82px);
+  /* 12 botones, 13 huecos de 4, el relleno (8) y las dos rayas (1 + 8 cada
+     una): 558 con 40 (Plan 17: sin «Notas»; con ellas, 13 botones y 602;
+     antes del «+» del Plan 13, 545) */
+  --pb-alto: calc(var(--pb-boton) * 12 + 78px);
   --pb-difuminado: 24px;
   position: absolute;
   z-index: 3; /* como «← Mis pizarras»: los menús de Excalidraw (4) por encima */
@@ -290,14 +291,14 @@ body .excalidraw .pizarra-barra__boton svg {
    de 1366 × 657 con la franja de las páginas abierta, lienzo de 547), y el
    panel de colores de Excalidraw a 8 px de la barra (40 de ancho). Los cortes
    son los del LIENZO (`@container lienzo`: la franja de las páginas le quita
-   sitio): la barra entera + lo de arriba + 16 (626 con botones de 36, 682 con
-   los de 40; antes del «+» del Plan 13, 573 y 625). */
-@container lienzo (max-height: 625.98px) {
+   sitio): la barra entera + lo de arriba + 16 (586 con botones de 36, 638 con
+   los de 40; con «Notas», antes del Plan 17, 626 y 682). */
+@container lienzo (max-height: 585.98px) {
   body .excalidraw:not(.excalidraw--mobile) .pizarra-barra {
     --pb-boton: 2rem;
     --pb-icono: 1.2rem;
-    /* 13 × 32, 14 huecos de 2, el relleno (8) y las dos rayas (1 + 4) */
-    --pb-alto: calc(var(--pb-boton) * 13 + 46px);
+    /* 12 × 32, 13 huecos de 2, el relleno (8) y las dos rayas (1 + 4) */
+    --pb-alto: calc(var(--pb-boton) * 12 + 44px);
   }
   body .excalidraw:not(.excalidraw--mobile) .pizarra-barra__fila {
     gap: 2px;
@@ -307,11 +308,11 @@ body .excalidraw .pizarra-barra__boton svg {
   }
 }
 @media (min-device-width: 1921px) {
-  @container lienzo (max-height: 681.98px) {
+  @container lienzo (max-height: 637.98px) {
     body .excalidraw:not(.excalidraw--mobile) .pizarra-barra {
       --pb-boton: 2rem;
       --pb-icono: 1.2rem;
-      --pb-alto: calc(var(--pb-boton) * 13 + 46px);
+      --pb-alto: calc(var(--pb-boton) * 12 + 44px);
     }
     body .excalidraw:not(.excalidraw--mobile) .pizarra-barra__fila {
       gap: 2px;
@@ -375,7 +376,7 @@ body .excalidraw .pizarra-barra__boton svg {
 /* Los paneles, en el móvil, son HOJAS a todo el ancho (`data-hoja`, lo pone
    components/panelesIzquierda.ts con su sitio y su alto máximo): sin su ancho
    fijo de ordenador, con desplazamiento por dentro, y lo de dentro centrado sin
-   pasar de 360 px. Formas: sus 18 en 6 × 3; Notas: los 12 colores en 6 × 2. */
+   pasar de 360 px. Formas: sus 18 en 6 × 3. */
 body .excalidraw.excalidraw [data-hoja] {
   width: auto;
   box-sizing: border-box;
@@ -389,9 +390,6 @@ body .excalidraw.excalidraw [data-hoja] > * {
 body .excalidraw.excalidraw [data-hoja] .pizarra-formas__cuadricula {
   grid-template-columns: repeat(6, var(--lg-button-size));
   justify-content: center;
-}
-body .excalidraw.excalidraw [data-hoja] .pizarra-notas__colores {
-  grid-template-columns: repeat(6, 1fr);
 }
 /* ── El ESTUCHE de Dibujo (components/EstucheDibujo.tsx) ──────────────────────
    Aprobado por Alejandro el 2026-09-27 sobre una maqueta interactiva: Muestra,

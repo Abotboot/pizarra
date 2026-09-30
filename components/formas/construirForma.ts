@@ -69,10 +69,21 @@ export const conEsquinasDe = (nueva: ExcalidrawElement, forma: Forma, modelo: Ex
  * La foto de dentro de `modelo` (o su hueco vacío: Plan 13) en la pieza nueva:
  * cambiar de forma no la quita (el relleno gris ya viene con el estilo).
  */
-export const conFotoDe = (nueva: ExcalidrawElement, modelo: ExcalidrawElement) =>
-  modelo.customData?.pizarraFoto
-    ? newElementWith(nueva, { customData: { ...nueva.customData, pizarraFoto: modelo.customData.pizarraFoto } })
+export const conFotoDe = (nueva: ExcalidrawElement, modelo: ExcalidrawElement) => {
+  // Plan 17: también su «Tamaño» (el tope de la letra, `pizarraTexto`): si no,
+  // al cambiar de forma volvía a «Auto» y la letra saltaba
+  const texto = modelo.customData?.pizarraTexto;
+  const foto = modelo.customData?.pizarraFoto;
+  return foto || texto
+    ? newElementWith(nueva, {
+        customData: {
+          ...nueva.customData,
+          ...(foto ? { pizarraFoto: foto } : {}),
+          ...(texto ? { pizarraTexto: texto } : {}),
+        },
+      })
     : nueva;
+};
 
 /** El estilo de una forma que ya está, para la que la sustituye. */
 export const estiloDe = (e: ExcalidrawElement): Estilo => ({

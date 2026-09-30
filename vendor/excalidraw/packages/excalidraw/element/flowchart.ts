@@ -8,8 +8,8 @@ import {
   type Heading,
 } from "./heading";
 import { bindLinearElement } from "./binding";
-// PIZARRA: las notas adhesivas
-import { esPizarraNota, PIZARRA_NOTA_TINTA } from "./pizarraNota";
+// PIZARRA (Plan 17): el negro de las flechas que salen de una forma sin borde
+import { PIZARRA_TINTA_OSCURA } from "./pizarraAjuste";
 import { LinearElementEditor } from "./linearElementEditor";
 import { newArrowElement, newElement, newLinearElement } from "./newElement";
 import {
@@ -39,7 +39,14 @@ import {
   isElbowArrow,
   isFrameElement,
   isFlowchartNodeElement,
+  // PIZARRA (Plan 17)
+  isLinearElement,
+  isTextElement,
 } from "./typeChecks";
+// PIZARRA (Plan 17): dónde sale la forma nueva, por el sitio
+import { getElementBounds } from "./bounds";
+import { esGrupoPlegado, pizarraSinEscondidos } from "./pizarraGrupo";
+import type { Bounds } from "./bounds";
 import { invariant, toBrandedType } from "../utils";
 import { pointFrom, type LocalPoint } from "@excalidraw/math";
 import { aabbForElement } from "../shapes";
@@ -106,11 +113,12 @@ const pizarraNuevoNodo = (
     width: modelo.width,
     height: modelo.height,
     ...estilo,
-    // PIZARRA (notas): desde una nota, otra nota (su `customData`, también el
-    // tamaño de letra elegido)
-    customData: esPizarraNota(modelo)
-      ? modelo.customData
-      : pizarraDatosDelNodoNuevo(modelo),
+    // PIZARRA (Plan 17): con el TOPE de letra de la de origen (su «Tamaño»;
+    // antes, solo desde una nota)
+    customData: {
+      ...pizarraDatosDelNodoNuevo(modelo),
+      pizarraTexto: modelo.customData?.pizarraTexto ?? {},
+    },
   });
 };
 
@@ -236,129 +244,69 @@ export const getPredecessors = (
   return getNodeRelatives("predecessors", node, elementsMap, direction);
 };
 
-const getOffsets = (
-  element: ExcalidrawFlowchartNodeElement,
-  linkedNodes: ExcalidrawElement[],
-  direction: LinkDirection,
-) => {
-  // PIZARRA (Plan 7): las formas de dibujo, con su caja de verdad
-  element = pizarraComoCaja(element);
-  linkedNodes = linkedNodes.map((node) => pizarraComoCaja(node));
-  const _HORIZONTAL_OFFSET = HORIZONTAL_OFFSET + element.width;
-
-  // check if vertical space or horizontal space is available first
-  if (direction === "up" || direction === "down") {
-    const _VERTICAL_OFFSET = VERTICAL_OFFSET + element.height;
-    // check vertical space
-    const minX = element.x;
-    const maxX = element.x + element.width;
-
-    // vertical space is available
-    if (
-      linkedNodes.every(
-        (linkedNode) =>
-          linkedNode.x + linkedNode.width < minX || linkedNode.x > maxX,
-      )
-    ) {
-      return {
-        x: 0,
-        y: _VERTICAL_OFFSET * (direction === "up" ? -1 : 1),
-      };
-    }
-  } else if (direction === "right" || direction === "left") {
-    const minY = element.y;
-    const maxY = element.y + element.height;
-
-    if (
-      linkedNodes.every(
-        (linkedNode) =>
-          linkedNode.y + linkedNode.height < minY || linkedNode.y > maxY,
-      )
-    ) {
-      return {
-        x:
-          (HORIZONTAL_OFFSET + element.width) * (direction === "left" ? -1 : 1),
-        y: 0,
-      };
-    }
-  }
-
-  if (direction === "up" || direction === "down") {
-    const _VERTICAL_OFFSET = VERTICAL_OFFSET + element.height;
-    const y = linkedNodes.length === 0 ? _VERTICAL_OFFSET : _VERTICAL_OFFSET;
-    const x =
-      linkedNodes.length === 0
-        ? 0
-        : (linkedNodes.length + 1) % 2 === 0
-        ? ((linkedNodes.length + 1) / 2) * _HORIZONTAL_OFFSET
-        : (linkedNodes.length / 2) * _HORIZONTAL_OFFSET * -1;
-
-    if (direction === "up") {
-      return {
-        x,
-        y: y * -1,
-      };
-    }
-
-    return {
-      x,
-      y,
-    };
-  }
-
-  const _VERTICAL_OFFSET = VERTICAL_OFFSET + element.height;
-  const x =
-    (linkedNodes.length === 0 ? HORIZONTAL_OFFSET : HORIZONTAL_OFFSET) +
-    element.width;
-  const y =
-    linkedNodes.length === 0
-      ? 0
-      : (linkedNodes.length + 1) % 2 === 0
-      ? ((linkedNodes.length + 1) / 2) * _VERTICAL_OFFSET
-      : (linkedNodes.length / 2) * _VERTICAL_OFFSET * -1;
-
-  if (direction === "left") {
-    return {
-      x: x * -1,
-      y,
-    };
-  }
-  return {
-    x,
-    y,
-  };
-};
+// PIZARRA (Plan 17): fuera `getOffsets` (colocaba la forma nueva según las
+// flechas de sus vecinos; ahora, `pizarraPosicionNodoEnlazado`, por el sitio)
 
 /**
- * PIZARRA (Plan 7): la caja donde saldría la forma nueva del «+» hacia ese
- * lado (lo mismo que calcula `addNewNode`, sin crear nada). La usa la vista
- * previa en gris del «+».
+ * PIZARRA (Plan 17): ¿esta cosa OCUPA sitio para la forma nueva de un «+»? Lo
+ * que se ve como una pieza: formas, textos sueltos, dibujos, imágenes, piezas
+ * y la CARPETA de un grupo plegado. No: flechas y líneas (pasan por encima),
+ * grupos abiertos (se entra en ellos), textos de dentro de una forma (ya cuenta
+ * su forma) ni lo borrado. Lo escondido en una carpeta ni se mira
+ * (`pizarraSinEscondidos`).
+ */
+const pizarraOcupa = (el: ExcalidrawElement) =>
+  !el.isDeleted &&
+  (!isFrameElement(el) || esGrupoPlegado(el)) &&
+  !(isTextElement(el) && el.containerId) &&
+  (!isLinearElement(el) || isPizarraFormaCerrada(el));
+
+/**
+ * PIZARRA (Plan 7, rehecho en el Plan 17): la caja donde saldría la forma nueva
+ * del «+» hacia ese lado (lo mismo que usa `addNewNode`, sin crear nada; la usa
+ * también la vista previa en gris del «+»). Desde el Plan 17 el «+» ya no pone
+ * flecha, así que los vecinos no se buscan por sus flechas (como Excalidraw)
+ * sino por el SITIO: se prueban, en orden, el hueco de enfrente y los de los
+ * lados (+1, −1, +2, −2…, con los mismos saltos de siempre) y sale el primero
+ * que no pisa nada.
  */
 export const pizarraPosicionNodoEnlazado = (
   element: ExcalidrawFlowchartNodeElement,
   elementsMap: ElementsMap,
   direction: LinkDirection,
 ) => {
-  const successors = getSuccessors(
-    comoEnganchable(element),
-    elementsMap,
-    direction,
-  );
-  const predeccessors = getPredecessors(
-    comoEnganchable(element),
-    elementsMap,
-    direction,
-  );
-
-  const offsets = getOffsets(
-    element,
-    [...successors, ...predeccessors],
-    direction,
-  );
   const caja = pizarraComoCaja(element);
+  const ocupadas: Bounds[] = [];
+  for (const el of pizarraSinEscondidos([...elementsMap.values()], elementsMap)) {
+    if (el.id !== element.id && pizarraOcupa(el)) {
+      ocupadas.push(getElementBounds(el, elementsMap));
+    }
+  }
+  const pisa = (x: number, y: number) =>
+    ocupadas.some(
+      ([x1, y1, x2, y2]) =>
+        x < x2 && x + caja.width > x1 && y < y2 && y + caja.height > y1,
+    );
+  const horizontal = direction === "left" || direction === "right";
+  const signo = direction === "left" || direction === "up" ? -1 : 1;
+  const frente = horizontal
+    ? { x: (HORIZONTAL_OFFSET + caja.width) * signo, y: 0 }
+    : { x: 0, y: (VERTICAL_OFFSET + caja.height) * signo };
+  const lado = horizontal
+    ? { x: 0, y: VERTICAL_OFFSET + caja.height }
+    : { x: HORIZONTAL_OFFSET + caja.width, y: 0 };
+  // 0, +1, −1, +2, −2… (el mismo orden que usaba Excalidraw con las flechas)
+  for (let i = 0; i < 41; i++) {
+    const paso = i === 0 ? 0 : i % 2 === 1 ? (i + 1) / 2 : -(i / 2);
+    const x = caja.x + frente.x + lado.x * paso;
+    const y = caja.y + frente.y + lado.y * paso;
+    if (!pisa(x, y)) {
+      return { x, y, width: caja.width, height: caja.height };
+    }
+  }
   return {
-    x: caja.x + offsets.x,
-    y: caja.y + offsets.y,
+    x: caja.x + frente.x,
+    y: caja.y + frente.y,
     width: caja.width,
     height: caja.height,
   };
@@ -380,17 +328,10 @@ const addNewNode = (
     "not an ExcalidrawFlowchartNodeElement",
   );
 
-  const bindingArrow = createBindingArrow(
-    element,
-    nextNode,
-    elementsMap,
-    direction,
-    appState,
-  );
-
+  // PIZARRA (Plan 17): sin flecha entre las dos (Alejandro: «que sea el propio
+  // usuario el que añada la flecha»). Arrastrar el «+» sí une (pizarraConectar)
   return {
     nextNode,
-    bindingArrow,
   };
 };
 
@@ -446,22 +387,15 @@ export const addNewNodes = (
       "not an ExcalidrawFlowchartNodeElement",
     );
 
-    const bindingArrow = createBindingArrow(
-      modelo,
-      nextNode,
-      elementsMap,
-      direction,
-      appState,
-    );
-
+    // PIZARRA (Plan 17): sin flecha (como `addNewNode`)
     newNodes.push(nextNode);
-    newNodes.push(bindingArrow);
   }
 
   return newNodes;
 };
 
-const createBindingArrow = (
+// PIZARRA (Plan 17): el «+» y Ctrl + flecha ya no la usan; se deja exportada
+export const createBindingArrow = (
   startBindingElement: ExcalidrawFlowchartNodeElement,
   endBindingElement: ExcalidrawFlowchartNodeElement,
   elementsMap: ElementsMap,
@@ -547,10 +481,10 @@ const createBindingArrow = (
     y: startY,
     startArrowhead: null,
     endArrowhead: appState.currentItemEndArrowhead,
-    // PIZARRA: una nota no tiene borde: su flecha, negra (si no, invisible)
+    // PIZARRA: una forma sin borde: su flecha, negra (si no, invisible)
     strokeColor:
       startBindingElement.strokeColor === "transparent"
-        ? PIZARRA_NOTA_TINTA
+        ? PIZARRA_TINTA_OSCURA
         : startBindingElement.strokeColor,
     strokeStyle: startBindingElement.strokeStyle,
     strokeWidth: startBindingElement.strokeWidth,
@@ -757,7 +691,7 @@ export class FlowChartCreator {
     direction: LinkDirection,
   ) {
     if (direction !== this.direction) {
-      const { nextNode, bindingArrow } = addNewNode(
+      const { nextNode } = addNewNode(
         startNode,
         elementsMap,
         appState,
@@ -767,7 +701,7 @@ export class FlowChartCreator {
       this.numberOfNodes = 1;
       this.isCreatingChart = true;
       this.direction = direction;
-      this.pendingNodes = [nextNode, bindingArrow];
+      this.pendingNodes = [nextNode];
     } else {
       this.numberOfNodes += 1;
       const newNodes = addNewNodes(

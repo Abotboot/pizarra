@@ -41,10 +41,15 @@ flecha elegida lleva **su barra encima** (tipo, puntas, dar la vuelta, color, es
 sin botón «Línea»: la línea es una flecha sin puntas. Y su botón «Adjuntar» (como Poppy): un
 **panel con Imagen, Vídeo, Audio y Documento**; los vídeos, audios y documentos entran como
 **fichas** (una imagen de Excalidraw con su fotograma, su onda o su portada) que se reproducen
-o se abren ahí mismo, y se suben por trozos a Supabase. Y su botón «Notas»: **12 colores**, uno
-pone una nota en el centro ya escribiendo; la nota **no crece, la letra se encoge** (en «Auto»
-o hasta el **tamaño elegido** en su barra, que es un tope); **Tab**
-pone la siguiente al lado y los **«+»**, otra unida con flecha. Y su botón «Texto», como
+o se abren ahí mismo, y se suben por trozos a Supabase. **Sin botón «Notas» desde el Plan 17**
+(2026-09-30): lo suyo lo tiene TODA forma con texto — la forma **no crece, la letra se encoge**
+sin mínimo (en «Auto», el 20 % del lado corto, o hasta el **tope** elegido en «Tamaño»), **Tab**
+pone otra igual al lado escribiendo y su «Relleno» trae los **12 colores de nota**; las notas
+que había se convierten solas en cuadrados al abrir la pizarra (misma letra). Y desde el Plan 17
+el **«+» (clic) y Ctrl + flecha crean la forma SIN flecha** (arrastrar el «+» sí une), el
+botón «Borrador» tiene su panel con **«Entero» o «A trozos»** (una goma que corta solo el trozo
+de un dibujo a mano por donde pasa, con su tamaño) y, en el MCP, una **flecha que pasaría por
+encima de otras piezas las rodea** en codo, enganchada y con su texto. Y su botón «Texto», como
 Miro: clic donde quieras y a escribir (arrastrando, una caja de ese ancho), un texto nuevo **se
 ve igual de grande con cualquier zoom** (24 en pantalla) y un texto elegido lleva **la misma
 barra encima que las Formas**, también mientras escribes. Y su botón «Grupo» (Plan 8,
@@ -527,8 +532,8 @@ components/
                     Apuntes y minimapa (`barraSitio.ts`). «Dibujo» abre el estuche,
                     «Formas», la cuadrícula (components/formas/), «Flecha», su panel
                     (components/flechas/), «Adjuntar», el suyo (components/adjuntar/) y
-                    «Notas», el de los colores (components/notas/). Adjuntar y Notas
-                    no se abren a la vez. «Grupo», el último (Plan 8), pone la
+                    «Borrador», el suyo (components/borrador/, Plan 17). Sin «Notas»
+                    desde el Plan 17. «Grupo», el último (Plan 8), pone la
                     herramienta del marco de Excalidraw (components/grupos/).
                     Sin botón «Línea» (opción A de Alejandro)
   EstucheDibujo.tsx el estuche de «Dibujo» (aprobado sobre maqueta): Muestra, 3 lápices
@@ -616,31 +621,12 @@ components/
                       recortar), sin voltear ni recortar las fichas, el vídeo encima de
                       su ficha, los controles del audio y «Subiendo 45 %»
     geometria.ts      las zonas de la ficha con ella movida, estirada o GIRADA
-  notas/            ⭐ el botón «Notas» (2026-09-27, sobre maqueta: panel B «nota y a
-                    escribir», letra D «se encoge»). Una nota es un RECTÁNGULO normal de
-                    Excalidraw con `customData.pizarraNota` (sin borde, `roughness 0`):
-                    mover, copiar, deshacer, guardar y exportar son los de siempre. Lo que
-                    NO se puede por fuera (que la nota no crezca y la letra se encoja) está
-                    en vendor/: element/pizarraNota.ts y sus enganches (ver PIZARRA.md)
-    catalogo.ts       los 12 colores con su nombre, el tamaño (200 px en pantalla), el
-                      hueco del Tab (16) y `esNota`
-    crearNota.ts      pone una nota en el centro o a la derecha de otra, del mismo tamaño
-                      en pantalla con cualquier zoom, elegida, en UN paso de deshacer, y
-                      se pone a escribir (`pizarraEditarTexto`). Recuerda el último color
-                      (`pizarra-notas` en localStorage)
-    PanelNotas.tsx    el panel (título y 12 colores en 4 × 3), calcado del estuche y
-                      colocado como el de Formas. Se cierra con Escape, pinchando fuera,
-                      con otra herramienta o al elegir un color
-    notas.css         sus estilos (aparte de globals.css, como adjuntar.css)
-    useNotas.ts       (en Pizarra.tsx) Tab escribiendo en una nota → la siguiente a la
-                      derecha, escribiendo (`pizarraTerminarTexto`, nuevo en vendor/); y
-                      tras Ctrl + flecha desde una nota, la nueva se pone a escribir. En
-                      otros textos, Tab sigue metiendo 4 espacios
-                    La barra de encima de una nota es la de formas/BarraForma.tsx (rama
-                    `notas`: Relleno = los 12 colores; Tamaño con «Auto» arriba, que es
-                    un TOPE: si no cabe, la letra baja; sin Cambiar forma ni Borde). El
-                    tamaño se guarda en la NOTA (`customData.pizarraNota.tamano`) y lo
-                    pone la acción `pizarraTamanoNota` de vendor/
+  borrador/         ⭐ el panel de «Borrador» (Plan 17, maqueta A: una lista como la de
+                    «Flecha»): «Entero» (de fábrica) o «A trozos» y, con este, «Tamaño de la
+                    goma» (4 botones y barra). ajustesBorrador.ts (`pizarra-borrador` en
+                    localStorage, a vendor con `setPizarraBorrador`) y PanelBorrador.tsx
+                    (el panel y `AnilloGoma`, el círculo que sigue al ratón). Lo que corta,
+                    en vendor (element/pizarraGoma.ts y `pizarraGomaPasar` en App.tsx)
   texto/            el botón «Texto», como Miro (2026-09-28, sobre maqueta: 1 A clic donde
                     quieras, 2 A la barra de las Formas, 3 B igual de grande en pantalla).
                     Clic y arrastrar ya los hacía Excalidraw (arrastrar > 36 px = ancho
@@ -987,6 +973,12 @@ components/
     ListasTexto.tsx   las listas Letra y Tamaño del panel (las comparte el estuche)
     escribirDentro.ts empezar a escribir dentro de una forma recién puesta (la herramienta
                       y el «+»)
+    useTabFormas.ts   (Plan 17, en Pizarra.tsx; antes useNotas) Tab escribiendo en una forma
+                      → otra igual en su «+» de la derecha (sin flecha), escribiendo; tras
+                      Ctrl + flecha, la nueva se pone a escribir. En un texto suelto, Tab
+                      sigue metiendo 4 espacios
+    coloresNota.ts    (Plan 17) los 12 colores de nota: la fila «Colores de nota» del
+                      «Relleno», el tema y la pieza `nota` del MCP
     estiloNuevas.ts   los interruptores «Relleno» (color y opacidad) y «Borde» (color y
                       grosor) de las formas NUEVAS (`pizarra-formas-estilo` en localStorage)
                       y `estiloDeLaNueva`, lo que lleva una forma recién puesta
@@ -1071,8 +1063,13 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
                     tocar, los de Excalidraw: rojo, 4 px, 1 s) y el modo «mientras»
   packages/excalidraw/element/pizarraTinta.ts  la letra BLANCA al empezar a escribir en una
                     forma de relleno oscuro (luz < 0,3; `startTextEditing` en App.tsx)
-  packages/excalidraw/element/pizarraNota.ts  qué es una nota, su margen y su letra más
-                    grande; la letra que CABE, en `pizarraLetraDeNota` (textElement.ts)
+  packages/excalidraw/element/pizarraAjuste.ts  (Plan 17; antes pizarraNota.ts) qué formas
+                    ajustan su letra, su tope, «Auto» (20 %), la marca de una forma nueva y
+                    `pizarraMigrarAjuste` (notas y formas de antes, al abrir); la letra que
+                    CABE, en `pizarraLetraQueCabe` (textElement.ts)
+  packages/excalidraw/element/pizarraGoma.ts  (Plan 17, PURO: `npm run probar:goma`) el borrador
+                    «A trozos»: qué parte de un trazo se lleva la goma y qué trozos quedan;
+                    los ajustes, en pizarraBorrador.ts
   packages/excalidraw/element/pizarraFormaCerradaGeometria.ts  su caja de verdad y su
                     contorno, para engancharle flechas (Plan 7; lo puro, en pizarraPoligono.ts)
   packages/excalidraw/element/pizarraUnir.ts     la flecha entre dos formas y recolocar
@@ -1323,10 +1320,25 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    vídeo que no llega, en la ruta adjuntos/[archivo] (GET)
 "No sube, se corta, «Reintentar»" → components/adjuntar/subidas.ts (navegador) y
                                    lib/pizarras.ts, «Adjuntos» (servidor, subida TUS)
-"Las notas: colores, tamaño,
- el panel, Tab, los «+»"        → components/notas/ (catalogo.ts: colores y tamaños;
-                                   PanelNotas.tsx; useNotas.ts: Tab y Ctrl + flecha) y la
-                                   rama `notas` de formas/BarraForma.tsx. Pruebas NT-…
+"Las formas como notas: la letra
+ que encoge, «Auto», el tope,
+ Tab, los colores de nota"      → (Plan 17: ya no hay «Notas») vendor element/pizarraAjuste.ts
+                                   y `pizarraLetraQueCabe` (textElement.ts); la acción
+                                   actions/actionPizarraTope.ts; fuera, formas/useTabFormas.ts
+                                   (Tab y Ctrl + flecha), formas/coloresNota.ts y «Tamaño» /
+                                   «Relleno» en formas/BarraForma.tsx. `npm run probar:ajuste`.
+                                   Pruebas P17-…
+"El «+» o Ctrl + flecha: dónde
+ sale la forma nueva"           → vendor element/flowchart.ts (`pizarraPosicionNodoEnlazado`:
+                                   el primer hueco libre; sin flecha desde el Plan 17)
+"El borrador: «Entero» o
+ «A trozos», la goma"           → components/borrador/ (panel, ajustes, el círculo) y vendor
+                                   pizarraBorrador.ts, element/pizarraGoma.ts y
+                                   `pizarraGomaPasar` en App.tsx. Pruebas P17-…
+"Una flecha del MCP pasa por
+ encima de otras piezas"        → lib/mcp/geometria.ts (`piezasEnMedio`, `rodeo`),
+                                   components/mcp/ejecutar.ts (`rodeoEntrePiezas`,
+                                   `conectarEnCodo`) y vendor `pizarraFlechaEntre(…, carril)`
 "El texto: el botón «Texto», su
  barra encima, de qué tamaño
  sale un texto nuevo"           → la rama `textos` de components/formas/BarraForma.tsx (la
@@ -1338,11 +1350,11 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    y vendor `pizarraEnlaceEn` / `pizarraEnlaceEnEscena`
                                    (App.tsx) + `getRichTextLinkSegmentAt` (richText.ts).
                                    Pruebas TX-12
-"La letra de una nota no cabe,
- va a saltos o la nota crece"   → vendor/…/element/pizarraNota.ts (márgenes y límites) y
-                                   `pizarraLetraDeNota` en textElement.ts; los «si es nota,
-                                   no crece», en PIZARRA.md. Medir con el texto NUEVO
-                                   (docs/auto-blindaje.md). Pruebas NT-3 y T-2
+"La letra de una forma no cabe,
+ va a saltos o la forma crece"  → vendor/…/element/pizarraAjuste.ts y `pizarraLetraQueCabe`
+                                   en textElement.ts; los «si ajusta, no crece», en PIZARRA.md
+                                   (Plan 17). Medir con el texto NUEVO (docs/auto-blindaje.md).
+                                   Pruebas P17-2 y T-2
 "Los grupos: crear, color,
  nombre, plegar, la lista"      → la pieza es el marco de Excalidraw: su aspecto, el fondo, el
                                    nombre, borrar con todo, crecer y plegar, en vendor/
@@ -1957,9 +1969,35 @@ onda y su duración salen de descodificarlo, que sí va oculto). Y pdf.js pinta 
   («BLOCKED»). Se bajan del servidor, que ya las tiene: `curl` a
   `/api/pizarras/<id>/imagenes/<fileId>` (WebP) y se juntan con Python (PIL) en un PNG.
 
-**Las pruebas de «Notas»** (todas pasadas el 2026-09-27, en una pizarra de pruebas en el
-3200, con la pestaña oculta). Si se toca `components/notas/*`, la rama `notas` de
-`BarraForma.tsx` o lo de las notas en `vendor/` (ver su `PIZARRA.md`), se repiten:
+**Las pruebas del Plan 17** (2026-09-30, en pizarras de pruebas del 3000, pestaña oculta,
+gestos fabricados y el MCP de verdad). Si se toca `pizarraAjuste.ts`, `pizarraLetraQueCabe`,
+`flowchart.ts`, `pizarraGoma.ts`, el borrador de `App.tsx`, `components/borrador/*`,
+`useTabFormas.ts` o el rodeo del MCP, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| P17-1 | «+» sin flecha | 3 clics en el «+» de la derecha de un rectángulo 160 × 100 en (100, 100) → formas en (360, 100), (360, 300) y (360, −100), 0 flechas; la silueta gris (`pizarraDondeNodoEnlazado`) = donde sale; UN Ctrl+Z por clic. Ctrl + flecha abajo → forma nueva sin flecha y escribiendo en ella. `pizarraConectar` (arrastrar el «+» a otra) → 1 flecha |
+| P17-2 | La letra encoge | Escribiendo 104 letras: rectángulo 160 × 100 se queda así y la letra baja a 13,5 (texto 84 de alto); rombo 160 × 100 → 6,3 (sin mínimo); óvalo: 20 con «Una» y baja palabra a palabra (13,5 → 8,3), siempre 160 × 100 |
+| P17-3 | Estirar | De 160 × 100 a 400 × 260 arrastrando la esquina → la letra de 13,5 a 35,1 |
+| P17-4 | Tamaño | «Auto» → 18 (letra 18) → 64 (la que cabe, 35,1) → «Auto»; 3 Ctrl+Z, paso a paso. En la barra, «Tamaño» dice «Auto» en una forma nueva; «Relleno» con la fila «Colores de nota» (12) |
+| P17-5 | Tab | Escribiendo en una forma, Tab → otra igual en el primer hueco libre, escribiendo en ella, 0 flechas, y el texto de la primera se queda |
+| P17-6 | Lo de antes | Una nota vieja (`pizarraNota`, 200 × 200, letra 24) y una forma vieja sin marca (letra 20), guardadas y recargadas → cuadrado sin nota con `pizarraTexto` `{ tope: 24, nota: true }` (en «Auto», el «Auto» de las notas, 12 % del lado; y su margen de nota, 7 %) y letra 24; forma con tope 20 y letra 20; abrir no guarda nada (0 `PUT`). `npm run probar:ajuste` |
+| P17-7 | Borrador | Panel a 226 en x 72, a la altura de su botón; «Entero» de fábrica; «A trozos» saca «Tamaño de la goma» y se recuerda (`pizarra-borrador`). Un rotulador de 20 de 0 a 400, goma de 16 pasada en vertical por x 200 → 2 trozos (0 → 180 y 220 → 400) con su lápiz, color, grosor y opacidad; el original borrado; 4 formas intactas; UN Ctrl+Z → el trazo entero (mismo id). `npm run probar:goma` |
+| P17-8 | Flecha que rodea (MCP) | 5 cajas en fila y una flecha de la última a la primera con texto → aviso «va en codo, rodeándolas por abajo», enganchada a las dos, con `fixedSegments` y su texto; subir la primera 150 px a mano → la punta la sigue y el tramo de abajo se queda; `piezas_cambiar` de una caja → la flecha rehecha con el rodeo y el texto |
+| P17-9 | Mermaid | «¿Pagarían?» en un rombo y «MCP» en un óvalo: todo a 20, las cajas crecen (rombo 230 de ancho) y las flechas «Sí»/«No» salen de su borde; con la pizarra recién abierta (el MCP espera a la letra Inter), igual, y al recargar sigue a 20 |
+| P17-10 | Lo de siempre | Las 24 de node (`probar:*`), tipos, lint y `npm run build` sin errores; la barra, 48 × 558 con 12 botones |
+| P17-11 | Revisión (arreglos) | «Hola» en un rectángulo de 300 × 200 («Auto» 40), todo elegido y 36 escribiendo → al terminar, tope 36 y letra 36 (antes volvía a 40). Ctrl+Mayús+&gt; → tope 40 (sube desde el tope, no desde la letra encogida). Tope 14 y «Cambiar forma» a cuadrado (300 × 300) → sigue en 14. `piezas_cambiar` con `tamano: 28` → en la BD tope 28 y letra 28. Borrador: corte a 181,3 y 218,8; UN Ctrl+Z → el trazo entero y rehacer → 2 trozos; «Entero» borra el trozo tocado entero. Rejilla de 3 filas: la vuelta de la fila del medio va entre las filas 2 y 3 (carril 340), sin tocar las de fuera |
+
+⚠️ **Un trazo metido con `convertToExcalidrawElements` sin `backgroundColor` tira la página** al
+cortarlo con la goma (sus trozos lo heredan): es de la prueba, no de la goma. Dibujarlo con el
+lápiz de verdad (gestos fabricados con la herramienta «freedraw»).
+⚠️ **Si el MCP abre la pizarra de pruebas en la ventana de Alejandro** (porque la tuya se estaba
+recargando), a partir de ahí las órdenes van a ESA pestaña (tuvo el foco) y con copia vieja
+responde «recarga la pizarra». Seguir en otra pizarra de pruebas nueva.
+
+**Las pruebas de «Notas»** (HISTORIA: desde el Plan 17 ya no hay notas; lo que queda de ellas,
+en P17-2…P17-6). Pasadas el 2026-09-27, en una pizarra de pruebas en el
+3200, con la pestaña oculta:
 
 | # | Qué | Tiene que pasar |
 |---|---|---|
@@ -2548,6 +2586,8 @@ npm run probar:giro       # el imán al girar (dónde se pega, varias cosas, los
 npm run probar:mcp        # el MCP: relevo de órdenes, flechas, piezas (Plan 14)
 npm run probar:auditoria  # lo puro de la auditoría 3: nulos, versión de los Apuntes,
                           # anfitrión permitido, cuerpo con tope y llave de pestaña
+npm run probar:goma       # Plan 17: el borrador «A trozos» (qué se lleva la goma)
+npm run probar:ajuste     # Plan 17: la letra que se ajusta a la forma y lo de antes al abrir
 (cd mcp && npm install)       # las dependencias del MCP (su SDK), la primera vez.
                               # ⚠️ DESDE DENTRO de mcp/: `npm --prefix mcp install` desde la
                               # raíz le añade `"pizarra": "file:.."` (medido)

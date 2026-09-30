@@ -45,7 +45,7 @@ const NOMBRES: Record<string, string> = {
   "#ffb454": "Naranja fosforito",
   "#7fd6ff": "Azul fosforito",
   "#c2a5ff": "Lila fosforito",
-  // las notas (components/notas/catalogo.ts)
+  // los colores de nota (components/formas/coloresNota.ts)
   "#fff3a3": "Amarillo",
   "#ffe27a": "Amarillo fuerte",
   "#ffc98f": "Naranja",

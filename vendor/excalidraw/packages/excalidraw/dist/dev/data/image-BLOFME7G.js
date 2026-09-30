@@ -2,7 +2,7 @@ import {
   decodePngMetadata,
   encodePngMetadata,
   getTEXtChunk
-} from "../chunk-LNIOCQXB.js";
+} from "../chunk-UNYIHCVN.js";
 import "../chunk-XVLJCLW2.js";
 import "../chunk-XDFCUUT6.js";
 export {
@@ -10,4 +10,4 @@ export {
   encodePngMetadata,
   getTEXtChunk
 };
-//# sourceMappingURL=image-UXRNGYHI.js.map
+//# sourceMappingURL=image-BLOFME7G.js.map

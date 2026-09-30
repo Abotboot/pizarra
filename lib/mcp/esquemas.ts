@@ -94,7 +94,7 @@ export const Letra = z
 export const TAMANOS = [10, 12, 14, 16, 18, 24, 36, 48, 64, 80, 144, 288] as const;
 export const Tamano = z.number().min(4).max(400).describe(`Tamaño de letra en px de la pizarra. Los de la lista: ${TAMANOS.join(", ")}`);
 
-/** Los 12 colores de las notas (components/notas/catalogo.ts). */
+/** Los 12 colores de nota (components/formas/coloresNota.ts). */
 export const COLORES_NOTA_MCP: Readonly<Record<string, string>> = {
   amarillo: "#fff3a3",
   amarilloFuerte: "#ffe27a",
@@ -379,7 +379,7 @@ export const PiezaNota = z.object({
     .describe("Uno de los 12 colores de las notas; por defecto «amarillo»"),
   lado: z.number().min(40).max(4000).optional().describe("Lado de la nota (cuadrada), por defecto 200"),
   texto: TextoRico.optional().describe("La letra se encoge sola para que quepa"),
-  tamanoMax: Tamano.optional().describe("Tope de la letra (si no, la mayor que quepa)"),
+  tamanoMax: Tamano.optional().describe("Tope de la letra (si no, 24 en una de 200: la mayor que quepa hasta ahí)"),
   ...FormatoDeTodo,
 });
 
@@ -440,7 +440,7 @@ export const Cambio = z.object({
   texto: TextoRico.optional(),
   relleno: z.union([Color, z.literal("ninguno")]).optional(),
   borde: z.union([Color, z.literal("ninguno")]).optional(),
-  color: Color.optional().describe("Texto suelto: su color. Nota: uno de sus 12 colores (en hexadecimal). Flecha: su color"),
+  color: Color.optional().describe("Texto suelto: su color. Nota (forma sin borde): uno de los 12 colores de nota (en hexadecimal) cambia su relleno. Flecha: su color"),
   colorTexto: Color.optional(),
   tamano: Tamano.optional(),
   letra: Letra.optional(),

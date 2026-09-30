@@ -54,6 +54,15 @@ disponible»): es lo siguiente.**
   caja crece y lo de los lados se aparta). Pruebas MCP-13 y MCP-14 de `CLAUDE.md`. Él borra lo de
   la prueba de su pizarra.
 - Plantillas (cerebro, fases…): NO hechas; siguiente plan, sobre maqueta con él.
+- **Mejora HECHA el 2026-09-30 (Plan 17, sin commit), elegida por él (opción C, sobre dibujo):** la flecha de
+  VUELTA de un ciclo (de la última caja a la primera). Hoy el MCP la traza recta por encima de las
+  cajas del medio (y en codo tampoco la aparta; además, en codo no admite texto). El apaño usado
+  en la prueba (flecha suelta por debajo, con puntos `{x, y}`) no sigue a las cajas al moverlas.
+  Lo elegido: que la flecha RODEE las cajas y vaya ENGANCHADA a las dos. Surgió al montar
+  «Prueba MCP · Cómo conseguir clientes para un SaaS» desde la transcripción de un vídeo, que
+  salió bien a la primera salvo esto. Cómo quedó: si la recta pisaría otras piezas, va en codo con
+  las dos puntas por el mismo lado y un tramo fijo (`fixedSegments`) por fuera de lo que haya en el
+  camino (lib/mcp/geometria.ts `rodeo`); los fondos de una punta no cuentan; lleva su texto.
 
 **Why:** «no quiero que esto se convierta en un puzzle»; y al revés, no inventar piezas
 compuestas donde el ojo ve cosas separadas.

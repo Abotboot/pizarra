@@ -63,7 +63,7 @@ export const HERRAMIENTAS = [
   {
     nombre: "pizarra_leer",
     descripcion:
-      "Lo que hay en una página: sus páginas y cada pieza con id, tipo (forma:rectangulo, texto, nota, flecha, grupo…), caja (x, y, ancho, alto), texto, colores, grupo al que pertenece y, en las flechas, qué piezas une.",
+      "Lo que hay en una página: sus páginas y cada pieza con id, tipo (forma:rectangulo, texto, flecha, grupo…), caja (x, y, ancho, alto), texto, colores, grupo al que pertenece y, en las flechas, qué piezas une.",
     esquema: z.object({ pizarra: PizarraRef, pagina: Pagina.optional() }),
     async hacer({ pizarra, pagina }) {
       return texto(await ordenar(await idDe(pizarra), { tipo: "leer", ...(pagina ? { pagina } : {}) }));

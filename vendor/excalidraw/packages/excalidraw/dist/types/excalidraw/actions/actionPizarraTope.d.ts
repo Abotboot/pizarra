@@ -1,5 +1,13 @@
-export declare const actionPizarraTamanoNota: {
-    name: "pizarraTamanoNota";
+import { getBoundTextElement } from "../element/textElement";
+import type { ExcalidrawElement } from "../element/types";
+/**
+ * La forma con su tope nuevo (`null` = «Auto») y su texto vuelto a medir, en
+ * `cambios`. La usan esta acción y `changeFontSize` (Ctrl+Mayús+&lt; y &gt;, y
+ * «Tamaño» con formas y textos sueltos elegidos a la vez).
+ */
+export declare const pizarraPonerTope: (forma: ExcalidrawElement, tope: number | null, elementsMap: Parameters<typeof getBoundTextElement>[1], cambios: Map<string, ExcalidrawElement>) => void;
+export declare const actionPizarraTopeTexto: {
+    name: "pizarraTopeTexto";
     label: string;
     trackEvent: false;
     perform: (elements: readonly import("../element/types").OrderedExcalidrawElement[], appState: Readonly<import("../types").AppState>, value: any, app: import("../types").AppClassProperties) => false | {

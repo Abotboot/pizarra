@@ -72,8 +72,10 @@ import {
   redrawTextBoundingBox,
 } from "../element";
 import { mutateElement, newElementWith } from "../element/mutateElement";
-// PIZARRA: las notas adhesivas
-import { esPizarraNota } from "../element/pizarraNota";
+// PIZARRA (Plan 17): la letra de una forma se ajusta a ella; su «Tamaño» es
+// un tope (antes, solo en las notas)
+import { pizarraEncoge, pizarraLetraMaxima } from "../element/pizarraAjuste";
+import { pizarraPonerTope } from "./actionPizarraTope";
 import { getBoundTextElement } from "../element/textElement";
 import {
   isArrowElement,
@@ -241,9 +243,9 @@ const pizarraTamanoDePalabras = (
   }
   const element = (app.scene.getElement(editing.id) ??
     editing) as ExcalidrawTextElement;
-  if (esPizarraNota(app.scene.getContainerElement(element))) {
-    return null;
-  }
+  // PIZARRA (Plan 17): también dentro de una forma (antes, en una nota no): el
+  // tamaño de las palabras es una proporción del de la caja, así que encoge con
+  // la letra de la forma
   const base = element.fontSize;
   const actual = (handle.getFontSize() ?? 1) * base;
   const px = nuevo(actual);
@@ -262,17 +264,29 @@ const changeFontSize = (
   fallbackValue?: ExcalidrawTextElement["fontSize"],
 ) => {
   const newFontSizes = new Set<number>();
+  // PIZARRA (Plan 17): en una forma, la letra se ajusta sola: lo que cambia es
+  // su TOPE (el número de «Tamaño»); se pone después, forma a forma
+  const topes = new Map<string, number>();
 
-  const updatedElements = changeProperty(
+  let updatedElements = changeProperty(
     elements,
     appState,
     (oldElement) => {
-      // PIZARRA: en una nota la letra se ajusta sola (pizarraNota.ts): cambiarla
-      // aquí dejaría un paso de deshacer vacío y un tamaño de fábrica falso
-      if (
-        isTextElement(oldElement) &&
-        !esPizarraNota(app.scene.getContainerElement(oldElement))
-      ) {
+      const forma = isTextElement(oldElement)
+        ? app.scene.getContainerElement(oldElement)
+        : null;
+      if (isTextElement(oldElement) && forma && pizarraEncoge(forma)) {
+        // desde su TOPE (o su «Auto»), no desde la letra ya encogida: si no,
+        // «más grande» podía dejarle un tope más pequeño que el que tenía
+        const nuevo = getNewFontSize({
+          ...oldElement,
+          fontSize: pizarraLetraMaxima(forma),
+        });
+        newFontSizes.add(nuevo);
+        topes.set(forma.id, nuevo);
+        return oldElement;
+      }
+      if (isTextElement(oldElement)) {
         const newFontSize = getNewFontSize(oldElement);
         newFontSizes.add(newFontSize);
 
@@ -293,6 +307,18 @@ const changeFontSize = (
     },
     true,
   );
+
+  if (topes.size) {
+    const elementsMap = app.scene.getNonDeletedElementsMap();
+    const cambios = new Map<string, ExcalidrawElement>();
+    for (const [id, tope] of topes) {
+      const forma = elementsMap.get(id);
+      if (forma) {
+        pizarraPonerTope(forma, tope, elementsMap, cambios);
+      }
+    }
+    updatedElements = updatedElements.map((el) => cambios.get(el.id) ?? el);
+  }
 
   // Update arrow elements after text elements have been updated
   const updatedElementsMap = arrayToMap(updatedElements);

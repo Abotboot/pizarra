@@ -5,7 +5,7 @@ import type { ActionName, ActionResult } from "../actions/types";
 import { type EXPORT_IMAGE_TYPES } from "../constants";
 import type { ExportedElements } from "../data";
 import { LinearElementEditor } from "../element/linearElementEditor";
-import type { ExcalidrawBindableElement, ExcalidrawElement, RichText, NonDeleted, InitializedExcalidrawImageElement, ExcalidrawImageElement, FileId, NonDeletedExcalidrawElement, ExcalidrawFrameLikeElement, ExcalidrawIframeElement, ExcalidrawEmbeddableElement, Ordered, MagicGenerationData } from "../element/types";
+import type { ExcalidrawBindableElement, ExcalidrawElement, RichText, NonDeleted, FontFamilyValues, OrderedExcalidrawElement, InitializedExcalidrawImageElement, ExcalidrawImageElement, FileId, NonDeletedExcalidrawElement, ExcalidrawFrameLikeElement, ExcalidrawIframeElement, ExcalidrawEmbeddableElement, Ordered, MagicGenerationData } from "../element/types";
 import { History } from "../history";
 import Scene from "../scene/Scene";
 import type { AppClassProperties, AppProps, AppState, ExcalidrawImperativeAPI, BinaryFiles, LibraryItems, SceneData, Device, FrameNameBoundsCache, SidebarName, SidebarTabName, ToolType, OnUserFollowedPayload, UnsubscribeCallback, GenerateDiagramToCode, NullableGridSize, Offsets } from "../types";
@@ -258,7 +258,7 @@ declare class App extends React.Component<AppProps, AppState> {
     private toggleOverscrollBehavior;
     render(): import("react/jsx-runtime").JSX.Element;
     focusContainer: AppClassProperties["focusContainer"];
-    getSceneElementsIncludingDeleted: () => readonly import("../element/types").OrderedExcalidrawElement[];
+    getSceneElementsIncludingDeleted: () => readonly OrderedExcalidrawElement[];
     getSceneElements: () => readonly Ordered<NonDeletedExcalidrawElement>[];
     onInsertElements: (elements: readonly ExcalidrawElement[]) => void;
     onExportImage: (type: keyof typeof EXPORT_IMAGE_TYPES, elements: ExportedElements, opts: {
@@ -952,10 +952,11 @@ declare class App extends React.Component<AppProps, AppState> {
      */
     pizarraElegirGrupoEn: (sceneX: number, sceneY: number) => boolean;
     /**
-     * PIZARRA (notas): terminar de escribir como con Escape (se guarda el texto y
-     * queda elegida su caja), sin depender de que la tecla llegue: la barra de las
-     * formas se come el Escape si tiene una ventanita abierta. Lo usa el Tab de
-     * las notas (components/notas/useNotas.ts). `false` si no se estaba escribiendo.
+     * PIZARRA (notas, Plan 17): terminar de escribir como con Escape (se guarda
+     * el texto y queda elegida su caja), sin depender de que la tecla llegue: la
+     * barra de las formas se come el Escape si tiene una ventanita abierta. Lo usa
+     * el Tab de las formas (components/formas/useTabFormas.ts). `false` si no se
+     * estaba escribiendo.
      */
     pizarraTerminarTexto: () => boolean;
     /**
@@ -966,10 +967,11 @@ declare class App extends React.Component<AppProps, AppState> {
     /**
      * PIZARRA (Plan 6): el «+» de los lados de una forma, como Miro. Lo mismo que
      * Ctrl+flecha y soltar Ctrl (`onKeyDown` y `onKeyUp`), pero de una vez: otra
-     * forma igual (sin su texto) unida con una flecha, seleccionada, en UN paso
-     * de deshacer. Devuelve el id de la nueva, o `null`.
+     * forma igual (sin su texto), seleccionada, en UN paso de deshacer. Desde
+     * el Plan 17, SIN flecha que las una (la pone el usuario si la quiere).
+     * Devuelve el id de la nueva, o `null`.
      */
-    pizarraCrearNodoEnlazado: (direction: ReturnType<typeof getLinkDirectionFromKey>) => string | null;
+    pizarraCrearNodoEnlazado: (direction: ReturnType<typeof getLinkDirectionFromKey>, desdeId?: string) => string | null;
     /**
      * PIZARRA (Plan 6): «Cambiar forma» entre rectángulo, óvalo y rombo, sin
      * perder el texto ni las flechas: el texto se vuelve a partir para su hueco
@@ -1047,6 +1049,15 @@ declare class App extends React.Component<AppProps, AppState> {
     } | {
         elemento: ExcalidrawElement;
         lado: PizarraLado;
+    }, opciones?: {
+        carril?: number;
+        texto?: {
+            texto: string;
+            fontSize: number;
+            fontFamily: FontFamilyValues;
+            strokeColor: string;
+            richText?: RichText | null;
+        };
     }) => {
         flechaId: string;
         nuevoId: string | null;
@@ -1193,6 +1204,24 @@ declare class App extends React.Component<AppProps, AppState> {
     private redirectToLink;
     private getTopLayerFrameAtSceneCoords;
     private handleCanvasPointerMove;
+    /**
+     * PIZARRA (Plan 17): el borrador «A trozos» (pizarraBorrador.ts) en esta
+     * pasada: los trazos a mano que ha tocado (su original, sus puntos absolutos
+     * y densificados, lo que la goma ya se ha llevado y los trozos que hay ahora
+     * en la pizarra en su lugar). Se hace todo sin paso de deshacer y al SOLTAR
+     * se apunta como UNO (`pizarraGomaTerminar`).
+     */
+    private pizarraGoma;
+    /** PIZARRA (Plan 17): la goma pasa por el tramo a-b (en la pizarra). */
+    private pizarraGomaPasar;
+    /**
+     * PIZARRA (Plan 17): al soltar, lo borrado a trozos en UN paso de deshacer. La
+     * foto de «antes» se pone aquí, a mano (cada trazo tocado, entero; sin
+     * trozos): si algo la hubiera puesto a mitad de la pasada (un `updateScene`
+     * que no se deshace), el paso de deshacer traería los trozos intermedios en
+     * vez del trazo entero.
+     */
+    private pizarraGomaTerminar;
     private handleEraser;
     private handleTouchMove;
     handleHoverSelectedLinearElement(linearElementEditor: LinearElementEditor, scenePointerX: number, scenePointerY: number): void;

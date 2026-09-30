@@ -166,3 +166,127 @@ export const redondear = (c: Caja): Caja => ({
   ancho: Math.round(c.ancho),
   alto: Math.round(c.alto),
 });
+
+// ── Plan 17: la flecha que RODEA lo que hay en medio ─────────────────────────
+
+/** ¿El segmento a-b pasa por DENTRO de la caja c (encogida `margen`)? (Liang-Barsky) */
+export const segmentoCruzaCaja = (a: Punto, b: Punto, c: Caja, margen = 2): boolean => {
+  const x0 = c.x + margen;
+  const y0 = c.y + margen;
+  const x1 = c.x + c.ancho - margen;
+  const y1 = c.y + c.alto - margen;
+  if (x1 <= x0 || y1 <= y0) return false;
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  let t0 = 0;
+  let t1 = 1;
+  for (const [p, q] of [
+    [-dx, a[0] - x0],
+    [dx, x1 - a[0]],
+    [-dy, a[1] - y0],
+    [dy, y1 - a[1]],
+  ] as const) {
+    if (p === 0) {
+      if (q < 0) return false;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) {
+      if (t > t1) return false;
+      if (t > t0) t0 = t;
+    } else {
+      if (t < t0) return false;
+      if (t < t1) t1 = t;
+    }
+  }
+  return t0 < t1;
+};
+
+/** ¿Está el punto dentro de la caja? */
+const dentro = (p: Punto, c: Caja) => p[0] >= c.x && p[0] <= c.x + c.ancho && p[1] >= c.y && p[1] <= c.y + c.alto;
+
+/**
+ * Las piezas que una flecha RECTA de a a b (de centro a centro) pisaría por el
+ * camino. No cuentan las que contienen a las dos (un fondo, un panel: la flecha
+ * va dentro de ellas).
+ */
+export const piezasEnMedio = (a: Caja, b: Caja, otras: readonly Caja[]): Caja[] => {
+  const ca = centro(a);
+  const cb = centro(b);
+  return otras.filter((c) => !(dentro(ca, c) && dentro(cb, c)) && segmentoCruzaCaja(ca, cb, c));
+};
+
+/**
+ * Las piezas que NO cuentan como estorbo para una flecha de a a b: las que
+ * contienen el centro de una de sus puntas (un fondo, un panel, un carril: la
+ * flecha sale o llega de dentro de ellas).
+ */
+export const sinFondos = (a: Caja, b: Caja, otras: readonly Caja[]): Caja[] => {
+  const ca = centro(a);
+  const cb = centro(b);
+  return otras.filter((c) => !dentro(ca, c) && !dentro(cb, c));
+};
+
+/**
+ * Por dónde RODEAR (la vuelta de la última caja de una fila a la primera): las
+ * dos puntas por el MISMO lado (abajo o arriba si van en horizontal; derecha o
+ * izquierda si van en vertical) y el CARRIL de su tramo largo. El camino es
+ * una «U»: de cada punta, recto hasta el carril (desde el centro de su lado,
+ * como las pone Excalidraw), y el carril de una a otra. El carril empieza
+ * `hueco` más allá de las dos puntas y, si pisa algo, se aparta hasta pasarlo;
+ * si lo que se pisa es una de las patas (una pieza pegada a una punta), ese
+ * lado no vale. Sale el lado con el rodeo más corto (a igualdad, abajo o la
+ * derecha), o `undefined` si ninguno vale.
+ */
+export const rodeo = (
+  a: Caja,
+  b: Caja,
+  obstaculos: readonly Caja[],
+  hueco = 40,
+): { lado: Lado; carril: number } | undefined => {
+  const [ax, ay] = centro(a);
+  const [bx, by] = centro(b);
+  const horizontal = Math.abs(bx - ax) >= Math.abs(by - ay);
+  const probar = (lado: Lado): { lado: Lado; carril: number; coste: number } | undefined => {
+    const mas = lado === "down" || lado === "right";
+    // el borde de cada caja por ese lado
+    const bordeA = horizontal ? (mas ? a.y + a.alto : a.y) : mas ? a.x + a.ancho : a.x;
+    const bordeB = horizontal ? (mas ? b.y + b.alto : b.y) : mas ? b.x + b.ancho : b.x;
+    let carril = mas ? Math.max(bordeA, bordeB) + hueco : Math.min(bordeA, bordeB) - hueco;
+    for (let i = 0; i < 50; i++) {
+      // las dos patas y el tramo largo
+      const tramos: [Punto, Punto][] = horizontal
+        ? [
+            [[ax, bordeA], [ax, carril]],
+            [[bx, bordeB], [bx, carril]],
+            [[ax, carril], [bx, carril]],
+          ]
+        : [
+            [[bordeA, ay], [carril, ay]],
+            [[bordeB, by], [carril, by]],
+            [[carril, ay], [carril, by]],
+          ];
+      const enPatas = obstaculos.some((c) => segmentoCruzaCaja(tramos[0][0], tramos[0][1], c) || segmentoCruzaCaja(tramos[1][0], tramos[1][1], c));
+      if (enPatas) return undefined;
+      // el carril, con aire: tampoco pegado a una pieza (a menos de medio hueco)
+      const enCarril = obstaculos.filter((c) => segmentoCruzaCaja(tramos[2][0], tramos[2][1], c, -hueco / 2));
+      if (!enCarril.length) {
+        const coste = Math.abs(carril - bordeA) + Math.abs(carril - bordeB);
+        return { lado, carril, coste };
+      }
+      carril = horizontal
+        ? mas
+          ? Math.max(...enCarril.map((c) => c.y + c.alto)) + hueco
+          : Math.min(...enCarril.map((c) => c.y)) - hueco
+        : mas
+          ? Math.max(...enCarril.map((c) => c.x + c.ancho)) + hueco
+          : Math.min(...enCarril.map((c) => c.x)) - hueco;
+    }
+    return undefined;
+  };
+  const opciones = (horizontal ? (["down", "up"] as const) : (["right", "left"] as const))
+    .map(probar)
+    .filter((o): o is { lado: Lado; carril: number; coste: number } => !!o)
+    .sort((x, y) => x.coste - y.coste);
+  return opciones[0] ? { lado: opciones[0].lado, carril: opciones[0].carril } : undefined;
+};

@@ -186,6 +186,11 @@ Unir cajas como Miro y Canva: el gesto, la vista previa y el menú viven en la P
 
 ## Qué hemos cambiado (2026-09-27: las notas adhesivas)
 
+> ⚠️ **Desde el Plan 17 (2026-09-30) ya no hay notas**: lo de esta tabla lo tienen TODAS las
+> formas con texto y los archivos cambiaron de nombre (`pizarraNota.ts` → `pizarraAjuste.ts`,
+> `actionPizarraNota.ts` → `actionPizarraTope.ts`). Se deja como historia; lo de hoy, en la
+> sección del Plan 17, abajo.
+
 El panel, crear la nota y el Tab viven en la Pizarra (`components/notas/`). Una nota es un
 RECTÁNGULO normal con `customData.pizarraNota`. Aquí, lo que no se puede desde fuera (desde
 fuera, la nota crecería y encogería a cada tecla y el deshacer se ensuciaría: medido):
@@ -495,6 +500,26 @@ nativas, de silueta y de dibujo (no en notas). El relleno pasa a gris liso (`#e9
 | `actions/actionStyles.ts` (`pasteStyles`) | «Pegar estilo» no toca una nota, un grupo ni una pieza (tabla, gráfico, icono); en el texto de una nota, sin su tamaño (antes la nota quedaba transparente, con borde y en punta, AU-37) |
 | `locales/es-ES.json` | el clic derecho: «Traer adelante», «Voltear…» (antes «Girar», que es otra cosa) e «Insertar enlace» (AU-9) |
 | `utils.ts` (`getShortcutKey`) | los atajos, en español: «Mayús» y «Supr» (antes «Shift» y «Delete», AU-9) |
+
+## Qué hemos cambiado (Plan 17, 2026-09-30: «+» sin flecha, formas que encogen la letra, borrador a trozos, flecha que rodea)
+
+| Archivo | Por qué |
+|---|---|
+| `element/flowchart.ts` | El «+» (clic) y Ctrl+flecha crean la forma SIN flecha (`addNewNode`/`addNewNodes` ya no llaman a `createBindingArrow`, que se queda exportada). Sin flechas, los vecinos no se encuentran por ellas: `pizarraPosicionNodoEnlazado` prueba los huecos 0, +1, −1, +2… (los saltos de siempre) y da el primero que no pisa nada (`pizarraOcupa`: ni flechas, ni grupos, ni textos de dentro); fuera `getOffsets`. La forma nueva copia el `pizarraTexto` (su tope) de la de origen. El negro de la flecha de una forma sin borde, `PIZARRA_TINTA_OSCURA` |
+| `element/pizarraAjuste.ts` (antes `pizarraNota.ts`, sin imports) | `pizarraEncoge` (rectángulo, rombo, óvalo y siluetas; no flechas ni piezas), `pizarraTopeDe` (`customData.pizarraTexto.tope`), `pizarraLetraMaxima` (el tope o, en «Auto», el 20 % del lado corto), `pizarraConMarcaDeAjuste` (la marca de una forma nueva) y `pizarraMigrarAjuste` (lo de antes, al abrirlo: una nota → cuadrado normal con tope = su tamaño elegido o su letra; una forma con texto sin marca → tope = su letra; sin versión nueva). Sin el margen propio de las notas |
+| `element/textElement.ts` | `pizarraLetraQueCabe` (antes `pizarraLetraDeNota`): la letra que cabe, SIN mínimo (el suelo, un paso de lado ÷ 400). `redrawTextBoundingBox` y `handleBindTextResize`: en una forma, la letra que cabe y la forma no crece; con `pizarraCrecer` (5.º argumento), como antes (crece). `pizarraCrecerConSuTexto`: las formas CRECEN hasta que su texto cabe con su tope (lo usa el Mermaid del MCP: todo el diagrama con la misma letra) |
+| `element/newElement.ts` | `refreshTextDimensions`: en una forma, la letra que cabe en cada tecla. `_newElementBase`: toda forma que puede llevar texto nace con `customData.pizarraTexto = {}` («Auto»), para no confundirla al abrir con una de antes |
+| `element/textWysiwyg.tsx` | Mientras se escribe, una forma no crece ni encoge |
+| `data/restore.ts` | `restoreElements` pasa todo por `pizarraMigrarAjuste` (abrir, cambiar de página, pegar, biblioteca) |
+| `data/transform.ts` | `bindTextToContainer`: la letra pedida pasa a ser el TOPE de la forma; con su tamaño dado no crece (la letra baja), sin tamaño (0 × 0) crece como antes |
+| `actions/actionPizarraTope.ts` (antes `actionPizarraNota.ts`), `actions/index.ts`, `actions/types.ts`, `components/App.tsx` | Acción `pizarraTopeTexto` («Auto» = `null` o un número = tope, en la FORMA, UN paso de deshacer). `pizarraPonerTope`, que usa también `changeFontSize` |
+| `actions/actionProperties.tsx` | `changeFontSize` (Ctrl+Mayús+&lt;/&gt;, «Tamaño» con formas y textos a la vez): en una forma cambia su TOPE; `pizarraTamanoDePalabras` también dentro de una forma (sus tamaños son proporciones) |
+| `actions/actionStyles.ts` | «Pegar estilo»: el texto de dentro de una forma se queda con su letra (la pone su tope) |
+| `components/App.tsx` | `startTextEditing`: en una forma, la letra de su tope y sin agrandarla (sin la tinta ni la opacidad de las notas). `remeasureRichTexts`: también el texto de las formas. Fuera el `stripRichTextSizes` de las notas. `pizarraAdmiteFoto` sin la excepción de las notas. `pizarraCrearNodoEnlazado(lado, desdeId?)`: desde una forma aunque no esté elegida (el Tab). **Borrador «A trozos»**: `pizarraGoma` (la pasada: los trazos tocados, sus puntos densificados, lo quitado y los trozos puestos), `pizarraGomaPasar` (cada tramo: corta los trazos a mano visibles y sin bloquear; los trozos de antes de ese tramo se QUITAN de la escena, nunca se guardan; el original, borrado), `pizarraGomaTerminar` (al soltar, UN paso de deshacer); la estela del ancho de la goma (`pizarraAlEmpezar` del `eraserTrail`). `pizarraConectar(…, opciones)`: `carril` (el tramo largo, fijo, para rodear) y `texto` (el texto de una flecha en codo) |
+| `pizarraBorrador.ts` (nuevo) | Los ajustes del borrador que pone la Pizarra: `entero` (lo de Excalidraw) o `trozos`, y el tamaño de la goma en px de pantalla |
+| `element/pizarraGoma.ts` (nuevo, PURO: `npm run probar:goma`) | Las cuentas de la goma: puntos absolutos (girados), densificar sin perder cuáles son del trazo de verdad, marcar lo que toca un tramo, los trozos que quedan (2 puntos o más) y sus puntos |
+| `element/pizarraUnir.ts` | `pizarraFlechaEntre(…, carril)`: su tramo más largo, llevado al carril con un `fixedSegment` (como arrastrarlo a mano): la flecha de vuelta del MCP rodea lo de en medio y sigue a las formas |
+| `index.tsx` | Exporta `setPizarraBorrador`, `getPizarraBorrador`, `pizarraEncoge`, `pizarraTopeDe`, `pizarraLetraMaxima`, `pizarraMigrarAjuste`, `PIZARRA_TINTA_OSCURA` y `pizarraCrecerConSuTexto` |
 
 ## Lo que no se puede romper
 

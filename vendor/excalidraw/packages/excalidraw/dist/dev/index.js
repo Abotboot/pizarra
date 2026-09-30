@@ -144,10 +144,10 @@ import {
   PIZARRA_GRUPO_MARGEN_CRECER,
   PIZARRA_LETRA_CARPETA,
   PIZARRA_LETRA_PIEZAS,
-  PIZARRA_NOTA_TINTA,
   PIZARRA_SILUETAS,
   PIZARRA_TABLA_INTERLINEADO,
   PIZARRA_TABLA_MAX,
+  PIZARRA_TINTA_OSCURA,
   PIZARRA_TIPOS_COLUMNA,
   PIZARRA_TIPOS_GRAFICO,
   POINTER_BUTTON,
@@ -292,7 +292,6 @@ import {
   elementsOverlappingBBox,
   embeddableURLValidator,
   esGrupoPlegado,
-  esPizarraNota,
   esPizarraPieza,
   esPizarraSiluetaId,
   excludeElementsInFramesFromSelection,
@@ -346,6 +345,7 @@ import {
   getDefaultRoundnessTypeForElement,
   getDragOffsetXY,
   getElementAbsoluteCoords,
+  getElementBounds,
   getElementShape,
   getElementWithTransformHandleType,
   getElementsInGroup,
@@ -388,6 +388,7 @@ import {
   getParagraphText,
   getPizarraGiro,
   getPizarraLapiz,
+  getPizarraTipoLapiz,
   getPizarraTrazoMuestra,
   getReferenceSnapPoints,
   getRenderOpacity,
@@ -569,6 +570,8 @@ import {
   pizarraComoCaja,
   pizarraConContorno,
   pizarraCosasPorGrupo,
+  pizarraCrecerConSuTexto,
+  pizarraEncoge,
   pizarraEscondido,
   pizarraFotoDe,
   pizarraFraccionGuardada,
@@ -577,8 +580,9 @@ import {
   pizarraGraficoDe,
   pizarraIconoDe,
   pizarraLetraDeFamilia,
-  pizarraLetraMaximaDeNota,
+  pizarraLetraMaxima,
   pizarraLimitarFraccion,
+  pizarraMigrarAjuste,
   pizarraNumero,
   pizarraPiezaDe,
   pizarraPlegado,
@@ -596,9 +600,9 @@ import {
   pizarraTablaRaya,
   pizarraTablaRelleno,
   pizarraTamGrafico,
-  pizarraTamanoDeNota,
   pizarraTextoCosas,
   pizarraTextosCarpeta,
+  pizarraTopeDe,
   pizarraValoresDe,
   pizarraVolteoDe,
   pngIcon,
@@ -675,7 +679,6 @@ import {
   snapDraggedElements,
   snapNewElement,
   snapResizingElements,
-  stripRichTextSizes,
   supportsResizeObserver,
   suppportsHorizontalAlign,
   svgIcon,
@@ -711,7 +714,7 @@ import {
   wrapText,
   youtubeIcon,
   zoomAreaIcon
-} from "./chunk-LNIOCQXB.js";
+} from "./chunk-UNYIHCVN.js";
 import {
   define_import_meta_env_default
 } from "./chunk-XVLJCLW2.js";
@@ -4332,6 +4335,65 @@ var FontPicker = React13.memo(
   (prev, next) => prev.isOpened === next.isOpened && prev.selectedFontFamily === next.selectedFontFamily && prev.hoveredFontFamily === next.hoveredFontFamily
 );
 
+// actions/actionPizarraTope.ts
+var TAMANO_MAXIMO = 999;
+var tamanoValido = (value) => {
+  if (value === null || value === void 0) {
+    return null;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return Math.min(TAMANO_MAXIMO, Math.max(1, Math.round(value)));
+  }
+  return void 0;
+};
+var pizarraPonerTope = (forma, tope, elementsMap, cambios) => {
+  const datos = { ...forma.customData?.pizarraTexto };
+  delete datos.tope;
+  const nuevaForma = newElementWith(forma, {
+    customData: {
+      ...forma.customData,
+      pizarraTexto: tope === null ? datos : { ...datos, tope }
+    }
+  });
+  cambios.set(forma.id, nuevaForma);
+  const texto = getBoundTextElement(forma, elementsMap);
+  if (texto) {
+    const nuevoTexto = newElementWith(texto, {}, true);
+    redrawTextBoundingBox(nuevoTexto, nuevaForma, elementsMap);
+    cambios.set(texto.id, nuevoTexto);
+  }
+};
+var actionPizarraTopeTexto = register({
+  name: "pizarraTopeTexto",
+  label: "labels.fontSize",
+  trackEvent: false,
+  perform: (elements, appState, value, app) => {
+    const tamano = tamanoValido(value);
+    if (tamano === void 0) {
+      return false;
+    }
+    const elementsMap = app.scene.getNonDeletedElementsMap();
+    const cambios = /* @__PURE__ */ new Map();
+    for (const el of elements) {
+      if (el.isDeleted || !appState.selectedElementIds[el.id]) {
+        continue;
+      }
+      const forma = pizarraEncoge(el) ? el : isTextElement(el) && el.containerId ? elementsMap.get(el.containerId) : void 0;
+      if (!forma || !pizarraEncoge(forma) || cambios.has(forma.id) || pizarraTopeDe(forma) === tamano) {
+        continue;
+      }
+      pizarraPonerTope(forma, tamano, elementsMap, cambios);
+    }
+    if (!cambios.size) {
+      return false;
+    }
+    return {
+      elements: elements.map((el) => cambios.get(el.id) ?? el),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY
+    };
+  }
+});
+
 // components/Range.tsx
 import React14, { useEffect as useEffect14 } from "react";
 import { jsx as jsx33, jsxs as jsxs19 } from "react/jsx-runtime";
@@ -5041,9 +5103,6 @@ var pizarraTamanoDePalabras = (appState, app, nuevo) => {
     return null;
   }
   const element = app.scene.getElement(editing.id) ?? editing;
-  if (esPizarraNota(app.scene.getContainerElement(element))) {
-    return null;
-  }
   const base = element.fontSize;
   const actual = (handle.getFontSize() ?? 1) * base;
   const px = nuevo(actual);
@@ -5055,11 +5114,22 @@ var pizarraTamanoDePalabras = (appState, app, nuevo) => {
 };
 var changeFontSize = (elements, appState, app, getNewFontSize, fallbackValue) => {
   const newFontSizes = /* @__PURE__ */ new Set();
-  const updatedElements = changeProperty(
+  const topes = /* @__PURE__ */ new Map();
+  let updatedElements = changeProperty(
     elements,
     appState,
     (oldElement) => {
-      if (isTextElement(oldElement) && !esPizarraNota(app.scene.getContainerElement(oldElement))) {
+      const forma = isTextElement(oldElement) ? app.scene.getContainerElement(oldElement) : null;
+      if (isTextElement(oldElement) && forma && pizarraEncoge(forma)) {
+        const nuevo = getNewFontSize({
+          ...oldElement,
+          fontSize: pizarraLetraMaxima(forma)
+        });
+        newFontSizes.add(nuevo);
+        topes.set(forma.id, nuevo);
+        return oldElement;
+      }
+      if (isTextElement(oldElement)) {
         const newFontSize = getNewFontSize(oldElement);
         newFontSizes.add(newFontSize);
         let newElement2 = newElementWith(oldElement, {
@@ -5077,6 +5147,17 @@ var changeFontSize = (elements, appState, app, getNewFontSize, fallbackValue) =>
     },
     true
   );
+  if (topes.size) {
+    const elementsMap = app.scene.getNonDeletedElementsMap();
+    const cambios = /* @__PURE__ */ new Map();
+    for (const [id, tope] of topes) {
+      const forma = elementsMap.get(id);
+      if (forma) {
+        pizarraPonerTope(forma, tope, elementsMap, cambios);
+      }
+    }
+    updatedElements = updatedElements.map((el) => cambios.get(el.id) ?? el);
+  }
   const updatedElementsMap = arrayToMap(updatedElements);
   getSelectedElements(elements, appState, {
     includeBoundTextElement: true
@@ -6965,62 +7046,6 @@ var actionPizarraInvertirPuntas = register({
   })
 });
 
-// actions/actionPizarraNota.ts
-var TAMANO_MAXIMO = 999;
-var tamanoValido = (value) => {
-  if (value === null || value === void 0) {
-    return null;
-  }
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return Math.min(TAMANO_MAXIMO, Math.max(1, Math.round(value)));
-  }
-  return void 0;
-};
-var actionPizarraTamanoNota = register({
-  name: "pizarraTamanoNota",
-  label: "labels.fontSize",
-  trackEvent: false,
-  perform: (elements, appState, value, app) => {
-    const tamano = tamanoValido(value);
-    if (tamano === void 0) {
-      return false;
-    }
-    const elementsMap = app.scene.getNonDeletedElementsMap();
-    const cambios = /* @__PURE__ */ new Map();
-    for (const el of elements) {
-      if (el.isDeleted || !appState.selectedElementIds[el.id]) {
-        continue;
-      }
-      const nota = esPizarraNota(el) ? el : isTextElement(el) && el.containerId ? elementsMap.get(el.containerId) : void 0;
-      if (!nota || !esPizarraNota(nota) || cambios.has(nota.id) || pizarraTamanoDeNota(nota) === tamano) {
-        continue;
-      }
-      const datos = { ...nota.customData?.pizarraNota };
-      delete datos.tamano;
-      const nuevaNota = newElementWith(nota, {
-        customData: {
-          ...nota.customData,
-          pizarraNota: tamano === null ? datos : { ...datos, tamano }
-        }
-      });
-      cambios.set(nota.id, nuevaNota);
-      const texto = getBoundTextElement(nota, elementsMap);
-      if (texto) {
-        const nuevoTexto = newElementWith(texto, {}, true);
-        redrawTextBoundingBox(nuevoTexto, nuevaNota, elementsMap);
-        cambios.set(texto.id, nuevoTexto);
-      }
-    }
-    if (!cambios.size) {
-      return false;
-    }
-    return {
-      elements: elements.map((el) => cambios.get(el.id) ?? el),
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY
-    };
-  }
-});
-
 // scene/zoom.ts
 var getStateForZoom = ({
   viewportX,
@@ -7879,7 +7904,7 @@ var exportCanvas = async (type, elements, appState, files, {
     let blob = canvasToBlob(tempCanvas);
     if (appState.exportEmbedScene) {
       blob = blob.then(
-        (blob2) => import("./data/image-UXRNGYHI.js").then(
+        (blob2) => import("./data/image-BLOFME7G.js").then(
           ({ encodePngMetadata }) => encodePngMetadata({
             blob: blob2,
             metadata: serializeAsJSON(elements, appState, files, "local")
@@ -8293,10 +8318,10 @@ var actionPasteStyles = register({
     return {
       elements: elements.map((element) => {
         if (selectedElementIds.includes(element.id)) {
-          if (esPizarraNota(element) || isFrameLikeElement(element) || esPizarraPieza(element)) {
+          if (isFrameLikeElement(element) || esPizarraPieza(element)) {
             return element;
           }
-          const enNota = isTextElement(element) && !!element.containerId && esPizarraNota(
+          const enNota = isTextElement(element) && !!element.containerId && pizarraEncoge(
             elements.find((e) => e.id === element.containerId) ?? null
           );
           let elementStylesToCopyFrom = pastedElement;
@@ -15459,6 +15484,122 @@ var pizarraFondoOscuro = (elemento) => {
   return luz < PIZARRA_FONDO_OSCURO;
 };
 
+// pizarraBorrador.ts
+var borrador = { modo: "entero", tamano: 24 };
+var setPizarraBorrador = (cambio) => {
+  borrador = { ...borrador, ...cambio };
+};
+var getPizarraBorrador = () => borrador;
+
+// element/pizarraGoma.ts
+var distanciaASegmento = (p, a, b) => {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const largo2 = dx * dx + dy * dy;
+  const t2 = largo2 === 0 ? 0 : Math.max(
+    0,
+    Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / largo2)
+  );
+  const x = a[0] + t2 * dx - p[0];
+  const y = a[1] + t2 * dy - p[1];
+  return Math.sqrt(x * x + y * y);
+};
+var pizarraGomaAbsolutos = (x, y, puntos, angulo, cx, cy) => {
+  const cos = Math.cos(angulo);
+  const sin = Math.sin(angulo);
+  return puntos.map(([px, py]) => {
+    const ax = x + px;
+    const ay = y + py;
+    if (!angulo) {
+      return [ax, ay];
+    }
+    return [
+      cx + (ax - cx) * cos - (ay - cy) * sin,
+      cy + (ax - cx) * sin + (ay - cy) * cos
+    ];
+  });
+};
+var pizarraGomaDensificar = (puntos, presiones, paso) => {
+  const salida = [];
+  const salidaP = presiones ? [] : null;
+  const esOriginal = [];
+  for (let i = 0; i < puntos.length; i++) {
+    const p = puntos[i];
+    if (i > 0) {
+      const q = puntos[i - 1];
+      const largo = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      const n = paso > 0 ? Math.max(0, Math.ceil(largo / paso - 1e-9) - 1) : 0;
+      for (let k = 1; k <= n; k++) {
+        const t2 = k / (n + 1);
+        salida.push([q[0] + (p[0] - q[0]) * t2, q[1] + (p[1] - q[1]) * t2]);
+        esOriginal.push(0);
+        if (salidaP && presiones) {
+          const a = presiones[i - 1] ?? 0.5;
+          const b = presiones[i] ?? a;
+          salidaP.push(a + (b - a) * t2);
+        }
+      }
+    }
+    salida.push(p);
+    esOriginal.push(1);
+    if (salidaP && presiones) {
+      salidaP.push(presiones[i] ?? 0.5);
+    }
+  }
+  return {
+    puntos: salida,
+    presiones: salidaP,
+    original: Uint8Array.from(esOriginal)
+  };
+};
+var pizarraGomaMarcar = (puntos, quitar, a, b, radio) => {
+  let cambio = false;
+  const minX = Math.min(a[0], b[0]) - radio;
+  const maxX = Math.max(a[0], b[0]) + radio;
+  const minY = Math.min(a[1], b[1]) - radio;
+  const maxY = Math.max(a[1], b[1]) + radio;
+  for (let i = 0; i < puntos.length; i++) {
+    if (quitar[i]) {
+      continue;
+    }
+    const p = puntos[i];
+    if (p[0] < minX || p[0] > maxX || p[1] < minY || p[1] > maxY) {
+      continue;
+    }
+    if (distanciaASegmento(p, a, b) <= radio) {
+      quitar[i] = 1;
+      cambio = true;
+    }
+  }
+  return cambio;
+};
+var pizarraGomaTrozos = (quitar) => {
+  const trozos = [];
+  let desde = -1;
+  for (let i = 0; i <= quitar.length; i++) {
+    const queda = i < quitar.length && !quitar[i];
+    if (queda && desde < 0) {
+      desde = i;
+    } else if (!queda && desde >= 0) {
+      if (i - 1 > desde) {
+        trozos.push([desde, i - 1]);
+      }
+      desde = -1;
+    }
+  }
+  return trozos;
+};
+var pizarraGomaIndices = (desde, hasta, original) => {
+  const indices = [desde];
+  for (let i = desde + 1; i < hasta; i++) {
+    if (original[i]) {
+      indices.push(i);
+    }
+  }
+  indices.push(hasta);
+  return indices;
+};
+
 // element/pizarraTexto.ts
 var tamanoNuevo = null;
 var setPizarraTamanoTextoNuevo = (calcular) => {
@@ -16219,13 +16360,6 @@ var FixedSideContainer = ({
 );
 
 // element/flowchart.ts
-var comoEnganchable = (element) => element;
-var PIZARRA_RUMBO = {
-  up: [0, -1],
-  right: [1, 0],
-  down: [0, 1],
-  left: [-1, 0]
-};
 var pizarraNuevoNodo = (modelo, x, y) => {
   const estilo = {
     roundness: modelo.roundness,
@@ -16264,9 +16398,12 @@ var pizarraNuevoNodo = (modelo, x, y) => {
     width: modelo.width,
     height: modelo.height,
     ...estilo,
-    // PIZARRA (notas): desde una nota, otra nota (su `customData`, también el
-    // tamaño de letra elegido)
-    customData: esPizarraNota(modelo) ? modelo.customData : pizarraDatosDelNodoNuevo(modelo)
+    // PIZARRA (Plan 17): con el TOPE de letra de la de origen (su «Tamaño»;
+    // antes, solo desde una nota)
+    customData: {
+      ...pizarraDatosDelNodoNuevo(modelo),
+      pizarraTexto: modelo.customData?.pizarraTexto ?? {}
+    }
   });
 };
 var pizarraDatosDelNodoNuevo = (modelo) => {
@@ -16345,83 +16482,33 @@ var getSuccessors = (node, elementsMap, direction) => {
 var getPredecessors = (node, elementsMap, direction) => {
   return getNodeRelatives("predecessors", node, elementsMap, direction);
 };
-var getOffsets = (element, linkedNodes, direction) => {
-  element = pizarraComoCaja(element);
-  linkedNodes = linkedNodes.map((node) => pizarraComoCaja(node));
-  const _HORIZONTAL_OFFSET = HORIZONTAL_OFFSET + element.width;
-  if (direction === "up" || direction === "down") {
-    const _VERTICAL_OFFSET2 = VERTICAL_OFFSET + element.height;
-    const minX = element.x;
-    const maxX = element.x + element.width;
-    if (linkedNodes.every(
-      (linkedNode) => linkedNode.x + linkedNode.width < minX || linkedNode.x > maxX
-    )) {
-      return {
-        x: 0,
-        y: _VERTICAL_OFFSET2 * (direction === "up" ? -1 : 1)
-      };
-    }
-  } else if (direction === "right" || direction === "left") {
-    const minY = element.y;
-    const maxY = element.y + element.height;
-    if (linkedNodes.every(
-      (linkedNode) => linkedNode.y + linkedNode.height < minY || linkedNode.y > maxY
-    )) {
-      return {
-        x: (HORIZONTAL_OFFSET + element.width) * (direction === "left" ? -1 : 1),
-        y: 0
-      };
-    }
-  }
-  if (direction === "up" || direction === "down") {
-    const _VERTICAL_OFFSET2 = VERTICAL_OFFSET + element.height;
-    const y2 = linkedNodes.length === 0 ? _VERTICAL_OFFSET2 : _VERTICAL_OFFSET2;
-    const x2 = linkedNodes.length === 0 ? 0 : (linkedNodes.length + 1) % 2 === 0 ? (linkedNodes.length + 1) / 2 * _HORIZONTAL_OFFSET : linkedNodes.length / 2 * _HORIZONTAL_OFFSET * -1;
-    if (direction === "up") {
-      return {
-        x: x2,
-        y: y2 * -1
-      };
-    }
-    return {
-      x: x2,
-      y: y2
-    };
-  }
-  const _VERTICAL_OFFSET = VERTICAL_OFFSET + element.height;
-  const x = (linkedNodes.length === 0 ? HORIZONTAL_OFFSET : HORIZONTAL_OFFSET) + element.width;
-  const y = linkedNodes.length === 0 ? 0 : (linkedNodes.length + 1) % 2 === 0 ? (linkedNodes.length + 1) / 2 * _VERTICAL_OFFSET : linkedNodes.length / 2 * _VERTICAL_OFFSET * -1;
-  if (direction === "left") {
-    return {
-      x: x * -1,
-      y
-    };
-  }
-  return {
-    x,
-    y
-  };
-};
+var pizarraOcupa = (el) => !el.isDeleted && (!isFrameElement(el) || esGrupoPlegado(el)) && !(isTextElement(el) && el.containerId) && (!isLinearElement(el) || isPizarraFormaCerrada(el));
 var pizarraPosicionNodoEnlazado = (element, elementsMap, direction) => {
-  const successors = getSuccessors(
-    comoEnganchable(element),
-    elementsMap,
-    direction
-  );
-  const predeccessors = getPredecessors(
-    comoEnganchable(element),
-    elementsMap,
-    direction
-  );
-  const offsets = getOffsets(
-    element,
-    [...successors, ...predeccessors],
-    direction
-  );
   const caja = pizarraComoCaja(element);
+  const ocupadas = [];
+  for (const el of pizarraSinEscondidos([...elementsMap.values()], elementsMap)) {
+    if (el.id !== element.id && pizarraOcupa(el)) {
+      ocupadas.push(getElementBounds(el, elementsMap));
+    }
+  }
+  const pisa = (x, y) => ocupadas.some(
+    ([x1, y1, x2, y2]) => x < x2 && x + caja.width > x1 && y < y2 && y + caja.height > y1
+  );
+  const horizontal = direction === "left" || direction === "right";
+  const signo = direction === "left" || direction === "up" ? -1 : 1;
+  const frente = horizontal ? { x: (HORIZONTAL_OFFSET + caja.width) * signo, y: 0 } : { x: 0, y: (VERTICAL_OFFSET + caja.height) * signo };
+  const lado = horizontal ? { x: 0, y: VERTICAL_OFFSET + caja.height } : { x: HORIZONTAL_OFFSET + caja.width, y: 0 };
+  for (let i = 0; i < 41; i++) {
+    const paso = i === 0 ? 0 : i % 2 === 1 ? (i + 1) / 2 : -(i / 2);
+    const x = caja.x + frente.x + lado.x * paso;
+    const y = caja.y + frente.y + lado.y * paso;
+    if (!pisa(x, y)) {
+      return { x, y, width: caja.width, height: caja.height };
+    }
+  }
   return {
-    x: caja.x + offsets.x,
-    y: caja.y + offsets.y,
+    x: caja.x + frente.x,
+    y: caja.y + frente.y,
     width: caja.width,
     height: caja.height
   };
@@ -16433,16 +16520,8 @@ var addNewNode = (element, elementsMap, appState, direction) => {
     isFlowchartNodeElement(nextNode),
     "not an ExcalidrawFlowchartNodeElement"
   );
-  const bindingArrow = createBindingArrow(
-    element,
-    nextNode,
-    elementsMap,
-    direction,
-    appState
-  );
   return {
-    nextNode,
-    bindingArrow
+    nextNode
   };
 };
 var addNewNodes = (startNode, elementsMap, appState, direction, numberOfNodes) => {
@@ -16478,145 +16557,9 @@ var addNewNodes = (startNode, elementsMap, appState, direction, numberOfNodes) =
       isFlowchartNodeElement(nextNode),
       "not an ExcalidrawFlowchartNodeElement"
     );
-    const bindingArrow = createBindingArrow(
-      modelo,
-      nextNode,
-      elementsMap,
-      direction,
-      appState
-    );
     newNodes.push(nextNode);
-    newNodes.push(bindingArrow);
   }
   return newNodes;
-};
-var createBindingArrow = (startBindingElement, endBindingElement, elementsMap, direction, appState) => {
-  let startX;
-  let startY;
-  const PADDING = 6;
-  switch (direction) {
-    case "up": {
-      startX = startBindingElement.x + startBindingElement.width / 2;
-      startY = startBindingElement.y - PADDING;
-      break;
-    }
-    case "down": {
-      startX = startBindingElement.x + startBindingElement.width / 2;
-      startY = startBindingElement.y + startBindingElement.height + PADDING;
-      break;
-    }
-    case "right": {
-      startX = startBindingElement.x + startBindingElement.width + PADDING;
-      startY = startBindingElement.y + startBindingElement.height / 2;
-      break;
-    }
-    case "left": {
-      startX = startBindingElement.x - PADDING;
-      startY = startBindingElement.y + startBindingElement.height / 2;
-      break;
-    }
-  }
-  if (pizarraConContorno(startBindingElement)) {
-    const [dx, dy] = PIZARRA_RUMBO[direction];
-    [startX, startY] = pizarraBordeEnEje(startBindingElement, dx, dy, PADDING);
-  }
-  let endX;
-  let endY;
-  switch (direction) {
-    case "up": {
-      endX = endBindingElement.x + endBindingElement.width / 2 - startX;
-      endY = endBindingElement.y + endBindingElement.height - startY + PADDING;
-      break;
-    }
-    case "down": {
-      endX = endBindingElement.x + endBindingElement.width / 2 - startX;
-      endY = endBindingElement.y - startY - PADDING;
-      break;
-    }
-    case "right": {
-      endX = endBindingElement.x - startX - PADDING;
-      endY = endBindingElement.y - startY + endBindingElement.height / 2;
-      break;
-    }
-    case "left": {
-      endX = endBindingElement.x + endBindingElement.width - startX + PADDING;
-      endY = endBindingElement.y - startY + endBindingElement.height / 2;
-      break;
-    }
-  }
-  if (pizarraConContorno(endBindingElement)) {
-    const [dx, dy] = PIZARRA_RUMBO[direction];
-    const [finX, finY] = pizarraBordeEnEje(
-      endBindingElement,
-      -dx,
-      -dy,
-      PADDING
-    );
-    endX = finX - startX;
-    endY = finY - startY;
-  }
-  const bindingArrow = newArrowElement({
-    type: "arrow",
-    x: startX,
-    y: startY,
-    startArrowhead: null,
-    endArrowhead: appState.currentItemEndArrowhead,
-    // PIZARRA: una nota no tiene borde: su flecha, negra (si no, invisible)
-    strokeColor: startBindingElement.strokeColor === "transparent" ? PIZARRA_NOTA_TINTA : startBindingElement.strokeColor,
-    strokeStyle: startBindingElement.strokeStyle,
-    strokeWidth: startBindingElement.strokeWidth,
-    opacity: startBindingElement.opacity,
-    roughness: startBindingElement.roughness,
-    points: [pointFrom(0, 0), pointFrom(endX, endY)],
-    elbowed: true
-  });
-  bindLinearElement(
-    bindingArrow,
-    comoEnganchable(startBindingElement),
-    "start",
-    elementsMap
-  );
-  bindLinearElement(
-    bindingArrow,
-    comoEnganchable(endBindingElement),
-    "end",
-    elementsMap
-  );
-  const changedElements = /* @__PURE__ */ new Map();
-  changedElements.set(
-    startBindingElement.id,
-    startBindingElement
-  );
-  changedElements.set(
-    endBindingElement.id,
-    endBindingElement
-  );
-  changedElements.set(
-    bindingArrow.id,
-    bindingArrow
-  );
-  LinearElementEditor.movePoints(bindingArrow, [
-    {
-      index: 1,
-      point: bindingArrow.points[1]
-    }
-  ]);
-  const update = updateElbowArrowPoints(
-    bindingArrow,
-    toBrandedType(
-      new Map([
-        ...elementsMap.entries(),
-        [startBindingElement.id, startBindingElement],
-        [endBindingElement.id, endBindingElement],
-        [bindingArrow.id, bindingArrow]
-      ])
-    ),
-    { points: bindingArrow.points }
-  );
-  return {
-    ...bindingArrow,
-    ...update
-  };
 };
 var FlowChartNavigator = class {
   constructor() {
@@ -16697,7 +16640,7 @@ var FlowChartCreator = class {
   }
   createNodes(startNode, elementsMap, appState, direction) {
     if (direction !== this.direction) {
-      const { nextNode, bindingArrow } = addNewNode(
+      const { nextNode } = addNewNode(
         startNode,
         elementsMap,
         appState,
@@ -16706,7 +16649,7 @@ var FlowChartCreator = class {
       this.numberOfNodes = 1;
       this.isCreatingChart = true;
       this.direction = direction;
-      this.pendingNodes = [nextNode, bindingArrow];
+      this.pendingNodes = [nextNode];
     } else {
       this.numberOfNodes += 1;
       const newNodes = addNewNodes(
@@ -23416,7 +23359,19 @@ var bindTextToContainer = (container, textProps, elementsMap) => {
       id: textElement.id
     })
   });
-  redrawTextBoundingBox(textElement, container, elementsMap);
+  const crecer = !container.width || !container.height;
+  if (pizarraEncoge(container)) {
+    Object.assign(container, {
+      customData: {
+        ...container.customData,
+        pizarraTexto: {
+          ...container.customData?.pizarraTexto,
+          tope: textElement.fontSize
+        }
+      }
+    });
+  }
+  redrawTextBoundingBox(textElement, container, elementsMap, true, crecer);
   return [container, textElement];
 };
 var bindLinearElementToElement = (linearElement, start, end, elementStore, elementsMap) => {
@@ -25877,7 +25832,7 @@ var textWysiwyg = ({
           container,
           updatedTextElement
         );
-        const esNota = esPizarraNota(container);
+        const esNota = pizarraEncoge(container);
         if (!esNota && !isArrowElement(container) && height > maxHeight) {
           const targetContainerHeight = computeContainerDimensionForBoundText(
             height,
@@ -26383,7 +26338,7 @@ var pizarraPuntoDeLado = (elemento, lado, separacion = 0) => {
     elemento.angle
   );
 };
-var pizarraFlechaEntre = (origen, ladoOrigen, destino, ladoDestino, mapa, appState) => {
+var pizarraFlechaEntre = (origen, ladoOrigen, destino, ladoDestino, mapa, appState, carril) => {
   const a = pizarraPuntoDeLado(origen, ladoOrigen, PIZARRA_SEPARACION_FLECHA);
   const b = pizarraPuntoDeLado(destino, ladoDestino, PIZARRA_SEPARACION_FLECHA);
   const flecha = newArrowElement({
@@ -26392,8 +26347,8 @@ var pizarraFlechaEntre = (origen, ladoOrigen, destino, ladoDestino, mapa, appSta
     y: a[1],
     startArrowhead: null,
     endArrowhead: appState.currentItemEndArrowhead,
-    // sin borde (una nota, o una forma «Sin borde») saldría invisible: negra
-    strokeColor: origen.strokeColor === "transparent" ? PIZARRA_NOTA_TINTA : origen.strokeColor,
+    // sin borde (una forma «Sin borde») saldría invisible: negra
+    strokeColor: origen.strokeColor === "transparent" ? PIZARRA_TINTA_OSCURA : origen.strokeColor,
     strokeStyle: origen.strokeStyle,
     strokeWidth: origen.strokeWidth,
     opacity: origen.opacity,
@@ -26420,10 +26375,39 @@ var pizarraFlechaEntre = (origen, ladoOrigen, destino, ladoDestino, mapa, appSta
   const update = updateElbowArrowPoints(flecha, conTodo, {
     points: flecha.points
   });
-  return {
-    ...flecha,
-    ...update
+  const trazada = { ...flecha, ...update };
+  if (carril === void 0) {
+    return trazada;
+  }
+  const horizontal = ladoOrigen === "up" || ladoOrigen === "down";
+  const puntos = trazada.points;
+  let indice = -1;
+  let largo = 0;
+  for (let i = 1; i < puntos.length; i++) {
+    const [x02, y02] = puntos[i - 1];
+    const [x12, y12] = puntos[i];
+    const esDeLaFila = horizontal ? y02 === y12 : x02 === x12;
+    const l = Math.abs(horizontal ? x12 - x02 : y12 - y02);
+    if (esDeLaFila && l > largo) {
+      indice = i;
+      largo = l;
+    }
+  }
+  if (indice < 0) {
+    return trazada;
+  }
+  const local = carril - (horizontal ? trazada.y : trazada.x);
+  const [x0, y0] = puntos[indice - 1];
+  const [x1, y1] = puntos[indice];
+  const tramo = {
+    index: indice,
+    start: horizontal ? pointFrom(x0, local) : pointFrom(local, y0),
+    end: horizontal ? pointFrom(x1, local) : pointFrom(local, y1)
   };
+  const movida = updateElbowArrowPoints(trazada, conTodo, {
+    fixedSegments: [tramo]
+  });
+  return { ...trazada, ...movida };
 };
 var pizarraRecolocarFlechasEnCodo = (elemento, mapa) => {
   const caja = pizarraComoCaja(elemento);
@@ -26513,7 +26497,7 @@ var PIZARRA_ACCIONES = /* @__PURE__ */ new Set([
   "changeArrowhead",
   "pizarraInvertirPuntas",
   // PIZARRA (notas): el tamaño de la letra de una nota
-  "pizarraTamanoNota",
+  "pizarraTopeTexto",
   // PIZARRA (Plan 8): «Agrupar» encima de lo elegido y Ctrl+G
   "wrapSelectionInFrame",
   // PIZARRA (Plan 13): «Alinear y repartir» junto a «Agrupar»
@@ -26649,6 +26633,8 @@ var App = class _App extends React43.Component {
       streamline: 0.2,
       size: 5,
       keepHead: true,
+      // PIZARRA (Plan 17): con «A trozos», la estela del ancho de la goma
+      pizarraAlEmpezar: () => getPizarraBorrador().modo === "trozos" ? { size: getPizarraBorrador().tamano / 2 } : {},
       sizeMapping: (c) => {
         const DECAY_TIME = 200;
         const DECAY_LENGTH = 10;
@@ -27271,8 +27257,8 @@ var App = class _App extends React43.Component {
       const elementsMap = this.scene.getNonDeletedElementsMap();
       let didRemeasure = false;
       for (const element of this.scene.getNonDeletedElements()) {
-        if (isTextElement(element) && (hasRichText(element) || // PIZARRA: la letra de una nota se calcula midiendo
-        esPizarraNota(getContainerElement(element, elementsMap)))) {
+        if (isTextElement(element) && (hasRichText(element) || // PIZARRA (Plan 17): la letra de una forma se calcula midiendo
+        pizarraEncoge(getContainerElement(element, elementsMap)))) {
           const before = `${element.width},${element.height},${element.text}`;
           redrawTextBoundingBox(
             element,
@@ -28345,10 +28331,11 @@ var App = class _App extends React43.Component {
       return true;
     });
     /**
-     * PIZARRA (notas): terminar de escribir como con Escape (se guarda el texto y
-     * queda elegida su caja), sin depender de que la tecla llegue: la barra de las
-     * formas se come el Escape si tiene una ventanita abierta. Lo usa el Tab de
-     * las notas (components/notas/useNotas.ts). `false` si no se estaba escribiendo.
+     * PIZARRA (notas, Plan 17): terminar de escribir como con Escape (se guarda
+     * el texto y queda elegida su caja), sin depender de que la tecla llegue: la
+     * barra de las formas se come el Escape si tiene una ventanita abierta. Lo usa
+     * el Tab de las formas (components/formas/useTabFormas.ts). `false` si no se
+     * estaba escribiendo.
      */
     __publicField(this, "pizarraTerminarTexto", () => {
       const activo = getActiveRichTextEditor();
@@ -28382,14 +28369,13 @@ var App = class _App extends React43.Component {
     /**
      * PIZARRA (Plan 6): el «+» de los lados de una forma, como Miro. Lo mismo que
      * Ctrl+flecha y soltar Ctrl (`onKeyDown` y `onKeyUp`), pero de una vez: otra
-     * forma igual (sin su texto) unida con una flecha, seleccionada, en UN paso
-     * de deshacer. Devuelve el id de la nueva, o `null`.
+     * forma igual (sin su texto), seleccionada, en UN paso de deshacer. Desde
+     * el Plan 17, SIN flecha que las una (la pone el usuario si la quiere).
+     * Devuelve el id de la nueva, o `null`.
      */
-    __publicField(this, "pizarraCrearNodoEnlazado", (direction) => {
-      const selectedElements = getSelectedElements(
-        this.scene.getNonDeletedElementsMap(),
-        this.state
-      );
+    __publicField(this, "pizarraCrearNodoEnlazado", (direction, desdeId) => {
+      const desde = desdeId ? this.scene.getNonDeletedElementsMap().get(desdeId) : void 0;
+      const selectedElements = desde ? [desde] : getSelectedElements(this.scene.getNonDeletedElementsMap(), this.state);
       if (selectedElements.length !== 1 || !isFlowchartNodeElement(selectedElements[0])) {
         return null;
       }
@@ -28513,7 +28499,7 @@ var App = class _App extends React43.Component {
      * (también los de silueta), círculos, rombos y las formas de dibujo; no las
      * notas, las piezas (icono, gráfico, tabla) ni lo bloqueado.
      */
-    __publicField(this, "pizarraAdmiteFoto", (element) => !!element && !element.isDeleted && !element.locked && (element.type === "rectangle" || element.type === "ellipse" || element.type === "diamond" || isPizarraFormaCerrada(element)) && !esPizarraNota(element) && !esPizarraPieza(element));
+    __publicField(this, "pizarraAdmiteFoto", (element) => !!element && !element.isDeleted && !element.locked && (element.type === "rectangle" || element.type === "ellipse" || element.type === "diamond" || isPizarraFormaCerrada(element)) && !esPizarraPieza(element));
     /**
      * PIZARRA (Plan 13): una FOTO dentro de esas formas (element/pizarraFoto.ts),
      * en UN paso de deshacer. Con `imageFile`, esa foto (reducida y con su id,
@@ -28739,7 +28725,7 @@ var App = class _App extends React43.Component {
      * Miro), la forma nueva si se ha creado. La nueva entra en el marco donde cae
      * su centro. Devuelve los ids, o `null` si no se puede.
      */
-    __publicField(this, "pizarraConectar", (origenId, ladoOrigen, destino) => {
+    __publicField(this, "pizarraConectar", (origenId, ladoOrigen, destino, opciones) => {
       if (this.state.viewModeEnabled || this.state.editingTextElement) {
         return null;
       }
@@ -28784,10 +28770,43 @@ var App = class _App extends React43.Component {
         destinoCopia,
         destino.lado,
         mapa,
-        this.state
+        this.state,
+        opciones?.carril
       );
       const marco = origen.frameId && origen.frameId === destinoCopia.frameId ? origen.frameId : null;
-      const flechaFinal = marco ? { ...flecha, frameId: marco } : flecha;
+      let flechaFinal = marco ? { ...flecha, frameId: marco } : flecha;
+      let etiqueta = null;
+      if (opciones?.texto?.texto) {
+        etiqueta = newTextElement({
+          x: 0,
+          y: 0,
+          text: opciones.texto.texto,
+          originalText: opciones.texto.texto,
+          fontSize: opciones.texto.fontSize,
+          fontFamily: opciones.texto.fontFamily,
+          strokeColor: opciones.texto.strokeColor,
+          richText: opciones.texto.richText ?? null,
+          textAlign: TEXT_ALIGN.CENTER,
+          verticalAlign: VERTICAL_ALIGN.MIDDLE,
+          containerId: flechaFinal.id,
+          frameId: flechaFinal.frameId
+        });
+        flechaFinal = {
+          ...flechaFinal,
+          boundElements: [
+            ...flechaFinal.boundElements ?? [],
+            { type: "text", id: etiqueta.id }
+          ]
+        };
+        const conFlecha = new Map(mapa);
+        conFlecha.set(flechaFinal.id, flechaFinal);
+        redrawTextBoundingBox(
+          etiqueta,
+          flechaFinal,
+          conFlecha,
+          false
+        );
+      }
       const nextElements = this.scene.getElementsIncludingDeleted().map(
         (element) => element.id === origenCopia.id ? origenCopia : !nuevo && element.id === destinoCopia.id ? destinoCopia : element
       );
@@ -28803,6 +28822,9 @@ var App = class _App extends React43.Component {
         meter(destinoCopia);
       }
       meter(flechaFinal);
+      if (etiqueta) {
+        meter(etiqueta);
+      }
       this.pizarraReemplazarConHistorial(nextElements);
       const elegido = nuevo ? destinoCopia : flechaFinal;
       this.setState((prevState) => ({
@@ -29769,11 +29791,11 @@ var App = class _App extends React43.Component {
       }
       const fontFamily = existingTextElement?.fontFamily || this.state.currentItemFontFamily;
       const lineHeight = existingTextElement?.lineHeight || getLineHeight(fontFamily);
-      const esNota = !!container && esPizarraNota(container);
+      const esNota = !!container && !isArrowElement(container) && pizarraEncoge(container);
       const tamanoSuelto = !existingTextElement && !(shouldBindToContainer && container) ? getPizarraTamanoTextoNuevo() : null;
       const pizarraOscura = !!container && !isArrowElement(container) && pizarraFondoOscuro(container);
-      const pizarraTinta = esNota ? PIZARRA_NOTA_TINTA : pizarraOscura ? PIZARRA_TINTA_CLARA : this.state.currentItemStrokeColor;
-      const fontSize = esNota && container ? pizarraLetraMaximaDeNota(container) : tamanoSuelto ? tamanoSuelto(this.state.zoom.value) : this.state.currentItemFontSize;
+      const pizarraTinta = pizarraOscura ? PIZARRA_TINTA_CLARA : this.state.currentItemStrokeColor;
+      const fontSize = esNota && container ? pizarraLetraMaxima(container) : tamanoSuelto ? tamanoSuelto(this.state.zoom.value) : this.state.currentItemFontSize;
       if (!esNota && !existingTextElement && shouldBindToContainer && container && !isArrowElement(container)) {
         const fontString = {
           fontSize,
@@ -29811,7 +29833,7 @@ var App = class _App extends React43.Component {
         strokeWidth: this.state.currentItemStrokeWidth,
         strokeStyle: this.state.currentItemStrokeStyle,
         roughness: this.state.currentItemRoughness,
-        opacity: esNota ? 100 : this.state.currentItemOpacity,
+        opacity: this.state.currentItemOpacity,
         text: "",
         fontSize,
         fontFamily,
@@ -30464,8 +30486,165 @@ var App = class _App extends React43.Component {
         }));
       }
     });
+    /**
+     * PIZARRA (Plan 17): el borrador «A trozos» (pizarraBorrador.ts) en esta
+     * pasada: los trazos a mano que ha tocado (su original, sus puntos absolutos
+     * y densificados, lo que la goma ya se ha llevado y los trozos que hay ahora
+     * en la pizarra en su lugar). Se hace todo sin paso de deshacer y al SOLTAR
+     * se apunta como UNO (`pizarraGomaTerminar`).
+     */
+    __publicField(this, "pizarraGoma", null);
+    /** PIZARRA (Plan 17): la goma pasa por el tramo a-b (en la pizarra). */
+    __publicField(this, "pizarraGomaPasar", (a, b) => {
+      const goma = this.pizarraGoma;
+      if (!goma) {
+        return;
+      }
+      const zoom = this.state.zoom.value;
+      const radioGoma = getPizarraBorrador().tamano / 2 / zoom;
+      const elementsMap = this.scene.getNonDeletedElementsMap();
+      const trozosPuestos = new Set(
+        [...goma.trazos.values()].flatMap((t2) => t2.trozos)
+      );
+      const minX = Math.min(a.x, b.x);
+      const maxX = Math.max(a.x, b.x);
+      const minY = Math.min(a.y, b.y);
+      const maxY = Math.max(a.y, b.y);
+      for (const el of pizarraSinEscondidos(
+        this.scene.getNonDeletedElements(),
+        elementsMap
+      )) {
+        if (el.type !== "freedraw" || el.locked || goma.trazos.has(el.id) || trozosPuestos.has(el.id)) {
+          continue;
+        }
+        const grosor = el.strokeWidth * PIZARRA_ANCHO_POR_STROKE_WIDTH;
+        const radio = radioGoma + (getPizarraTipoLapiz(el) === "subrayador" ? 0 : grosor / 2);
+        const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
+          el,
+          elementsMap
+        );
+        const margen = radio + grosor;
+        if (x2 + margen < minX || x1 - margen > maxX || y2 + margen < minY || y1 - margen > maxY) {
+          continue;
+        }
+        const absolutos = pizarraGomaAbsolutos(
+          el.x,
+          el.y,
+          el.points,
+          el.angle,
+          cx,
+          cy
+        );
+        const denso = pizarraGomaDensificar(
+          absolutos,
+          !el.simulatePressure && el.pressures.length === el.points.length ? el.pressures : null,
+          // cada punto a lo sumo a 1/6 de la goma: el corte cae casi justo donde
+          // pasa (medido: con 1/3, 2 px de más a cada lado con una goma de 16)
+          Math.max(radioGoma / 6, 0.5 / zoom)
+        );
+        goma.trazos.set(el.id, {
+          original: el,
+          puntos: denso.puntos,
+          presiones: denso.presiones,
+          esOriginal: denso.original,
+          quitar: new Uint8Array(denso.puntos.length),
+          radio,
+          trozos: []
+        });
+      }
+      const cambiados = [];
+      for (const [id, t2] of goma.trazos) {
+        if (pizarraGomaMarcar(t2.puntos, t2.quitar, [a.x, a.y], [b.x, b.y], t2.radio)) {
+          cambiados.push(id);
+        }
+      }
+      if (!cambiados.length) {
+        return;
+      }
+      goma.cambio = true;
+      const nuevos = /* @__PURE__ */ new Map();
+      const quitar = /* @__PURE__ */ new Set();
+      for (const id of cambiados) {
+        const t2 = goma.trazos.get(id);
+        t2.trozos.forEach((trozo) => quitar.add(trozo));
+        const piezas = pizarraGomaTrozos(t2.quitar).map(([desde, hasta]) => {
+          const indices = pizarraGomaIndices(desde, hasta, t2.esOriginal);
+          const [x0, y0] = t2.puntos[indices[0]];
+          const puntos = indices.map(
+            (i) => pointFrom(t2.puntos[i][0] - x0, t2.puntos[i][1] - y0)
+          );
+          const pieza = {
+            ...newElementWith(t2.original, {
+              x: x0,
+              y: y0,
+              angle: 0,
+              pressures: t2.presiones ? indices.map((i) => t2.presiones[i]) : [],
+              boundElements: null,
+              isDeleted: false
+            }),
+            id: randomId()
+          };
+          mutateElement(
+            pieza,
+            { points: puntos, lastCommittedPoint: puntos[puntos.length - 1] },
+            false
+          );
+          return pieza;
+        });
+        t2.trozos = piezas.map((pieza) => pieza.id);
+        nuevos.set(id, piezas);
+      }
+      const siguientes = [];
+      for (const el of this.scene.getElementsIncludingDeleted()) {
+        if (quitar.has(el.id)) {
+          continue;
+        }
+        const piezas = nuevos.get(el.id);
+        if (piezas) {
+          siguientes.push(
+            el.isDeleted ? el : newElementWith(el, { isDeleted: true }),
+            ...piezas
+          );
+        } else {
+          siguientes.push(el);
+        }
+      }
+      this.scene.replaceAllElements(syncInvalidIndices(siguientes));
+    });
+    /**
+     * PIZARRA (Plan 17): al soltar, lo borrado a trozos en UN paso de deshacer. La
+     * foto de «antes» se pone aquí, a mano (cada trazo tocado, entero; sin
+     * trozos): si algo la hubiera puesto a mitad de la pasada (un `updateScene`
+     * que no se deshace), el paso de deshacer traería los trozos intermedios en
+     * vez del trazo entero.
+     */
+    __publicField(this, "pizarraGomaTerminar", () => {
+      const goma = this.pizarraGoma;
+      this.pizarraGoma = null;
+      if (!goma?.cambio) {
+        return;
+      }
+      const finales = this.scene.getElementsIncludingDeleted();
+      const trozos = new Set(
+        [...goma.trazos.values()].flatMap((t2) => t2.trozos)
+      );
+      const antes = finales.filter((e) => !trozos.has(e.id)).map((e) => goma.trazos.get(e.id)?.original ?? e);
+      this.store.updateSnapshot(
+        arrayToMap(antes),
+        this.state
+      );
+      this.store.shouldCaptureIncrement();
+      this.scene.replaceAllElements(finales);
+    });
     __publicField(this, "handleEraser", (event, pointerDownState, scenePointer) => {
       this.eraserTrail.addPointToPath(scenePointer.x, scenePointer.y);
+      if (this.pizarraGoma) {
+        this.pizarraGomaPasar(this.pizarraGoma.ultimo, scenePointer);
+        this.pizarraGoma.ultimo = { ...scenePointer };
+        pointerDownState.lastCoords.x = scenePointer.x;
+        pointerDownState.lastCoords.y = scenePointer.y;
+        return;
+      }
       let didChange = false;
       const processedGroups = /* @__PURE__ */ new Set();
       const nonDeletedElements = this.scene.getNonDeletedElements();
@@ -30835,6 +31014,16 @@ var App = class _App extends React43.Component {
           pointerDownState.lastCoords.x,
           pointerDownState.lastCoords.y
         );
+        if (this.pizarraGoma) {
+          this.pizarraGomaTerminar();
+        }
+        if (getPizarraBorrador().modo === "trozos") {
+          const inicio = { ...pointerDownState.lastCoords };
+          this.pizarraGoma = { ultimo: inicio, cambio: false, trazos: /* @__PURE__ */ new Map() };
+          this.pizarraGomaPasar(inicio, inicio);
+        } else {
+          this.pizarraGoma = null;
+        }
       }
       const onPointerMove = this.onPointerMoveFromPointerDownHandler(pointerDownState);
       const onPointerUp = this.pizarraSoltarConGrupos(
@@ -34076,15 +34265,30 @@ var App = class _App extends React43.Component {
   }) {
     const elementsMap = this.scene.getElementsMapIncludingDeleted();
     const updateElement = (nextOriginalText, isDeleted, nextRichText, alTerminar = false) => {
+      const actual = this.scene.getElementsIncludingDeleted().find((e) => e.id === element.id);
+      const formaAntes = actual && isTextElement(actual) ? getContainerElement(actual, elementsMap) : null;
+      const unificadoForma = alTerminar && formaAntes && pizarraEncoge(formaAntes) && actual ? unifyRichTextSizes(nextRichText, actual.fontSize) : null;
+      const formaNueva = unificadoForma && formaAntes ? newElementWith(formaAntes, {
+        customData: {
+          ...formaAntes.customData,
+          pizarraTexto: {
+            ...formaAntes.customData?.pizarraTexto,
+            tope: unificadoForma.fontSize
+          }
+        }
+      }) : null;
       this.scene.replaceAllElements([
         // Not sure why we include deleted elements as well hence using deleted elements map
         ...this.scene.getElementsIncludingDeleted().map((_element) => {
+          if (formaNueva && _element.id === formaNueva.id) {
+            return formaNueva;
+          }
           if (_element.id === element.id && isTextElement(_element)) {
-            const container = getContainerElement(_element, elementsMap);
+            const container = formaNueva ?? getContainerElement(_element, elementsMap);
             let richText = nextRichText;
             let fontSize = _element.fontSize;
-            if (richText && esPizarraNota(container)) {
-              richText = stripRichTextSizes(richText);
+            if (unificadoForma) {
+              ({ richText, fontSize } = unificadoForma);
             } else if (alTerminar) {
               const unificado = unifyRichTextSizes(richText, fontSize);
               if (unificado) {
@@ -35661,6 +35865,11 @@ var App = class _App extends React43.Component {
       }
       const pointerStart = this.lastPointerDownEvent;
       const pointerEnd = this.lastPointerUpEvent || this.lastPointerMoveEvent;
+      if (this.pizarraGoma) {
+        this.eraserTrail.endPath();
+        this.pizarraGomaTerminar();
+        return;
+      }
       if (isEraserActive(this.state) && pointerStart && pointerEnd) {
         this.eraserTrail.endPath();
         const draggedDistance = pointDistance(
@@ -36753,6 +36962,7 @@ export {
   PIZARRA_SILUETAS,
   PIZARRA_TABLA_INTERLINEADO,
   PIZARRA_TABLA_MAX,
+  PIZARRA_TINTA_OSCURA,
   PIZARRA_TIPOS_COLUMNA,
   PIZARRA_TIPOS_GRAFICO,
   ROUNDNESS,
@@ -36781,6 +36991,7 @@ export {
   getFreeDrawSvgPath,
   getLibraryItemsHash,
   getNonDeletedElements,
+  getPizarraBorrador,
   getPizarraFormato,
   getPizarraLapiz,
   getPizarraLaser,
@@ -36808,11 +37019,15 @@ export {
   pizarraAltoProgreso,
   pizarraArchivoDe,
   pizarraColorEstado,
+  pizarraCrecerConSuTexto,
+  pizarraEncoge,
   pizarraEngancharFlecha,
   pizarraFotoDe,
   pizarraGraficoDe,
   pizarraIconoDe,
   pizarraLetraDeFamilia,
+  pizarraLetraMaxima,
+  pizarraMigrarAjuste,
   pizarraNumero,
   pizarraPiezaDe,
   pizarraSiluetaDe,
@@ -36826,6 +37041,7 @@ export {
   pizarraTablaRaya,
   pizarraTablaRelleno,
   pizarraTamGrafico,
+  pizarraTopeDe,
   pizarraValoresDe,
   pizarraVolteoDe,
   reconcileElements,
@@ -36837,6 +37053,7 @@ export {
   serializeAsJSON,
   serializeLibraryAsJSON,
   setCustomTextMetricsProvider,
+  setPizarraBorrador,
   setPizarraLapiz,
   setPizarraLaser,
   setPizarraTamanoTextoNuevo,

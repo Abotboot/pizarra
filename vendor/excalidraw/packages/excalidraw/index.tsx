@@ -252,6 +252,18 @@ export {
 // PIZARRA: el puntero láser con los ajustes de su panel (2026-09-28)
 export { setPizarraLaser, getPizarraLaser } from "./pizarraLaser";
 export type { PizarraLaser } from "./pizarraLaser";
+// PIZARRA (Plan 17): el borrador «A trozos» con los ajustes de su panel
+export { setPizarraBorrador, getPizarraBorrador } from "./pizarraBorrador";
+export type { PizarraBorrador } from "./pizarraBorrador";
+// PIZARRA (Plan 17): la letra que se ajusta a la forma (antes, las notas)
+export {
+  pizarraEncoge,
+  pizarraTopeDe,
+  pizarraLetraMaxima,
+  pizarraMigrarAjuste,
+  PIZARRA_TINTA_OSCURA,
+} from "./element/pizarraAjuste";
+export { pizarraCrecerConSuTexto } from "./element/textElement";
 // PIZARRA: formas perfectas y subrayado inteligente (Plan 5)
 export { pizarraEngancharFlecha } from "./element/pizarraFormas";
 export { getPizarraSubrayadoTexto } from "./element/pizarraSubrayado";

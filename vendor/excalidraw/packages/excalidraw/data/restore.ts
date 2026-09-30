@@ -61,6 +61,8 @@ import {
 import type { LocalPoint, Radians } from "@excalidraw/math";
 import { isFiniteNumber, pointFrom } from "@excalidraw/math";
 import { detectLineHeight } from "../element/textMeasurements";
+// PIZARRA (Plan 17): las notas y las formas de antes, a lo de ahora
+import { pizarraMigrarAjuste } from "../element/pizarraAjuste";
 import {
   updateElbowArrowPoints,
   validateElbowPoints,
@@ -509,7 +511,10 @@ export const restoreElements = (
   // used to detect duplicate top-level element ids
   const existingIds = new Set<string>();
   const localElementsMap = localElements ? arrayToMap(localElements) : null;
+  // PIZARRA (Plan 17): las notas y las formas de antes, a lo de ahora sin
+  // cambiar de aspecto (pizarraAjuste.ts)
   const restoredElements = syncInvalidIndices(
+    pizarraMigrarAjuste(
     (elements || []).reduce((elements, element) => {
       // filtering out selection, which is legacy, no longer kept in elements,
       // and causing issues if retained
@@ -533,6 +538,7 @@ export const restoreElements = (
       }
       return elements;
     }, [] as ExcalidrawElement[]),
+    ),
   );
 
   if (!opts?.repairBindings) {

@@ -83,7 +83,7 @@ test("todas las paletas siguen el tema (2026-09-29); con «Pizarra», EXACTAMENT
   // components/temas/paletas.ts importa sin extensión: el cargador busca el «.ts»
   register("./cargador-ts.mjs", import.meta.url);
   const { notasDe, gruposDe, coloresLapiz, resaltadosDe } = await import("../components/temas/paletas.ts");
-  const { COLORES_NOTA } = await import("../components/notas/catalogo.ts");
+  const { COLORES_NOTA } = await import("../components/formas/coloresNota.ts");
   const { COLORES_GRUPO } = await import("../components/grupos/catalogo.ts");
   const { LAPICES } = await import("../components/lapices.ts");
   const { nombresDeFila } = await import("../components/formas/nombresColor.ts");

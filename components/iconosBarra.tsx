@@ -171,17 +171,6 @@ export function IconoLinea() {
   );
 }
 
-/** Redibujado: una nota con la esquina doblada y dos rayas «escritas». */
-export function IconoNotas() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none">
-      <path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8.5L14.5 20H6a2 2 0 0 1-2-2Z" fill="currentColor" />
-      <path d="M14.5 20v-3.5a2 2 0 0 1 2-2H20Z" fill={GRIS} />
-      <path d="M7.5 8.5h9M7.5 12h6" stroke="var(--pizarra-fondo)" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 /** Redibujado: una «T» con remates arriba y sin pie. */
 export function IconoTexto() {
   return (

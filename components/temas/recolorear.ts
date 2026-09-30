@@ -61,7 +61,7 @@ export const colorDelPapel = (tema: Tema, papel: Papel): string => {
 
 /** Los colores de las paletas de la Pizarra que no son de ningún tema, con su papel. */
 const FIJOS: readonly (readonly [string, Papel])[] = [
-  // notas (components/notas/catalogo.ts)
+  // colores de nota (components/formas/coloresNota.ts)
   ["#fff3a3", "claro0"],
   ["#ffe27a", "medio0"],
   ["#ffc98f", "claro1"],

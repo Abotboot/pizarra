@@ -33,8 +33,9 @@ import { getNewGroupIdsForDuplication } from "../groups";
 import type { AppState } from "../types";
 import { getElementAbsoluteCoords } from ".";
 import { getResizedElementAbsoluteCoords } from "./bounds";
-import { getBoundTextMaxWidth, pizarraLetraDeNota } from "./textElement";
-import { esPizarraNota } from "./pizarraNota";
+import { getBoundTextMaxWidth, pizarraLetraQueCabe } from "./textElement";
+// PIZARRA (Plan 17): la letra se ajusta a la forma (antes, solo en las notas)
+import { pizarraConMarcaDeAjuste, pizarraEncoge } from "./pizarraAjuste";
 import { wrapText } from "./textWrapping";
 import {
   getRichTextPlainText,
@@ -157,7 +158,10 @@ const _newElementBase = <T extends ExcalidrawElement>(
     updated: getUpdatedTimestamp(),
     link,
     locked,
-    customData: rest.customData,
+    // PIZARRA (Plan 17): una forma que puede llevar texto nace con su marca
+    // (`customData.pizarraTexto`, «Auto»): así, al abrirla, no se trata como
+    // una de antes (pizarraMigrarAjuste)
+    customData: pizarraConMarcaDeAjuste(type, rest.customData),
   };
   return element;
 };
@@ -449,15 +453,16 @@ export const refreshTextDimensions = (
   if (textElementIn.isDeleted) {
     return;
   }
-  // PIZARRA: en una nota, la letra que cabe (en la misma tecla: se devuelve).
+  // PIZARRA (Plan 17): en una forma, la letra que cabe (en la misma tecla: se
+  // devuelve; antes, solo en las notas).
   // Con el texto NUEVO (`text`): el `originalText` del elemento aún es el de
   // antes de la tecla (medido: con él, la letra iba una tecla por detrás)
-  const esNota = !!container && esPizarraNota(container);
+  const esNota = !!container && pizarraEncoge(container);
   const textElement =
     esNota && container
       ? {
           ...textElementIn,
-          fontSize: pizarraLetraDeNota(textElementIn, container, text),
+          fontSize: pizarraLetraQueCabe(textElementIn, container, text),
         }
       : textElementIn;
   if (container || !textElement.autoResize) {

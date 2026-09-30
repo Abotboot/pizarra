@@ -53,6 +53,8 @@ import { randomId } from "../random";
 import { syncInvalidIndices } from "../fractionalIndex";
 import { getLineHeight } from "../fonts";
 import { isArrowElement } from "../element/typeChecks";
+// PIZARRA (Plan 17): la letra pedida pasa a ser el tope de la forma
+import { pizarraEncoge } from "../element/pizarraAjuste";
 import { pointFrom, type LocalPoint } from "@excalidraw/math";
 import { measureText, normalizeText } from "../element/textMeasurements";
 
@@ -231,7 +233,22 @@ const bindTextToContainer = (
     }),
   });
 
-  redrawTextBoundingBox(textElement, container, elementsMap);
+  // PIZARRA (Plan 17): la letra pedida pasa a ser el TOPE de la forma. Con su
+  // tamaño dado (el MCP, Mermaid), la forma NO crece: si el texto no cabe, la
+  // letra baja. Sin tamaño (0 × 0: «que mida lo que su texto»), crece como antes
+  const crecer = !container.width || !container.height;
+  if (pizarraEncoge(container)) {
+    Object.assign(container, {
+      customData: {
+        ...container.customData,
+        pizarraTexto: {
+          ...container.customData?.pizarraTexto,
+          tope: textElement.fontSize,
+        },
+      },
+    });
+  }
+  redrawTextBoundingBox(textElement, container, elementsMap, true, crecer);
   return [container, textElement] as const;
 };
 

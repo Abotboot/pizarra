@@ -2,6 +2,7 @@ import {
   convertToExcalidrawElements,
   newElementWith,
   pizarraEngancharFlecha,
+  pizarraLetraMaxima,
   restoreElements,
 } from "@excalidraw/excalidraw";
 import type {
@@ -14,7 +15,7 @@ import type {
 import type { AppState } from "@excalidraw/excalidraw/types";
 import { FORMA_POR_ID } from "../formas/catalogo";
 import { construirForma } from "../formas/construirForma";
-import { ESQUINA_NOTA, TINTA_NOTA } from "../notas/catalogo";
+import { ESQUINA_NOTA, TINTA_NOTA } from "../formas/coloresNota";
 import {
   COLORES_GRUPO_MCP,
   COLORES_NOTA_MCP,
@@ -46,8 +47,9 @@ import {
  * Las piezas del MCP (Plan 14) hechas elementos de Excalidraw, con lo que ya
  * usa la Pizarra (Golden Rule #2): `convertToExcalidrawElements` (mide el texto
  * y lo centra dentro de las formas, pone el texto de las flechas),
- * `construirForma` (las 8 formas de dibujo), el rectángulo de `crearNota` (la
- * letra que cabe la pone vendor sola) y `pizarraEngancharFlecha` (engancha las
+ * `construirForma` (las 8 formas de dibujo), un cuadrado sin borde para las
+ * «notas» (desde el Plan 17 no hay notas: la letra que cabe en cualquier forma
+ * la pone vendor sola) y `pizarraEngancharFlecha` (engancha las
  * flechas a las piezas, nuevas o de antes). Solo CONSTRUYE: meterlas en la
  * pizarra (un paso de deshacer) lo hace `ejecutar.ts`.
  *
@@ -377,11 +379,11 @@ export function rehacerTextoSuelto(t: ExcalidrawTextElement, c: CambiosDeTexto):
 }
 
 /**
- * Una forma (o nota) con su texto de dentro cambiado: el texto se rehace con
- * el MISMO camino que al crearla (`label` de `convertToExcalidrawElements`:
- * medido, partido, centrado; en una nota, la letra que cabe) y la forma crece
- * si no cabe. Devuelve la forma (mismo id, con sus flechas), el texto nuevo y
- * el viejo borrado.
+ * Una forma con su texto de dentro cambiado: el texto se rehace con el MISMO
+ * camino que al crearla (`label` de `convertToExcalidrawElements`: medido,
+ * partido, centrado, con la letra que cabe hasta su tope: Plan 17) y la forma
+ * se ensancha si una palabra no cabe. Devuelve la forma (mismo id, con sus
+ * flechas), el texto nuevo y el viejo borrado.
  */
 export function rehacerTextoDentro(
   forma: ExcalidrawElement,
@@ -391,15 +393,17 @@ export function rehacerTextoDentro(
   const nuevo = c.texto
     ? textoConFormato(c.texto)
     : { texto: viejo.originalText, rico: c.rico !== undefined ? c.rico : (viejo.richText ?? null) };
-  const fontSize = c.tamano ?? viejo.fontSize;
+  // Plan 17: con la letra MÁXIMA de la forma (su tope o su «Auto»; la de
+  // verdad puede ser menor: se ha encogido), o la pedida. En una flecha, la suya
+  const esLinea = forma.type === "arrow" || forma.type === "line";
+  const fontSize = c.tamano ?? (esLinea ? viejo.fontSize : pizarraLetraMaxima(forma));
   const fontFamily = c.letra ? LETRAS[c.letra] : viejo.fontFamily;
   // AU-18 (auditoría 3): el texto de una FLECHA no mueve la flecha (antes se
   // ensanchaba como una caja y la flecha se corría de lado 26 px)
   const esFlecha = forma.type === "arrow" || forma.type === "line";
-  // una palabra nunca se parte: la forma se ensancha por su centro. Una nota no
-  // (su letra se encoge sola) ni una silueta (su hueco para el texto es otro)
-  const conHuecoPropio = esFlecha || !!(forma.customData as { pizarraNota?: unknown; pizarraSilueta?: unknown } | undefined)?.pizarraNota ||
-    !!(forma.customData as { pizarraSilueta?: unknown } | undefined)?.pizarraSilueta;
+  // una palabra nunca se parte: la forma se ensancha por su centro. Una silueta
+  // no (su hueco para el texto es otro)
+  const conHuecoPropio = esFlecha || !!(forma.customData as { pizarraSilueta?: unknown } | undefined)?.pizarraSilueta;
   const caja =
     (!conHuecoPropio &&
       cajaSinPartir(forma.type, { x: forma.x, y: forma.y, ancho: forma.width, alto: forma.height }, nuevo.texto, nuevo.rico, fontSize, fontFamily)) ||
@@ -433,13 +437,29 @@ export function rehacerTextoDentro(
     },
   };
   const hechos = convertToExcalidrawElements([esqueleto as unknown as Esqueleto], { regenerateIds: false });
+  // Plan 17: el tope que queda: el pedido o el que tenía (en «Auto», sigue en
+  // «Auto»: `convertToExcalidrawElements` le pone la letra del texto como tope)
+  const pizarraTexto = c.tamano
+    ? { ...(forma.customData?.pizarraTexto as object | undefined), tope: c.tamano }
+    : forma.customData?.pizarraTexto;
   const hecha = hechos.find((e) => e.id === forma.id);
   const texto = hechos.find((e) => e.type === "text") as ExcalidrawTextElement | undefined;
   if (!hecha || !texto) throw new Error("no se pudo rehacer el texto");
   const unidas = [...(forma.boundElements ?? []).filter((b) => b.type !== "text"), { type: "text" as const, id: texto.id }];
   return [
     // una flecha se queda donde estaba (AU-18): solo cambia su texto
-    newElementWith(forma, esFlecha ? { boundElements: unidas } : { x: hecha.x, width: hecha.width, height: hecha.height, boundElements: unidas }),
+    newElementWith(
+      forma,
+      esFlecha
+        ? { boundElements: unidas }
+        : {
+            x: hecha.x,
+            width: hecha.width,
+            height: hecha.height,
+            boundElements: unidas,
+            ...(pizarraTexto ? { customData: { ...forma.customData, pizarraTexto } } : {}),
+          },
+    ),
     newElementWith(texto, { frameId: forma.frameId, groupIds: forma.groupIds }),
     newElementWith(viejo, { isDeleted: true }),
   ];
@@ -447,9 +467,15 @@ export function rehacerTextoDentro(
 
 // ── Nota ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Una «nota» (Plan 17: ya no hay notas como tal): un CUADRADO sin borde, con
+ * un color de nota y la letra que cabe (su tope: el pedido o, si no, 24 en una
+ * de 200, lo que salía en las notas de antes).
+ */
 export function construirNotaMcp(p: PiezaNota): ExcalidrawElement[] {
   const lado = p.lado ?? 200;
   const color = COLORES_NOTA_MCP[p.color ?? "amarillo"] ?? COLORES_NOTA_MCP.amarillo;
+  const tope = p.tamanoMax ?? Math.round(24 * (lado / 200) * 100) / 100;
   const esqueleto: Record<string, unknown> = {
     type: "rectangle",
     x: p.x,
@@ -464,7 +490,7 @@ export function construirNotaMcp(p: PiezaNota): ExcalidrawElement[] {
     roughness: 0,
     opacity: 100,
     roundness: { type: 3, value: ESQUINA_NOTA * (lado / 200) },
-    customData: { pizarraNota: { v: 1, ...(p.tamanoMax ? { tamano: p.tamanoMax } : {}) } },
+    customData: { pizarraTexto: { tope } },
   };
   if (p.texto) {
     const { texto, rico } = textoConFormato(conFormatoDeTodo(p.texto, p));
@@ -472,6 +498,7 @@ export function construirNotaMcp(p: PiezaNota): ExcalidrawElement[] {
       text: texto,
       originalText: texto,
       ...(rico ? { richText: rico } : {}),
+      fontSize: tope,
       fontFamily: LETRA_POR_DEFECTO,
       strokeColor: TINTA,
       textAlign: "center",

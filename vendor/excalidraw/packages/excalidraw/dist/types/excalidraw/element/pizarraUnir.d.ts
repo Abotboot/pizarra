@@ -1,6 +1,6 @@
-import type { GlobalPoint, Radians } from "@excalidraw/math";
+import type { GlobalPoint } from "@excalidraw/math";
 import type { AppState } from "../types";
-import type { ElementsMap, ExcalidrawBindableElement, ExcalidrawElement } from "./types";
+import type { ElementsMap, ExcalidrawBindableElement, ExcalidrawElbowArrowElement, ExcalidrawElement } from "./types";
 export type PizarraLado = "up" | "right" | "down" | "left";
 /** Lo que separa la punta de la flecha del borde (como `createBindingArrow`). */
 export declare const PIZARRA_SEPARACION_FLECHA = 6;
@@ -18,51 +18,7 @@ export declare const pizarraPuntoDeLado: (elemento: ExcalidrawElement, lado: Piz
  * (con la flecha) en el mismo paso de deshacer. `mapa` tiene que llevar ya las
  * copias (lo necesita el cálculo del codo, que no mira la escena).
  */
-export declare const pizarraFlechaEntre: (origen: ExcalidrawBindableElement, ladoOrigen: PizarraLado, destino: ExcalidrawBindableElement, ladoDestino: PizarraLado, mapa: ElementsMap, appState: AppState) => {
-    x: number;
-    y: number;
-    link: string | null;
-    strokeColor: string;
-    backgroundColor: string;
-    fillStyle: import("./types").FillStyle;
-    strokeWidth: number;
-    strokeStyle: import("./types").StrokeStyle;
-    roundness: {
-        type: import("./types").RoundnessType;
-        value?: number | undefined;
-    } | null;
-    roughness: number;
-    opacity: number;
-    width: number;
-    height: number;
-    angle: Radians;
-    seed: number;
-    index: import("./types").FractionalIndex | null;
-    isDeleted: boolean;
-    groupIds: readonly string[];
-    frameId: string | null;
-    boundElements: readonly Readonly<{
-        id: string;
-        type: "text" | "arrow";
-    }>[] | null;
-    locked: boolean;
-    customData?: Record<string, any> | undefined;
-    type: "arrow";
-    points: readonly import("@excalidraw/math").LocalPoint[];
-    lastCommittedPoint: import("@excalidraw/math").LocalPoint | null;
-    startBinding: import("./types").FixedPointBinding | null;
-    endBinding: import("./types").FixedPointBinding | null;
-    startArrowhead: import("./types").Arrowhead | null;
-    endArrowhead: import("./types").Arrowhead | null;
-    elbowed: true;
-    fixedSegments: readonly import("./types").FixedSegment[] | null;
-    startIsSpecial: boolean | null;
-    endIsSpecial: boolean | null;
-    id: string;
-    version: number;
-    versionNonce: number;
-    updated: number;
-};
+export declare const pizarraFlechaEntre: (origen: ExcalidrawBindableElement, ladoOrigen: PizarraLado, destino: ExcalidrawBindableElement, ladoDestino: PizarraLado, mapa: ElementsMap, appState: AppState, carril?: number) => ExcalidrawElbowArrowElement;
 /**
  * Tras cambiar una forma por otra en su sitio («Cambiar forma»), las flechas en
  * CODO enganchadas a ella se recolocan en su borde NUEVO. Las flechas normales

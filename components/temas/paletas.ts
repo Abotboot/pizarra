@@ -1,7 +1,7 @@
 import type { PizarraTipoLapiz } from "@excalidraw/excalidraw";
 import { COLORES_GRUPO } from "../grupos/catalogo";
 import { LAPICES } from "../lapices";
-import { COLORES_NOTA } from "../notas/catalogo";
+import { COLORES_NOTA } from "../formas/coloresNota";
 import { TEMA_PIZARRA, type Tema } from "./catalogo";
 import { colorDelPapel, crearRecolor } from "./recolorear";
 

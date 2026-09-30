@@ -18716,25 +18716,74 @@ var getOriginalContainerHeightFromCache = (id) => {
   return originalContainerCache[id]?.height ?? null;
 };
 
-// element/pizarraNota.ts
-var PIZARRA_NOTA_LETRA_MAXIMA = 0.12;
-var PIZARRA_NOTA_LETRA_MINIMA = 0.025;
-var PIZARRA_NOTA_PASOS = 400;
-var PIZARRA_NOTA_MARGEN = 0.07;
-var PIZARRA_NOTA_TINTA = "#1b1b1f";
-var esPizarraNota = (caja) => !!caja && caja.type === "rectangle" && !!caja.customData?.pizarraNota;
-var pizarraMargenNota = (caja) => Math.min(caja.width, caja.height) * PIZARRA_NOTA_MARGEN;
-var pizarraTamanoDeNota = (caja) => {
-  const tamano = caja?.customData?.pizarraNota?.tamano;
-  return typeof tamano === "number" && Number.isFinite(tamano) && tamano >= 1 ? tamano : null;
+// element/pizarraAjuste.ts
+var PIZARRA_AJUSTE_LETRA_AUTO = 0.2;
+var PIZARRA_AJUSTE_PASOS = 400;
+var PIZARRA_TINTA_OSCURA = "#1b1b1f";
+var NOTA_AUTO = 0.12;
+var NOTA_MARGEN = 0.07;
+var esPieza = (caja) => {
+  const d = caja.customData;
+  return !!d && !!(d.pizarraIcono || d.pizarraGrafico || d.pizarraTabla);
 };
-var pizarraLetraMaximaDeNota = (caja) => {
-  const elegida = pizarraTamanoDeNota(caja);
+var pizarraTipoConTexto = (type) => type === "rectangle" || type === "diamond" || type === "ellipse";
+var pizarraEncoge = (caja) => !!caja && pizarraTipoConTexto(caja.type) && !esPieza(caja);
+var pizarraTopeDe = (caja) => {
+  const tope = caja?.customData?.pizarraTexto?.tope;
+  return typeof tope === "number" && Number.isFinite(tope) && tope > 0 ? tope : null;
+};
+var pizarraLetraMaxima = (caja) => {
+  const elegida = pizarraTopeDe(caja);
   if (elegida !== null) {
     return elegida;
   }
-  const unidad = Math.min(caja.width, caja.height) / PIZARRA_NOTA_PASOS;
-  return Math.round(PIZARRA_NOTA_LETRA_MAXIMA * PIZARRA_NOTA_PASOS) * unidad;
+  const unidad = Math.min(caja.width, caja.height) / PIZARRA_AJUSTE_PASOS;
+  return Math.round(PIZARRA_AJUSTE_LETRA_AUTO * PIZARRA_AJUSTE_PASOS) * unidad;
+};
+var pizarraMargenDe = (caja) => caja?.customData?.pizarraTexto?.nota ? Math.min(caja.width, caja.height) * NOTA_MARGEN : null;
+var pizarraConMarcaDeAjuste = (type, customData) => {
+  if (!pizarraTipoConTexto(type)) {
+    return customData;
+  }
+  if (customData && (customData.pizarraTexto || esPieza({ type, customData }))) {
+    return customData;
+  }
+  return { ...customData, pizarraTexto: {} };
+};
+var pizarraMigrarAjuste = (elementos) => {
+  const pendientes = elementos.filter(
+    (e) => pizarraTipoConTexto(e.type) && !esPieza(e) && (e.customData?.pizarraNota || !e.customData?.pizarraTexto)
+  );
+  if (!pendientes.length) {
+    return elementos;
+  }
+  const letraDe = /* @__PURE__ */ new Map();
+  for (const e of elementos) {
+    if (e.type === "text" && e.containerId && !e.isDeleted && typeof e.fontSize === "number") {
+      letraDe.set(e.containerId, e.fontSize);
+    }
+  }
+  const ids = new Set(pendientes.map((e) => e.id));
+  return elementos.map((e) => {
+    if (!ids.has(e.id)) {
+      return e;
+    }
+    const { pizarraNota, ...resto } = e.customData ?? {};
+    const elegido = pizarraNota && typeof pizarraNota.tamano === "number" ? pizarraNota.tamano : null;
+    const lado = Math.min(e.width ?? 0, e.height ?? 0);
+    const autoNota = pizarraNota && lado > 0 ? Math.round(NOTA_AUTO * PIZARRA_AJUSTE_PASOS) * (lado / PIZARRA_AJUSTE_PASOS) : void 0;
+    const tope = elegido ?? (pizarraNota ? autoNota : letraDe.get(e.id));
+    return {
+      ...e,
+      customData: {
+        ...resto,
+        pizarraTexto: {
+          ...typeof tope === "number" && tope > 0 ? { tope } : {},
+          ...pizarraNota ? { nota: true } : {}
+        }
+      }
+    };
+  });
 };
 
 // element/textElement.ts
@@ -18747,10 +18796,10 @@ var pizarraInteriorDe = (container) => {
     pizarraVolteoDe(container)
   ) : null;
 };
-var pizarraLetraDeNota = (textElement, container, originalText = textElement.originalText) => {
-  const unidad = Math.min(container.width, container.height) / PIZARRA_NOTA_PASOS;
-  const minima = Math.round(PIZARRA_NOTA_LETRA_MINIMA * PIZARRA_NOTA_PASOS);
-  const tope = pizarraLetraMaximaDeNota(container);
+var pizarraLetraQueCabe = (textElement, container, originalText = textElement.originalText) => {
+  const unidad = Math.min(container.width, container.height) / PIZARRA_AJUSTE_PASOS;
+  const minima = 1;
+  const tope = pizarraLetraMaxima(container);
   const anchoMax = getBoundTextMaxWidth(container, textElement);
   const altoMax = getBoundTextMaxHeight(
     container,
@@ -18793,11 +18842,11 @@ var pizarraLetraDeNota = (textElement, container, originalText = textElement.ori
   };
   return buscar(true) ?? buscar(false) ?? Math.min(tope, minima * unidad);
 };
-var redrawTextBoundingBox = (textElementIn, container, elementsMap, informMutation = true) => {
-  const esNota = !!container && esPizarraNota(container);
+var redrawTextBoundingBox = (textElementIn, container, elementsMap, informMutation = true, pizarraCrecer = false) => {
+  const esNota = !!container && pizarraEncoge(container) && !pizarraCrecer;
   const textElement = esNota && container ? {
     ...textElementIn,
-    fontSize: pizarraLetraDeNota(textElementIn, container)
+    fontSize: pizarraLetraQueCabe(textElementIn, container)
   } : textElementIn;
   let maxWidth = void 0;
   const boundTextUpdates = {
@@ -18807,7 +18856,7 @@ var redrawTextBoundingBox = (textElementIn, container, elementsMap, informMutati
     width: textElement.width,
     height: textElement.height,
     angle: container?.angle ?? textElement.angle,
-    // PIZARRA: el tamaño de la letra de una nota (el de siempre si no lo es)
+    // PIZARRA: el tamaño de la letra que cabe (el de siempre en una flecha)
     fontSize: textElement.fontSize
   };
   boundTextUpdates.text = textElement.text;
@@ -18861,6 +18910,26 @@ var redrawTextBoundingBox = (textElementIn, container, elementsMap, informMutati
   }
   mutateElement(textElementIn, boundTextUpdates, informMutation);
 };
+var pizarraCrecerConSuTexto = (elementos) => {
+  const copias = elementos.map((e) => ({ ...e }));
+  const mapa = arrayToMap(copias);
+  for (const e of copias) {
+    if (!isTextElement(e) || !e.containerId) {
+      continue;
+    }
+    const forma = mapa.get(e.containerId);
+    if (!forma || !pizarraEncoge(forma)) {
+      continue;
+    }
+    mutateElement(
+      e,
+      { fontSize: pizarraTopeDe(forma) ?? e.fontSize },
+      false
+    );
+    redrawTextBoundingBox(e, forma, mapa, false, true);
+  }
+  return copias;
+};
 var bindTextToShapeAfterDuplication = (newElements, oldElements, oldIdToDuplicatedId) => {
   const newElementsMap = arrayToMap(newElements);
   oldElements.forEach((element) => {
@@ -18901,8 +18970,8 @@ var handleBindTextResize = (container, elementsMap, transformHandleType, shouldM
     if (!container) {
       return;
     }
-    const esNota = esPizarraNota(container);
-    const fontSize = esNota ? pizarraLetraDeNota(textElementIn, container) : textElementIn.fontSize;
+    const esNota = pizarraEncoge(container);
+    const fontSize = esNota ? pizarraLetraQueCabe(textElementIn, container) : textElementIn.fontSize;
     const textElement = esNota ? { ...textElementIn, fontSize } : textElementIn;
     let text = textElement.text;
     let nextHeight = textElement.height;
@@ -19048,7 +19117,7 @@ var getContainerCenter = (container, appState, elementsMap) => {
   return { x: midSegmentMidpoint[0], y: midSegmentMidpoint[1] };
 };
 var getContainerCoords = (container) => {
-  let offsetX = esPizarraNota(container) ? pizarraMargenNota(container) : BOUND_TEXT_PADDING;
+  let offsetX = pizarraMargenDe(container) ?? BOUND_TEXT_PADDING;
   let offsetY = offsetX;
   const interior = pizarraInteriorDe(container);
   if (interior) {
@@ -19142,8 +19211,9 @@ var getBoundTextMaxWidth = (container, boundTextElement) => {
   if (container.type === "diamond") {
     return Math.round(width / 2) - BOUND_TEXT_PADDING * 2;
   }
-  if (esPizarraNota(container)) {
-    return width - pizarraMargenNota(container) * 2;
+  const margenNota = pizarraMargenDe(container);
+  if (margenNota !== null) {
+    return width - margenNota * 2;
   }
   const interior = pizarraInteriorDe(container);
   if (interior) {
@@ -19166,8 +19236,9 @@ var getBoundTextMaxHeight = (container, boundTextElement) => {
   if (container.type === "diamond") {
     return Math.round(height / 2) - BOUND_TEXT_PADDING * 2;
   }
-  if (esPizarraNota(container)) {
-    return height - pizarraMargenNota(container) * 2;
+  const margenNota = pizarraMargenDe(container);
+  if (margenNota !== null) {
+    return height - margenNota * 2;
   }
   const interior = pizarraInteriorDe(container);
   if (interior) {
@@ -19364,7 +19435,10 @@ var _newElementBase = (type, {
     updated: getUpdatedTimestamp(),
     link,
     locked,
-    customData: rest.customData
+    // PIZARRA (Plan 17): una forma que puede llevar texto nace con su marca
+    // (`customData.pizarraTexto`, «Auto»): así, al abrirla, no se trata como
+    // una de antes (pizarraMigrarAjuste)
+    customData: pizarraConMarcaDeAjuste(type, rest.customData)
   };
   return element;
 };
@@ -19540,10 +19614,10 @@ var refreshTextDimensions = (textElementIn, container, elementsMap, text = textE
   if (textElementIn.isDeleted) {
     return;
   }
-  const esNota = !!container && esPizarraNota(container);
+  const esNota = !!container && pizarraEncoge(container);
   const textElement = esNota && container ? {
     ...textElementIn,
-    fontSize: pizarraLetraDeNota(textElementIn, container, text)
+    fontSize: pizarraLetraQueCabe(textElementIn, container, text)
   } : textElementIn;
   if (container || !textElement.autoResize) {
     text = wrapTextElementText(
@@ -25250,26 +25324,28 @@ var restoreElements = (elements, localElements, opts) => {
   const existingIds = /* @__PURE__ */ new Set();
   const localElementsMap = localElements ? arrayToMap(localElements) : null;
   const restoredElements = syncInvalidIndices(
-    (elements || []).reduce((elements2, element) => {
-      if (element.type !== "selection" && !isInvisiblySmallElement(element)) {
-        let migratedElement = restoreElement(element);
-        if (migratedElement) {
-          const localElement = localElementsMap?.get(element.id);
-          if (localElement && localElement.version > migratedElement.version) {
-            migratedElement = bumpVersion(
-              migratedElement,
-              localElement.version
-            );
+    pizarraMigrarAjuste(
+      (elements || []).reduce((elements2, element) => {
+        if (element.type !== "selection" && !isInvisiblySmallElement(element)) {
+          let migratedElement = restoreElement(element);
+          if (migratedElement) {
+            const localElement = localElementsMap?.get(element.id);
+            if (localElement && localElement.version > migratedElement.version) {
+              migratedElement = bumpVersion(
+                migratedElement,
+                localElement.version
+              );
+            }
+            if (existingIds.has(migratedElement.id)) {
+              migratedElement = { ...migratedElement, id: randomId() };
+            }
+            existingIds.add(migratedElement.id);
+            elements2.push(migratedElement);
           }
-          if (existingIds.has(migratedElement.id)) {
-            migratedElement = { ...migratedElement, id: randomId() };
-          }
-          existingIds.add(migratedElement.id);
-          elements2.push(migratedElement);
         }
-      }
-      return elements2;
-    }, [])
+        return elements2;
+      }, [])
+    )
   );
   if (!opts?.repairBindings) {
     return restoredElements;
@@ -29270,7 +29346,7 @@ var parseFileContents = async (blob) => {
   let contents;
   if (blob.type === MIME_TYPES.png) {
     try {
-      return await (await import("./data/image-UXRNGYHI.js")).decodePngMetadata(blob);
+      return await (await import("./data/image-BLOFME7G.js")).decodePngMetadata(blob);
     } catch (error) {
       if (error.message === "INVALID") {
         throw new ImageSceneDataError(
@@ -29941,10 +30017,11 @@ export {
   setCursor,
   setEraserCursor,
   setCursorForShape,
-  PIZARRA_NOTA_TINTA,
-  esPizarraNota,
-  pizarraTamanoDeNota,
-  pizarraLetraMaximaDeNota,
+  PIZARRA_TINTA_OSCURA,
+  pizarraEncoge,
+  pizarraTopeDe,
+  pizarraLetraMaxima,
+  pizarraMigrarAjuste,
   measureText,
   getApproxMinLineWidth,
   getMinTextElementWidth,
@@ -29967,7 +30044,6 @@ export {
   setRichTextMarkEverywhere,
   setRichTextListEverywhere,
   unifyRichTextSizes,
-  stripRichTextSizes,
   matchLines,
   layoutRichText,
   measureTextElementText,
@@ -30218,6 +30294,7 @@ export {
   PIZARRA_ANCHO_POR_STROKE_WIDTH,
   setPizarraLapiz,
   getPizarraLapiz,
+  getPizarraTipoLapiz,
   MINIMAL_CROP_SIZE,
   cropElement,
   getUncroppedWidthAndHeight,
@@ -30349,6 +30426,7 @@ export {
   toolIsArrow,
   canHaveArrowheads,
   getElementAbsoluteCoords,
+  getElementBounds,
   getCommonBounds,
   getCommonBoundingBox,
   getVisibleSceneBounds,
@@ -30373,6 +30451,7 @@ export {
   resetOriginalContainerCache,
   getOriginalContainerHeightFromCache,
   redrawTextBoundingBox,
+  pizarraCrecerConSuTexto,
   bindTextToShapeAfterDuplication,
   handleBindTextResize,
   computeBoundTextPosition,
@@ -30437,4 +30516,4 @@ export {
   getNormalizedZoom,
   getNormalizedGridStep
 };
-//# sourceMappingURL=chunk-LNIOCQXB.js.map
+//# sourceMappingURL=chunk-UNYIHCVN.js.map

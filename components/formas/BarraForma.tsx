@@ -8,7 +8,9 @@ import {
   getPizarraTamanoElegido,
   newElementWith,
   PIZARRA_ANCHO_POR_STROKE_WIDTH,
+  pizarraEncoge,
   pizarraPiezaDe,
+  pizarraTopeDe,
   subscribeActiveRichTextEditor,
   type PizarraTipoLapiz,
 } from "@excalidraw/excalidraw";
@@ -56,7 +58,6 @@ import { PUNTAS, TIPOS, type IdFlecha } from "../flechas/catalogo";
 import { IconoPunta, IconoTipoFlecha } from "../flechas/IconosFlecha";
 import { esGrupo, esPlegado } from "../grupos/catalogo";
 import { IconoCandadoAbierto, IconoCandadoCerrado, IconoGrupo } from "../iconosBarra";
-import { esNota } from "../notas/catalogo";
 import { esPieza, FORMA_POR_ID, formaDe, type IdForma } from "./catalogo";
 import { Colores, FilaMuestras, useColoresUsados } from "./Colores";
 import { cajaAlCambiar, cajaDe, conEsquinasDe, conFotoDe, construirForma, estiloDe } from "./construirForma";
@@ -108,8 +109,8 @@ import { devolverFocoALaPizarra } from "../comunes/foco";
  *   flechas. El color del borde y el del texto van por separado, y la opacidad
  *   del relleno solo aclara el relleno (con `#rrggbbaa`).
  * - Los 4 «+» de los lados (Plan 7, en las 12 formas): un clic crea otra forma
- *   igual unida con una flecha (`pizarraCrearNodoEnlazado`) y arrastrarlos la
- *   une con otra (`UnirFormas`). Al pasar por uno, la forma nueva en gris
+ *   igual (`pizarraCrearNodoEnlazado`; desde el Plan 17, SIN flecha que las
+ *   una) y arrastrarlos la une con otra (`UnirFormas`). Al pasar por uno, la forma nueva en gris
  *   donde saldrá y un letrero. El asa de girar está DEBAJO (vendor), por debajo
  *   del «+» de abajo, como en Canva.
  * - `pizarra-mantener-edicion`: tocar la barra mientras se escribe no termina
@@ -117,9 +118,9 @@ import { devolverFocoALaPizarra } from "../comunes/foco";
  * - Con algo BLOQUEADO elegido (cualquier cosa, no solo formas) sale solo el
  *   candado, para soltarlo. Lo bloqueado se elige con un clic
  *   (`useClicBloqueado`).
- * - Con NOTAS (components/notas/): el relleno son los 12 colores de las notas,
- *   y fuera «Cambiar forma», «Borde» y «Tamaño» (la letra se ajusta sola). Tras
- *   un «+» en una nota, a escribir en la nueva.
+ * - Plan 17 (2026-09-30, sin «Notas»): en una forma la letra se AJUSTA sola
+ *   (vendor pizarraAjuste.ts): «Tamaño» es «Auto» o un tope (como era en las
+ *   notas), y su «Relleno» trae los 12 colores de nota en una fila propia.
  * - El grosor y la opacidad del relleno se ven EN DIRECTO mientras se arrastra
  *   su barra, y al soltar cuentan como un solo paso de deshacer.
  * - GRUPOS (Plan 8): con dos o más cosas elegidas, un botón «Agrupar» (1 A).
@@ -213,9 +214,8 @@ type Info = {
   bloqueadas: boolean;
   /** Flechas o líneas (no las formas de dibujo): su barra, con tipo y puntas. */
   flechas: boolean;
-  /** Todas son notas (components/notas/) / alguna lo es. */
-  notas: boolean;
-  algunaNota: boolean;
+  /** Plan 17: todas son formas en las que la letra se ajusta (su «Tamaño», «Auto» o tope). */
+  ajustan: boolean;
   /** Un GRUPO elegido (Plan 8): su barra. Y si está plegado. */
   grupo: boolean;
   plegado: boolean;
@@ -265,10 +265,10 @@ const lapizDe = (e: ExcalidrawElement): PizarraTipoLapiz => {
   return tipo === "rotulador" || tipo === "subrayador" ? tipo : "boligrafo";
 };
 
-/** Lo que admite RELLENO en una mezcla: formas y notas. */
+/** Lo que admite RELLENO en una mezcla: formas. */
 const esRellenable = (e: ExcalidrawElement) => !!formaDe(e);
-/** Lo que admite BORDE en una mezcla: formas (no notas), flechas y líneas. */
-const esBordeable = (e: ExcalidrawElement) => (!!formaDe(e) && !esNota(e)) || esFlecha(e);
+/** Lo que admite BORDE en una mezcla: formas, flechas y líneas. */
+const esBordeable = (e: ExcalidrawElement) => !!formaDe(e) || esFlecha(e);
 
 /**
  * Los elementos por id, UNA vez por escena (AU-31, auditoría 3): la lista de
@@ -345,8 +345,7 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
     nativas: false,
     bloqueadas: false,
     flechas: false,
-    notas: false,
-    algunaNota: false,
+    ajustan: false,
     grupo: false,
     plegado: false,
     puedeAgrupar: false,
@@ -441,8 +440,7 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
     editando: !!editando,
     nativas: formas.every(esNativa),
     bloqueadas: formas.every((e) => e.locked),
-    notas: formas.every(esNota),
-    algunaNota: formas.some(esNota),
+    ajustan: formas.every(pizarraEncoge),
     puedeAgrupar,
     alinear,
   };
@@ -565,7 +563,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
         // atendía también Excalidraw y salían dos cuadros (el suyo tapando la barra)
         e.preventDefault();
         e.stopPropagation();
-        if ((info.nativas || info.notas || info.textos || (info.flechas && flechaConTexto)) && hayTexto) {
+        if ((info.nativas || info.ajustan || info.textos || (info.flechas && flechaConTexto)) && hayTexto) {
           setVentana({ de: primeraId, cual: "enlace" });
         }
       }
@@ -585,7 +583,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
       document.removeEventListener("pointerdown", alPulsar, true);
       window.removeEventListener("pizarra-insertar-enlace", alPedirEnlace);
     };
-  }, [abierta, info.nativas, info.notas, info.textos, info.flechas, flechaConTexto, primeraId, hayTexto]);
+  }, [abierta, info.nativas, info.ajustan, info.textos, info.flechas, flechaConTexto, primeraId, hayTexto]);
 
   // Mientras se arrastra un «+» (o está su menú), la barra no estorba
   const claveGesto = useSyncExternalStore(suscribirGestoUnir, claveGestoUnir, () => "");
@@ -633,7 +631,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
     contenedor,
     info.nativas,
     info.bloqueadas,
-    info.notas,
+    info.ajustan,
     info.grupo,
     info.plegado,
     info.puedeAgrupar,
@@ -714,7 +712,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
   const actual = comun(formas, (e) => formaDe(e)) ?? formaDe(formas[0]);
   // Plan 13: la foto de dentro (todas con foto, todas hueco vacío, o ninguna)
   const idsFormas = formas.map((e) => e.id);
-  const admiteFoto = !info.notas && !info.mezcla && formas.every((e) => api.pizarraAdmiteFoto(e));
+  const admiteFoto = !info.mezcla && formas.every((e) => api.pizarraAdmiteFoto(e));
   const fotoDe = (e: ExcalidrawElement) => e.customData?.pizarraFoto as { hueco?: boolean; fileId?: string } | undefined;
   const estadoFoto: EstadoFoto = formas.every((e) => fotoDe(e)?.fileId)
     ? "foto"
@@ -724,13 +722,10 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
   // En una MEZCLA, el relleno y el borde solo van a lo que los admite
   // (2026-09-29, opción A); si no, a todas
   const rellenables = info.mezcla ? formas.filter(esRellenable) : formas;
-  // y una nota no tiene borde NUNCA, también elegida con una forma (2026-09-29)
-  const bordeables = info.mezcla || info.algunaNota ? formas.filter(esBordeable) : formas;
+  const bordeables = info.mezcla ? formas.filter(esBordeable) : formas;
   const idsRellenables = rellenables.map((e) => e.id);
   const idsBordeables = bordeables.map((e) => e.id);
-  /** «Sin relleno», a una nota no (se quedaría sin fondo); «Sin borde», a una flecha no (desaparecería). */
-  const idsParaRelleno = (color: string) =>
-    color === "transparent" ? rellenables.filter((e) => !esNota(e)).map((e) => e.id) : idsRellenables;
+  /** «Sin borde», a una flecha no (desaparecería). */
   const idsParaBorde = (color: string) =>
     color === "transparent" ? bordeables.filter((e) => !esFlecha(e)).map((e) => e.id) : idsBordeables;
   const relleno = comun(rellenables, (e) => e.backgroundColor);
@@ -753,7 +748,8 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
     ? comun(textosElegidos, (e) => (e as ExcalidrawTextElement).fontFamily)
     : (texto?.fontFamily ?? s.currentItemFontFamily);
   // Plan 13: escribiendo con palabras elegidas, el tamaño de ESAS (`null`: varios)
-  const proporcion = info.editando && !info.notas ? getPizarraTamanoElegido() : undefined;
+  // (Plan 17: también dentro de una forma; antes, en una nota no)
+  const proporcion = info.editando ? getPizarraTamanoElegido() : undefined;
   const tamanoComun = variasConTexto
     ? comun(textosElegidos, (e) => Math.round((e as ExcalidrawTextElement).fontSize))
     : undefined;
@@ -761,11 +757,10 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
     tamanoComun ??
     (texto && proporcion ? Math.round(texto.fontSize * proporcion) : texto ? Math.round(texto.fontSize) : s.currentItemFontSize);
   const tamanoMezclado = proporcion === null || tamanoComun === null;
-  // el de las notas: 0 = «Auto» en todas; null = distintos
-  const tamanoNota = comun(formas, (e) => {
-    const t = e.customData?.pizarraNota?.tamano;
-    return typeof t === "number" ? t : 0;
-  });
+  // Plan 17: el TOPE de las formas: 0 = «Auto» en todas; null = distintos
+  const tope = comun(formas, (e) => pizarraTopeDe(e) ?? 0);
+  // escribiendo con palabras elegidas, «Tamaño» es el de ESAS palabras (Plan 13)
+  const porPalabras = proporcion !== undefined;
   // sin texto todavía: el de dentro de una forma sale centrado (Excalidraw)
   const alinear = (texto?.textAlign ?? "center") as Alinear;
   // lo que tiene puesto (2026-09-29): «Formato» lo marca
@@ -1010,31 +1005,17 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
           />
         );
       case "relleno":
-        // Una nota: sus 12 colores (sin «Sin relleno» ni opacidad)
-        if (info.notas) {
-          return (
-            <>
-              <div className="pizarra-estuche__titulo">Color de la nota</div>
-              <FilaMuestras
-                colores={notasDe(temaElegido())}
-                elegido={relleno}
-                alElegir={(color) => {
-                  accionForma("pizarraRelleno", { color });
-                  alLienzo();
-                }}
-              />
-            </>
-          );
-        }
         return (
           <PanelRelleno
             relleno={relleno}
+            // Plan 17: los 12 colores de nota, en su fila (sin «Notas»)
+            conNotas={!info.mezcla}
             usados={usados}
             alCambiar={(color) => {
-              accionEn("pizarraRelleno", { color }, idsParaRelleno(color));
+              accionEn("pizarraRelleno", { color }, idsRellenables);
               alLienzo();
             }}
-            alPrevisualizar={(color) => previsualizarEn("pizarraRelleno", { color }, idsParaRelleno(color))}
+            alPrevisualizar={(color) => previsualizarEn("pizarraRelleno", { color }, idsRellenables)}
             foto={
               // Plan 13: «Hueco para foto», debajo de «Otro color…» (3 B)
               admiteFoto ? (
@@ -1459,14 +1440,16 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
         alPasar={mostrarNombre}
         alSalir={() => setNombre(null)}
       />
-      {/* en una nota, «Auto» (se ajusta sola) o un tope: si no cabe, la letra
-          baja lo justo (opciones A + E; vendor actions/actionPizarraNota.ts) */}
-      {info.notas ? (
+      {/* en una forma (Plan 17; antes, solo en las notas), «Auto» (la letra se
+          ajusta sola) o un tope: si no cabe, la letra baja lo justo (vendor
+          actions/actionPizarraTope.ts). Con palabras elegidas escribiendo, el
+          tamaño de ESAS palabras (Plan 13) */}
+      {info.ajustan && !porPalabras ? (
         <SelectorTamano
-          valor={tamanoNota || tamano}
-          auto={tamanoNota === 0}
-          alAuto={() => accionForma("pizarraTamanoNota", null)}
-          alCambiar={(t) => accionForma("pizarraTamanoNota", t)}
+          valor={tope || tamano}
+          auto={tope === 0}
+          alAuto={() => accionForma("pizarraTopeTexto", null)}
+          alCambiar={(t) => accionForma("pizarraTopeTexto", t)}
           alTerminar={alLienzo}
           apagado={sinTexto}
           alPasar={mostrarNombre}
@@ -1571,8 +1554,8 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
           bordeables.length > 0 &&
             boton("Borde (color de la raya)", aroBorde, abrir("borde"), { ventanita: "borde" }),
         ],
-        // todo con texto (2026-09-29): Letra y Tamaño, a todos (las notas
-        // encogen su letra solas: el tamaño no las toca)
+        // todo con texto (2026-09-29): Letra y Tamaño, a todos (en las formas,
+        // el tamaño es su tope: la letra se ajusta a ellas, Plan 17)
         info.conTexto
           ? [
               <ListaLetra
@@ -1819,10 +1802,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
         data-debajo={pos && !pos.encima ? true : undefined}
         style={sitio}
       >
-        {/* una nota con una forma: apagado con su motivo (decisión 4 A). Solo
-            notas: su barra es la de la nota, que no tiene «Cambiar forma» */}
-        {!info.notas &&
-          !info.textos &&
+        {!info.textos &&
           boton(
             "Cambiar forma",
             <>
@@ -1830,17 +1810,16 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
               <IconChevronDown className="pizarra-barra-forma__flecha" />
             </>,
             abrir("forma"),
-            { ventanita: "forma", ancho: true, apagado: info.algunaNota ? "una nota no cambia de forma" : undefined },
+            { ventanita: "forma", ancho: true },
           )}
         {!info.textos &&
           boton(
-            info.notas ? "Color de la nota" : "Relleno (color de dentro)",
+            "Relleno (color de dentro)",
             muestraRelleno,
             abrir("relleno"),
             { ventanita: "relleno" },
           )}
-        {!info.notas &&
-          !info.textos &&
+        {!info.textos &&
           boton(
             "Borde (color de la raya)",
             aroBorde,
@@ -1873,6 +1852,7 @@ export function PanelRelleno({
   alPrevisualizar,
   foto = null,
   conFoto = false,
+  conNotas = false,
 }: {
   relleno: string | null;
   usados: readonly string[];
@@ -1882,6 +1862,8 @@ export function PanelRelleno({
   foto?: ReactNode;
   /** Con foto o hueco, el color de dentro no se ve: sin la opacidad. */
   conFoto?: boolean;
+  /** Plan 17: los 12 colores de nota, en su fila (ya no hay botón «Notas»). */
+  conNotas?: boolean;
 }) {
   const opacidad = opacidadDe(relleno);
   const sinColor = !relleno || relleno === "transparent";
@@ -1898,6 +1880,16 @@ export function PanelRelleno({
         alPrevisualizar={(color) => alPrevisualizar(conOpacidad(color, opacidad))}
         despuesDeOtro={foto}
       />
+      {conNotas && (
+        <>
+          <div className="pizarra-estuche__titulo">Colores de nota</div>
+          <FilaMuestras
+            colores={notasDe(temaElegido())}
+            elegido={conFoto ? null : relleno}
+            alElegir={(color) => alCambiar(color)}
+          />
+        </>
+      )}
       {!conFoto && (
         <>
           <div className="pizarra-estuche__titulo">Opacidad del relleno</div>

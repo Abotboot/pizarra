@@ -1,11 +1,24 @@
 # Project Status
 
-**Última actualización:** 2026-09-30 (AUDITORÍA 3: los 60 ARREGLADOS y PROBADOS desde aquí, más 5 fallos nuevos que salieron al probar, también arreglados; la Pizarra pasa a `pizarra.localhost:3000`; SIN COMMIT, falta que lo pruebe él; ver abajo. Antes, 2026-09-29: la pasada, el MCP probado en su pizarra, la «Letra» abierta y todo lo del Plan 13-15 SUBIDO)
+**Última actualización:** 2026-09-30 (PLAN 17 HECHO, probado por él y SUBIDO a `main`: «+» y Ctrl + flecha sin flecha; fuera «Notas», toda forma encoge la letra sin mínimo; borrador «A trozos»; la flecha del MCP que rodea. Antes, ese día: la auditoría 3, ya en `main` en b9af64a)
 
 ## Dónde estamos
 
-**HECHO el 2026-09-29/30, SIN COMMIT (espera a que lo pruebe él y lo pida): AUDITORÍA 3
-(Plan 16).** Los **60 fallos arreglados** de raíz, cada uno con su prueba (tabla AU- de
+**HECHO el 2026-09-30, probado por él y SUBIDO a `main`: PLAN 17**, los 4 cambios que
+pidió anotar ([[cambios-pendientes]]): (1) el «+» (clic) y Ctrl + flecha crean la forma SIN flecha
+y en el primer hueco libre; (2) fuera el botón «Notas»: TODA forma con texto encoge la letra sin
+mínimo, «Auto» = 20 % del lado corto o un tope en «Tamaño» (`customData.pizarraTexto`), Tab, «Colores
+de nota» en «Relleno»; las notas y formas de antes se convierten al abrir sin cambiar de aspecto;
+(3) borrador «A trozos» dentro de «Borrador» (panel A); (4) en el MCP, una flecha que pisaría otras
+piezas las rodea en codo, enganchada y con texto. Probado desde aquí (tabla P17- de `CLAUDE.md`) y
+un revisor aparte encontró 9 fallos: 8 arreglados y medidos; el 9.º a medias a propósito (una forma
+de antes con una palabra más larga que su caja ya no la parte: la letra baja). Desviaciones del plan
+aprobado, ya contadas: Tab deja 100 px entre formas (el hueco del «+»), no 16; en un diagrama
+Mermaid las cajas SÍ crecen (misma letra en todo); el MCP espera a la letra Inter antes de medir.
+Al probarlo vio que una palabra larguísima sin espacios (tecla mantenida) se queda en UNA fila y encoge hasta ser una raya: es la regla de no partir palabras sin mínimo. Se le ofreció volver al mínimo de las notas (partir la palabra al llegar a ~5 px): SIN contestar, no se ha hecho.
+
+
+**HECHO el 2026-09-29/30 y en `main` (b9af64a): AUDITORÍA 3 (Plan 16).** Los **60 fallos arreglados** de raíz, cada uno con su prueba (tabla AU- de
 `CLAUDE.md`) y probados desde aquí en pizarras de pruebas (en `auditoria.localhost:3000`, que no
 comparte ajustes con los suyos). Sus decisiones, aplicadas: AU-41 **B** (el aviso al dibujar y, al
 recargar, «¿con cuál te quedas?», también en los Apuntes), AU-36 **A** (enlace de otra web =

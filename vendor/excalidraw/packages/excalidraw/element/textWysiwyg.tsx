@@ -17,7 +17,8 @@ import {
   isTextElement,
 } from "./typeChecks";
 // PIZARRA: las notas adhesivas
-import { esPizarraNota } from "./pizarraNota";
+// PIZARRA (Plan 17): la letra se ajusta a la forma (antes, solo en las notas)
+import { pizarraEncoge } from "./pizarraAjuste";
 import { CLASSES, POINTER_BUTTON } from "../constants";
 import type {
   ExcalidrawElement,
@@ -199,8 +200,9 @@ export const textWysiwyg = ({
         );
 
         // autogrow container height if text exceeds
-        // PIZARRA: una nota no crece ni encoge (la letra se ajusta: pizarraNota.ts)
-        const esNota = esPizarraNota(container);
+        // PIZARRA (Plan 17): una forma no crece ni encoge (la letra se ajusta:
+        // pizarraAjuste.ts; antes, solo las notas)
+        const esNota = pizarraEncoge(container);
         if (!esNota && !isArrowElement(container) && height > maxHeight) {
           const targetContainerHeight = computeContainerDimensionForBoundText(
             height,

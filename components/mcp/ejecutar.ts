@@ -1,13 +1,22 @@
-import { CaptureUpdateAction, convertToExcalidrawElements, exportToBlob, newElementWith, restoreElements } from "@excalidraw/excalidraw";
+import {
+  CaptureUpdateAction,
+  convertToExcalidrawElements,
+  exportToBlob,
+  newElementWith,
+  pizarraCrecerConSuTexto,
+  pizarraTopeDe,
+  restoreElements,
+} from "@excalidraw/excalidraw";
 import type {
   ExcalidrawArrowElement,
   ExcalidrawElement,
   ExcalidrawTextElement,
+  FontFamilyValues,
+  RichText,
 } from "@excalidraw/excalidraw/element/types";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { contornoForma, formaDe, type IdFormaDibujo } from "../formas/catalogo";
 import { esGrupo, nombreGrupo } from "../grupos/catalogo";
-import { esNota } from "../notas/catalogo";
 import type { ControlPaginas } from "../paginas/usePaginas";
 import {
   comprobarPieza,
@@ -25,10 +34,14 @@ import {
   centro,
   ladoHacia,
   opuesto,
+  piezasEnMedio,
   pisadas,
   puntoDeBorde,
   redondear,
+  rodeo,
+  sinFondos,
   type Caja,
+  type Lado,
   type Punto,
 } from "@/lib/mcp/geometria";
 import {
@@ -174,21 +187,76 @@ const PUNTA_MCP = { ninguna: null, flecha: "arrow", triangulo: "triangle", punto
 const TRAZO_MCP = { continuo: "solid", discontinuo: "dashed", punteado: "dotted" } as const;
 
 /**
+ * Plan 17: si una flecha de `a` a `b` pasaría POR ENCIMA de otras piezas (la
+ * vuelta de la última caja de una fila a la primera), por dónde rodearlas
+ * (lib/mcp/geometria.ts). Cuentan las piezas que se ven como tales: no los
+ * grupos, las flechas ni los textos de dentro de una forma.
+ */
+function rodeoEntrePiezas(todas: readonly ExcalidrawElement[], a: ExcalidrawElement, b: ExcalidrawElement) {
+  const otras = todas
+    .filter(
+      (e) =>
+        !e.isDeleted &&
+        e.id !== a.id &&
+        e.id !== b.id &&
+        !esGrupo(e) &&
+        e.type !== "arrow" &&
+        !(e.type === "line" && !formaDe(e)) &&
+        !(e.type === "text" && (e as ExcalidrawTextElement).containerId),
+    )
+    .map(cajaDeElemento);
+  const cajaA = cajaDeElemento(a);
+  const cajaB = cajaDeElemento(b);
+  // los fondos de una de las puntas no estorban (la flecha va dentro de ellos)
+  const estorbos = sinFondos(cajaA, cajaB, otras);
+  return piezasEnMedio(cajaA, cajaB, estorbos).length ? rodeo(cajaA, cajaB, estorbos) : undefined;
+}
+
+/**
  * Una flecha en CODO entre dos piezas de la pizarra, con `pizarraConectar` (la
  * función de los «+»: su recorrido en ángulo recto lo calcula Excalidraw), por
  * los lados que se miran. Con `estilo`, se le cambia después (otro paso).
+ *
+ * Plan 17: con `rodeo`, las dos puntas por el MISMO lado y su tramo largo por
+ * el carril (la vuelta de la última caja de una fila a la primera, por fuera de
+ * las del medio; lib/mcp/geometria.ts). Y con `texto`, lleva su texto (antes,
+ * una flecha en codo se quedaba sin él).
  */
 function conectarEnCodo(
   api: ExcalidrawImperativeAPI,
   desde: string,
   hasta: string,
   estilo: Partial<Pick<ExcalidrawArrowElement, "strokeColor" | "strokeWidth" | "strokeStyle" | "startArrowhead" | "endArrowhead">>,
+  extra: {
+    rodeo?: { lado: Lado; carril: number };
+    // el texto nuevo (Inter 16, del color de la flecha) o el que ya tenía, con su formato
+    texto?: string | { texto: string; fontSize: number; fontFamily: FontFamilyValues; strokeColor: string; richText: RichText | null };
+  } = {},
 ): string | null {
   const a = api.getSceneElements().find((e) => e.id === desde);
   const b = api.getSceneElements().find((e) => e.id === hasta);
   if (!a || !b) return null;
-  const lado = ladoHacia(cajaDeElemento(a), cajaDeElemento(b));
-  const r = api.pizarraConectar(desde, lado, { id: hasta, lado: opuesto[lado] });
+  const lado = extra.rodeo?.lado ?? ladoHacia(cajaDeElemento(a), cajaDeElemento(b));
+  const r = api.pizarraConectar(
+    desde,
+    lado,
+    { id: hasta, lado: extra.rodeo ? lado : opuesto[lado] },
+    {
+      ...(extra.rodeo ? { carril: extra.rodeo.carril } : {}),
+      ...(typeof extra.texto === "string"
+        ? {
+            texto: {
+              texto: extra.texto,
+              fontSize: 16,
+              fontFamily: LETRAS.Inter as FontFamilyValues,
+              strokeColor: (estilo.strokeColor ?? "#1b1b1f").toLowerCase(),
+            },
+          }
+        : extra.texto
+          ? { texto: extra.texto }
+          : {}),
+    },
+  );
   if (!r) return null;
   const flecha = api.getSceneElements().find((e) => e.id === r.flechaId);
   if (flecha && Object.keys(estilo).length) {
@@ -211,9 +279,7 @@ function resumen(e: ExcalidrawElement, todos: ReadonlyMap<string, ExcalidrawElem
   const texto = textoDe(e);
   const tipo = esGrupo(e)
     ? "grupo"
-    : esNota(e)
-      ? "nota"
-      : e.type === "arrow"
+    : e.type === "arrow"
         ? "flecha"
         : e.type === "text"
           ? "texto"
@@ -296,7 +362,7 @@ function yaPuesta(ctx: Contexto, tanda: string | undefined) {
 }
 
 const tipoDe = (e: ExcalidrawElement) =>
-  esGrupo(e) ? "grupo" : esNota(e) ? "nota" : e.type === "arrow" ? "flecha" : e.type === "text" ? "texto" : "forma";
+  esGrupo(e) ? "grupo" : e.type === "arrow" ? "flecha" : e.type === "text" ? "texto" : "forma";
 
 async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: string) {
   const { api } = ctx;
@@ -368,7 +434,9 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: 
   };
 
   // 2) flechas rectas, curvas y líneas (enganchadas); las de codo, apuntadas para luego
-  const codos: { p: PiezaFlecha; desde: string; hasta: string }[] = [];
+  const codos: { p: PiezaFlecha; desde: string; hasta: string; rodeo?: { lado: Lado; carril: number } }[] = [];
+  const rodeoEntre = (a: ExcalidrawElement, b: ExcalidrawElement) =>
+    rodeoEntrePiezas([...escena.map((e) => reemplazos.get(e.id) ?? e), ...nuevas.flatMap((n) => n.elementos)], a, b);
   for (const p of piezas) {
     if (p.tipo !== "flecha") continue;
     const desde = resolver(p.desde);
@@ -377,8 +445,13 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: 
       avisos.push(`flecha ${p.ref ?? ""}: no encuentro «${!desde ? String(p.desde) : String(p.hasta)}» (ni ref de esta tanda ni id de la pizarra)`);
       continue;
     }
-    if (p.estilo === "codo" && "elemento" in desde && "elemento" in hasta) {
-      codos.push({ p, desde: desde.elemento.id, hasta: hasta.elemento.id });
+    // Plan 17: entre dos piezas, si pasaría por encima de otras, en codo por fuera
+    const porFuera = "elemento" in desde && "elemento" in hasta ? rodeoEntre(desde.elemento, hasta.elemento) : undefined;
+    if ((p.estilo === "codo" || porFuera) && "elemento" in desde && "elemento" in hasta) {
+      codos.push({ p, desde: desde.elemento.id, hasta: hasta.elemento.id, rodeo: porFuera });
+      if (porFuera && p.estilo !== "codo") {
+        avisos.push(`flecha ${p.ref ?? ""}: pasaba por encima de otras piezas; va en codo, rodeándolas por ${porFuera.lado === "down" ? "abajo" : porFuera.lado === "up" ? "arriba" : porFuera.lado === "left" ? "la izquierda" : "la derecha"}`);
+      }
       continue;
     }
     if (p.estilo === "codo") avisos.push(`flecha ${p.ref ?? ""}: «codo» necesita dos piezas; va recta`);
@@ -437,14 +510,21 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: 
 
   // 5) las flechas en codo, con la función de los «+» (su paso de deshacer cada una)
   for (const c of codos) {
-    if (c.p.texto) avisos.push(`flecha ${c.p.ref ?? ""}: las flechas en codo no llevan texto (va sin él)`);
-    const id = conectarEnCodo(api, c.desde, c.hasta, {
-      ...(c.p.color ? { strokeColor: c.p.color.toLowerCase() } : {}),
-      ...(c.p.grosor ? { strokeWidth: c.p.grosor } : {}),
-      ...(c.p.trazo ? { strokeStyle: TRAZO_MCP[c.p.trazo] } : {}),
-      ...(c.p.puntaFin ? { endArrowhead: PUNTA_MCP[c.p.puntaFin] } : {}),
-      ...(c.p.puntaInicio ? { startArrowhead: PUNTA_MCP[c.p.puntaInicio] } : {}),
-    });
+    const id = conectarEnCodo(
+      api,
+      c.desde,
+      c.hasta,
+      {
+        ...(c.p.color ? { strokeColor: c.p.color.toLowerCase() } : {}),
+        ...(c.p.grosor ? { strokeWidth: c.p.grosor } : {}),
+        ...(c.p.trazo ? { strokeStyle: TRAZO_MCP[c.p.trazo] } : {}),
+        ...(c.p.puntaFin ? { endArrowhead: PUNTA_MCP[c.p.puntaFin] } : {}),
+        ...(c.p.puntaInicio ? { startArrowhead: PUNTA_MCP[c.p.puntaInicio] } : {}),
+        // una «linea» en codo, sin puntas (como la recta)
+        ...(c.p.estilo === "linea" ? { endArrowhead: null, startArrowhead: null } : {}),
+      },
+      { rodeo: c.rodeo, texto: c.p.texto },
+    );
     const flecha = id ? api.getSceneElements().find((e) => e.id === id) : undefined;
     if (!flecha) {
       avisos.push(`flecha ${c.p.ref ?? ""}: no se pudo hacer en codo`);
@@ -470,6 +550,14 @@ async function anadir(ctx: Contexto, piezasEnBruto: readonly unknown[], tanda?: 
     const caja = cajaDeElemento(e);
     if (n.pedida && (caja.alto > n.pedida.alto + 1 || caja.ancho > n.pedida.ancho + 1)) {
       avisos.push(`${n.ref ?? e.id}: el texto no cabía y la forma creció a ${Math.round(caja.ancho)} × ${Math.round(caja.alto)} (pediste ${Math.round(n.pedida.ancho)} × ${Math.round(n.pedida.alto)})`);
+    }
+    // Plan 17: una forma ya no crece hacia abajo con su texto: la letra baja.
+    // Se avisa para que la IA agrande la forma si quiere la letra pedida
+    const tope = pizarraTopeDe(e);
+    const suTexto = e.boundElements?.find((b) => b.type === "text");
+    const dentro = suTexto ? (enEscena.get(suTexto.id) as ExcalidrawTextElement | undefined) : undefined;
+    if (tope && dentro && dentro.fontSize < tope - 0.5) {
+      avisos.push(`${n.ref ?? e.id}: el texto no cabía a ${Math.round(tope)} y la letra bajó a ${Math.round(dentro.fontSize)} (agranda la forma si quieres la letra de ${Math.round(tope)})`);
     }
     return { ref: n.ref, id: e.id, tipo: n.tipo, ...redondear(caja) };
   });
@@ -564,22 +652,21 @@ function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
     if (c.relleno) upd.backgroundColor = c.relleno === "ninguno" ? "transparent" : c.relleno.toLowerCase();
     if (c.borde) upd.strokeColor = c.borde === "ninguno" ? "transparent" : c.borde.toLowerCase();
     if (c.color) {
-      if (esNota(e)) {
-        if (!Object.values(COLORES_NOTA_MCP).includes(c.color.toLowerCase())) avisos.push(`«${c.id}»: una nota solo admite sus 12 colores`);
-        else upd.backgroundColor = c.color.toLowerCase();
+      // Plan 17: una «nota» es una forma sin borde: su color es el de dentro
+      if (e.strokeColor === "transparent" && formaDe(e) && Object.values(COLORES_NOTA_MCP).includes(c.color.toLowerCase())) {
+        upd.backgroundColor = c.color.toLowerCase();
       } else if (e.type !== "text") upd.strokeColor = c.color.toLowerCase();
     }
     if (c.nombre) {
       if (esGrupo(e)) upd.name = c.nombre;
       else avisos.push(`«${c.id}»: «nombre» solo vale en grupos`);
     }
-    if (c.tamano && esNota(e)) avisos.push(`«${c.id}»: en una nota la letra se ajusta sola (no se cambia su tamaño)`);
     let cambiada = newElementWith(e, upd as never) as ExcalidrawElement;
 
     const deTexto = {
       texto: c.texto,
       colorTexto: e.type === "text" ? (c.color ?? c.colorTexto) : c.colorTexto,
-      tamano: esNota(e) ? undefined : c.tamano,
+      tamano: c.tamano,
       letra: c.letra,
     };
     // negrita, cursiva… a TODO el texto (el nuevo o el que ya tiene)
@@ -615,7 +702,12 @@ function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
 
   // las flechas enganchadas a lo que se movió o cambió de tamaño (también al crecer por su texto)
   for (const id of detras.keys()) movidas.add(id);
-  const codos: { flecha: ExcalidrawArrowElement; desde: string; hasta: string }[] = [];
+  const codos: {
+    flecha: ExcalidrawArrowElement;
+    desde: string;
+    hasta: string;
+    texto?: { texto: string; fontSize: number; fontFamily: FontFamilyValues; strokeColor: string; richText: RichText | null };
+  }[] = [];
   for (const f of escena) {
     if (f.isDeleted || f.type !== "arrow") continue;
     const flecha = (copias.get(f.id) ?? f) as ExcalidrawArrowElement;
@@ -623,10 +715,23 @@ function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
     const ib = flecha.endBinding?.elementId;
     if (!(ia && movidas.has(ia)) && !(ib && movidas.has(ib))) continue;
     if (flecha.elbowed) {
-      // en codo: se quita y se vuelve a hacer con `pizarraConectar` (la de los «+»)
+      // en codo: se quita y se vuelve a hacer con `pizarraConectar` (la de los «+»),
+      // con su texto (Plan 17) y rodeando lo que haya en medio si hace falta
       if (ia && ib) {
-        codos.push({ flecha, desde: ia, hasta: ib });
+        const suTexto = flecha.boundElements?.find((b) => b.type === "text");
+        const t = suTexto ? get(suTexto.id) : undefined;
+        const tt = t && t.type === "text" ? (t as ExcalidrawTextElement) : undefined;
+        codos.push({
+          flecha,
+          desde: ia,
+          hasta: ib,
+          // con su formato: letra, tamaño, color y lo de cada palabra
+          texto: tt
+            ? { texto: tt.originalText, fontSize: tt.fontSize, fontFamily: tt.fontFamily, strokeColor: tt.strokeColor, richText: tt.richText ?? null }
+            : undefined,
+        });
         copias.set(flecha.id, newElementWith(flecha, { isDeleted: true }));
+        if (t) copias.set(t.id, newElementWith(t, { isDeleted: true }));
       } else avisos.push(`la flecha en codo «${flecha.id}» no se recoloca sola: bórrala y créala de nuevo`);
       continue;
     }
@@ -656,13 +761,22 @@ function cambiar(ctx: Contexto, cambios: readonly Cambio[]) {
   api.pizarraReemplazarConHistorial(conGruposCrecidos(final, [...movidas, ...detras.keys()]));
   const rehechas: Record<string, string> = {};
   for (const c of codos) {
-    const nueva = conectarEnCodo(api, c.desde, c.hasta, {
-      strokeColor: c.flecha.strokeColor,
-      strokeWidth: c.flecha.strokeWidth,
-      strokeStyle: c.flecha.strokeStyle,
-      startArrowhead: c.flecha.startArrowhead,
-      endArrowhead: c.flecha.endArrowhead,
-    });
+    const ahora = api.getSceneElements();
+    const A = ahora.find((e) => e.id === c.desde);
+    const B = ahora.find((e) => e.id === c.hasta);
+    const nueva = conectarEnCodo(
+      api,
+      c.desde,
+      c.hasta,
+      {
+        strokeColor: c.flecha.strokeColor,
+        strokeWidth: c.flecha.strokeWidth,
+        strokeStyle: c.flecha.strokeStyle,
+        startArrowhead: c.flecha.startArrowhead,
+        endArrowhead: c.flecha.endArrowhead,
+      },
+      { rodeo: A && B ? rodeoEntrePiezas(ahora, A, B) : undefined, texto: c.texto },
+    );
     if (nueva) rehechas[c.flecha.id] = nueva;
     else avisos.push(`la flecha en codo «${c.flecha.id}» no se pudo rehacer`);
   }
@@ -701,8 +815,16 @@ function abrirHueco(lista: readonly ExcalidrawElement[], caja: ExcalidrawElement
     if (e.id === caja.id) return newElementWith(e, { x: e.x - mitad, width: e.width + extra });
     if (e.type === "arrow" || e.type === "line") {
       const linea = e as ExcalidrawArrowElement;
-      const puntos: Punto[] = linea.points.map(([px, py]) => {
+      // Plan 17: la punta enganchada a la caja que se ensancha, estirada con ella
+      // desde su centro (así sigue en su borde, también en un rombo o un óvalo)
+      const centroX = (izquierda + derecha) / 2;
+      const escala = caja.width > 0 ? (caja.width + extra) / caja.width : 1;
+      const ultimo = linea.points.length - 1;
+      const enganchada = (i: number) =>
+        (i === 0 && linea.startBinding?.elementId === caja.id) || (i === ultimo && linea.endBinding?.elementId === caja.id);
+      const puntos: Punto[] = linea.points.map(([px, py], i) => {
         const x = linea.x + px;
+        if (enganchada(i)) return [centroX + (x - centroX) * escala, linea.y + py];
         return [x + cuanto(x, x), linea.y + py];
       });
       const [x0, y0] = puntos[0];
@@ -768,7 +890,9 @@ async function mermaid(ctx: Contexto, codigo: string, x?: number, y?: number, le
   const avisosImagen: string[] = [];
   try {
     const { elements, files } = await m.parseMermaidToExcalidraw(codigo);
-    hechos = [...convertToExcalidrawElements(elements as never, { regenerateIds: true })];
+    // Plan 17: con la letra que pide el diagrama (al crearlas, la letra de una
+    // forma baja si no cabe; en un diagrama, crece la caja)
+    hechos = pizarraCrecerConSuTexto([...convertToExcalidrawElements(elements as never, { regenerateIds: true })]);
     // AU-21 (auditoría 3): los tipos que mermaid-to-excalidraw no sabe hacer
     // pieza a pieza (una tarta, un gantt…) salen como UNA IMAGEN: con su archivo
     // (antes se tiraba y la imagen salía rota)
@@ -801,8 +925,11 @@ async function mermaid(ctx: Contexto, codigo: string, x?: number, y?: number, le
   );
   // la letra nueva mide distinto: ninguna palabra partida, y los textos, medidos otra vez con su forma
   const { elementos: sinPartir, crecidas, avisos } = sinPartirPalabras(estilados);
-  const porId = new Map(sinPartir.map((e) => [e.id, e] as const));
-  const medidos = restoreElements(sinPartir, null, { refreshDimensions: true, repairBindings: true }).map((e) => {
+  // Plan 17: en un diagrama, las cajas CRECEN para que todo lleve la misma letra
+  // (en una forma suelta, la letra baja: vendor pizarraAjuste.ts)
+  const crecidos = pizarraCrecerConSuTexto(sinPartir);
+  const porId = new Map(crecidos.map((e) => [e.id, e] as const));
+  const medidos = restoreElements(crecidos, null, { refreshDimensions: true, repairBindings: true }).map((e) => {
     // el texto de una caja, en su centro (con su letra y su ancho nuevos)
     const c = e.type === "text" && e.containerId ? porId.get(e.containerId) : undefined;
     const centrado = c && c.type !== "arrow" && e.type === "text" && e.textAlign === "center" && e.verticalAlign === "middle";
@@ -859,6 +986,31 @@ async function ver(ctx: Contexto, ancho = 1400, pagina?: string) {
 
 // ── La entrada ───────────────────────────────────────────────────────────────
 
+/**
+ * Plan 17: las letras de lo que se va a poner, YA CARGADAS antes de medir. Con
+ * la pestaña recién abierta (el MCP la abre y dibuja al momento) se medía con
+ * otra letra más estrecha: las cajas salían justas y, al volver a abrir la
+ * pizarra (ya con la buena), su letra bajaba (medido: un rombo de 20 a 18). Como
+ * mucho 3 s: si no llega, se sigue como antes.
+ */
+async function letrasListas(orden: Orden) {
+  const nombres = new Set<string>(["Inter"]);
+  const mirar = (x: unknown) => {
+    if (x && typeof x === "object" && typeof (x as { letra?: unknown }).letra === "string") nombres.add((x as { letra: string }).letra);
+  };
+  if (orden.tipo === "anadir") orden.piezas.forEach(mirar);
+  if (orden.tipo === "cambiar") orden.cambios.forEach(mirar);
+  if (orden.tipo === "mermaid" && orden.letra) nombres.add(orden.letra);
+  try {
+    await Promise.race([
+      Promise.all([...nombres].map((n) => document.fonts.load(`20px "${n}"`))),
+      esperarMs(3000),
+    ]);
+  } catch {
+    // sin la API de letras: se mide con lo que haya
+  }
+}
+
 export async function ejecutar(ctx: Contexto, orden: Orden): Promise<unknown> {
   const { api } = ctx;
   switch (orden.tipo) {
@@ -892,6 +1044,7 @@ export async function ejecutar(ctx: Contexto, orden: Orden): Promise<unknown> {
       comprobarEscribible(ctx);
       await esperarLibre(api);
       await comprobarAlDia(ctx);
+      await letrasListas(orden);
       const r =
         orden.tipo === "anadir"
           ? await anadir(ctx, orden.piezas, orden.tanda)

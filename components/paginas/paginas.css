@@ -2,7 +2,7 @@
    maqueta B (Canva): fila 1 las miniaturas, fila 2 zoom/deshacer y «Páginas».
    Está FUERA de Excalidraw: sus colores no pueden ser sus variables; van aquí,
    en claro y en oscuro (data-tema, el de Excalidraw). Blanco y negro, como la
-   pizarra. Aparte de globals.css, como adjuntar.css y notas.css. */
+   pizarra. Aparte de globals.css, como adjuntar.css. */
 
 .pizarra-franja {
   --f-fondo: #f3f3f6;
