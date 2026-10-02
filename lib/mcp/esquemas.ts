@@ -583,7 +583,7 @@ export const EstiloMcp = z
   .min(1)
   .max(120)
   .describe(
-    "El nombre o el id de un estilo: de fábrica («nico»: fondo gris claro, cifras en negro, etiquetas amarillas, lo importante en rojo, letra Archivo; «pizarra»: el sobrio; y los temas pastel, oceano, bosque, atardecer, corporativo, lavanda, tierra) o uno del usuario (los da `plantillas_ver`)",
+    "El nombre o el id de un estilo: de fábrica («nico»: fondo gris claro, cifras en negro, etiquetas amarillas, lo importante en rojo, letra Archivo; «pizarra»: el sobrio; y los temas pastel, oceano, bosque, atardecer, corporativo, lavanda, tierra; y los minimalistas «blancoynegro» (solo blanco y negro) y «grises» (blanco, negro y grises)) o uno del usuario (los da `plantillas_ver`)",
   );
 
 /** Un punto de una lista: un texto, o { titulo, texto } («Lo corto · y el detalle»), y si va DESTACADO (caja roja). */
@@ -953,8 +953,8 @@ export const ImagenDatos = z.union([
 export type ImagenDatos = z.infer<typeof ImagenDatos>;
 const Imagenes = z.record(z.string().max(2000), ImagenDatos);
 
-/** Los 8 temas de colores (components/temas/catalogo.ts), por su id. */
-export const TEMAS_MCP = ["pizarra", "pastel", "oceano", "bosque", "atardecer", "corporativo", "lavanda", "tierra"] as const;
+/** Los 10 temas de colores (components/temas/catalogo.ts), por su id. */
+export const TEMAS_MCP = ["pizarra", "pastel", "oceano", "bosque", "atardecer", "corporativo", "lavanda", "tierra", "blancoynegro", "grises"] as const;
 export const TemaMcp = z
   .union([
     z.enum(TEMAS_MCP),
@@ -964,7 +964,7 @@ export const TemaMcp = z
       colores: z.array(Color).length(6).describe("Los 6 fuertes, en orden: amarillo, naranja, rojo, verde, azul, lila (sus claros salen solos)"),
     }),
   ])
-  .describe(`Uno de los 8 (${TEMAS_MCP.join(", ")}) o uno propio { fondo, tinta, colores }`);
+  .describe(`Uno de los 10 (${TEMAS_MCP.join(", ")}) o uno propio { fondo, tinta, colores }`);
 
 export const Orden = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("estado") }),

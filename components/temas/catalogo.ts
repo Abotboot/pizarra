@@ -132,6 +132,36 @@ export const TEMAS: readonly Tema[] = [
     medios: ["#e6c65e", "#e0a066", "#d58468", "#a3bf7c", "#89a9b3", "#b395ad"],
     fuertes: ["#a67f0c", "#b8622a", "#a8442a", "#5e7d34", "#3f6a78", "#7d4f72"],
   },
+  // Minimalistas (2026-10-02, pedidos por Alejandro). «Blanco y negro» es SOLO
+  // blanco y negro: los claros son blancos y los medios y fuertes, negros, pero
+  // con un escalón mínimo (casi invisible) para que cada papel siga siendo
+  // distinto: así las paletas no repiten colores, ir y volver de tema no pierde
+  // nada y los nombres salen «Blanco 1», «Blanco 2»… (los claros, de 2 en 2: las
+  // paletas de 9 grupos necesitan 9 casi-blancos distintos).
+  {
+    id: "blancoynegro",
+    nombre: "Blanco y negro",
+    fondo: "#ffffff",
+    superficie: "#ffffff",
+    tinta: "#000000",
+    gris: "#070707",
+    grisClaro: "#080808",
+    claros: ["#fefefe", "#fcfcfc", "#fafafa", "#f8f8f8", "#f6f6f6", "#f4f4f4"],
+    medios: ["#0a0a0a", "#0c0c0c", "#0e0e0e", "#101010", "#121212", "#141414"],
+    fuertes: ["#010101", "#020202", "#030303", "#040404", "#050505", "#060606"],
+  },
+  {
+    id: "grises",
+    nombre: "Blanco, negro y grises",
+    fondo: "#ffffff",
+    superficie: "#ffffff",
+    tinta: "#111111",
+    gris: "#6b6b6b",
+    grisClaro: "#d0d0d0",
+    claros: ["#f7f7f7", "#efefef", "#e7e7e7", "#dfdfdf", "#d7d7d7", "#cfcfcf"],
+    medios: ["#bdbdbd", "#adadad", "#9d9d9d", "#8d8d8d", "#7d7d7d", "#6d6d6d"],
+    fuertes: ["#555555", "#4a4a4a", "#3f3f3f", "#343434", "#292929", "#1e1e1e"],
+  },
 ];
 
 export const TEMA_POR_ID = new Map(TEMAS.map((t) => [t.id, t]));

@@ -35,7 +35,9 @@
 }
 .pizarra-temas__lista {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, 1fr): con 1fr un nombre largo («Blanco, negro y grises») ensanchaba
+     una columna y la segunda se salía del panel (2026-10-02) */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 body .excalidraw .pizarra-temas__tema {
@@ -130,16 +132,20 @@ body .excalidraw .pizarra-temas__tema:disabled {
 .pizarra-temas__celda {
   position: relative;
   display: flex;
+  min-width: 0;
 }
 .pizarra-temas__celda .pizarra-temas__tema {
   flex: 1;
   min-width: 0;
 }
+/* el nombre, en hasta 2 líneas (un nombre largo se corta con «…» a la segunda) */
 .pizarra-temas__celda .pizarra-temas__tema > span:last-child {
+  display: -webkit-box;
   overflow: hidden;
   max-width: 100%;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 /* el «⋯» de cada estilo: en su esquina de abajo a la derecha, al pasar o elegido */
 body .excalidraw .pizarra-temas__mas {

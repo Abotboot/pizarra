@@ -14,8 +14,8 @@ const { LETRAS } = await import("../lib/mcp/esquemas.ts");
 
 const letras = new Set(Object.keys(LETRAS));
 
-test("estilos: los de fábrica son 9 (Pizarra, Nico y los 7 temas), valen y sus letras existen", () => {
-  assert.equal(m.ESTILOS_FABRICA.length, 9);
+test("estilos: los de fábrica son 11 (Pizarra, Nico y los 9 temas), valen y sus letras existen", () => {
+  assert.equal(m.ESTILOS_FABRICA.length, 11);
   assert.deepEqual(m.ESTILOS_FABRICA.slice(0, 2).map((e) => e.id), ["pizarra", "nico"]);
   for (const e of m.ESTILOS_FABRICA) assert.ok(m.esEstiloPizarra(e, letras), e.id);
   // los 8 temas de antes, sin letras (no tocan las letras: se portan como antes)

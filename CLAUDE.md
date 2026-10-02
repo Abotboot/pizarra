@@ -449,7 +449,7 @@ lib/
                     elementos }` sin `pizarraMcp`; la miniatura, con `pizarra_ver` y PIL a 800 × 500)
   estilos/          (Plan 20, PURO, `npm run probar:estilos`) UN ESTILO = colores (el `Tema` de
                     siempre) + letras opcionales (títulos desde 36 y texto) + color de «lo
-                    importante». modelo.ts: los 9 de fábrica (Pizarra, Nico y los 7 temas),
+                    importante». modelo.ts: los 11 de fábrica (Pizarra, Nico y los 9 temas; desde 2026-10-02 también «Blanco y negro» y «Blanco, negro y grises»),
                     `estiloDePlantilla` (un estilo → el de lib/plantillas), `estiloPropio` (lo
                     del editor), `estiloDesdePizarra` («Guardar el estilo de esta pizarra»).
                     filas.ts: una fila de `wb_estilos` ↔ un estilo

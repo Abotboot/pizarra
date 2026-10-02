@@ -11,10 +11,15 @@ import { test } from "node:test";
 import { esTema, mezclar, TEMA_PIZARRA, TEMAS, temaPropio } from "../components/temas/catalogo.ts";
 import { colorDelPapel, crearRecolor, letraLegible, luz } from "../components/temas/recolorear.ts";
 
-test("los 8 temas, bien hechos y distintos", () => {
-  assert.equal(TEMAS.length, 8);
+test("los 10 temas, bien hechos y distintos", () => {
+  assert.equal(TEMAS.length, 10);
   assert.equal(TEMAS[0].id, "pizarra");
-  assert.equal(new Set(TEMAS.map((t) => t.id)).size, 8);
+  assert.equal(new Set(TEMAS.map((t) => t.id)).size, 10);
+  // cada papel, un color distinto (aunque en «Blanco y negro» sea invisible)
+  for (const t of TEMAS) {
+    const todos = [t.tinta, t.gris, t.grisClaro, t.superficie, ...t.claros, ...t.medios, ...t.fuertes];
+    assert.equal(new Set(todos).size, todos.length, `${t.id}: papeles repetidos`);
+  }
   for (const t of TEMAS) {
     assert.ok(esTema(t), t.id);
     // la tinta se lee sobre el fondo y la superficie
