@@ -562,6 +562,25 @@ líneas salían con el temblor de Excalidraw («artista») y se notaba en su pun
 |---|---|
 | `clipboard.ts` | `PIZARRA_HOJA_DE_CALCULO = false`: `parseClipboard` ya no lee lo pegado como hoja de cálculo, así que nunca sale el diálogo `pasteDialog` ni el gráfico a mano de `charts.ts`. Lo de Excel y Sheets lo coge antes la Pizarra (`components/pegar/CapaPegarDatos.tsx`) y sale como su gráfico o su tabla; si algo se escapara, se pega como texto. (El panel de estilo del MÓVIL y su botón de la paleta se esconden por fuera, con CSS en `app/globals.css`) |
 
+## Qué hemos cambiado (Plan 23, 2026-10-02: el subrayador perfecto)
+
+El subrayador dejaba fuera «%», «)» y «.» (recortaba los signos y redondeaba a palabras), a veces
+pintaba el resaltado corto en un texto largo y no hacía nada en tablas, gráficos ni nombres de grupo.
+Ahora hay UNA cuenta, letra a letra, para todo.
+
+| Archivo | Qué |
+|---|---|
+| `element/pizarraTramos.ts` (nuevo, PURO) | La cuenta común (`pizarraTramoDeRaya`): una letra entra si la raya cubre su mitad o más, los signos cuentan, solo se quitan los espacios de las puntas, el 70 % de la raya sobre el texto (o su forma o casilla), un tramo continuo entre líneas. También recolocar un resaltado al cambiar el texto (`pizarraAjustarTramos`), unir, quitar y comprobar tramos, las «letras» de un texto (`pizarraLetrasDe`: una tilde suelta o un emoji con tono cuentan como una) y los trozos de 12 letras con que se dibuja (`pizarraTrozosDe`). `npm run probar:subrayado` |
+| `element/pizarraSubrayado.ts` | `getPizarraSubrayadoTexto` pasa a usar la cuenta común: las líneas del texto con sus letras medidas (`celdasDeLinea`) y la forma que lo contiene como zona. Ya no recorta signos ni redondea a palabras |
+| `element/richText.ts` (`drawRichText`, `renderRichTextToSvg`) | Una línea con resaltado, subrayado, tachado o enlace se dibuja en TROZOS de 12 letras, cada uno donde dice la medida (`lineaConDecoracion`, `trozosDeSegmento`): así el color y la letra acaban juntos aunque el navegador dibuje las letras a otra escala que con la que se midió (zoom y pantalla). Las líneas sin decoración van por el código de antes, entero |
+| `element/pizarraTabla.ts` | Cada casilla puede llevar `resaltados` sobre `resaltadoTexto` (`PizarraCelda`, comprobado en `pizarraTablaDe`); se pintan detrás de las letras (`pizarraTablaDibujo`, también cortadas con «…»). `pizarraDisposicion` (dónde va el texto de una casilla) la comparten el dibujo y el subrayador; `pizarraTablaTramoDeRaya`; `pizarraCeldaConResaltado`, `pizarraCeldaSinResaltado` y `pizarraTablaRebasada` (cada cambio guardado lo pone al día). Una tabla sin resaltado se dibuja idéntica |
+| `element/pizarraGrafico.ts`, `element/pizarraDibujo.ts` | Cada texto del gráfico lleva `clave` (`etiqueta:2`, `leyenda:0`, `valor:1:0`, `eje:3`…) y `completo` (antes de cortarlo con «…»). `resaltados` por clave (`PizarraGrafico`, comprobado), detrás de SUS letras (`pizarraGraficoDibujo`); `pizarraGraficoTramoDeRaya`, `pizarraResaltadosConTramo`, `pizarraResaltadosSin` y, al quitar un dato o una serie, `pizarraResaltadosSinDato`/`SinSerie` (las claves se reordenan). Sin resaltado, el mismo arreglo de trazos |
+| `element/pizarraGrupo.ts` | El resaltado del nombre de un grupo en `customData.pizarraGrupo.resaltado = { texto, tramos }`: `pizarraResaltadoDeGrupo` (recolocado sobre el nombre de ahora), `pizarraDatosGrupoConResaltado`/`SinResaltado`, los trozos para el DOM (`pizarraTrozosDeNombre`) y la etiqueta al exportar (`pizarraRichTextDeNombre`), los rectángulos de la carpeta (`pizarraRectasResaltadoCarpeta`) y las cuentas de la raya en la carpeta (`pizarraTramoDeRayaCarpeta`) y en el nombre del DOM (`pizarraTramoDeNombreEnDom`, un `Range` por letra). Importa `pizarraTramos.ts` (puro, sin imports): es el único import de código de este archivo |
+| `renderer/pizarraSubrayadoPiezas.ts` (nuevo) | `getPizarraSubrayadoPieza`: la raya (girada o no) en la caja de una tabla o un gráfico → su `customData` nuevo con el resaltado puesto |
+| `renderer/renderElement.ts` (`pizarraPintarCarpeta`), `renderer/staticSvgScene.ts` (la carpeta), `scene/export.ts` (`addFrameLabelsAsTextElements`) | El resaltado del nombre de un grupo: detrás de las letras de la carpeta (lienzo y SVG) y, al exportar un grupo desplegado, la etiqueta lleva `richText` con el resaltado (cortada con «...», solo lo que se ve) |
+| `components/App.tsx` (`renderFrameNames`, `pizarraTramoDeNombreGrupo`), `types.ts` | El nombre de un grupo desplegado se pinta en trozos (el resaltado, con el filtro del tema oscuro solo en su fondo) y la API da `pizarraTramoDeNombreGrupo(id, puntos)`: plegado, con la letra de la carpeta; desplegado, midiendo el DOM |
+| `index.tsx` | Exporta lo nuevo: `getPizarraSubrayadoPieza`, `getFrameLikeTitle` y las funciones de resaltado (y de quitarlo) de grupos, gráficos y tablas |
+
 ## Qué hemos cambiado (Plan 22, 2026-10-01: el PDF «al lado»)
 
 | Archivo | Qué |

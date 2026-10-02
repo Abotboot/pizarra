@@ -3,12 +3,26 @@
 // se puede PLEGAR (se queda en una carpeta, Plan 9, y lo de dentro no se ve, no
 // se toca y no sale al exportar, sin cambiar sus datos). Lo del plegado se guarda en el
 // propio marco: `customData.pizarraGrupo.plegado = { ancho, alto }` (su tamaño
-// de antes, para volver a él). Sin imports de código, como pizarraBloqueo.ts,
+// de antes, para volver a él). Sin imports de código (salvo pizarraTramos.ts,
+// puro y sin imports, para el resaltado del nombre), como pizarraBloqueo.ts,
 // para que lo puedan mirar el pintado, la colisión y App sin crear ciclos.
+import {
+  pizarraAjustarTramos,
+  pizarraAplicarTramo,
+  pizarraLetrasDe,
+  pizarraQuitarTramo,
+  pizarraSinEspaciosEnLasPuntas,
+  pizarraTramoDeRaya,
+  pizarraTramosEnTexto,
+  pizarraTramosValidos,
+  type PizarraCelda,
+  type PizarraTramo,
+} from "./pizarraTramos";
 import type {
   ElementsMap,
   ExcalidrawElement,
   NonDeletedExcalidrawElement,
+  RichText,
 } from "./types";
 
 /** El nombre de un grupo sin nombre puesto. */
@@ -247,4 +261,232 @@ export const pizarraCosasDe = (frameId: string, elementsMap: ElementsMap) => {
     cosasCache.set(elementsMap, cuenta);
   }
   return cuenta.get(frameId) ?? 0;
+};
+
+// ── El resaltado del nombre de un grupo (Plan 23) ─────────────────────────────
+//
+// El subrayador también resalta el nombre de un grupo (y el de su carpeta). Se
+// guarda en `customData.pizarraGrupo.resaltado = { texto, tramos }`: los tramos
+// van sobre el nombre que había al resaltar y, al dibujar, se recolocan sobre el
+// de ahora (si se renombra, el resaltado sigue donde tocaba).
+
+/** Cuánto de alto es la franja que se resalta detrás de la letra de la carpeta, y dónde empieza (en alturas de letra sobre su renglón). */
+const BANDA_CARPETA = { arriba: 0.95, alto: 1.25 };
+
+const resaltadoGuardado = (element: ExcalidrawElement | null | undefined) => {
+  const r = (element?.customData?.pizarraGrupo as { resaltado?: { texto?: unknown; tramos?: unknown } } | undefined)
+    ?.resaltado;
+  return r && typeof r.texto === "string" ? { texto: r.texto.slice(0, 200), tramos: r.tramos } : null;
+};
+
+/** Lo resaltado del nombre de un grupo, recolocado sobre el nombre que tiene AHORA (`titulo`). */
+export const pizarraResaltadoDeGrupo = (
+  element: ExcalidrawElement | null | undefined,
+  titulo: string,
+): PizarraTramo[] => {
+  if (!esMarco(element)) {
+    return [];
+  }
+  const r = resaltadoGuardado(element);
+  if (!r) {
+    return [];
+  }
+  const tramos = pizarraTramosValidos(r.tramos, r.texto.length);
+  return pizarraTramosEnTexto(pizarraAjustarTramos(tramos, r.texto, titulo), titulo.length);
+};
+
+/** ¿Tiene resaltado el nombre de este grupo? */
+export const pizarraGrupoConResaltado = (element: ExcalidrawElement | null | undefined) =>
+  !!resaltadoGuardado(element) && pizarraTramosValidos(resaltadoGuardado(element)!.tramos, 200).length > 0;
+
+/** El `customData` del grupo con su resaltado puesto a `tramos` sobre `titulo` (sin tramos, quitado). */
+const datosConTramos = (element: ExcalidrawElement, titulo: string, tramos: PizarraTramo[]) => {
+  const { pizarraGrupo, ...otros } = (element.customData ?? {}) as Record<string, any>;
+  const { resaltado: _viejo, ...datos } = (pizarraGrupo ?? {}) as Record<string, any>;
+  const nuevo = tramos.length ? { ...datos, resaltado: { texto: titulo, tramos } } : datos;
+  return {
+    ...otros,
+    ...(Object.keys(nuevo).length ? { pizarraGrupo: nuevo } : {}),
+  };
+};
+
+/** El `customData` del grupo con un resaltado más en su nombre (sin espacios en las puntas). */
+export const pizarraDatosGrupoConResaltado = (
+  element: ExcalidrawElement,
+  titulo: string,
+  desde: number,
+  hasta: number,
+  color: string,
+) => {
+  const limpio = pizarraSinEspaciosEnLasPuntas(titulo, desde, hasta);
+  const previos = pizarraResaltadoDeGrupo(element, titulo);
+  return datosConTramos(
+    element,
+    titulo,
+    limpio ? pizarraAplicarTramo(previos, limpio.desde, limpio.hasta, color) : previos,
+  );
+};
+
+/** El `customData` del grupo sin el resaltado de ese tramo de su nombre (sin tramo, de todo). */
+export const pizarraDatosGrupoSinResaltado = (
+  element: ExcalidrawElement,
+  titulo: string,
+  desde = 0,
+  hasta = Infinity,
+) => datosConTramos(element, titulo, pizarraQuitarTramo(pizarraResaltadoDeGrupo(element, titulo), desde, hasta));
+
+/** El nombre partido en trozos con y sin resaltado (para pintarlo en el DOM). */
+export const pizarraTrozosDeNombre = (
+  titulo: string,
+  tramos: readonly PizarraTramo[],
+): { texto: string; color: string | null }[] => {
+  const trozos: { texto: string; color: string | null }[] = [];
+  let pos = 0;
+  for (const t of tramos) {
+    if (t.desde > pos) {
+      trozos.push({ texto: titulo.slice(pos, t.desde), color: null });
+    }
+    trozos.push({ texto: titulo.slice(t.desde, t.hasta), color: t.color });
+    pos = t.hasta;
+  }
+  if (pos < titulo.length) {
+    trozos.push({ texto: titulo.slice(pos), color: null });
+  }
+  return trozos;
+};
+
+/** El nombre como texto con formato, con lo resaltado (para la etiqueta que se dibuja al exportar). */
+export const pizarraRichTextDeNombre = (
+  texto: string,
+  tramos: readonly PizarraTramo[],
+): RichText => ({
+  paragraphs: [
+    {
+      runs: pizarraTrozosDeNombre(texto, tramos).map((t) =>
+        t.color ? { text: t.texto, highlight: t.color } : { text: t.texto },
+      ),
+    },
+  ],
+});
+
+/** Lo que se enseña de un nombre cortado con «…»: sin el «…». */
+export const pizarraVisibleDeNombre = (titulo: string, mostrado: string) =>
+  mostrado !== titulo && mostrado.endsWith("…") ? mostrado.slice(0, -1) : mostrado;
+
+/**
+ * Los rectángulos del resaltado del nombre DENTRO de una carpeta (lienzo y
+ * SVG): `x`, `y` y `ancho`/`alto` en las coordenadas de la carpeta. `medir`
+ * mide un texto con la letra del nombre de la carpeta.
+ */
+export const pizarraRectasResaltadoCarpeta = (
+  ancho: number,
+  alto: number,
+  titulo: string,
+  mostrado: string,
+  tramos: readonly PizarraTramo[],
+  medir: (texto: string) => number,
+) => {
+  const t = pizarraTextosCarpeta(ancho, alto);
+  const visible = pizarraVisibleDeNombre(titulo, mostrado);
+  const rectas: { x: number; y: number; ancho: number; alto: number; color: string }[] = [];
+  for (const tr of tramos) {
+    const a = Math.min(tr.desde, visible.length);
+    const b = Math.min(tr.hasta, visible.length);
+    if (b <= a) {
+      continue;
+    }
+    const xa = t.x + medir(visible.slice(0, a));
+    rectas.push({
+      x: xa,
+      y: t.nombre.base - t.nombre.letra * BANDA_CARPETA.arriba,
+      ancho: t.x + medir(visible.slice(0, b)) - xa,
+      alto: t.nombre.letra * BANDA_CARPETA.alto,
+      color: tr.color,
+    });
+  }
+  return rectas;
+};
+
+/**
+ * Qué letras del nombre de una CARPETA (un grupo plegado) cubre una raya del
+ * subrayador. `puntos`: la raya en las coordenadas de la escena. `medir`: como
+ * en `pizarraRectasResaltadoCarpeta`. Devuelve el tramo sobre `titulo`.
+ */
+export const pizarraTramoDeRayaCarpeta = (
+  element: Pick<ExcalidrawElement, "x" | "y" | "width" | "height">,
+  titulo: string,
+  mostrado: string,
+  puntos: readonly (readonly [number, number])[],
+  medir: (texto: string) => number,
+): { desde: number; hasta: number } | null => {
+  const t = pizarraTextosCarpeta(element.width, element.height);
+  const visible = pizarraVisibleDeNombre(titulo, mostrado);
+  if (!visible) {
+    return null;
+  }
+  const celdas: PizarraCelda[] = pizarraLetrasDe(visible).map(([a, b]) => ({
+    desde: a,
+    hasta: b,
+    x0: t.x + medir(visible.slice(0, a)),
+    x1: t.x + medir(visible.slice(0, b)),
+  }));
+  return pizarraTramoDeRaya(
+    [
+      {
+        top: t.nombre.base - t.nombre.letra * BANDA_CARPETA.arriba,
+        alto: t.nombre.letra * BANDA_CARPETA.alto,
+        x: t.x,
+        ancho: medir(visible),
+        celdas,
+      },
+    ],
+    puntos.map(([x, y]) => [x - element.x, y - element.y] as const),
+  );
+};
+
+/**
+ * Qué letras del nombre de un grupo DESPLEGADO (que pinta el DOM, en un
+ * `<span>`) cubre una raya. `puntosCliente`: la raya en píxeles de la ventana.
+ * Mide las letras como las dejó el navegador (un `Range` por letra), con lo
+ * que cabe a la vista (el nombre largo se corta con «…»).
+ */
+export const pizarraTramoDeNombreEnDom = (
+  nombre: HTMLElement,
+  puntosCliente: readonly (readonly [number, number])[],
+): { desde: number; hasta: number } | null => {
+  const caja = nombre.getBoundingClientRect();
+  if (!caja.width || !caja.height) {
+    return null;
+  }
+  const rango = document.createRange();
+  const recorrido = document.createTreeWalker(nombre, NodeFilter.SHOW_TEXT);
+  const celdas: PizarraCelda[] = [];
+  let desplazamiento = 0;
+  for (let nodo = recorrido.nextNode(); nodo; nodo = recorrido.nextNode()) {
+    const texto = nodo.textContent ?? "";
+    for (const [a, b] of pizarraLetrasDe(texto)) {
+      rango.setStart(nodo, a);
+      rango.setEnd(nodo, b);
+      const r = rango.getBoundingClientRect();
+      if (r.right <= caja.right + 0.5) {
+        celdas.push({ desde: desplazamiento + a, hasta: desplazamiento + b, x0: r.left, x1: r.right });
+      }
+    }
+    desplazamiento += texto.length;
+  }
+  if (!celdas.length) {
+    return null;
+  }
+  return pizarraTramoDeRaya(
+    [
+      {
+        top: caja.top,
+        alto: caja.height,
+        x: caja.left,
+        ancho: celdas[celdas.length - 1].x1 - caja.left,
+        celdas,
+      },
+    ],
+    puntosCliente,
+  );
 };

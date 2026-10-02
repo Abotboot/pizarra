@@ -68,6 +68,13 @@ export type PizarraTrazo =
       /** recortar a este rectángulo (lo que no cabe en una casilla) */
       recorte?: { x: number; y: number; ancho: number; alto: number };
       opacidad?: number;
+      /**
+       * PIZARRA (Plan 23): qué texto es dentro de su pieza (`etiqueta:3`) y el
+       * texto ENTERO antes de cortarlo con «…». Con esto el subrayador sabe a qué
+       * texto de un gráfico se aplica una raya (pizarraGrafico.ts).
+       */
+      clave?: string;
+      completo?: string;
     };
 
 /** Lo que mide un texto: su ancho en px con esa letra. */

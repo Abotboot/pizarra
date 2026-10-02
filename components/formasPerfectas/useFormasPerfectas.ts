@@ -9,7 +9,7 @@ import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/t
 import { useEffect, useRef, useState } from "react";
 import { construirCruz, construirPiezas, enderezarSubrayado, engancharFlechas } from "./construir";
 import { combinarCruz, combinarFlecha, reconocer, type Punto } from "./reconocer";
-import { subrayarTextos } from "./subrayado";
+import { subrayar } from "./subrayado";
 
 /**
  * El GESTO de las formas perfectas (Plan 5), montado mientras el estuche de
@@ -111,9 +111,12 @@ const puntosDe = (trazo: ExcalidrawFreeDrawElement): Punto[] =>
   trazo.points.map(([x, y]) => [trazo.x + x, trazo.y + y] as Punto);
 
 const esLienzo = (objetivo: EventTarget | null, contenedor: HTMLElement) =>
-  objetivo instanceof HTMLCanvasElement &&
-  objetivo.classList.contains("interactive") &&
-  contenedor.contains(objetivo);
+  (objetivo instanceof HTMLCanvasElement &&
+    objetivo.classList.contains("interactive") &&
+    contenedor.contains(objetivo)) ||
+  // el nombre de un grupo (DOM, encima del lienzo): un trazo que EMPIEZA ahí es del
+  // lienzo igual (Excalidraw lo trata como tal: Plan 23, el subrayador lo resalta)
+  (objetivo instanceof Element && !!objetivo.closest(".pizarra-grupo-nombre") && contenedor.contains(objetivo));
 
 export function useFormasPerfectas({
   api,
@@ -374,8 +377,9 @@ export function useFormasPerfectas({
       let recta: Recta | null = null;
       let idRecta: string | null = null;
 
-      const textos =
-        lapiz === "subrayador" && activoRef.current ? subrayarTextos(trazo, escena, s) : null;
+      // el subrayado inteligente NO depende de «Formas perfectas» (Plan 23): con el
+      // interruptor apagado, el subrayador resalta igual lo que toca
+      const textos = lapiz === "subrayador" ? subrayar(trazo, escena, s, api) : null;
       if (textos) {
         textos.forEach((t) => cambios.set(t.id, t));
         cambios.set(id, newElementWith(trazo, { isDeleted: true }));

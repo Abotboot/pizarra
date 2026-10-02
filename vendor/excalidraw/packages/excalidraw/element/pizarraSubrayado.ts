@@ -1,9 +1,9 @@
-// PIZARRA: el «subrayado inteligente» (Plan 5, 2026-09-27). Cuando el
-// subrayador del estuche pasa por encima de un texto escrito con teclado, las
-// palabras que tocó se resaltan con el resaltado PROPIO del texto (el mismo del
-// botón «Resaltado» del panel): va con las palabras, se mueve y se recoloca con
-// ellas. La Pizarra lo llama desde fuera (components/formasPerfectas/), y aquí
-// solo se calcula el texto con formato resultante.
+// PIZARRA: el «subrayado inteligente» (Plan 5, 2026-09-27; letra a letra desde el
+// Plan 23). Cuando el subrayador del estuche pasa por encima de un texto escrito
+// con teclado, las LETRAS que tocó se resaltan con el resaltado PROPIO del texto
+// (el mismo del botón «Resaltado» del panel): va con las letras, se mueve y se
+// recoloca con ellas. La Pizarra lo llama desde fuera (components/formasPerfectas/),
+// y aquí solo se calcula el texto con formato resultante.
 //
 // Aparte de richText.ts a propósito: `bounds.ts` (la posición real del texto)
 // importa cosas que a su vez importan richText.ts, y el ciclo no compila bien.
@@ -19,44 +19,60 @@ import {
   layoutRichText,
   normalizeRichText,
 } from "./richText";
+import type { RichTextLayoutLine } from "./richText";
 import { getLineHeightInPx, getLineWidth } from "./textMeasurements";
+import {
+  pizarraLetrasDe,
+  pizarraSinEspaciosEnLasPuntas,
+  pizarraTramoDeRaya,
+  type PizarraCelda,
+  type PizarraLineaTramos,
+  type PizarraZona,
+} from "./pizarraTramos";
 import type {
   ElementsMap,
   ExcalidrawElement,
   ExcalidrawTextElement,
-  FontString,
   RichText,
   RichTextRun,
 } from "./types";
 
-/** Qué parte de la raya tiene que caer sobre el texto para contar. */
-const MIN_SOBRE_TEXTO = 0.7;
+// Plan 23 (2026-10-02): la cuenta de QUÉ LETRAS cubre la raya es común a todo lo
+// que tiene texto y vive en pizarraTramos.ts (PURA, `npm run probar:subrayado`):
+// letra a letra (una letra entra si la raya cubre su mitad o más), los signos
+// cuentan y la raya puede pasarse un poco. Aquí, solo lo de un texto: sus
+// líneas, sus letras medidas y el resaltado de cada trozo.
 
-const RE_LETRA = /[\p{L}\p{N}\p{M}]/u;
-const esLetra = (texto: string, i: number) =>
-  i >= 0 && i < texto.length && RE_LETRA.test(texto[i]);
-
-/** El carácter (índice) de `texto` que cae en la posición `x` de su línea. */
-const caracterEn = (texto: string, font: FontString, x: number) => {
-  let inicio = 0;
-  for (const letra of Array.from(texto)) {
-    const fin = inicio + letra.length;
-    if (x < getLineWidth(texto.slice(0, fin), font)) {
-      return inicio;
+/**
+ * Las letras de una línea con su sitio (donde se dibujan): su tramo en el texto
+ * plano del documento (`base` = dónde empieza la línea) y hasta dónde llegan.
+ */
+const celdasDeLinea = (linea: RichTextLayoutLine, base: number): PizarraCelda[] => {
+  const celdas: PizarraCelda[] = [];
+  let desplazamiento = base;
+  for (const segmento of linea.segments) {
+    for (const [a, b] of pizarraLetrasDe(segmento.text)) {
+      celdas.push({
+        desde: desplazamiento + a,
+        hasta: desplazamiento + b,
+        x0: segmento.x + getLineWidth(segmento.text.slice(0, a), segmento.font),
+        x1: segmento.x + getLineWidth(segmento.text.slice(0, b), segmento.font),
+      });
     }
-    inicio = fin;
+    desplazamiento += segmento.text.length;
   }
-  return Math.max(0, texto.length - 1);
+  return celdas;
 };
 
 /**
- * El texto con las palabras que toca la raya resaltadas en `color` (hexadecimal
- * de 6 cifras), o `null` si no toca palabras, si menos del 70 % de la raya cae
- * sobre el texto, si es de derecha a izquierda o si el formato no cuadra con el
- * texto (el resaltado no se vería: no se toca nada).
+ * El texto con las LETRAS que toca la raya resaltadas en `color` (hexadecimal de
+ * 6 cifras), o `null` si no toca letras, si menos del 70 % de la raya cae sobre
+ * el texto (o su forma), si es de derecha a izquierda o si el formato no cuadra
+ * con el texto (el resaltado no se vería: no se toca nada).
  *
  * `puntos`: la línea central de la raya, en coordenadas de la escena.
- * `elementos`: la escena (para la posición real de los textos de las flechas).
+ * `elementos`: la escena (para la posición real de los textos de las flechas y la
+ * forma que contiene el texto: dentro de ella, la raya puede pasarse).
  */
 export const getPizarraSubrayadoTexto = (
   texto: ExcalidrawTextElement,
@@ -84,22 +100,18 @@ export const getPizarraSubrayadoTexto = (
   const [, , , , cx, cy] = getElementAbsoluteCoords(texto, mapa);
   const coseno = Math.cos(-texto.angle);
   const seno = Math.sin(-texto.angle);
-  const alto = getLineHeightInPx(texto.fontSize, texto.lineHeight);
-  const aLocal = ([x, y]: readonly [number, number]) => [
+  const aLocal = ([x, y]: readonly [number, number]): [number, number] => [
     coseno * (x - cx) - seno * (y - cy) + texto.width / 2,
     seno * (x - cx) + coseno * (y - cy) + texto.height / 2,
   ];
 
-  // con puntos cada cuarto de línea, para no saltarse palabras cortas
-  const paso = Math.max(2, alto / 4);
-  const densos: (readonly [number, number])[] = [puntos[0]];
-  for (let i = 1; i < puntos.length; i++) {
-    const [ax, ay] = puntos[i - 1];
-    const [bx, by] = puntos[i];
-    const tramos = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / paso));
-    for (let k = 1; k <= tramos; k++) {
-      densos.push([ax + ((bx - ax) * k) / tramos, ay + ((by - ay) * k) / tramos]);
-    }
+  // la forma que contiene el texto: dentro de ella la raya cuenta aunque se pase del texto
+  let zona: PizarraZona | null = null;
+  const contenedor = texto.containerId ? mapa.get(texto.containerId) : undefined;
+  if (contenedor && contenedor.type !== "arrow") {
+    const [, , , , ccx, ccy] = getElementAbsoluteCoords(contenedor, mapa);
+    const [lx, ly] = aLocal([ccx, ccy]);
+    zona = { x: lx - contenedor.width / 2, y: ly - contenedor.height / 2, ancho: contenedor.width, alto: contenedor.height };
   }
 
   const inicioParrafo: number[] = [];
@@ -109,58 +121,24 @@ export const getPizarraSubrayadoTexto = (
     acumulado += getParagraphText(parrafo).length + 1;
   }
 
-  let sobreTexto = 0;
-  let desde = Infinity;
-  let hasta = -Infinity;
-  for (const punto of densos) {
-    const [x, y] = aLocal(punto);
-    // PIZARRA (Plan 13): cada línea con su alto (palabras de otro tamaño)
-    const indice = lineas.findIndex((l) => y >= l.top && y < l.top + l.height);
-    const linea = lineas[indice];
-    const rango = rangos[indice];
-    if (!linea || !rango || linea.width <= 0) {
-      continue;
-    }
-    if (x < linea.x || x > linea.x + linea.width) {
-      continue;
-    }
-    sobreTexto++;
-    let desplazamiento = rango.start;
-    let caracter = rango.end - 1;
-    for (const segmento of linea.segments) {
-      if (x <= segmento.x + segmento.width) {
-        caracter =
-          desplazamiento +
-          caracterEn(segmento.text, segmento.font, x - segmento.x);
-        break;
-      }
-      desplazamiento += segmento.text.length;
-    }
-    const plano = inicioParrafo[rango.paragraph] + caracter;
-    desde = Math.min(desde, plano);
-    hasta = Math.max(hasta, plano + 1);
-  }
-  if (sobreTexto / densos.length < MIN_SOBRE_TEXTO || desde >= hasta) {
+  // PIZARRA (Plan 13): cada línea con su alto (palabras de otro tamaño)
+  const lineasDeRaya: PizarraLineaTramos[] = lineas.map((l, i) => ({
+    top: l.top,
+    alto: l.height,
+    x: l.x,
+    ancho: l.width,
+    celdas: () => celdasDeLinea(l, inicioParrafo[rangos[i].paragraph] + rangos[i].start),
+  }));
+  const tramo = pizarraTramoDeRaya(lineasDeRaya, puntos.map(aLocal), zona);
+  if (!tramo) {
     return null;
   }
-
-  // a palabras enteras, sin espacios ni signos en los bordes
-  const plano = texto.originalText;
-  while (desde < hasta && !esLetra(plano, desde)) {
-    desde++;
-  }
-  while (hasta > desde && !esLetra(plano, hasta - 1)) {
-    hasta--;
-  }
-  if (desde >= hasta) {
+  // sin espacios en las puntas; los signos («%», «)», «.») se quedan
+  const sinBlancos = pizarraSinEspaciosEnLasPuntas(texto.originalText, tramo.desde, tramo.hasta);
+  if (!sinBlancos) {
     return null;
   }
-  while (esLetra(plano, desde - 1)) {
-    desde--;
-  }
-  while (esLetra(plano, hasta)) {
-    hasta++;
-  }
+  const { desde, hasta } = sinBlancos;
 
   const resaltado: RichText = {
     paragraphs: formato.paragraphs.map((parrafo, p) => {

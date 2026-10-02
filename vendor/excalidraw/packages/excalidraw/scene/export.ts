@@ -44,8 +44,11 @@ import { base64ToString, decode, encode, stringToBase64 } from "../data/encode";
 import {
   esGrupoPlegado,
   pizarraCosasPorGrupo,
+  pizarraResaltadoDeGrupo,
+  pizarraRichTextDeNombre,
   pizarraSinEscondidos,
 } from "../element/pizarraGrupo";
+import { pizarraTramosEnTexto } from "../element/pizarraTramos";
 
 const truncateText = (element: ExcalidrawTextElement, maxWidth: number) => {
   if (element.width <= maxWidth) {
@@ -107,6 +110,24 @@ const addFrameLabelsAsTextElements = (
       textElement.y -= textElement.height;
 
       textElement = truncateText(textElement, element.width);
+
+      // PIZARRA (Plan 23): lo que resaltó el subrayador en el nombre del grupo
+      const titulo = getFrameLikeTitle(element);
+      const tramos = pizarraResaltadoDeGrupo(element, titulo);
+      if (tramos.length) {
+        // cortado con «...» (truncateText): solo lo que se ve
+        const visible =
+          textElement.text !== titulo
+            ? textElement.text.length - 3
+            : textElement.text.length;
+        textElement = newElementWith(textElement, {
+          richText: pizarraRichTextDeNombre(
+            textElement.text,
+            pizarraTramosEnTexto(tramos, visible),
+          ),
+          originalText: textElement.text,
+        });
+      }
 
       nextElements.push(textElement);
     }

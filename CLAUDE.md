@@ -27,7 +27,9 @@ paneles como hojas que suben desde abajo y se pliegan al tocar la pizarra (arrib
 y el punto del guardado). Alejandro la fue definiendo botón a botón.
 Su botón «Dibujo» ya está: estuche con 3 lápices, **formas perfectas** (un garabato
 aguantado medio segundo se vuelve una forma limpia) y **subrayado inteligente** (el
-subrayador resalta las palabras de un texto) y **«Pasar a texto»** (lo escrito a mano se lee
+subrayador resalta, **letra a letra y hasta donde lo pasas** —con los signos, «%)» y «).»—, lo que
+toca de cualquier texto: sueltos, dentro de formas y flechas, **casillas de una tabla, textos de un
+gráfico y nombres de grupo**; Plan 23, funciona aunque «Formas perfectas» esté apagado) y **«Pasar a texto»** (lo escrito a mano se lee
 con Gemini y se vuelve texto). Y su botón «Formas» (Plan 6, como Miro): una **cuadrícula de 12
 formas** (empieza por el cuadrado; sin «Redondeado»: las esquinas, con «Borde» → Esquinas),
 un clic pone una de tamaño normal y se escribe dentro al momento (con los interruptores
@@ -653,8 +655,11 @@ components/
                       anterior 3 s para la flecha de dos trazos y la cruz
     construir.ts      forma → piezas de Excalidraw (`convertToExcalidrawElements`), con
                       el estilo del TRAZO, limpias; flechas de grosor ≤ 8 y enganchadas
-    subrayado.ts      qué textos toca el subrayador y de qué color (el cálculo de las
-                      palabras está en vendor: `getPizarraSubrayadoTexto`)
+    subrayado.ts      `subrayar` (Plan 23; antes `subrayarTextos`): qué piezas toca el subrayador y
+                      de qué color. Textos (`getPizarraSubrayadoTexto`), tablas y gráficos
+                      (`getPizarraSubrayadoPieza`) y nombres de grupo
+                      (`api.pizarraTramoDeNombreGrupo`): devuelve copias nuevas con su resaltado,
+                      listas para guardar en UN paso de deshacer. Sin depender de «Formas perfectas»
   pasarATexto/      ⭐ lo escrito a mano → texto (Plan 5, fase 2). En Pizarra.tsx, NO en
                     el estuche: escribir y pulsar Escape no pierde la lectura
     usePasarATexto.ts  el recolector: trazos del bolígrafo/rotulador → 1 s después de
@@ -1231,11 +1236,17 @@ scripts/
   probar-iconos.mjs  las del Plan 13 (`npm run probar:<nombre>`), una por pieza nueva
   probar-contexto.mjs, probar-contexto-mcp.mjs  (Plan 23, `npm run probar:contexto`) lo puro del
                     Contexto y las herramientas del MCP contra un servidor de mentira
+  probar-subrayado.mjs  (Plan 23, `npm run probar:subrayado`) la cuenta común del subrayador y lo
+                    que cuelga de ella: letras, signos, media letra, varias líneas, girado, tablas
+                    (varias líneas, casillas, ordenar), gráficos (todas las claves y los 6 tipos),
+                    recolocar al editar
   pantalla/         (Plan 23) probar la Pizarra REAL sin tu base de datos: supabase-de-mentira.mjs
                     (PostgREST en memoria, apunta cada petición: así se mira qué columnas pide cada
                     ruta), probar-rutas-contexto.mjs (las rutas de verdad) y
-                    probar-panel-contexto.mjs (el panel, con Chromium y Playwright). Se arrancan a
-                    mano (ver la cabecera de cada uno y «Las pruebas del Contexto»)
+                    probar-panel-contexto.mjs (el panel, con Chromium y Playwright) y
+                    probar-subrayado.mjs (el subrayador con el ratón de verdad: mide píxeles).
+                    Se arrancan a mano (ver la cabecera de cada uno y «Las pruebas del Contexto» y
+                    «Las pruebas del subrayador»)
   cargador-ts.mjs   para las pruebas de node: un import sin extensión busca el «.ts» (lo
                     registra `probar-temas.mjs` para probar components/temas/paletas.ts)
   preparar-iconos.mjs  Phosphor → public/iconos (índice + un JSON por grosor, sin marcas;
@@ -1251,7 +1262,15 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
   packages/excalidraw/actions/actionPizarraText.tsx  botones del panel y atajos
   packages/excalidraw/element/pizarraLapiz.ts    cómo dibuja cada lápiz del estuche
   packages/excalidraw/element/pizarraFormas.ts   enganchar una flecha a una caja
-  packages/excalidraw/element/pizarraSubrayado.ts  qué palabras toca el subrayador
+  packages/excalidraw/element/pizarraTramos.ts  (Plan 23, PURO: `npm run probar:subrayado`) LA cuenta
+                    común del subrayador: de la raya a las LETRAS (una letra entra si la raya cubre su
+                    mitad o más; los signos cuentan; solo se quitan los espacios de las puntas; el
+                    70 % de la raya sobre el texto o su forma), recolocar el resaltado cuando el
+                    texto cambia (`pizarraAjustarTramos`) y los trozos de 12 letras con que se dibuja
+                    un texto con resaltado (el color y la letra acaban juntos)
+  packages/excalidraw/renderer/pizarraSubrayadoPiezas.ts  (Plan 23) el subrayador sobre una tabla o un
+                    gráfico: la raya en la caja de la pieza (girada o no) → su `customData` nuevo
+  packages/excalidraw/element/pizarraSubrayado.ts  qué letras toca el subrayador en un texto
   packages/excalidraw/element/pizarraFormaCerrada.ts  qué es una forma de dibujo
   packages/excalidraw/element/pizarraGrupo.ts   el Grupo (Plan 8): qué esconde uno plegado,
                     su contador y sus medidas
@@ -1481,10 +1500,27 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
  por dentro / gana a lo de debajo" → vendor/…/element/collision.ts
                                    (`pizarraAgarreSoloInterior`) y `getElementAtPosition` en
                                    App.tsx. Repetir MA-2 e I-1…I-4
-"El subrayador no resalta las
- palabras que toca"             → vendor/…/element/pizarraSubrayado.ts (qué palabras) y
-                                   components/formasPerfectas/subrayado.ts (qué textos y el
-                                   color). Pruebas S-… de abajo
+"El subrayador no resalta hasta
+ el final, deja fuera un signo, no
+ funciona en una tabla, un gráfico
+ o el nombre de un grupo"       → la CUENTA, una sola para todo: vendor/…/element/pizarraTramos.ts
+                                   (`npm run probar:subrayado`: añadir el caso ANTES de tocar un
+                                   umbral). Cada sitio solo pone sus líneas y letras medidas: textos,
+                                   element/pizarraSubrayado.ts; casillas, pizarraTabla.ts
+                                   (`pizarraTablaTramoDeRaya`); gráficos, pizarraGrafico.ts
+                                   (`pizarraGraficoTramoDeRaya`, cada texto con su `clave`);
+                                   nombres de grupo, pizarraGrupo.ts. Qué piezas mira y de qué color:
+                                   components/formasPerfectas/subrayado.ts. Pruebas SB-… y SBV-…
+"El resaltado se ve corto o se
+ pisa con la letra siguiente"   → vendor/…/element/richText.ts (`drawRichText` y el SVG: un texto con
+                                   resaltado se dibuja en trozos de 12 letras, cada uno donde dice
+                                   la medida) y `pizarraTrozosDe` (pizarraTramos.ts). Medir con
+                                   scripts/pantalla/probar-subrayado.mjs (DPR 1-2, zoom 0,5-2)
+"Quitar el resaltado de un
+ gráfico, un grupo o una tabla" → «Quitar resaltado» en el «⋯» del gráfico y del grupo
+                                   (components/comunes/menuMas.tsx + BarraPieza.tsx / BarraForma.tsx);
+                                   en la tabla, «Resaltado» → «Sin resaltar» dentro de «Color del
+                                   texto» (components/tabla/ControlesTabla.tsx)
 "«Pasar a texto» lee mal, no lee
  o tarda"                       → qué se le pide a Gemini y cómo: lib/escritura.ts (el
                                    encargo, el modelo, la clave). Cuándo se manda, qué se
@@ -1963,10 +1999,36 @@ el 2026-09-27). Si se toca `components/formasPerfectas/*`, `pizarraFormas.ts`,
 | F-7 | Subrayador sin texto | Quieto → banda recta (12 puntos a la misma altura), sigue siendo subrayador |
 | F-8 | Las de dos trazos y las raras | Flecha de dos trazos, cruz, estrella, corazón, tic, triángulo, rombo, círculo (ancho = alto) |
 | F-9 | Tema oscuro | La vista previa pasa por el mismo filtro que el lienzo (`invert(0.93) hue-rotate(180deg)`) y se ve; al soltar, desaparece |
-| S-1 | Subrayado inteligente | Sobre un texto → SOLO las palabras tocadas con `highlight` del color mezclado (amarillo al 50 % → `#fff0a6`); el trazo desaparece |
+| S-1 | Subrayado inteligente | Sobre un texto → SOLO las LETRAS tocadas (desde el Plan 23, antes palabras enteras) con `highlight` del color mezclado (amarillo al 50 % → `#fff0a6`); el trazo desaparece. Las pruebas SB-/SBV- de abajo son las nuevas |
 | S-2 | Casos | Texto suelto, dentro de una caja, girado y en dos líneas |
 | S-3 | Deshacer y guardar | Ctrl+Z → vuelve el trazo y el texto SIN resaltar; otro Ctrl+Z → sin trazo; rehacer → resaltado otra vez. Al recargar, el resaltado sigue; el SVG lo lleva |
-| S-4 | Lo que no | Bolígrafo sobre texto → nada; texto bloqueado → nada y el trazo se queda; un roce de menos del 70 % → se queda como trazo |
+| S-4 | Lo que no | Bolígrafo sobre texto → nada; texto bloqueado → nada y el trazo se queda; una raya con menos del 70 % sobre el texto (o su forma o casilla) → se queda como trazo |
+
+**Las pruebas del subrayador perfecto** (Plan 23, parte 2, 2026-10-02). Si se toca
+`element/pizarraTramos.ts`, `pizarraSubrayado.ts`, `pizarraSubrayadoPiezas.ts`, el resaltado de
+`pizarraTabla.ts`, `pizarraGrafico.ts` o `pizarraGrupo.ts`, el dibujo con resaltado de `richText.ts`,
+la carpeta de `renderElement.ts`/`staticSvgScene.ts`, la etiqueta de `export.ts`,
+`pizarraTramoDeNombreGrupo` (App.tsx) o `components/formasPerfectas/subrayado.ts`, se repiten.
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| SB-1…SB-15 | La cuenta común (node, `npm run probar:subrayado`) | Una raya que cubre todo resalta todo, con signos («%)», «).» y «hoy)» de las capturas del usuario); llega EXACTAMENTE donde llegó, a media palabra y nunca a media letra (≥ la mitad de la letra entra); varias líneas, texto girado, palabras de otro tamaño, un emoji o una letra con tilde suelta cuentan como UNA; solo se quitan los espacios de las puntas; el 70 % sobre el texto o su forma; recolocar al editar el texto (lo escrito al final de un resaltado no se resalta), quitar y unir tramos, comprobar lo que llega de un archivo |
+| SB-16…SB-26 | Tablas (node) | Cada casilla guarda `resaltados` sobre `resaltadoTexto`; una raya por UNA fila, por una o varias casillas, con la casilla como zona; casilla de varias líneas; cortada con «…»; columna «estado» y cabecera; una tabla sin resaltado se dibuja IDÉNTICA (hashes de antes) |
+| SB-27…SB-37 | Gráficos (node) | Cada texto lleva `clave` y texto entero; sin resaltado, el mismo arreglo de trazos (medido una vez contra la versión anterior: 360 combinaciones iguales; no queda como prueba en el repositorio); comprobar claves y tramos; el rectángulo detrás de SUS letras, hasta el signo; cortado con «…»; recolocar y quitar; en los 6 tipos se puede subrayar cada texto; quitar un dato o una serie reordena las claves |
+| SB-38 | La tabla se pone al día | `pizarraTablaRebasada` (lo hace cada cambio guardado por `cambiarTabla`): ediciones sucesivas, una a una; sin resaltado, el mismo objeto |
+| SBV-1 | El texto largo de la captura 3 | `scripts/pantalla/probar-subrayado.mjs` (Chromium, ratón de verdad): 165 letras, DPR 1 / 1,25 / 1,5 / 2 × zoom 0,5 / 1 / 1,37 / 2: el último trozo llega hasta «).» y el color acaba de 0 a 3 px DESPUÉS de la letra (el aire de la letra, que crece con el zoom), nunca antes |
+| SBV-2 | Letra a letra | Una raya que acaba al 30 % de una letra no la incluye y al 70 % sí (letras 3, 6 y 9 de «Optimización»); «hoy)» y «5 %)» enteros; con «Formas perfectas» APAGADO resalta igual; UN Ctrl+Z quita el resaltado y devuelve el trazo; en negrita igual |
+| SBV-3 | Tabla, gráfico y grupo | Casilla entera (`0..12`), media casilla y la fila de 3 casillas; Ctrl+Z; el SVG lleva el color; las 3 etiquetas de un gráfico (color acaba a 0 px de la letra, al 80 % de opacidad); «Quitar resaltado» desde el «⋯» (UN Ctrl+Z lo devuelve); nombre de grupo desplegado (en el DOM) y plegado (carpeta: el color acaba donde acaba el nombre ±2 px), también con el trazo empezando ENCIMA del nombre; el SVG exportado, plegado y desplegado |
+| SBV-4 | **SIN medir** | Tu Windows y tu pantalla (el fallo de las capturas del usuario, el resaltado que se queda corto en un texto largo, **no se reproduce en Linux**: se arregló por construcción —dibujo en trozos de 12 letras— y está medido que no deja el color corto, pero solo tu pantalla lo confirma); el ratón y el dedo en tu portátil; el resaltado de un nombre de grupo en tema oscuro (lleva el filtro del lienzo en su fondo, medido solo por código); varias líneas en un texto girado con el ratón; el «Resaltado» de una tabla en el móvil |
+
+⚠️ **Para probarlo en Chromium**: arrancar `scripts/pantalla/supabase-de-mentira.mjs` (puerto 54321) y la
+Pizarra con `SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SERVICE_ROLE_KEY=x PIZARRA_MCP_LLAVE=… npx next
+dev -H 127.0.0.1 -p 3000`. Los textos se meten desde fuera con `convertToExcalidrawElements`: **antes hay
+que «calentar» la letra** (el script lo hace), porque un texto medido antes de que cargue su letra queda
+más estrecho que como se dibuja (parece un fallo del subrayador y es de la prueba). Y el trazo tiene que
+EMPEZAR fuera del panel del estuche (a la derecha de x 300): si empieza debajo, el clic cae en el panel.
+`probar:auditoria` AU-6 era intermitente (1 de cada 64: cambiar la última letra de la firma por «A»
+cuando ya acababa en «A»): arreglada.
 
 **Las pruebas de «Pasar a texto»** (Plan 5, fase 2, todas pasadas el 2026-09-27). Si se toca
 `components/pasarATexto/*`, `lib/escritura.ts` o su ruta, se repiten. ⚠️ **Cada lectura
@@ -3020,6 +3082,7 @@ npm run probar:estilos    # Plan 20: los estilos (de fábrica, propios, a planti
 npm run probar:pegar      # Plan 21: lo pegado de Excel o Sheets (gráfico, tabla o texto)
 npm run probar:pdf        # Plan 22: el visor de PDF (qué páginas se pintan, el contador)
 npm run probar:contexto   # Plan 23: el Contexto (puro) y las herramientas del MCP contra un servidor de mentira
+npm run probar:subrayado  # Plan 23: la cuenta común del subrayador, tablas y gráficos (letra a letra)
 (cd mcp && npm install)       # las dependencias del MCP (su SDK), la primera vez.
                               # ⚠️ DESDE DENTRO de mcp/: `npm --prefix mcp install` desde la
                               # raíz le añade `"pizarra": "file:.."` (medido)

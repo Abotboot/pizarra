@@ -6,9 +6,14 @@
 // caja, corta el texto donde no toca o no crece lo que debe al escribir.
 
 import assert from "node:assert/strict";
+import { register } from "node:module";
 import { test } from "node:test";
-import { pizarraLetra } from "../vendor/excalidraw/packages/excalidraw/element/pizarraDibujo.ts";
-import {
+
+// pizarraTabla.ts importa pizarraTramos.ts SIN extensión (como se escribe en el
+// código que compila Excalidraw): el cargador busca el «.ts» (Plan 23)
+register("./cargador-ts.mjs", import.meta.url);
+const { pizarraLetra } = await import("../vendor/excalidraw/packages/excalidraw/element/pizarraDibujo.ts");
+const {
   PIZARRA_TABLA_INTERLINEADO,
   pizarraColorEstado,
   pizarraPartir,
@@ -17,7 +22,7 @@ import {
   pizarraTablaDibujo,
   pizarraTablaMedidas,
   pizarraTablaRaya,
-} from "../vendor/excalidraw/packages/excalidraw/element/pizarraTabla.ts";
+} = await import("../vendor/excalidraw/packages/excalidraw/element/pizarraTabla.ts");
 
 const letra = pizarraLetra((t, tam) => Array.from(t).length * tam * 0.5);
 const celda = (texto, extra = {}) => ({ texto, ...extra });

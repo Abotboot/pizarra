@@ -1981,6 +1981,210 @@ import rough2 from "roughjs/bin/rough";
 import rough from "roughjs/bin/rough";
 import { getStroke } from "perfect-freehand";
 
+// element/pizarraTramos.ts
+var PIZARRA_MIN_SOBRE_TEXTO = 0.7;
+var PIZARRA_HOLGURA_LINEAS = 1;
+var PIZARRA_RAYA_MINIMA = 2;
+var celdasDe = (l) => typeof l.celdas === "function" ? l.celdas() : l.celdas;
+function pizarraTramoDeRaya(lineas, puntos, zona) {
+  if (!puntos.length || !lineas.length)
+    return null;
+  const altoMenor = Math.min(...lineas.map((l) => l.alto).filter((a) => a > 0));
+  if (!Number.isFinite(altoMenor))
+    return null;
+  const paso = Math.max(1, altoMenor / 4);
+  const densos = [puntos[0]];
+  for (let i = 1; i < puntos.length; i++) {
+    const [ax, ay] = puntos[i - 1];
+    const [bx, by] = puntos[i];
+    const tramos = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / paso));
+    for (let k = 1; k <= tramos; k++)
+      densos.push([ax + (bx - ax) * k / tramos, ay + (by - ay) * k / tramos]);
+  }
+  const holgura = altoMenor * PIZARRA_HOLGURA_LINEAS;
+  const tocada = lineas.map(() => null);
+  let sobre = 0;
+  for (const [x, y] of densos) {
+    const i = lineas.findIndex((l2) => y >= l2.top && y < l2.top + l2.alto);
+    const l = lineas[i];
+    const dentroDeZona = !!zona && x >= zona.x && x <= zona.x + zona.ancho && y >= zona.y && y <= zona.y + zona.alto;
+    if (l && (dentroDeZona || x >= l.x - holgura && x <= l.x + l.ancho + holgura)) {
+      sobre++;
+      const t = tocada[i];
+      if (t) {
+        if (x < t[0])
+          t[0] = x;
+        if (x > t[1])
+          t[1] = x;
+      } else {
+        tocada[i] = [x, x];
+      }
+    } else if (dentroDeZona) {
+      sobre++;
+    }
+  }
+  if (sobre / densos.length < PIZARRA_MIN_SOBRE_TEXTO)
+    return null;
+  let desde = Infinity;
+  let hasta = -Infinity;
+  lineas.forEach((l, i) => {
+    const t = tocada[i];
+    if (!t || t[1] - t[0] < PIZARRA_RAYA_MINIMA)
+      return;
+    for (const c of celdasDe(l)) {
+      const medio = (c.x0 + c.x1) / 2;
+      if (medio >= t[0] && medio <= t[1]) {
+        if (c.desde < desde)
+          desde = c.desde;
+        if (c.hasta > hasta)
+          hasta = c.hasta;
+      }
+    }
+  });
+  return desde < hasta ? { desde, hasta } : null;
+}
+var segmentador;
+function pizarraLetrasDe(texto) {
+  if (segmentador === void 0) {
+    const Segmenter = globalThis.Intl?.Segmenter;
+    segmentador = Segmenter ? new Segmenter(void 0, { granularity: "grapheme" }) : null;
+  }
+  if (segmentador)
+    return Array.from(segmentador.segment(texto), (s) => [s.index, s.index + s.segment.length]);
+  const salida = [];
+  let i = 0;
+  for (const c of Array.from(texto)) {
+    const fin = i + c.length;
+    const pegada = /^[\u0300-\u036f\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]$/u.test(c);
+    if (pegada && salida.length)
+      salida[salida.length - 1][1] = fin;
+    else
+      salida.push([i, fin]);
+    i = fin;
+  }
+  return salida;
+}
+var PIZARRA_LETRAS_POR_TROZO = 12;
+function pizarraTrozosDe(texto, letrasPorTrozo = PIZARRA_LETRAS_POR_TROZO) {
+  const trozos = [];
+  let desde = 0;
+  let n2 = 0;
+  for (const [, hasta] of pizarraLetrasDe(texto)) {
+    n2++;
+    if (n2 === letrasPorTrozo) {
+      trozos.push([desde, hasta]);
+      desde = hasta;
+      n2 = 0;
+    }
+  }
+  if (desde < texto.length)
+    trozos.push([desde, texto.length]);
+  return trozos;
+}
+function pizarraSinEspaciosEnLasPuntas(texto, desde, hasta) {
+  const blanco = (i) => /\s/.test(texto[i] ?? "");
+  while (desde < hasta && blanco(desde))
+    desde++;
+  while (hasta > desde && blanco(hasta - 1))
+    hasta--;
+  return desde < hasta ? { desde, hasta } : null;
+}
+function pizarraTramosLimpios(tramos) {
+  const validos = tramos.filter((t) => t.hasta > t.desde);
+  if (!validos.length)
+    return [];
+  const cortes = [...new Set(validos.flatMap((t) => [t.desde, t.hasta]))].sort((a, b) => a - b);
+  const salida = [];
+  for (let i = 0; i < cortes.length - 1; i++) {
+    const a = cortes[i];
+    const b = cortes[i + 1];
+    let color2 = null;
+    for (const t of validos)
+      if (t.desde <= a && t.hasta >= b)
+        color2 = t.color;
+    if (color2 === null)
+      continue;
+    const ultimo = salida[salida.length - 1];
+    if (ultimo && ultimo.hasta === a && ultimo.color === color2)
+      ultimo.hasta = b;
+    else
+      salida.push({ desde: a, hasta: b, color: color2 });
+  }
+  return salida;
+}
+function pizarraAplicarTramo(tramos, desde, hasta, color2) {
+  return pizarraTramosLimpios([...tramos, { desde, hasta, color: color2 }]);
+}
+function pizarraQuitarTramo(tramos, desde = 0, hasta = Infinity) {
+  const salida = [];
+  for (const t of tramos) {
+    if (t.hasta <= desde || t.desde >= hasta) {
+      salida.push(t);
+      continue;
+    }
+    if (t.desde < desde)
+      salida.push({ ...t, hasta: desde });
+    if (t.hasta > hasta)
+      salida.push({ ...t, desde: hasta });
+  }
+  return pizarraTramosLimpios(salida);
+}
+function pizarraAjustarTramos(tramos, antes, despues) {
+  if (antes === despues || !tramos.length)
+    return pizarraTramosLimpios(tramos);
+  const min = Math.min(antes.length, despues.length);
+  let pref = 0;
+  while (pref < min && antes[pref] === despues[pref])
+    pref++;
+  let suf = 0;
+  while (suf < min - pref && antes[antes.length - 1 - suf] === despues[despues.length - 1 - suf])
+    suf++;
+  const finAntes = antes.length - suf;
+  const finDespues = despues.length - suf;
+  const delta = despues.length - antes.length;
+  const mover = (p, esFin) => {
+    if (finAntes === pref) {
+      if (p < pref)
+        return p;
+      if (p > pref)
+        return p + delta;
+      return esFin ? p : p + delta;
+    }
+    if (p <= pref)
+      return p;
+    if (p >= finAntes)
+      return p + delta;
+    return esFin ? finDespues : pref;
+  };
+  return pizarraTramosLimpios(
+    tramos.map((t) => {
+      const desde = mover(t.desde, false);
+      const hasta = mover(t.hasta, true);
+      return { ...t, desde: Math.min(desde, despues.length), hasta: Math.min(hasta, despues.length) };
+    })
+  );
+}
+function pizarraTramosEnTexto(tramos, largo) {
+  return pizarraTramosLimpios(tramos.map((t) => ({ ...t, desde: Math.max(0, t.desde), hasta: Math.min(largo, t.hasta) })));
+}
+var pizarraColorDeTramo = (c) => typeof c === "string" && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(c);
+function pizarraTramosValidos(valor, largo) {
+  if (!Array.isArray(valor))
+    return [];
+  const buenos = [];
+  for (const t of valor) {
+    if (!t || typeof t !== "object")
+      continue;
+    const { desde, hasta, color: color2 } = t;
+    if (typeof desde !== "number" || typeof hasta !== "number" || !Number.isInteger(desde) || !Number.isInteger(hasta))
+      continue;
+    if (!pizarraColorDeTramo(color2))
+      continue;
+    buenos.push({ desde, hasta, color: color2 });
+  }
+  return pizarraTramosEnTexto(buenos, largo);
+}
+
 // element/pizarraGrupo.ts
 var PIZARRA_GRUPO_NOMBRE = "Grupo";
 var PIZARRA_GRUPO_MARGEN = 24;
@@ -2113,6 +2317,150 @@ var pizarraCosasDe = (frameId, elementsMap) => {
     cosasCache.set(elementsMap, cuenta);
   }
   return cuenta.get(frameId) ?? 0;
+};
+var BANDA_CARPETA = { arriba: 0.95, alto: 1.25 };
+var resaltadoGuardado = (element) => {
+  const r = element?.customData?.pizarraGrupo?.resaltado;
+  return r && typeof r.texto === "string" ? { texto: r.texto.slice(0, 200), tramos: r.tramos } : null;
+};
+var pizarraResaltadoDeGrupo = (element, titulo) => {
+  if (!esMarco(element)) {
+    return [];
+  }
+  const r = resaltadoGuardado(element);
+  if (!r) {
+    return [];
+  }
+  const tramos = pizarraTramosValidos(r.tramos, r.texto.length);
+  return pizarraTramosEnTexto(pizarraAjustarTramos(tramos, r.texto, titulo), titulo.length);
+};
+var pizarraGrupoConResaltado = (element) => !!resaltadoGuardado(element) && pizarraTramosValidos(resaltadoGuardado(element).tramos, 200).length > 0;
+var datosConTramos = (element, titulo, tramos) => {
+  const { pizarraGrupo, ...otros } = element.customData ?? {};
+  const { resaltado: _viejo, ...datos } = pizarraGrupo ?? {};
+  const nuevo = tramos.length ? { ...datos, resaltado: { texto: titulo, tramos } } : datos;
+  return {
+    ...otros,
+    ...Object.keys(nuevo).length ? { pizarraGrupo: nuevo } : {}
+  };
+};
+var pizarraDatosGrupoConResaltado = (element, titulo, desde, hasta, color2) => {
+  const limpio = pizarraSinEspaciosEnLasPuntas(titulo, desde, hasta);
+  const previos = pizarraResaltadoDeGrupo(element, titulo);
+  return datosConTramos(
+    element,
+    titulo,
+    limpio ? pizarraAplicarTramo(previos, limpio.desde, limpio.hasta, color2) : previos
+  );
+};
+var pizarraDatosGrupoSinResaltado = (element, titulo, desde = 0, hasta = Infinity) => datosConTramos(element, titulo, pizarraQuitarTramo(pizarraResaltadoDeGrupo(element, titulo), desde, hasta));
+var pizarraTrozosDeNombre = (titulo, tramos) => {
+  const trozos = [];
+  let pos = 0;
+  for (const t of tramos) {
+    if (t.desde > pos) {
+      trozos.push({ texto: titulo.slice(pos, t.desde), color: null });
+    }
+    trozos.push({ texto: titulo.slice(t.desde, t.hasta), color: t.color });
+    pos = t.hasta;
+  }
+  if (pos < titulo.length) {
+    trozos.push({ texto: titulo.slice(pos), color: null });
+  }
+  return trozos;
+};
+var pizarraRichTextDeNombre = (texto, tramos) => ({
+  paragraphs: [
+    {
+      runs: pizarraTrozosDeNombre(texto, tramos).map(
+        (t) => t.color ? { text: t.texto, highlight: t.color } : { text: t.texto }
+      )
+    }
+  ]
+});
+var pizarraVisibleDeNombre = (titulo, mostrado) => mostrado !== titulo && mostrado.endsWith("\u2026") ? mostrado.slice(0, -1) : mostrado;
+var pizarraRectasResaltadoCarpeta = (ancho, alto, titulo, mostrado, tramos, medir) => {
+  const t = pizarraTextosCarpeta(ancho, alto);
+  const visible = pizarraVisibleDeNombre(titulo, mostrado);
+  const rectas = [];
+  for (const tr of tramos) {
+    const a = Math.min(tr.desde, visible.length);
+    const b = Math.min(tr.hasta, visible.length);
+    if (b <= a) {
+      continue;
+    }
+    const xa = t.x + medir(visible.slice(0, a));
+    rectas.push({
+      x: xa,
+      y: t.nombre.base - t.nombre.letra * BANDA_CARPETA.arriba,
+      ancho: t.x + medir(visible.slice(0, b)) - xa,
+      alto: t.nombre.letra * BANDA_CARPETA.alto,
+      color: tr.color
+    });
+  }
+  return rectas;
+};
+var pizarraTramoDeRayaCarpeta = (element, titulo, mostrado, puntos, medir) => {
+  const t = pizarraTextosCarpeta(element.width, element.height);
+  const visible = pizarraVisibleDeNombre(titulo, mostrado);
+  if (!visible) {
+    return null;
+  }
+  const celdas = pizarraLetrasDe(visible).map(([a, b]) => ({
+    desde: a,
+    hasta: b,
+    x0: t.x + medir(visible.slice(0, a)),
+    x1: t.x + medir(visible.slice(0, b))
+  }));
+  return pizarraTramoDeRaya(
+    [
+      {
+        top: t.nombre.base - t.nombre.letra * BANDA_CARPETA.arriba,
+        alto: t.nombre.letra * BANDA_CARPETA.alto,
+        x: t.x,
+        ancho: medir(visible),
+        celdas
+      }
+    ],
+    puntos.map(([x, y]) => [x - element.x, y - element.y])
+  );
+};
+var pizarraTramoDeNombreEnDom = (nombre, puntosCliente) => {
+  const caja = nombre.getBoundingClientRect();
+  if (!caja.width || !caja.height) {
+    return null;
+  }
+  const rango = document.createRange();
+  const recorrido = document.createTreeWalker(nombre, NodeFilter.SHOW_TEXT);
+  const celdas = [];
+  let desplazamiento = 0;
+  for (let nodo = recorrido.nextNode(); nodo; nodo = recorrido.nextNode()) {
+    const texto = nodo.textContent ?? "";
+    for (const [a, b] of pizarraLetrasDe(texto)) {
+      rango.setStart(nodo, a);
+      rango.setEnd(nodo, b);
+      const r = rango.getBoundingClientRect();
+      if (r.right <= caja.right + 0.5) {
+        celdas.push({ desde: desplazamiento + a, hasta: desplazamiento + b, x0: r.left, x1: r.right });
+      }
+    }
+    desplazamiento += texto.length;
+  }
+  if (!celdas.length) {
+    return null;
+  }
+  return pizarraTramoDeRaya(
+    [
+      {
+        top: caja.top,
+        alto: caja.height,
+        x: caja.left,
+        ancho: celdas[celdas.length - 1].x1 - caja.left,
+        celdas
+      }
+    ],
+    puntosCliente
+  );
 };
 
 // scene/ShapeCache.ts
@@ -8353,6 +8701,13 @@ var ensureFontLoaded = (font, text) => {
   }).catch(() => {
   });
 };
+var lineaConDecoracion = (line2) => line2.segments.some(
+  (segment) => segment.marks.highlight || segment.marks.underline || segment.marks.strike || segment.marks.link
+);
+var trozosDeSegmento = (segment) => pizarraTrozosDe(segment.text).map(([desde, hasta]) => ({
+  texto: segment.text.slice(desde, hasta),
+  x: desde === 0 ? segment.x : segment.x + getLineWidth(segment.text.slice(0, hasta), segment.font) - getLineWidth(segment.text.slice(desde, hasta), segment.font)
+}));
 var drawRichText = (context, element, verticalOffset) => {
   const lines = layoutRichText(element, verticalOffset);
   if (!lines) {
@@ -8388,12 +8743,19 @@ var drawRichText = (context, element, verticalOffset) => {
       );
       context.textAlign = "left";
     }
+    const decorada = lineaConDecoracion(line2);
     for (const segment of line2.segments) {
       ensureFontLoaded(segment.font, segment.text);
       const color2 = segment.marks.color ?? (segment.marks.link ? RICH_TEXT_LINK_COLOR : element.strokeColor);
       context.font = segment.font;
       context.fillStyle = color2;
-      context.fillText(segment.text, segment.x, baseline);
+      if (decorada) {
+        for (const trozo of trozosDeSegmento(segment)) {
+          context.fillText(trozo.texto, trozo.x, baseline);
+        }
+      } else {
+        context.fillText(segment.text, segment.x, baseline);
+      }
       const thickness = getDecorationThickness(segment.fontSize);
       if (segment.marks.underline || segment.marks.link) {
         context.fillRect(
@@ -8477,7 +8839,7 @@ var renderRichTextToSvg = (document2, element, verticalOffset) => {
     }
     for (const segment of line2.segments) {
       const color2 = segment.marks.color ?? (segment.marks.link ? RICH_TEXT_LINK_COLOR : element.strokeColor);
-      const pieces = [text(segment.text, segment.x, baseline, color2, segment.marks)];
+      const pieces = lineaConDecoracion(line2) ? trozosDeSegmento(segment).map((trozo) => text(trozo.texto, trozo.x, baseline, color2, segment.marks)) : [text(segment.text, segment.x, baseline, color2, segment.marks)];
       const thickness = getDecorationThickness(segment.fontSize);
       if (segment.marks.underline || segment.marks.link) {
         pieces.push(rect(segment.x, baseline + segment.fontSize * 0.12, segment.width, thickness, color2));
@@ -11181,6 +11543,25 @@ var PIZARRA_GRAFICO_COLORES = [
 var GRIS_REJILLA = "#dee2e6";
 var GRIS_PISTA = "#e9ecef";
 var RE_COLOR2 = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
+var RE_CLAVE = /^[a-z]{1,12}(:\d{1,3}){0,2}$/;
+var MAX_RESALTADOS = 200;
+var resaltadosDe = (valor) => {
+  if (!valor || typeof valor !== "object" || Array.isArray(valor)) {
+    return null;
+  }
+  const salida = {};
+  for (const [clave, r] of Object.entries(valor).slice(0, MAX_RESALTADOS)) {
+    if (!RE_CLAVE.test(clave) || typeof r?.texto !== "string") {
+      continue;
+    }
+    const texto = r.texto.slice(0, 200);
+    const tramos = pizarraTramosValidos(r.tramos, texto.length);
+    if (tramos.length) {
+      salida[clave] = { texto, tramos };
+    }
+  }
+  return Object.keys(salida).length ? salida : null;
+};
 var pizarraNumero = (valor, decimales = 2) => {
   if (!Number.isFinite(valor)) {
     return "";
@@ -11214,6 +11595,7 @@ var pizarraGraficoDe = (elemento) => {
   const colores = (Array.isArray(g.colores) ? g.colores : []).filter(
     (c) => typeof c === "string" && RE_COLOR2.test(c)
   );
+  const resaltados = resaltadosDe(g.resaltados);
   return {
     tipo: g.tipo,
     datos,
@@ -11222,7 +11604,8 @@ var pizarraGraficoDe = (elemento) => {
     ...typeof g.maximo === "number" && Number.isFinite(g.maximo) && g.maximo > 0 ? { maximo: g.maximo } : {},
     ...conSeries ? { series } : {},
     ...typeof g.tam === "number" && g.tam >= 1 && g.tam <= TAM_MAXIMO ? { tam: g.tam } : {},
-    ...typeof g.letra === "number" && Number.isInteger(g.letra) ? { letra: g.letra } : {}
+    ...typeof g.letra === "number" && Number.isInteger(g.letra) ? { letra: g.letra } : {},
+    ...resaltados ? { resaltados } : {}
   };
 };
 var pizarraValoresDe = (g, d) => g.series && g.series.length >= 2 ? [d.valor, ...d.otros ?? []].slice(0, g.series.length) : [d.valor];
@@ -11263,7 +11646,7 @@ Math.round(
 ) / 10;
 var franjaProgreso = (tam) => Math.ceil(Math.max(36, tam * 1.9 / 0.7 + tam * 0.6));
 var pizarraAltoProgreso = (g, ancho) => franjaProgreso(pizarraTamGrafico(g, ancho, 0)) * Math.max(1, g.datos.length);
-var pizarraGraficoDibujo = (g, ancho, alto, tinta, letra) => {
+var graficoDibujoBase = (g, ancho, alto, tinta, letra) => {
   if (ancho < 4 || alto < 4) {
     return [];
   }
@@ -11283,12 +11666,14 @@ var pizarraGraficoDibujo = (g, ancho, alto, tinta, letra) => {
     color: tinta,
     alinear: "center",
     base: "middle",
-    ...opciones
+    ...opciones,
+    // el texto entero (antes de cortarlo con «…») de los que se pueden subrayar
+    ...opciones.clave && opciones.completo === void 0 ? { completo: t } : {}
   });
   const leyenda = (series) => {
     const fila = tam * 1.6;
     const hueco = tam * 1.2;
-    const piezas = series.map((x) => ({ ...x, ancho: tam * 1.3 + letra.medir(x.nombre, tam) }));
+    const piezas = series.map((x, j) => ({ ...x, j, ancho: tam * 1.3 + letra.medir(x.nombre, tam) }));
     const filas = [[]];
     let ocupado = 0;
     for (const p of piezas) {
@@ -11308,7 +11693,11 @@ var pizarraGraficoDibujo = (g, ancho, alto, tinta, letra) => {
       const y = alto - altoTotal + fila * (i + 0.5);
       for (const p of f) {
         trazos.push({ t: "rect", x, y: y - tam * 0.4, ancho: tam * 0.8, alto: tam * 0.8, relleno: p.color, radio: tam * 0.15 });
-        texto(x + tam * 1.3, y, letra.cortar(p.nombre, ancho - x - tam * 1.3, tam), { alinear: "left" });
+        texto(x + tam * 1.3, y, letra.cortar(p.nombre, ancho - x - tam * 1.3, tam), {
+          alinear: "left",
+          clave: `leyenda:${p.j}`,
+          completo: p.nombre
+        });
         x += p.ancho + hueco;
       }
     });
@@ -11335,9 +11724,14 @@ var pizarraGraficoDibujo = (g, ancho, alto, tinta, letra) => {
             margen * 0.2,
             y,
             letra.cortar(dato.etiqueta, ancho - anchoCifra - tamFila, tamFila),
-            { alinear: "left", tam: tamFila }
+            { alinear: "left", tam: tamFila, clave: `progreso:${i}`, completo: dato.etiqueta }
           );
-          texto(ancho - margen * 0.2, y, cifra, { alinear: "right", negrita: true, tam: tamFila });
+          texto(ancho - margen * 0.2, y, cifra, {
+            alinear: "right",
+            negrita: true,
+            tam: tamFila,
+            clave: `cifra:${i}`
+          });
         }
         trazos.push({
           t: "rect",
@@ -11417,7 +11811,9 @@ var pizarraGraficoDibujo = (g, ancho, alto, tinta, letra) => {
         const y = y0 + i * filaLeyenda + filaLeyenda / 2;
         trazos.push({ t: "rect", x: x0, y: y - tam * 0.4, ancho: tam * 0.8, alto: tam * 0.8, relleno: color2(i), radio: tam * 0.15 });
         texto(x0 + tam * 1.3, y, letra.cortar(textoLeyenda(d), anchoFila, tam), {
-          alinear: "left"
+          alinear: "left",
+          clave: `circular:${i}`,
+          completo: textoLeyenda(d)
         });
       }
       return trazos;
@@ -11444,7 +11840,9 @@ var pizarraGraficoDibujo = (g, ancho, alto, tinta, letra) => {
       g.datos.forEach((d, i) => {
         const y = margen / 2 + hueco * i + (hueco - grueso) / 2;
         texto(x0 - tam * 0.4, y + grueso / 2, letra.cortar(d.etiqueta, anchoEtiquetas - tam * 0.6, tam), {
-          alinear: "right"
+          alinear: "right",
+          clave: `etiqueta:${i}`,
+          completo: d.etiqueta
         });
         valoresDe(d).forEach((v, j) => {
           const yb = y + unaBarra * j;
@@ -11462,7 +11860,11 @@ var pizarraGraficoDibujo = (g, ancho, alto, tinta, letra) => {
             });
           }
           if (g.valores !== false) {
-            texto(x0 + largo + tam * 0.4, yb + hb / 2, numero(v), { alinear: "left", tam: series ? tam * 0.85 : tam });
+            texto(x0 + largo + tam * 0.4, yb + hb / 2, numero(v), {
+              alinear: "left",
+              tam: series ? tam * 0.85 : tam,
+              clave: `valor:${i}:${j}`
+            });
           }
         });
       });
@@ -11491,7 +11893,12 @@ var pizarraGraficoDibujo = (g, ancho, alto, tinta, letra) => {
       eje.marcas.forEach((v, i) => {
         const y = yDe(v);
         trazos.push({ t: "linea", puntos: [[x0, y], [x1, y]], color: GRIS_REJILLA, grosor: 1 });
-        texto(x0 - tam * 0.4, y, marcasTexto[i], { alinear: "right", tam: tam * 0.9, opacidad: 0.65 });
+        texto(x0 - tam * 0.4, y, marcasTexto[i], {
+          alinear: "right",
+          tam: tam * 0.9,
+          opacidad: 0.65,
+          clave: `eje:${i}`
+        });
       });
       const hueco = (x1 - x0) / n2;
       const cero = yDe(0);
@@ -11518,7 +11925,8 @@ var pizarraGraficoDibujo = (g, ancho, alto, tinta, letra) => {
             }
             if (g.valores !== false) {
               texto(x + wb / 2, v >= 0 ? top - tam * 0.7 : top + altoBarra + tam * 0.7, numero(v), {
-                tam: series ? tam * 0.8 : tam
+                tam: series ? tam * 0.8 : tam,
+                clave: `valor:${i}:${j}`
               });
             }
           });
@@ -11532,19 +11940,198 @@ var pizarraGraficoDibujo = (g, ancho, alto, tinta, letra) => {
           puntos.forEach(([x, y], i) => {
             trazos.push({ t: "circulo", x, y, r: grueso * 1.6, relleno: "#ffffff", borde: colorLinea, grosor: grueso });
             if (g.valores !== false) {
-              texto(x, y - tam * 0.9, numero(valoresDe(g.datos[i])[j] ?? 0), { tam: series ? tam * 0.8 : tam });
+              texto(x, y - tam * 0.9, numero(valoresDe(g.datos[i])[j] ?? 0), {
+                tam: series ? tam * 0.8 : tam,
+                clave: `valor:${i}:${j}`
+              });
             }
           });
         }
       }
       g.datos.forEach((d, i) => {
         texto(x0 + hueco * (i + 0.5), y1 + tam * 1.8 / 2, letra.cortar(d.etiqueta, hueco - tam * 0.3, tam), {
-          opacidad: 0.8
+          opacidad: 0.8,
+          clave: `etiqueta:${i}`,
+          completo: d.etiqueta
         });
       });
       return trazos;
     }
   }
+};
+var visibleDe = (t) => t.completo !== void 0 && t.texto !== t.completo && t.texto.endsWith("\u2026") ? t.texto.slice(0, -1) : t.texto;
+var bandaDe = (t) => ({ top: t.y - t.tam * 0.6, alto: t.tam * 1.2 });
+var inicioDeTexto = (t, ancho) => t.alinear === "left" ? t.x : t.alinear === "right" ? t.x - ancho : t.x - ancho / 2;
+var pizarraResaltadoDeClave = (g, clave, textoActual) => {
+  const r = g.resaltados?.[clave];
+  return r ? pizarraTramosEnTexto(pizarraAjustarTramos(r.tramos, r.texto, textoActual), textoActual.length) : [];
+};
+var pizarraResaltadosConTramo = (resaltados, clave, textoActual, desde, hasta, color2) => {
+  const salida = { ...resaltados };
+  const limpio = pizarraSinEspaciosEnLasPuntas(textoActual, desde, hasta);
+  const previos = pizarraResaltadoDeClave({ resaltados }, clave, textoActual);
+  const tramos = limpio ? pizarraAplicarTramo(previos, limpio.desde, limpio.hasta, color2) : previos;
+  if (tramos.length) {
+    salida[clave] = { texto: textoActual, tramos };
+  } else {
+    delete salida[clave];
+  }
+  return salida;
+};
+var pizarraResaltadosSin = (resaltados, clave, textoActual, desde = 0, hasta = Infinity) => {
+  if (clave === void 0) {
+    return {};
+  }
+  const salida = { ...resaltados };
+  const tramos = pizarraQuitarTramo(pizarraResaltadoDeClave({ resaltados }, clave, textoActual ?? ""), desde, hasta);
+  if (tramos.length) {
+    salida[clave] = { texto: textoActual ?? "", tramos };
+  } else {
+    delete salida[clave];
+  }
+  return salida;
+};
+var pizarraGraficoDibujo = (g, ancho, alto, tinta, letra) => {
+  const base = graficoDibujoBase(g, ancho, alto, tinta, letra);
+  if (!g.resaltados) {
+    return base;
+  }
+  const salida = [];
+  for (const t of base) {
+    if (t.t === "texto" && t.clave && g.resaltados[t.clave]) {
+      const completo = t.completo ?? t.texto;
+      const visible = visibleDe(t);
+      const tramos = pizarraResaltadoDeClave(g, t.clave, completo);
+      const negrita = !!t.negrita;
+      const medir = (x) => letra.medir(x, t.tam, negrita, t.cursiva);
+      const x0 = inicioDeTexto(t, medir(t.texto));
+      const { top, alto: altoLinea } = bandaDe(t);
+      for (const tr of tramos) {
+        const a = Math.min(tr.desde, visible.length);
+        const b = Math.min(tr.hasta, visible.length);
+        if (b <= a) {
+          continue;
+        }
+        const xa = x0 + medir(visible.slice(0, a));
+        salida.push({
+          t: "rect",
+          x: xa,
+          y: top,
+          ancho: x0 + medir(visible.slice(0, b)) - xa,
+          alto: altoLinea,
+          relleno: tr.color,
+          ...t.opacidad !== void 0 ? { opacidad: t.opacidad } : {}
+        });
+      }
+    }
+    salida.push(t);
+  }
+  return salida;
+};
+var pizarraGraficoTramoDeRaya = (g, ancho, alto, tinta, letra, puntos) => {
+  if (!puntos.length) {
+    return null;
+  }
+  const candidatos = graficoDibujoBase(g, ancho, alto, tinta, letra).filter(
+    (t) => t.t === "texto" && !!t.clave && t.texto !== ""
+  );
+  if (!candidatos.length) {
+    return null;
+  }
+  const paso = Math.max(1, Math.min(...candidatos.map((t) => t.tam)) / 4);
+  const densos = [[puntos[0][0], puntos[0][1]]];
+  for (let i = 1; i < puntos.length; i++) {
+    const [ax, ay] = puntos[i - 1];
+    const [bx, by] = puntos[i];
+    const n2 = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / paso));
+    for (let k = 1; k <= n2; k++) {
+      densos.push([ax + (bx - ax) * k / n2, ay + (by - ay) * k / n2]);
+    }
+  }
+  const enBanda = (t, y) => {
+    const { top, alto: a } = bandaDe(t);
+    return y >= top && y < top + a;
+  };
+  let mejor = null;
+  let mejorCuenta = 0;
+  for (const t of candidatos) {
+    const cuenta = densos.filter(([, y]) => enBanda(t, y)).length;
+    if (cuenta > mejorCuenta) {
+      mejorCuenta = cuenta;
+      mejor = t;
+    }
+  }
+  if (!mejor || mejorCuenta / densos.length < PIZARRA_MIN_SOBRE_TEXTO) {
+    return null;
+  }
+  const renglon = candidatos.filter((t) => Math.abs(t.y - mejor.y) < mejor.tam * 0.3);
+  const salida = [];
+  for (const t of renglon) {
+    const visible = visibleDe(t);
+    const medir = (x) => letra.medir(x, t.tam, !!t.negrita, t.cursiva);
+    const anchoTexto = medir(t.texto);
+    const x0 = inicioDeTexto(t, anchoTexto);
+    const { top, alto: altoLinea } = bandaDe(t);
+    const hold = t.tam;
+    const suyos = densos.filter(([x, y]) => enBanda(t, y) && x >= x0 - hold && x <= x0 + anchoTexto + hold);
+    if (!suyos.length) {
+      continue;
+    }
+    const linea = {
+      top,
+      alto: altoLinea,
+      x: x0,
+      ancho: anchoTexto,
+      celdas: () => pizarraLetrasDe(visible).map(([a, b]) => ({
+        desde: a,
+        hasta: b,
+        x0: x0 + medir(visible.slice(0, a)),
+        x1: x0 + medir(visible.slice(0, b))
+      }))
+    };
+    const tramo = pizarraTramoDeRaya([linea], suyos);
+    if (tramo) {
+      salida.push({ clave: t.clave, texto: t.completo ?? t.texto, ...tramo });
+    }
+  }
+  return salida.length ? salida : null;
+};
+var pizarraGraficoConResaltado = (g) => !!g.resaltados && Object.keys(g.resaltados).length > 0;
+var pizarraResaltadosSinDato = (resaltados, i) => remapear(resaltados, (nombre, a, b) => {
+  const dato = nombre === "leyenda" || nombre === "eje" ? null : a;
+  if (dato === null) {
+    return [a, b];
+  }
+  return dato === i ? null : [dato > i ? dato - 1 : dato, b];
+});
+var pizarraResaltadosSinSerie = (resaltados, j) => remapear(resaltados, (nombre, a, b) => {
+  const serie = nombre === "leyenda" ? a : nombre === "valor" ? b : null;
+  if (serie === null || serie === void 0) {
+    return [a, b];
+  }
+  if (serie === j) {
+    return null;
+  }
+  const nueva = serie > j ? serie - 1 : serie;
+  return nombre === "leyenda" ? [nueva, b] : [a, nueva];
+});
+var remapear = (resaltados, nuevo) => {
+  if (!resaltados) {
+    return void 0;
+  }
+  const salida = {};
+  for (const [clave, r] of Object.entries(resaltados)) {
+    const [nombre, a, b] = clave.split(":");
+    if (a === void 0) {
+      salida[clave] = r;
+      continue;
+    }
+    const hecho = nuevo(nombre, Number(a), b === void 0 ? void 0 : Number(b));
+    if (hecho) {
+      salida[hecho[1] === void 0 ? `${nombre}:${hecho[0]}` : `${nombre}:${hecho[0]}:${hecho[1]}`] = r;
+    }
+  }
+  return Object.keys(salida).length ? salida : void 0;
 };
 
 // element/pizarraTabla.ts
@@ -11604,8 +12191,11 @@ var pizarraTablaDe = (elemento) => {
     const fila = [];
     for (let c = 0; c < nColumnas; c++) {
       const d = cruda[c];
+      const textoCelda = typeof d?.texto === "string" ? d.texto.slice(0, 2e3) : "";
+      const textoBase = typeof d?.resaltadoTexto === "string" ? d.resaltadoTexto.slice(0, 2e3) : textoCelda;
+      const tramos = pizarraTramosValidos(d?.resaltados, textoBase.length);
       fila.push({
-        texto: typeof d?.texto === "string" ? d.texto.slice(0, 2e3) : "",
+        texto: textoCelda,
         ...d?.negrita === true ? { negrita: true } : {},
         ...d?.cursiva === true ? { cursiva: true } : {},
         ...d?.subrayado === true ? { subrayado: true } : {},
@@ -11613,7 +12203,10 @@ var pizarraTablaDe = (elemento) => {
         ...color(d?.color) ? { color: d.color } : {},
         ...color(d?.relleno) ? { relleno: d.relleno } : {},
         ...ALINEAR.includes(d?.alinear) ? { alinear: d.alinear } : {},
-        ...rayasDe(d?.bordes)
+        ...rayasDe(d?.bordes),
+        // SIEMPRE con el texto sobre el que se resaltó: quien cambia solo el `texto`
+        // (el editor, el MCP, pegar) deja ese dato como estaba y el dibujo recoloca
+        ...tramos.length ? { resaltados: tramos, resaltadoTexto: textoBase } : {}
       });
     }
     celdas.push(fila);
@@ -11735,6 +12328,95 @@ var pizarraTablaOscuro = (hex) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 140;
 };
 var oscuro = pizarraTablaOscuro;
+var pizarraResaltadosDeCelda = (celda) => celda.resaltados?.length ? pizarraTramosEnTexto(pizarraAjustarTramos(celda.resaltados, celda.resaltadoTexto ?? celda.texto, celda.texto), celda.texto.length) : [];
+var pizarraCeldaConResaltado = (celda, desde, hasta, color2) => {
+  const limpio = pizarraSinEspaciosEnLasPuntas(celda.texto, desde, hasta);
+  const { resaltados: _a, resaltadoTexto: _b, ...resto } = celda;
+  const tramos = limpio ? pizarraAplicarTramo(pizarraResaltadosDeCelda(celda), limpio.desde, limpio.hasta, color2) : pizarraResaltadosDeCelda(celda);
+  return tramos.length ? { ...resto, resaltados: tramos, resaltadoTexto: celda.texto } : resto;
+};
+var pizarraCeldaSinResaltado = (celda, desde = 0, hasta = Infinity) => {
+  const { resaltados: _a, resaltadoTexto: _b, ...resto } = celda;
+  const tramos = pizarraQuitarTramo(pizarraResaltadosDeCelda(celda), desde, hasta);
+  return tramos.length ? { ...resto, resaltados: tramos, resaltadoTexto: celda.texto } : resto;
+};
+var pizarraTablaRebasada = (tabla) => {
+  if (!pizarraTablaConResaltado(tabla) && !tabla.celdas.some((fila) => fila.some((c) => c.resaltados || c.resaltadoTexto))) {
+    return tabla;
+  }
+  return {
+    ...tabla,
+    celdas: tabla.celdas.map(
+      (fila) => fila.map((c) => {
+        if (!c.resaltados && !c.resaltadoTexto) {
+          return c;
+        }
+        return pizarraCeldaSinResaltado(c, 0, 0);
+      })
+    )
+  };
+};
+var pizarraTablaConResaltado = (tabla) => tabla.celdas.some((fila) => fila.some((c) => pizarraResaltadosDeCelda(c).length > 0));
+var pizarraDesdeLineas = (texto, lineas) => {
+  const salida = [];
+  let pos = 0;
+  for (const linea of lineas) {
+    if (linea === "") {
+      while (pos < texto.length && /\s/.test(texto[pos]))
+        pos++;
+      salida.push({ desde: pos, hasta: pos });
+      continue;
+    }
+    let p = pos;
+    while (p < texto.length && !texto.startsWith(linea, p) && /\s/.test(texto[p]))
+      p++;
+    if (!texto.startsWith(linea, p)) {
+      salida.push({ desde: pos, hasta: pos });
+      continue;
+    }
+    salida.push({ desde: p, hasta: p + linea.length });
+    pos = p + linea.length;
+  }
+  return salida;
+};
+var pizarraDisposicion = (tabla, f, c, xs, ys, letra) => {
+  const celda = tabla.celdas[f][c];
+  const cabecera = tabla.estilo.cabecera;
+  const enCabecera = cabecera && f === 0;
+  const x = xs[c];
+  const y = ys[f];
+  const w = xs[c + 1] - x;
+  const h = ys[f + 1] - y;
+  const relleno = pizarraTablaRelleno(tabla.tam);
+  const lineaAlto = tabla.tam * PIZARRA_TABLA_INTERLINEADO;
+  const tipo = tabla.datos?.tipos[c] ?? "texto";
+  if (!celda.texto || tipo === "estado" && !enCabecera) {
+    return null;
+  }
+  const negrita = !!celda.negrita || enCabecera;
+  const marca = tabla.datos && enCabecera ? tabla.tam * 1.35 : 0;
+  const alinear = celda.alinear ?? (tipo === "numero" && !enCabecera ? "right" : "left");
+  const hueco = tabla.datos && enCabecera ? tabla.tam * 1.3 : 0;
+  const ordenada = enCabecera && tabla.datos?.orden?.columna === c;
+  const sitioFlecha = ordenada ? tabla.tam * 1.1 : 0;
+  const disponible = Math.max(1, w - relleno * 2 - marca - hueco - sitioFlecha);
+  const desdeX = x + relleno + marca;
+  const hastaX = x + w - relleno - hueco - sitioFlecha;
+  const medir = (t) => letra.medir(t, tabla.tam, negrita, celda.cursiva);
+  const completas = pizarraPartir(celda.texto, disponible, medir);
+  let lineas = completas;
+  const caben = Math.max(1, Math.floor((h - relleno * 2) / lineaAlto + 0.01));
+  let cortada = false;
+  if (lineas.length > caben) {
+    lineas = lineas.slice(0, caben);
+    lineas[caben - 1] = letra.cortar(`${lineas[caben - 1]}\u2026`, disponible, tabla.tam, negrita);
+    cortada = true;
+  }
+  const bloque = lineas.length * lineaAlto;
+  const arriba = y + Math.max(relleno, (h - bloque) / 2);
+  return { alinear, desdeX, hastaX, negrita, lineaAlto, arriba, lineas, completas, cortada, enCabecera, ordenada, medir };
+};
+var inicioDeLinea = (d, w) => d.alinear === "left" ? d.desdeX : d.alinear === "right" ? d.hastaX - w : (d.desdeX + d.hastaX) / 2 - w / 2;
 var pizarraTablaAltosNecesarios = (tabla, ancho, letra) => {
   const { xs } = pizarraTablaMedidas(tabla, ancho, 1);
   const relleno = pizarraTablaRelleno(tabla.tam);
@@ -11864,7 +12546,6 @@ var pizarraTablaDibujo = (tabla, ancho, alto, tinta, fondo, letra) => {
         });
         return;
       }
-      let marca = 0;
       if (tabla.datos && enCabecera) {
         const t = tabla.tam;
         const cx = x + relleno + t * 0.45;
@@ -11908,27 +12589,39 @@ var pizarraTablaDibujo = (tabla, ancho, alto, tinta, fondo, letra) => {
             grosor: Math.max(1, t * 0.08)
           });
         }
-        marca = t * 1.35;
       }
-      const alinear = celda.alinear ?? (tipo === "numero" && !enCabecera ? "right" : "left");
-      const hueco = tabla.datos && enCabecera ? tabla.tam * 1.3 : 0;
-      const ordenada = enCabecera && tabla.datos?.orden?.columna === c;
-      const sitioFlecha = ordenada ? tabla.tam * 1.1 : 0;
-      const disponible = Math.max(1, w - relleno * 2 - marca - hueco - sitioFlecha);
-      const desdeX = x + relleno + marca;
-      const hastaX = x + w - relleno - hueco - sitioFlecha;
-      const medir = (t) => letra.medir(t, tabla.tam, negrita, celda.cursiva);
-      let lineas = pizarraPartir(celda.texto, disponible, medir);
-      const caben = Math.max(1, Math.floor((h - relleno * 2) / lineaAlto + 0.01));
-      if (lineas.length > caben) {
-        lineas = lineas.slice(0, caben);
-        lineas[caben - 1] = letra.cortar(`${lineas[caben - 1]}\u2026`, disponible, tabla.tam, negrita);
+      const disp = pizarraDisposicion(tabla, f, c, xs, ys, letra);
+      if (!disp) {
+        return;
       }
-      const bloque = lineas.length * lineaAlto;
-      const arriba = y + Math.max(relleno, (h - bloque) / 2);
+      const { alinear, desdeX, hastaX, lineas, arriba } = disp;
+      const resaltados = pizarraResaltadosDeCelda(celda);
+      const desdeLineas = resaltados.length ? pizarraDesdeLineas(celda.texto, disp.completas) : null;
       lineas.forEach((texto, i) => {
         const tx = alinear === "left" ? desdeX : alinear === "right" ? hastaX : (desdeX + hastaX) / 2;
         const ty = arriba + lineaAlto * (i + 0.5);
+        if (desdeLineas) {
+          const { desde } = desdeLineas[i];
+          const visibles = disp.cortada && i === lineas.length - 1 ? texto.length - 1 : texto.length;
+          const x0 = inicioDeLinea(disp, disp.medir(texto));
+          for (const t of resaltados) {
+            const a = Math.max(t.desde, desde) - desde;
+            const b = Math.min(t.hasta, desde + visibles) - desde;
+            if (b <= a) {
+              continue;
+            }
+            const xa = x0 + disp.medir(texto.slice(0, a));
+            trazos.push({
+              t: "rect",
+              x: xa,
+              y: ty - lineaAlto / 2,
+              ancho: x0 + disp.medir(texto.slice(0, b)) - xa,
+              alto: lineaAlto,
+              relleno: t.color,
+              opacidad
+            });
+          }
+        }
         trazos.push({
           t: "texto",
           x: tx,
@@ -11991,6 +12684,82 @@ var pizarraTablaDibujo = (tabla, ancho, alto, tinta, fondo, letra) => {
     });
   });
   return trazos;
+};
+var pizarraTablaTramoDeRaya = (tabla, ancho, alto, puntos, letra) => {
+  if (!puntos.length) {
+    return null;
+  }
+  const { xs, ys } = pizarraTablaMedidas(tabla, ancho, alto);
+  const paso = Math.max(1, tabla.tam / 4);
+  const densos = [[puntos[0][0], puntos[0][1]]];
+  for (let i = 1; i < puntos.length; i++) {
+    const [ax, ay] = puntos[i - 1];
+    const [bx, by] = puntos[i];
+    const cortes = xs.filter((x) => x > Math.min(ax, bx) && x < Math.max(ax, bx)).map((x) => (x - ax) / (bx - ax || 1)).sort((p, q) => bx >= ax ? p - q : q - p);
+    const marcas = [...cortes, 1];
+    let desde = 0;
+    for (const hasta of marcas) {
+      const n2 = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * (hasta - desde) / paso));
+      for (let k = 1; k <= n2; k++) {
+        const t = desde + (hasta - desde) * k / n2;
+        densos.push([ax + (bx - ax) * t, ay + (by - ay) * t]);
+      }
+      desde = hasta;
+    }
+  }
+  const holgura = tabla.tam;
+  const porFila = new Array(ys.length - 1).fill(0);
+  for (const [x, y] of densos) {
+    if (x < -holgura || x > ancho + holgura) {
+      continue;
+    }
+    const f = ys.findIndex((v, i) => i < ys.length - 1 && y >= v && y < ys[i + 1]);
+    if (f >= 0) {
+      porFila[f]++;
+    }
+  }
+  const fila = porFila.indexOf(Math.max(...porFila));
+  if (fila < 0 || porFila[fila] / densos.length < PIZARRA_MIN_SOBRE_TEXTO) {
+    return null;
+  }
+  const enFila = densos.filter(([, y]) => y >= ys[fila] && y < ys[fila + 1]);
+  const salida = [];
+  for (let c = 0; c < xs.length - 1; c++) {
+    const ultima = c === xs.length - 2;
+    const enCelda = enFila.filter(([x]) => x >= xs[c] && (x < xs[c + 1] || ultima && x <= xs[c + 1]));
+    if (!enCelda.length) {
+      continue;
+    }
+    const disp = pizarraDisposicion(tabla, fila, c, xs, ys, letra);
+    if (!disp) {
+      continue;
+    }
+    const celda = tabla.celdas[fila][c];
+    const desdeLineas = pizarraDesdeLineas(celda.texto, disp.completas);
+    const lineas = disp.lineas.map((texto, i) => {
+      const ancho2 = disp.medir(texto);
+      const x0 = inicioDeLinea(disp, ancho2);
+      const visibles = disp.cortada && i === disp.lineas.length - 1 ? texto.length - 1 : texto.length;
+      return {
+        top: disp.arriba + disp.lineaAlto * i,
+        alto: disp.lineaAlto,
+        x: x0,
+        ancho: ancho2,
+        celdas: () => pizarraLetrasDe(texto.slice(0, visibles)).map(([a, b]) => ({
+          desde: desdeLineas[i].desde + a,
+          hasta: desdeLineas[i].desde + b,
+          x0: x0 + disp.medir(texto.slice(0, a)),
+          x1: x0 + disp.medir(texto.slice(0, b))
+        }))
+      };
+    });
+    const zona = { x: xs[c], y: ys[fila], ancho: xs[c + 1] - xs[c], alto: ys[fila + 1] - ys[fila] };
+    const tramo = pizarraTramoDeRaya(lineas, enCelda, zona);
+    if (tramo) {
+      salida.push({ f: fila, c, ...tramo });
+    }
+  }
+  return salida.length ? salida : null;
 };
 
 // element/pizarraDibujo.ts
@@ -13043,12 +13812,24 @@ var pizarraPintarCarpeta = (context, element, elementsMap, appState) => {
   context.textAlign = "left";
   const letraNombre = `500 ${t.nombre.letra}px ${PIZARRA_LETRA_CARPETA}`;
   context.font = letraNombre;
+  const titulo = getFrameLikeTitle(element);
+  const nombre = pizarraRecortar(titulo, letraNombre, t.ancho);
+  const tramosNombre = pizarraResaltadoDeGrupo(element, titulo);
+  if (tramosNombre.length) {
+    for (const r of pizarraRectasResaltadoCarpeta(
+      w,
+      h,
+      titulo,
+      nombre,
+      tramosNombre,
+      (texto) => context.measureText(texto).width
+    )) {
+      context.fillStyle = r.color;
+      context.fillRect(r.x, r.y, r.ancho, r.alto);
+    }
+  }
   context.fillStyle = PIZARRA_COLOR_NOMBRE_CARPETA;
-  context.fillText(
-    pizarraRecortar(getFrameLikeTitle(element), letraNombre, t.ancho),
-    t.x,
-    t.nombre.base
-  );
+  context.fillText(nombre, t.x, t.nombre.base);
   const cosas = pizarraCosasDe(element.id, elementsMap);
   if (cosas > 0) {
     const letraCosas = `${t.cosas.letra}px ${PIZARRA_LETRA_CARPETA}`;
@@ -22317,6 +23098,35 @@ var renderElementToSvg = (element, elementsMap, rsvg, svgRoot, files, offsetX, o
             "400"
           ]);
         }
+        const tituloCarpeta = getFrameLikeTitle(element);
+        const tramosNombre = pizarraResaltadoDeGrupo(element, tituloCarpeta);
+        if (tramosNombre.length) {
+          const fontNombre = `500 ${t.nombre.letra}px ${PIZARRA_LETRA_CARPETA}`;
+          const mostrado = pizarraRecortar(tituloCarpeta, fontNombre, t.ancho);
+          const lienzo = svgRoot.ownerDocument.createElement("canvas").getContext("2d");
+          if (lienzo) {
+            lienzo.font = fontNombre;
+            for (const r of pizarraRectasResaltadoCarpeta(
+              element.width,
+              element.height,
+              tituloCarpeta,
+              mostrado,
+              tramosNombre,
+              (texto) => lienzo.measureText(texto).width
+            )) {
+              const rect = svgRoot.ownerDocument.createElementNS(
+                SVG_NS,
+                "rect"
+              );
+              rect.setAttribute("x", `${r.x}`);
+              rect.setAttribute("y", `${r.y}`);
+              rect.setAttribute("width", `${r.ancho}`);
+              rect.setAttribute("height", `${r.alto}`);
+              rect.setAttribute("fill", r.color);
+              g.appendChild(rect);
+            }
+          }
+        }
         for (const [texto, letra, base, color2, peso] of lineas) {
           const nodo = svgRoot.ownerDocument.createElementNS(SVG_NS, "text");
           nodo.textContent = pizarraRecortar(
@@ -23367,6 +24177,18 @@ var addFrameLabelsAsTextElements = (elements, opts) => {
       });
       textElement.y -= textElement.height;
       textElement = truncateText(textElement, element.width);
+      const titulo = getFrameLikeTitle(element);
+      const tramos = pizarraResaltadoDeGrupo(element, titulo);
+      if (tramos.length) {
+        const visible = textElement.text !== titulo ? textElement.text.length - 3 : textElement.text.length;
+        textElement = newElementWith(textElement, {
+          richText: pizarraRichTextDeNombre(
+            textElement.text,
+            pizarraTramosEnTexto(tramos, visible)
+          ),
+          originalText: textElement.text
+        });
+      }
       nextElements.push(textElement);
     }
     nextElements.push(element);
@@ -29466,7 +30288,7 @@ var parseFileContents = async (blob) => {
   let contents;
   if (blob.type === MIME_TYPES.png) {
     try {
-      return await (await import("./data/image-HLNQ45L2.js")).decodePngMetadata(blob);
+      return await (await import("./data/image-OMNZRLQD.js")).decodePngMetadata(blob);
     } catch (error) {
       if (error.message === "INVALID") {
         throw new ImageSceneDataError(
@@ -30151,6 +30973,9 @@ export {
   getApproxMinLineHeight,
   setCustomTextMetricsProvider,
   getLineWidth,
+  pizarraTramoDeRaya,
+  pizarraLetrasDe,
+  pizarraSinEspaciosEnLasPuntas,
   wrapText,
   cleanRichTextLink,
   cleanRichTextPlainText,
@@ -30355,6 +31180,14 @@ export {
   pizarraTextosCarpeta,
   PIZARRA_LETRA_CARPETA,
   PIZARRA_COLOR_NOMBRE_CARPETA,
+  pizarraRecortar,
+  pizarraResaltadoDeGrupo,
+  pizarraGrupoConResaltado,
+  pizarraDatosGrupoConResaltado,
+  pizarraDatosGrupoSinResaltado,
+  pizarraTrozosDeNombre,
+  pizarraTramoDeRayaCarpeta,
+  pizarraTramoDeNombreEnDom,
   PIZARRA_SILUETAS,
   esPizarraSiluetaId,
   pizarraSiluetaDe,
@@ -30428,6 +31261,13 @@ export {
   pizarraValoresDe,
   pizarraTamGrafico,
   pizarraAltoProgreso,
+  pizarraResaltadoDeClave,
+  pizarraResaltadosConTramo,
+  pizarraResaltadosSin,
+  pizarraGraficoTramoDeRaya,
+  pizarraGraficoConResaltado,
+  pizarraResaltadosSinDato,
+  pizarraResaltadosSinSerie,
   PIZARRA_TIPOS_COLUMNA,
   PIZARRA_TABLA_MAX,
   PIZARRA_TABLA_INTERLINEADO,
@@ -30438,7 +31278,13 @@ export {
   pizarraTablaRelleno,
   pizarraColorEstado,
   pizarraTablaOscuro,
+  pizarraResaltadosDeCelda,
+  pizarraCeldaConResaltado,
+  pizarraCeldaSinResaltado,
+  pizarraTablaRebasada,
+  pizarraTablaConResaltado,
   pizarraTablaAltosNecesarios,
+  pizarraTablaTramoDeRaya,
   pizarraLetraDeFamilia,
   nativeFileSystemSupported,
   fileOpen,
@@ -30637,4 +31483,4 @@ export {
   getNormalizedZoom,
   getNormalizedGridStep
 };
-//# sourceMappingURL=chunk-E5PMKYRV.js.map
+//# sourceMappingURL=chunk-OFS3VYHA.js.map

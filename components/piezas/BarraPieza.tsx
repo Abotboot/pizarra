@@ -4,6 +4,7 @@ import {
   getCommonBounds,
   PIZARRA_LETRA_PIEZAS,
   pizarraAltoProgreso,
+  pizarraGraficoConResaltado,
   pizarraGraficoDe,
   pizarraPiezaDe,
   pizarraTablaDe,
@@ -43,7 +44,7 @@ import { bordesDe } from "../temas/paletas";
 import { getTablaEditando, suscribirTablaEditando } from "../tabla/editando";
 import { getSeleccionTabla, suscribirSeleccionTabla } from "../tabla/seleccion";
 import { cambiarPiezas } from "./insertar";
-import { opcionesMas } from "../comunes/menuMas";
+import { ACCION_QUITAR_RESALTADO, opcionesMas } from "../comunes/menuMas";
 import { abreUnaLista, esCasillaDe } from "../comunes/escape";
 import { useDeslizar } from "../comunes/useDeslizar";
 import { ListaLetra } from "../comunes/ListaDesplegable";
@@ -450,7 +451,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
       ventanita = (
         <div className="pizarra-barra-forma__menu" role="menu">
           {/* el mismo «⋯» que el de las formas (components/comunes/menuMas.tsx) */}
-          {opcionesMas().map((o) => (
+          {opcionesMas({ quitarResaltado: tipo === "grafico" && piezas.some((e) => pizarraGraficoConResaltado(pizarraGraficoDe(e) ?? {})) }).map((o) => (
             <button
               key={o.accion}
               type="button"
@@ -459,7 +460,18 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
               onMouseDown={sinFoco}
               onClick={() => {
                 setAbierta(null);
-                accion(o.accion);
+                if (o.accion === ACCION_QUITAR_RESALTADO) {
+                  // lo que resaltó el subrayador en los textos del gráfico (Plan 23): UN paso de deshacer
+                  cambiarPiezas(api, ids, (e) => {
+                    const g = e.customData?.pizarraGrafico;
+                    if (!g || !("resaltados" in g)) return null;
+                    const resto = { ...g };
+                    delete resto.resaltados;
+                    return { customData: { ...e.customData, pizarraGrafico: resto } };
+                  });
+                } else {
+                  accion(o.accion);
+                }
                 alLienzo();
               }}
             >

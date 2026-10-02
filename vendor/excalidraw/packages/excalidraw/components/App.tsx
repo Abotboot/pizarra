@@ -598,6 +598,11 @@ import {
   PIZARRA_COLOR_NOMBRE_CARPETA,
   PIZARRA_LETRA_CARPETA,
   pizarraCarpeta,
+  pizarraRecortar,
+  pizarraResaltadoDeGrupo,
+  pizarraTramoDeNombreEnDom,
+  pizarraTramoDeRayaCarpeta,
+  pizarraTrozosDeNombre,
   pizarraTextosCarpeta,
   PIZARRA_GRUPO_MARGEN_CRECER,
   esGrupoPlegado,
@@ -928,6 +933,7 @@ class App extends React.Component<AppProps, AppState> {
         pizarraDesagrupar: this.pizarraDesagrupar,
         pizarraPlegarGrupo: this.pizarraPlegarGrupo,
         pizarraIrAGrupo: this.pizarraIrAGrupo,
+        pizarraTramoDeNombreGrupo: this.pizarraTramoDeNombreGrupo,
         // PIZARRA (2026-09-28): el botón «Encajar todo» de la franja
         pizarraEncajarTodo: this.pizarraEncajarTodo,
         pizarraElegirGrupoEn: this.pizarraElegirGrupoEn,
@@ -1612,6 +1618,8 @@ class App extends React.Component<AppProps, AppState> {
       let frameNameJSX;
 
       const frameName = getFrameLikeTitle(f);
+      // PIZARRA (Plan 23): lo que resaltó el subrayador en el nombre
+      const tramosNombre = pizarraResaltadoDeGrupo(f, frameName);
 
       // PIZARRA (Plan 8): el nombre de un grupo: «Ideas · 3 cosas» y un lápiz
       // para cambiarlo
@@ -1714,7 +1722,36 @@ class App extends React.Component<AppProps, AppState> {
       } else {
         frameNameJSX = (
           <>
-            <span className="pizarra-grupo-nombre__texto">{frameName}</span>
+            <span className="pizarra-grupo-nombre__texto">
+              {tramosNombre.length
+                ? pizarraTrozosDeNombre(frameName, tramosNombre).map(
+                    (trozo, i) =>
+                      trozo.color ? (
+                        // PIZARRA (Plan 23): lo que resaltó el subrayador; en tema
+                        // oscuro, el color pasa por el mismo filtro que el lienzo
+                        // (solo el fondo: la letra no)
+                        <span
+                          key={i}
+                          style={{ position: "relative", zIndex: 0 }}
+                        >
+                          <span
+                            aria-hidden
+                            style={{
+                              position: "absolute",
+                              inset: 0,
+                              zIndex: -1,
+                              background: trozo.color,
+                              filter: isDarkTheme ? THEME_FILTER : "none",
+                            }}
+                          />
+                          {trozo.texto}
+                        </span>
+                      ) : (
+                        <React.Fragment key={i}>{trozo.texto}</React.Fragment>
+                      ),
+                  )
+                : frameName}
+            </span>
             {cosas > 0 && (
               <span className="pizarra-grupo-nombre__cosas">
                 {" · "}
@@ -4750,6 +4787,56 @@ class App extends React.Component<AppProps, AppState> {
    * PIZARRA (Plan 8): la lista de grupos: lleva la pizarra hasta el grupo (sin
    * pasar del 100 %) y lo elige.
    */
+  /**
+   * PIZARRA (Plan 23): qué letras del nombre de un grupo cubre una raya del
+   * subrayador (`puntos`, en coordenadas de la escena). Con el grupo plegado, el
+   * nombre va en la carpeta (lo mide la Pizarra con la letra de su dibujo, en
+   * element/pizarraGrupo.ts); desplegado, lo pinta el DOM y se mide como lo dejó
+   * el navegador. Devuelve el tramo sobre el nombre que se ve.
+   */
+  public pizarraTramoDeNombreGrupo = (
+    id: string,
+    puntos: readonly (readonly [number, number])[],
+  ) => {
+    const grupo = this.scene.getNonDeletedElementsMap().get(id);
+    if (!grupo || !isFrameLikeElement(grupo) || grupo.locked) {
+      return null;
+    }
+    if (esGrupoPlegado(grupo)) {
+      const t = pizarraTextosCarpeta(grupo.width, grupo.height);
+      const font = `500 ${t.nombre.letra}px ${PIZARRA_LETRA_CARPETA}`;
+      const titulo = getFrameLikeTitle(grupo);
+      const medidor = document.createElement("canvas").getContext("2d");
+      if (!medidor) {
+        return null;
+      }
+      medidor.font = font;
+      return pizarraTramoDeRayaCarpeta(
+        grupo,
+        titulo,
+        pizarraRecortar(titulo, font, t.ancho),
+        puntos,
+        (texto) => medidor.measureText(texto).width,
+      );
+    }
+    const nombre = document
+      .getElementById(this.getFrameNameDOMId(grupo))
+      ?.querySelector<HTMLElement>(".pizarra-grupo-nombre__texto");
+    if (!nombre) {
+      return null;
+    }
+    return pizarraTramoDeNombreEnDom(
+      nombre,
+      puntos.map(([x, y]) => {
+        const { x: cx, y: cy } = sceneCoordsToViewportCoords(
+          { sceneX: x, sceneY: y },
+          this.state,
+        );
+        return [cx, cy] as const;
+      }),
+    );
+  };
+
   public pizarraIrAGrupo = (id: string) => {
     const grupo = this.scene.getNonDeletedElementsMap().get(id);
     if (!grupo || !isFrameLikeElement(grupo)) {

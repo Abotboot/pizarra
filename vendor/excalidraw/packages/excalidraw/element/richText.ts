@@ -24,6 +24,7 @@ import {
   getLineWidth,
   measureText,
 } from "./textMeasurements";
+import { pizarraTrozosDe } from "./pizarraTramos";
 import { parseTokens, wrapText } from "./textWrapping";
 import { pizarraLineas } from "./pizarraLineas";
 import type {
@@ -855,6 +856,38 @@ const ensureFontLoaded = (font: string, text: string) => {
 };
 
 /**
+ * PIZARRA (Plan 23): ¿lleva esta línea algo que se dibuja con las MEDIDAS del
+ * texto (resaltado, subrayado, tachado, enlace)? Entonces sus trozos se dibujan
+ * donde dice la medida (`trozosDeSegmento`), para que lo de detrás y lo de
+ * encima acaben en el mismo sitio. Una línea sin nada de eso se dibuja entera,
+ * como siempre (más rápido, y idéntica a la de antes).
+ */
+const lineaConDecoracion = (line: RichTextLayoutLine) =>
+  line.segments.some(
+    (segment) =>
+      segment.marks.highlight ||
+      segment.marks.underline ||
+      segment.marks.strike ||
+      segment.marks.link,
+  );
+
+/**
+ * Los trozos con que se dibuja un segmento: cada uno con su texto y dónde
+ * empieza según la medida (la anchura de lo de antes MÁS el trozo, menos la del
+ * trozo: así cuenta también el ajuste con la letra anterior).
+ */
+const trozosDeSegmento = (segment: RichTextLayoutSegment) =>
+  pizarraTrozosDe(segment.text).map(([desde, hasta]) => ({
+    texto: segment.text.slice(desde, hasta),
+    x:
+      desde === 0
+        ? segment.x
+        : segment.x +
+          getLineWidth(segment.text.slice(0, hasta), segment.font) -
+          getLineWidth(segment.text.slice(desde, hasta), segment.font),
+  }));
+
+/**
  * Dibuja el texto con formato. Devuelve `false` si no puede (sin formato o
  * sin casar): entonces Excalidraw lo dibuja como siempre.
  */
@@ -905,6 +938,7 @@ export const drawRichText = (
       context.textAlign = "left";
     }
 
+    const decorada = lineaConDecoracion(line);
     for (const segment of line.segments) {
       ensureFontLoaded(segment.font, segment.text);
       const color =
@@ -912,7 +946,14 @@ export const drawRichText = (
         (segment.marks.link ? RICH_TEXT_LINK_COLOR : element.strokeColor);
       context.font = segment.font;
       context.fillStyle = color;
-      context.fillText(segment.text, segment.x, baseline);
+      if (decorada) {
+        // PIZARRA (Plan 23): por trozos, donde dice la medida
+        for (const trozo of trozosDeSegmento(segment)) {
+          context.fillText(trozo.texto, trozo.x, baseline);
+        }
+      } else {
+        context.fillText(segment.text, segment.x, baseline);
+      }
       const thickness = getDecorationThickness(segment.fontSize);
       if (segment.marks.underline || segment.marks.link) {
         context.fillRect(
@@ -1013,7 +1054,11 @@ export const renderRichTextToSvg = (
       const color =
         segment.marks.color ??
         (segment.marks.link ? RICH_TEXT_LINK_COLOR : element.strokeColor);
-      const pieces: SVGElement[] = [text(segment.text, segment.x, baseline, color, segment.marks)];
+      // PIZARRA (Plan 23): una línea con resaltado, subrayado, tachado o enlace se
+      // pone por trozos, donde dice la medida (como en el lienzo)
+      const pieces: SVGElement[] = lineaConDecoracion(line)
+        ? trozosDeSegmento(segment).map((trozo) => text(trozo.texto, trozo.x, baseline, color, segment.marks))
+        : [text(segment.text, segment.x, baseline, color, segment.marks)];
       const thickness = getDecorationThickness(segment.fontSize);
       if (segment.marks.underline || segment.marks.link) {
         pieces.push(rect(segment.x, baseline + segment.fontSize * 0.12, segment.width, thickness, color));

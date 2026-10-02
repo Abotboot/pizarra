@@ -18,6 +18,7 @@
  * PURO: de pizarraDibujo.ts solo TIPOS (`npm run probar:tabla`).
  */
 import type { PizarraLetra, PizarraTrazo } from "./pizarraDibujo";
+import { type PizarraTramo } from "./pizarraTramos";
 export type PizarraAlinear = "left" | "center" | "right";
 /** Un lado de una casilla. */
 export type PizarraLado = "arriba" | "abajo" | "izquierda" | "derecha";
@@ -43,6 +44,17 @@ export type PizarraCelda = {
      * quien la cambia pone las dos; si difieren, gana la más gruesa.
      */
     bordes?: Partial<Record<PizarraLado, PizarraRaya>>;
+    /**
+     * PIZARRA (Plan 23): lo que el SUBRAYADOR resaltó de esta casilla, en unidades
+     * de su texto. Se guardan sobre el texto que había al resaltar
+     * (`resaltadoTexto`) y al DIBUJAR se recolocan sobre el de ahora
+     * (`pizarraResaltadosDeCelda`): así sigue bien aunque el texto se cambie
+     * desde donde sea (el editor, el MCP, pegar datos) y al ordenar las filas va
+     * con su casilla. Cada cambio que se guarda lo vuelve a poner al día
+     * (`pizarraTablaRebasada`).
+     */
+    resaltados?: PizarraTramo[];
+    resaltadoTexto?: string;
 };
 export declare const PIZARRA_TIPOS_COLUMNA: readonly ["texto", "numero", "estado", "fecha"];
 export type PizarraTipoColumna = (typeof PIZARRA_TIPOS_COLUMNA)[number];
@@ -118,6 +130,30 @@ export declare const pizarraColorEstado: (texto: string) => string;
  * (`#rrggbbaa`), mezclado con el blanco de debajo: un negro al 10 % es claro.
  */
 export declare const pizarraTablaOscuro: (hex: string) => boolean;
+/** Lo resaltado de una casilla, recolocado sobre el texto que tiene AHORA. */
+export declare const pizarraResaltadosDeCelda: (celda: Pick<PizarraCelda, "texto" | "resaltados" | "resaltadoTexto">) => PizarraTramo[];
+/** Una casilla con un resaltado más encima (sin espacios en las puntas), ya sobre su texto de ahora. */
+export declare const pizarraCeldaConResaltado: (celda: PizarraCelda, desde: number, hasta: number, color: string) => PizarraCelda;
+/** Una casilla sin resaltado (o sin el de ese tramo). */
+export declare const pizarraCeldaSinResaltado: (celda: PizarraCelda, desde?: number, hasta?: number) => PizarraCelda;
+/**
+ * La tabla con lo resaltado de cada casilla puesto al día sobre su texto de
+ * AHORA (`resaltadoTexto` = `texto`). Lo hace cada cambio que se guarda, para
+ * que las ediciones sucesivas se vayan recolocando de una en una (y no todas
+ * juntas desde el texto de la primera vez).
+ */
+export declare const pizarraTablaRebasada: (tabla: PizarraTabla) => PizarraTabla;
+/** ¿Tiene alguna casilla de la tabla algo resaltado? */
+export declare const pizarraTablaConResaltado: (tabla: Pick<PizarraTabla, "celdas">) => boolean;
+/**
+ * Dónde empieza y acaba cada línea (que `pizarraPartir` dio) en el texto de la
+ * casilla: se saltan los espacios en que se cortó la línea. Una línea que no
+ * casa (no debería pasar) se queda sin tramo.
+ */
+export declare const pizarraDesdeLineas: (texto: string, lineas: readonly string[]) => {
+    desde: number;
+    hasta: number;
+}[];
 /**
  * Lo que mide cada fila como poco para que quepa su texto (con su relleno),
  * en px de la pizarra: el editor hace crecer la tabla con esto.
@@ -128,3 +164,22 @@ export declare const pizarraTablaAltosNecesarios: (tabla: PizarraTabla, ancho: n
  * la letra; `fondo`: el de las casillas (el relleno del elemento).
  */
 export declare const pizarraTablaDibujo: (tabla: PizarraTabla, ancho: number, alto: number, tinta: string, fondo: string, letra: PizarraLetra) => PizarraTrazo[];
+/**
+ * Qué letras de qué casillas cubre una raya del subrayador.
+ *
+ * `puntos`: la línea central de la raya, en las coordenadas de la caja de la
+ * tabla (0, 0 arriba a la izquierda; sin girar). La raya cuenta si va por UNA
+ * fila (al menos el 70 % de sus puntos: un barrido en vertical por varias filas
+ * no es subrayar); dentro de ella, por cada casilla que cruza se aplica la
+ * misma cuenta que a un texto (`pizarraTramoDeRaya`) con la casilla como zona:
+ * pasarse un poco del texto, o por arriba y por abajo, no la anula.
+ *
+ * Devuelve, por casilla, el tramo de su texto (`desde`/`hasta` sin quitar los
+ * espacios de las puntas: eso lo hace `pizarraCeldaConResaltado`), o `null`.
+ */
+export declare const pizarraTablaTramoDeRaya: (tabla: PizarraTabla, ancho: number, alto: number, puntos: readonly (readonly [number, number])[], letra: PizarraLetra) => {
+    f: number;
+    c: number;
+    desde: number;
+    hasta: number;
+}[] | null;

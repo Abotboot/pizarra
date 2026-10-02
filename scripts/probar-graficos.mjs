@@ -6,9 +6,14 @@
 // escribe los números al estilo inglés.
 
 import assert from "node:assert/strict";
+import { register } from "node:module";
 import { test } from "node:test";
-import { pizarraLetra } from "../vendor/excalidraw/packages/excalidraw/element/pizarraDibujo.ts";
-import {
+
+// pizarraGrafico.ts importa pizarraTramos.ts SIN extensión (como se escribe en el
+// código que compila Excalidraw): el cargador busca el «.ts» (Plan 23)
+register("./cargador-ts.mjs", import.meta.url);
+const { pizarraLetra } = await import("../vendor/excalidraw/packages/excalidraw/element/pizarraDibujo.ts");
+const {
   PIZARRA_GRAFICO_COLORES,
   pizarraGraficoDe,
   pizarraGraficoDibujo,
@@ -16,7 +21,7 @@ import {
   pizarraNumero,
   pizarraTamGrafico,
   pizarraAltoProgreso,
-} from "../vendor/excalidraw/packages/excalidraw/element/pizarraGrafico.ts";
+} = await import("../vendor/excalidraw/packages/excalidraw/element/pizarraGrafico.ts");
 
 // una letra de mentira: cada letra mide 0,55 de su tamaño
 const letra = pizarraLetra((t, tam) => Array.from(t).length * tam * 0.55);

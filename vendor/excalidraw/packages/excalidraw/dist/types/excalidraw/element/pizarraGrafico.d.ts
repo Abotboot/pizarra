@@ -15,6 +15,7 @@
  * PURO: de pizarraDibujo.ts solo TIPOS (`npm run probar:graficos`).
  */
 import type { PizarraLetra, PizarraTrazo } from "./pizarraDibujo";
+import { type PizarraTramo } from "./pizarraTramos";
 export declare const PIZARRA_TIPOS_GRAFICO: readonly ["barras", "barrasH", "lineas", "circular", "anillo", "progreso"];
 export type PizarraTipoGrafico = (typeof PIZARRA_TIPOS_GRAFICO)[number];
 export type PizarraDatoGrafico = {
@@ -52,6 +53,16 @@ export type PizarraGrafico = {
     tam?: number;
     /** Y su LETRA (el número de familia; Inter, si no se dice: pizarraPiezas.ts). */
     letra?: number;
+    /**
+     * PIZARRA (Plan 23): lo que el SUBRAYADOR resaltó, por texto del gráfico (su
+     * `clave`: `etiqueta:2`, `leyenda:0`, `valor:1:0`…). Cada uno guarda el texto
+     * sobre el que se resaltó, y al dibujar se recoloca sobre el de ahora.
+     */
+    resaltados?: Record<string, PizarraResaltadoGrafico>;
+};
+export type PizarraResaltadoGrafico = {
+    texto: string;
+    tramos: PizarraTramo[];
 };
 export declare const PIZARRA_GRAFICO_MAX_DATOS = 12;
 /** Los colores de fábrica (los fuertes de la paleta de la Pizarra). */
@@ -84,8 +95,44 @@ export declare const pizarraTamGrafico: (g: Pick<PizarraGrafico, "tipo" | "tam">
  * datos, su tipo o su tamaño).
  */
 export declare const pizarraAltoProgreso: (g: Pick<PizarraGrafico, "tipo" | "tam" | "datos">, ancho: number) => number;
+/** Los tramos de un texto del gráfico (por su clave), recolocados sobre el texto que tiene ahora. */
+export declare const pizarraResaltadoDeClave: (g: Pick<PizarraGrafico, "resaltados">, clave: string, textoActual: string) => PizarraTramo[];
+/** Los resaltados con un tramo más (sin espacios en las puntas), sobre el texto de ahora. */
+export declare const pizarraResaltadosConTramo: (resaltados: PizarraGrafico["resaltados"], clave: string, textoActual: string, desde: number, hasta: number, color: string) => Record<string, PizarraResaltadoGrafico>;
 /**
- * El dibujo de un gráfico en una caja de `ancho × alto`. `tinta`: el color de
- * los textos y los ejes.
+ * Los resaltados sin el de ese tramo de ese texto; sin `clave`, todos. `textos`
+ * dice qué texto tiene cada clave ahora (para recolocar lo que se queda).
+ */
+export declare const pizarraResaltadosSin: (resaltados: PizarraGrafico["resaltados"], clave?: string, textoActual?: string, desde?: number, hasta?: number) => Record<string, PizarraResaltadoGrafico>;
+/**
+ * El dibujo de un gráfico en una caja de `ancho × alto`: el de siempre y, detrás
+ * de cada texto que el subrayador resaltó, el color de sus letras. Un gráfico sin
+ * nada resaltado sale idéntico (el mismo arreglo de trazos).
  */
 export declare const pizarraGraficoDibujo: (g: PizarraGrafico, ancho: number, alto: number, tinta: string, letra: PizarraLetra) => PizarraTrazo[];
+/**
+ * Qué letras de qué textos de un gráfico cubre una raya del subrayador.
+ * `puntos`: la línea central de la raya, en las coordenadas de la caja del
+ * gráfico (0, 0 arriba a la izquierda, sin girar). Cuenta si va por UN renglón
+ * (al menos el 70 % de sus puntos: un barrido en vertical no es subrayar) y,
+ * dentro de él, por cada texto que cruza vale la misma cuenta que en un texto.
+ * Devuelve el tramo de cada texto, en su texto ENTERO (`texto`), con su `clave`.
+ */
+export declare const pizarraGraficoTramoDeRaya: (g: PizarraGrafico, ancho: number, alto: number, tinta: string, letra: PizarraLetra, puntos: readonly (readonly [number, number])[]) => {
+    clave: string;
+    texto: string;
+    desde: number;
+    hasta: number;
+}[] | null;
+/** ¿Tiene algo resaltado el gráfico? */
+export declare const pizarraGraficoConResaltado: (g: Pick<PizarraGrafico, "resaltados">) => boolean;
+/**
+ * Los resaltados al quitar un DATO del gráfico: se va el de ese dato y los de
+ * los siguientes bajan un puesto (sus claves llevan el número del dato).
+ */
+export declare const pizarraResaltadosSinDato: (resaltados: PizarraGrafico["resaltados"], i: number) => Record<string, PizarraResaltadoGrafico> | undefined;
+/**
+ * Los resaltados al quitar una SERIE (una línea o las barras de un color): se va
+ * el de esa serie y los de las siguientes bajan un puesto.
+ */
+export declare const pizarraResaltadosSinSerie: (resaltados: PizarraGrafico["resaltados"], j: number) => Record<string, PizarraResaltadoGrafico> | undefined;

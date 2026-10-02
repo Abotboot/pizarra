@@ -4,6 +4,9 @@ import {
   CaptureUpdateAction,
   newElementWith,
   PIZARRA_LETRA_PIEZAS,
+  pizarraCeldaConResaltado,
+  pizarraCeldaSinResaltado,
+  pizarraResaltadosDeCelda,
   pizarraTablaDe,
   type PizarraTabla,
 } from "@excalidraw/excalidraw";
@@ -17,7 +20,7 @@ import { BotonesAlinear, BotonesFormato, iconoAlinear, type Alinear, type Marca 
 import { ListaLetra } from "../comunes/ListaDesplegable";
 import { SelectorTamano } from "../formas/SelectorTamano";
 import { temaElegido } from "../temas/eleccion";
-import { bordesDe, rayasTablaDe, textosDe } from "../temas/paletas";
+import { bordesDe, rayasTablaDe, resaltadosDe, textosDe } from "../temas/paletas";
 import { cambiarTabla, enCasillas, ponerBordes, type ModoBorde } from "./cambios";
 import { adivinarTipo } from "./datos";
 
@@ -66,6 +69,28 @@ const cuerpoDe = (t: PizarraTabla): ReadonlySet<string> | null => {
     if (f > 0) fila.forEach((_, c) => cuerpo.add(`${f}-${c}`));
   });
   return cuerpo;
+};
+
+/**
+ * El color de resaltado que tiene TODO el texto de TODAS las casillas con texto
+ * (de las elegidas o de toda la tabla): el marcado de «Resaltado». `null` si no
+ * es uno solo, entero y para todas.
+ */
+const resaltadoEntero = (tabla: PizarraTabla, casillas: ReadonlySet<string> | null): string | null => {
+  let color: string | null = null;
+  let hay = false;
+  for (let f = 0; f < tabla.celdas.length; f++) {
+    for (let j = 0; j < tabla.celdas[f].length; j++) {
+      const c = tabla.celdas[f][j];
+      if ((casillas && !casillas.has(`${f}-${j}`)) || !c.texto) continue;
+      const tramos = pizarraResaltadosDeCelda(c);
+      if (tramos.length !== 1 || tramos[0].desde !== 0 || tramos[0].hasta !== c.texto.length) return null;
+      if (hay && tramos[0].color !== color) return null;
+      color = tramos[0].color;
+      hay = true;
+    }
+  }
+  return color;
 };
 
 /** El valor que tienen TODAS las casillas elegidas (o todas), o `null` si difieren. */
@@ -302,6 +327,27 @@ export function VentanaTabla({
                   else siguiente.color = color;
                   return siguiente;
                 }),
+              )
+            }
+          />
+          <div className="pizarra-estuche__titulo">Resaltado</div>
+          {/* el MISMO que el de un texto y el del subrayador (Plan 23): a TODO el
+              texto de las casillas elegidas (o de la tabla, sin la cabecera). Para
+              resaltar solo unas letras, el subrayador del estuche sobre la casilla */}
+          <Colores
+            colores={resaltadosDe(tema)}
+            elegido={resaltadoEntero(tabla, casillas ?? cuerpoDe(tabla))}
+            sinColor="Sin resaltar"
+            usados={usados}
+            alElegir={(color) =>
+              cambiar((t) =>
+                enCasillas(t, casillas ?? cuerpoDe(t), (c) =>
+                  color === "transparent"
+                    ? pizarraCeldaSinResaltado(c)
+                    : c.texto
+                    ? pizarraCeldaConResaltado(pizarraCeldaSinResaltado(c), 0, c.texto.length, color)
+                    : c,
+                ),
               )
             }
           />

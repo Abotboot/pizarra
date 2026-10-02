@@ -940,6 +940,17 @@ declare class App extends React.Component<AppProps, AppState> {
      * PIZARRA (Plan 8): la lista de grupos: lleva la pizarra hasta el grupo (sin
      * pasar del 100 %) y lo elige.
      */
+    /**
+     * PIZARRA (Plan 23): qué letras del nombre de un grupo cubre una raya del
+     * subrayador (`puntos`, en coordenadas de la escena). Con el grupo plegado, el
+     * nombre va en la carpeta (lo mide la Pizarra con la letra de su dibujo, en
+     * element/pizarraGrupo.ts); desplegado, lo pinta el DOM y se mide como lo dejó
+     * el navegador. Devuelve el tramo sobre el nombre que se ve.
+     */
+    pizarraTramoDeNombreGrupo: (id: string, puntos: readonly (readonly [number, number])[]) => {
+        desde: number;
+        hasta: number;
+    } | null;
     pizarraIrAGrupo: (id: string) => boolean;
     /**
      * PIZARRA (Plan 8): lo que hace un CLIC (no un arrastre) en un grupo. Lo

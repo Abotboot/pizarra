@@ -566,21 +566,29 @@ import {
   pizarraArchivoDe,
   pizarraBordeEnEje,
   pizarraCarpeta,
+  pizarraCeldaConResaltado,
+  pizarraCeldaSinResaltado,
   pizarraColorEstado,
   pizarraComoCaja,
   pizarraConContorno,
   pizarraCosasPorGrupo,
   pizarraCrecerConSuTexto,
+  pizarraDatosGrupoConResaltado,
+  pizarraDatosGrupoSinResaltado,
   pizarraEncoge,
   pizarraEscondido,
   pizarraFotoDe,
   pizarraFraccionGuardada,
   pizarraFraccionMasCercana,
   pizarraGradosGiro,
+  pizarraGraficoConResaltado,
   pizarraGraficoDe,
+  pizarraGraficoTramoDeRaya,
+  pizarraGrupoConResaltado,
   pizarraIconoDe,
   pizarraLetraDeFamilia,
   pizarraLetraMaxima,
+  pizarraLetrasDe,
   pizarraLimitarFraccion,
   pizarraMigrarAjuste,
   pizarraNumero,
@@ -588,22 +596,38 @@ import {
   pizarraPlegado,
   pizarraPoligonoForma,
   pizarraPuntoEnFraccion,
+  pizarraRecortar,
+  pizarraResaltadoDeClave,
+  pizarraResaltadoDeGrupo,
+  pizarraResaltadosConTramo,
+  pizarraResaltadosDeCelda,
+  pizarraResaltadosSin,
+  pizarraResaltadosSinDato,
+  pizarraResaltadosSinSerie,
   pizarraSiluetaDe,
   pizarraSiluetaPoligono,
   pizarraSiluetaRuta,
   pizarraSiluetaTramos,
   pizarraSinEscondidos,
+  pizarraSinEspaciosEnLasPuntas,
   pizarraSinTemblor,
   pizarraTablaAltosNecesarios,
+  pizarraTablaConResaltado,
   pizarraTablaDe,
   pizarraTablaMedidas,
   pizarraTablaOscuro,
   pizarraTablaRaya,
+  pizarraTablaRebasada,
   pizarraTablaRelleno,
+  pizarraTablaTramoDeRaya,
   pizarraTamGrafico,
   pizarraTextoCosas,
   pizarraTextosCarpeta,
   pizarraTopeDe,
+  pizarraTramoDeNombreEnDom,
+  pizarraTramoDeRaya,
+  pizarraTramoDeRayaCarpeta,
+  pizarraTrozosDeNombre,
   pizarraValoresDe,
   pizarraVolteoDe,
   pngIcon,
@@ -715,7 +739,7 @@ import {
   wrapText,
   youtubeIcon,
   zoomAreaIcon
-} from "./chunk-E5PMKYRV.js";
+} from "./chunk-OFS3VYHA.js";
 import {
   define_import_meta_env_default
 } from "./chunk-XVLJCLW2.js";
@@ -7905,7 +7929,7 @@ var exportCanvas = async (type, elements, appState, files, {
     let blob = canvasToBlob(tempCanvas);
     if (appState.exportEmbedScene) {
       blob = blob.then(
-        (blob2) => import("./data/image-HLNQ45L2.js").then(
+        (blob2) => import("./data/image-OMNZRLQD.js").then(
           ({ encodePngMetadata }) => encodePngMetadata({
             blob: blob2,
             metadata: serializeAsJSON(elements, appState, files, "local")
@@ -26781,6 +26805,7 @@ var App = class _App extends React43.Component {
         const FRAME_NAME_EDIT_PADDING = 6;
         let frameNameJSX;
         const frameName = getFrameLikeTitle(f);
+        const tramosNombre = pizarraResaltadoDeGrupo(f, frameName);
         const cosas = cosasPorGrupo.get(f.id) ?? 0;
         if (this.pizarraCosasNombre.get(f.id) !== cosas) {
           this.pizarraCosasNombre.set(f.id, cosas);
@@ -26851,7 +26876,36 @@ var App = class _App extends React43.Component {
           );
         } else {
           frameNameJSX = /* @__PURE__ */ jsxs80(Fragment24, { children: [
-            /* @__PURE__ */ jsx150("span", { className: "pizarra-grupo-nombre__texto", children: frameName }),
+            /* @__PURE__ */ jsx150("span", { className: "pizarra-grupo-nombre__texto", children: tramosNombre.length ? pizarraTrozosDeNombre(frameName, tramosNombre).map(
+              (trozo, i) => trozo.color ? (
+                // PIZARRA (Plan 23): lo que resaltó el subrayador; en tema
+                // oscuro, el color pasa por el mismo filtro que el lienzo
+                // (solo el fondo: la letra no)
+                /* @__PURE__ */ jsxs80(
+                  "span",
+                  {
+                    style: { position: "relative", zIndex: 0 },
+                    children: [
+                      /* @__PURE__ */ jsx150(
+                        "span",
+                        {
+                          "aria-hidden": true,
+                          style: {
+                            position: "absolute",
+                            inset: 0,
+                            zIndex: -1,
+                            background: trozo.color,
+                            filter: isDarkTheme ? THEME_FILTER : "none"
+                          }
+                        }
+                      ),
+                      trozo.texto
+                    ]
+                  },
+                  i
+                )
+              ) : /* @__PURE__ */ jsx150(React43.Fragment, { children: trozo.texto }, i)
+            ) : frameName }),
             cosas > 0 && /* @__PURE__ */ jsxs80("span", { className: "pizarra-grupo-nombre__cosas", children: [
               " \xB7 ",
               pizarraTextoCosas(cosas)
@@ -28285,6 +28339,50 @@ var App = class _App extends React43.Component {
      * PIZARRA (Plan 8): la lista de grupos: lleva la pizarra hasta el grupo (sin
      * pasar del 100 %) y lo elige.
      */
+    /**
+     * PIZARRA (Plan 23): qué letras del nombre de un grupo cubre una raya del
+     * subrayador (`puntos`, en coordenadas de la escena). Con el grupo plegado, el
+     * nombre va en la carpeta (lo mide la Pizarra con la letra de su dibujo, en
+     * element/pizarraGrupo.ts); desplegado, lo pinta el DOM y se mide como lo dejó
+     * el navegador. Devuelve el tramo sobre el nombre que se ve.
+     */
+    __publicField(this, "pizarraTramoDeNombreGrupo", (id, puntos) => {
+      const grupo = this.scene.getNonDeletedElementsMap().get(id);
+      if (!grupo || !isFrameLikeElement(grupo) || grupo.locked) {
+        return null;
+      }
+      if (esGrupoPlegado(grupo)) {
+        const t2 = pizarraTextosCarpeta(grupo.width, grupo.height);
+        const font = `500 ${t2.nombre.letra}px ${PIZARRA_LETRA_CARPETA}`;
+        const titulo = getFrameLikeTitle(grupo);
+        const medidor = document.createElement("canvas").getContext("2d");
+        if (!medidor) {
+          return null;
+        }
+        medidor.font = font;
+        return pizarraTramoDeRayaCarpeta(
+          grupo,
+          titulo,
+          pizarraRecortar(titulo, font, t2.ancho),
+          puntos,
+          (texto) => medidor.measureText(texto).width
+        );
+      }
+      const nombre = document.getElementById(this.getFrameNameDOMId(grupo))?.querySelector(".pizarra-grupo-nombre__texto");
+      if (!nombre) {
+        return null;
+      }
+      return pizarraTramoDeNombreEnDom(
+        nombre,
+        puntos.map(([x, y]) => {
+          const { x: cx, y: cy } = sceneCoordsToViewportCoords(
+            { sceneX: x, sceneY: y },
+            this.state
+          );
+          return [cx, cy];
+        })
+      );
+    });
     __publicField(this, "pizarraIrAGrupo", (id) => {
       const grupo = this.scene.getNonDeletedElementsMap().get(id);
       if (!grupo || !isFrameLikeElement(grupo)) {
@@ -33016,6 +33114,7 @@ var App = class _App extends React43.Component {
         pizarraDesagrupar: this.pizarraDesagrupar,
         pizarraPlegarGrupo: this.pizarraPlegarGrupo,
         pizarraIrAGrupo: this.pizarraIrAGrupo,
+        pizarraTramoDeNombreGrupo: this.pizarraTramoDeNombreGrupo,
         // PIZARRA (2026-09-28): el botón «Encajar todo» de la franja
         pizarraEncajarTodo: this.pizarraEncajarTodo,
         pizarraElegirGrupoEn: this.pizarraElegirGrupoEn,
@@ -36670,19 +36769,21 @@ var pizarraEngancharFlecha = (flecha, elementos, zoom, fijos) => {
 };
 
 // element/pizarraSubrayado.ts
-var MIN_SOBRE_TEXTO = 0.7;
-var RE_LETRA = /[\p{L}\p{N}\p{M}]/u;
-var esLetra = (texto, i) => i >= 0 && i < texto.length && RE_LETRA.test(texto[i]);
-var caracterEn = (texto, font, x) => {
-  let inicio = 0;
-  for (const letra of Array.from(texto)) {
-    const fin = inicio + letra.length;
-    if (x < getLineWidth(texto.slice(0, fin), font)) {
-      return inicio;
+var celdasDeLinea = (linea, base) => {
+  const celdas = [];
+  let desplazamiento = base;
+  for (const segmento of linea.segments) {
+    for (const [a, b] of pizarraLetrasDe(segmento.text)) {
+      celdas.push({
+        desde: desplazamiento + a,
+        hasta: desplazamiento + b,
+        x0: segmento.x + getLineWidth(segmento.text.slice(0, a), segmento.font),
+        x1: segmento.x + getLineWidth(segmento.text.slice(0, b), segmento.font)
+      });
     }
-    inicio = fin;
+    desplazamiento += segmento.text.length;
   }
-  return Math.max(0, texto.length - 1);
+  return celdas;
 };
 var getPizarraSubrayadoTexto = (texto, puntos, elementos, color) => {
   if (!puntos.length || isRTL(texto.text)) {
@@ -36701,20 +36802,16 @@ var getPizarraSubrayadoTexto = (texto, puntos, elementos, color) => {
   const [, , , , cx, cy] = getElementAbsoluteCoords(texto, mapa);
   const coseno = Math.cos(-texto.angle);
   const seno = Math.sin(-texto.angle);
-  const alto = getLineHeightInPx(texto.fontSize, texto.lineHeight);
-  const aLocal = ([x, y]) => [
+  const aLocal2 = ([x, y]) => [
     coseno * (x - cx) - seno * (y - cy) + texto.width / 2,
     seno * (x - cx) + coseno * (y - cy) + texto.height / 2
   ];
-  const paso = Math.max(2, alto / 4);
-  const densos = [puntos[0]];
-  for (let i = 1; i < puntos.length; i++) {
-    const [ax, ay] = puntos[i - 1];
-    const [bx, by] = puntos[i];
-    const tramos = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / paso));
-    for (let k = 1; k <= tramos; k++) {
-      densos.push([ax + (bx - ax) * k / tramos, ay + (by - ay) * k / tramos]);
-    }
+  let zona = null;
+  const contenedor = texto.containerId ? mapa.get(texto.containerId) : void 0;
+  if (contenedor && contenedor.type !== "arrow") {
+    const [, , , , ccx, ccy] = getElementAbsoluteCoords(contenedor, mapa);
+    const [lx, ly] = aLocal2([ccx, ccy]);
+    zona = { x: lx - contenedor.width / 2, y: ly - contenedor.height / 2, ancho: contenedor.width, alto: contenedor.height };
   }
   const inicioParrafo = [];
   let acumulado = 0;
@@ -36722,53 +36819,22 @@ var getPizarraSubrayadoTexto = (texto, puntos, elementos, color) => {
     inicioParrafo.push(acumulado);
     acumulado += getParagraphText(parrafo).length + 1;
   }
-  let sobreTexto = 0;
-  let desde = Infinity;
-  let hasta = -Infinity;
-  for (const punto of densos) {
-    const [x, y] = aLocal(punto);
-    const indice = lineas.findIndex((l) => y >= l.top && y < l.top + l.height);
-    const linea = lineas[indice];
-    const rango = rangos[indice];
-    if (!linea || !rango || linea.width <= 0) {
-      continue;
-    }
-    if (x < linea.x || x > linea.x + linea.width) {
-      continue;
-    }
-    sobreTexto++;
-    let desplazamiento = rango.start;
-    let caracter = rango.end - 1;
-    for (const segmento of linea.segments) {
-      if (x <= segmento.x + segmento.width) {
-        caracter = desplazamiento + caracterEn(segmento.text, segmento.font, x - segmento.x);
-        break;
-      }
-      desplazamiento += segmento.text.length;
-    }
-    const plano2 = inicioParrafo[rango.paragraph] + caracter;
-    desde = Math.min(desde, plano2);
-    hasta = Math.max(hasta, plano2 + 1);
-  }
-  if (sobreTexto / densos.length < MIN_SOBRE_TEXTO || desde >= hasta) {
+  const lineasDeRaya = lineas.map((l, i) => ({
+    top: l.top,
+    alto: l.height,
+    x: l.x,
+    ancho: l.width,
+    celdas: () => celdasDeLinea(l, inicioParrafo[rangos[i].paragraph] + rangos[i].start)
+  }));
+  const tramo = pizarraTramoDeRaya(lineasDeRaya, puntos.map(aLocal2), zona);
+  if (!tramo) {
     return null;
   }
-  const plano = texto.originalText;
-  while (desde < hasta && !esLetra(plano, desde)) {
-    desde++;
-  }
-  while (hasta > desde && !esLetra(plano, hasta - 1)) {
-    hasta--;
-  }
-  if (desde >= hasta) {
+  const sinBlancos = pizarraSinEspaciosEnLasPuntas(texto.originalText, tramo.desde, tramo.hasta);
+  if (!sinBlancos) {
     return null;
   }
-  while (esLetra(plano, desde - 1)) {
-    desde--;
-  }
-  while (esLetra(plano, hasta)) {
-    hasta++;
-  }
+  const { desde, hasta } = sinBlancos;
   const resaltado = {
     paragraphs: formato.paragraphs.map((parrafo, p) => {
       const inicio = inicioParrafo[p];
@@ -36802,6 +36868,95 @@ var getPizarraSubrayadoTexto = (texto, puntos, elementos, color) => {
   };
   const limpio = normalizeRichText(resaltado);
   return limpio && getRichTextPlainText(limpio) === texto.originalText ? limpio : null;
+};
+
+// renderer/pizarraSubrayadoPiezas.ts
+var aLocal = (elemento, puntos) => {
+  const cx = elemento.x + elemento.width / 2;
+  const cy = elemento.y + elemento.height / 2;
+  const coseno = Math.cos(-elemento.angle);
+  const seno = Math.sin(-elemento.angle);
+  return puntos.map(
+    ([x, y]) => [
+      coseno * (x - cx) - seno * (y - cy) + elemento.width / 2,
+      seno * (x - cx) + coseno * (y - cy) + elemento.height / 2
+    ]
+  );
+};
+var getPizarraSubrayadoPieza = (elemento, puntos, color) => {
+  if (elemento.locked || elemento.isDeleted || puntos.length < 2) {
+    return null;
+  }
+  const pieza = pizarraPiezaDe(elemento);
+  const local = aLocal(elemento, puntos);
+  if (pieza === "tabla") {
+    const tabla = pizarraTablaDe(elemento);
+    if (!tabla) {
+      return null;
+    }
+    const letra = pizarraLetraDeFamilia(tabla.letra ?? PIZARRA_LETRA_PIEZAS);
+    const hechos = pizarraTablaTramoDeRaya(
+      tabla,
+      elemento.width,
+      elemento.height,
+      local,
+      letra
+    );
+    if (!hechos) {
+      return null;
+    }
+    const celdas = tabla.celdas.map((fila) => [...fila]);
+    let cambio = false;
+    for (const { f, c, desde, hasta } of hechos) {
+      const nueva = pizarraCeldaConResaltado(celdas[f][c], desde, hasta, color);
+      cambio || (cambio = nueva !== celdas[f][c]);
+      celdas[f][c] = nueva;
+    }
+    if (!cambio) {
+      return null;
+    }
+    return {
+      ...elemento.customData,
+      pizarraTabla: pizarraTablaRebasada({ ...tabla, celdas })
+    };
+  }
+  if (pieza === "grafico") {
+    const grafico = pizarraGraficoDe(elemento);
+    if (!grafico) {
+      return null;
+    }
+    const letra = pizarraLetraDeFamilia(grafico.letra ?? PIZARRA_LETRA_PIEZAS);
+    const hechos = pizarraGraficoTramoDeRaya(
+      grafico,
+      elemento.width,
+      elemento.height,
+      elemento.strokeColor,
+      letra,
+      local
+    );
+    if (!hechos) {
+      return null;
+    }
+    let resaltados = grafico.resaltados;
+    for (const { clave, texto, desde, hasta } of hechos) {
+      resaltados = pizarraResaltadosConTramo(
+        resaltados,
+        clave,
+        texto,
+        desde,
+        hasta,
+        color
+      );
+    }
+    return {
+      ...elemento.customData,
+      pizarraGrafico: {
+        ...elemento.customData?.pizarraGrafico,
+        resaltados
+      }
+    };
+  }
+  return null;
 };
 
 // components/TTDDialog/TTDDialogTrigger.tsx
@@ -37039,6 +37194,7 @@ export {
   getActiveRichTextEditorVersion,
   getCommonBounds,
   getDataURL,
+  getFrameLikeTitle,
   getFreeDrawSvgPath,
   getLibraryItemsHash,
   getNonDeletedElements,
@@ -37046,6 +37202,7 @@ export {
   getPizarraFormato,
   getPizarraLapiz,
   getPizarraLaser,
+  getPizarraSubrayadoPieza,
   getPizarraSubrayadoTexto,
   getPizarraTamanoElegido,
   getPizarraTrazoMuestra,
@@ -37069,28 +37226,41 @@ export {
   parseLibraryTokensFromUrl,
   pizarraAltoProgreso,
   pizarraArchivoDe,
+  pizarraCeldaConResaltado,
+  pizarraCeldaSinResaltado,
   pizarraColorEstado,
   pizarraCrecerConSuTexto,
+  pizarraDatosGrupoConResaltado,
+  pizarraDatosGrupoSinResaltado,
   pizarraEncoge,
   pizarraEngancharFlecha,
   pizarraFotoDe,
+  pizarraGraficoConResaltado,
   pizarraGraficoDe,
+  pizarraGrupoConResaltado,
   pizarraIconoDe,
   pizarraLetraDeFamilia,
   pizarraLetraMaxima,
   pizarraMigrarAjuste,
   pizarraNumero,
   pizarraPiezaDe,
+  pizarraResaltadoDeClave,
+  pizarraResaltadosDeCelda,
+  pizarraResaltadosSin,
+  pizarraResaltadosSinDato,
+  pizarraResaltadosSinSerie,
   pizarraSiluetaDe,
   pizarraSiluetaPoligono,
   pizarraSiluetaRuta,
   pizarraSiluetaTramos,
   pizarraSinTemblor,
   pizarraTablaAltosNecesarios,
+  pizarraTablaConResaltado,
   pizarraTablaDe,
   pizarraTablaMedidas,
   pizarraTablaOscuro,
   pizarraTablaRaya,
+  pizarraTablaRebasada,
   pizarraTablaRelleno,
   pizarraTamGrafico,
   pizarraTopeDe,

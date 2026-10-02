@@ -32,6 +32,8 @@ import {
   esGrupoPlegado,
   pizarraCosasDe,
   pizarraRecortar,
+  pizarraRectasResaltadoCarpeta,
+  pizarraResaltadoDeGrupo,
   pizarraTextoCosas,
   pizarraTextosCarpeta,
   pizarraCarpetaSvg,
@@ -744,6 +746,38 @@ const renderElementToSvg = (
             PIZARRA_COLOR_COSAS_CARPETA,
             "400",
           ]);
+        }
+        // PIZARRA (Plan 23): lo que resaltó el subrayador en el nombre, detrás de las letras
+        const tituloCarpeta = getFrameLikeTitle(element);
+        const tramosNombre = pizarraResaltadoDeGrupo(element, tituloCarpeta);
+        if (tramosNombre.length) {
+          const fontNombre = `500 ${t.nombre.letra}px ${PIZARRA_LETRA_CARPETA}`;
+          const mostrado = pizarraRecortar(tituloCarpeta, fontNombre, t.ancho);
+          const lienzo = svgRoot.ownerDocument!
+            .createElement("canvas")
+            .getContext("2d");
+          if (lienzo) {
+            lienzo.font = fontNombre;
+            for (const r of pizarraRectasResaltadoCarpeta(
+              element.width,
+              element.height,
+              tituloCarpeta,
+              mostrado,
+              tramosNombre,
+              (texto) => lienzo.measureText(texto).width,
+            )) {
+              const rect = svgRoot.ownerDocument!.createElementNS(
+                SVG_NS,
+                "rect",
+              );
+              rect.setAttribute("x", `${r.x}`);
+              rect.setAttribute("y", `${r.y}`);
+              rect.setAttribute("width", `${r.ancho}`);
+              rect.setAttribute("height", `${r.alto}`);
+              rect.setAttribute("fill", r.color);
+              g.appendChild(rect);
+            }
+          }
         }
         for (const [texto, letra, base, color, peso] of lineas) {
           const nodo = svgRoot.ownerDocument!.createElementNS(SVG_NS, "text");

@@ -76,7 +76,8 @@ test("AU-6: la llave de pestaña: la firmada vale, una inventada o tocada no", a
     assert.equal(await llavePestanaValida(llave), true);
     const [azar, firma] = llave.split(".");
     assert.equal(await llavePestanaValida(`${azar}x.${firma}`), false, "otro número con la misma firma");
-    assert.equal(await llavePestanaValida(`${azar}.${firma.slice(0, -1)}A`), false);
+    // la firma con su última letra cambiada (si ya acababa en «A», por «B»: antes salía igual 1 de cada 64)
+    assert.equal(await llavePestanaValida(`${azar}.${firma.slice(0, -1)}${firma.endsWith("A") ? "B" : "A"}`), false);
     assert.equal(await llavePestanaValida("inventada"), false);
     assert.equal(await llavePestanaValida(`${llave}.sobra`), false);
     assert.equal(await llavePestanaValida(null), false);

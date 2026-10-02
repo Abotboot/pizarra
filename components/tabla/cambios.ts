@@ -4,6 +4,7 @@ import {
   pizarraLetraDeFamilia,
   pizarraTablaAltosNecesarios,
   pizarraTablaDe,
+  pizarraTablaRebasada,
   type PizarraTabla,
 } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
@@ -61,7 +62,8 @@ export const cambiarTabla = (
     const hecho = cambio(tabla, e);
     if (!hecho) return null;
     const caja = { width: hecho.width ?? e.width, height: hecho.height ?? e.height };
-    const ajustada = conAltos(hecho.tabla, caja);
+    // lo que el subrayador resaltó, al día sobre el texto de ahora (Plan 23)
+    const ajustada = conAltos(pizarraTablaRebasada(hecho.tabla), caja);
     return {
       width: caja.width,
       height: ajustada.height,

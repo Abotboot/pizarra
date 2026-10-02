@@ -269,6 +269,29 @@ export { pizarraSinTemblor } from "./element/pizarraRecto";
 // PIZARRA: formas perfectas y subrayado inteligente (Plan 5)
 export { pizarraEngancharFlecha } from "./element/pizarraFormas";
 export { getPizarraSubrayadoTexto } from "./element/pizarraSubrayado";
+// PIZARRA (Plan 23): el subrayador en tablas, gráficos y nombres de grupo, y
+// «Quitar resaltado»
+export { getPizarraSubrayadoPieza } from "./renderer/pizarraSubrayadoPiezas";
+export { getFrameLikeTitle } from "./frame";
+export {
+  pizarraDatosGrupoConResaltado,
+  pizarraDatosGrupoSinResaltado,
+  pizarraGrupoConResaltado,
+} from "./element/pizarraGrupo";
+export {
+  pizarraGraficoConResaltado,
+  pizarraResaltadoDeClave,
+  pizarraResaltadosSin,
+  pizarraResaltadosSinDato,
+  pizarraResaltadosSinSerie,
+} from "./element/pizarraGrafico";
+export {
+  pizarraCeldaConResaltado,
+  pizarraCeldaSinResaltado,
+  pizarraResaltadosDeCelda,
+  pizarraTablaConResaltado,
+  pizarraTablaRebasada,
+} from "./element/pizarraTabla";
 // PIZARRA: «Pasar a texto» elige letra y tamaño con las mismas listas que el
 // panel (los grupos del selector de fuentes y los tamaños de Miro)
 export { PIZARRA_FONT_CATEGORY } from "./fonts/Pizarra/familias";

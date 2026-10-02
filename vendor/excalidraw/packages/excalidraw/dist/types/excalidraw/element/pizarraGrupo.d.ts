@@ -1,4 +1,5 @@
-import type { ElementsMap, ExcalidrawElement, NonDeletedExcalidrawElement } from "./types";
+import { type PizarraTramo } from "./pizarraTramos";
+import type { ElementsMap, ExcalidrawElement, NonDeletedExcalidrawElement, RichText } from "./types";
 /** El nombre de un grupo sin nombre puesto. */
 export declare const PIZARRA_GRUPO_NOMBRE = "Grupo";
 /** El margen alrededor de lo elegido al agrupar. */
@@ -82,4 +83,60 @@ export declare const PIZARRA_COLOR_COSAS_CARPETA = "#6b6b73";
 export declare const pizarraRecortar: (texto: string, font: string, max: number) => string;
 /** Cuántas cosas tiene el grupo (con caché por mapa de elementos). */
 export declare const pizarraCosasDe: (frameId: string, elementsMap: ElementsMap) => number;
+/** Lo resaltado del nombre de un grupo, recolocado sobre el nombre que tiene AHORA (`titulo`). */
+export declare const pizarraResaltadoDeGrupo: (element: ExcalidrawElement | null | undefined, titulo: string) => PizarraTramo[];
+/** ¿Tiene resaltado el nombre de este grupo? */
+export declare const pizarraGrupoConResaltado: (element: ExcalidrawElement | null | undefined) => boolean;
+/** El `customData` del grupo con un resaltado más en su nombre (sin espacios en las puntas). */
+export declare const pizarraDatosGrupoConResaltado: (element: ExcalidrawElement, titulo: string, desde: number, hasta: number, color: string) => {
+    pizarraGrupo?: {
+        [x: string]: any;
+    } | undefined;
+};
+/** El `customData` del grupo sin el resaltado de ese tramo de su nombre (sin tramo, de todo). */
+export declare const pizarraDatosGrupoSinResaltado: (element: ExcalidrawElement, titulo: string, desde?: number, hasta?: number) => {
+    pizarraGrupo?: {
+        [x: string]: any;
+    } | undefined;
+};
+/** El nombre partido en trozos con y sin resaltado (para pintarlo en el DOM). */
+export declare const pizarraTrozosDeNombre: (titulo: string, tramos: readonly PizarraTramo[]) => {
+    texto: string;
+    color: string | null;
+}[];
+/** El nombre como texto con formato, con lo resaltado (para la etiqueta que se dibuja al exportar). */
+export declare const pizarraRichTextDeNombre: (texto: string, tramos: readonly PizarraTramo[]) => RichText;
+/** Lo que se enseña de un nombre cortado con «…»: sin el «…». */
+export declare const pizarraVisibleDeNombre: (titulo: string, mostrado: string) => string;
+/**
+ * Los rectángulos del resaltado del nombre DENTRO de una carpeta (lienzo y
+ * SVG): `x`, `y` y `ancho`/`alto` en las coordenadas de la carpeta. `medir`
+ * mide un texto con la letra del nombre de la carpeta.
+ */
+export declare const pizarraRectasResaltadoCarpeta: (ancho: number, alto: number, titulo: string, mostrado: string, tramos: readonly PizarraTramo[], medir: (texto: string) => number) => {
+    x: number;
+    y: number;
+    ancho: number;
+    alto: number;
+    color: string;
+}[];
+/**
+ * Qué letras del nombre de una CARPETA (un grupo plegado) cubre una raya del
+ * subrayador. `puntos`: la raya en las coordenadas de la escena. `medir`: como
+ * en `pizarraRectasResaltadoCarpeta`. Devuelve el tramo sobre `titulo`.
+ */
+export declare const pizarraTramoDeRayaCarpeta: (element: Pick<ExcalidrawElement, "x" | "y" | "width" | "height">, titulo: string, mostrado: string, puntos: readonly (readonly [number, number])[], medir: (texto: string) => number) => {
+    desde: number;
+    hasta: number;
+} | null;
+/**
+ * Qué letras del nombre de un grupo DESPLEGADO (que pinta el DOM, en un
+ * `<span>`) cubre una raya. `puntosCliente`: la raya en píxeles de la ventana.
+ * Mide las letras como las dejó el navegador (un `Range` por letra), con lo
+ * que cabe a la vista (el nombre largo se corta con «…»).
+ */
+export declare const pizarraTramoDeNombreEnDom: (nombre: HTMLElement, puntosCliente: readonly (readonly [number, number])[]) => {
+    desde: number;
+    hasta: number;
+} | null;
 export {};

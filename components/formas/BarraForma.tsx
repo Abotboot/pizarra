@@ -5,10 +5,13 @@ import {
   getActiveRichTextEditorVersion,
   getPizarraFormato,
   getCommonBounds,
+  getFrameLikeTitle,
   getPizarraTamanoElegido,
   newElementWith,
   PIZARRA_ANCHO_POR_STROKE_WIDTH,
+  pizarraDatosGrupoSinResaltado,
   pizarraEncoge,
+  pizarraGrupoConResaltado,
   pizarraPiezaDe,
   pizarraTopeDe,
   subscribeActiveRichTextEditor,
@@ -69,7 +72,7 @@ import { colocarLetrero, girar, type Caja, type Lado, type Punto } from "./geome
 import { claveGestoUnir, getGestoUnir, setGestoUnir, suscribirGestoUnir } from "./gestoUnir";
 import { IconoForma } from "./IconoForma";
 import { SelectorTamano } from "./SelectorTamano";
-import { opcionesMas } from "../comunes/menuMas";
+import { ACCION_QUITAR_RESALTADO, opcionesMas } from "../comunes/menuMas";
 import { abreUnaLista, esCasillaDe } from "../comunes/escape";
 import { ListaLetra } from "../comunes/ListaDesplegable";
 import { BotonesAlinear, BotonesFormato, iconoAlinear, type Alinear, type Marca } from "../comunes/Formato";
@@ -1404,6 +1407,8 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
               soloDuplicarYEliminar: !!info.grupo,
               // copiar y pegar estilo, donde hay estilo (no en mezclas, imágenes ni fichas)
               conEstilo: !info.mezcla && !info.imagenes && !info.fichas,
+              // lo que resaltó el subrayador en el nombre del grupo (Plan 23)
+              quitarResaltado: !!info.grupo && formas.some((e) => pizarraGrupoConResaltado(e)),
             }).map((o) => (
               <button
                 key={o.accion}
@@ -1415,6 +1420,22 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
                   // AU-15 (auditoría 3): escribiendo, primero se termina de
                   // escribir (antes, «Eliminar» dejaba el texto vivo y huérfano)
                   if (api.getAppState().editingTextElement) api.pizarraTerminarTexto();
+                  if (o.accion === ACCION_QUITAR_RESALTADO) {
+                    // UN paso de deshacer, como un botón de Excalidraw
+                    const ids = new Set(formas.map((e) => e.id));
+                    api.pizarraReemplazarConHistorial(
+                      api.getSceneElementsIncludingDeleted().map((e) =>
+                        ids.has(e.id) && pizarraGrupoConResaltado(e)
+                          ? newElementWith(e, {
+                              customData: pizarraDatosGrupoSinResaltado(e, getFrameLikeTitle(e as never)),
+                            })
+                          : e,
+                      ),
+                    );
+                    setAbierta(null);
+                    alLienzo();
+                    return;
+                  }
                   accionForma(o.accion);
                   setAbierta(null);
                   alLienzo();

@@ -4,6 +4,8 @@ import { IconX } from "@tabler/icons-react";
 import {
   PIZARRA_GRAFICO_MAX_DATOS,
   PIZARRA_GRAFICO_MAX_SERIES,
+  pizarraResaltadosSinDato,
+  pizarraResaltadosSinSerie,
   type PizarraDatoGrafico,
   type PizarraGrafico,
   type PizarraSerie,
@@ -153,11 +155,13 @@ export function VentanitaDatos({
       const v = valoresDe(d).filter((_, i) => i !== j);
       return restantes.length >= 2 ? { etiqueta: d.etiqueta, valor: v[0] ?? 0, otros: v.slice(1) } : { etiqueta: d.etiqueta, valor: v[0] ?? 0 };
     });
+    // lo que el subrayador resaltó va con su serie (Plan 23)
+    const resaltados = pizarraResaltadosSinSerie(grafico.resaltados, j);
     if (restantes.length >= 2) {
-      alCambiar({ series: restantes, datos });
+      alCambiar({ series: restantes, datos, resaltados });
     } else {
       // vuelve a una sola: sin `series`, y la línea con el color de la que queda
-      alCambiar({ series: undefined, datos, ...(lineas ? { colores: [restantes[0].color, ...colores.slice(1)] } : {}) });
+      alCambiar({ series: undefined, datos, resaltados, ...(lineas ? { colores: [restantes[0].color, ...colores.slice(1)] } : {}) });
     }
   };
   const cambiarSerie = (j: number, cambio: Partial<PizarraSerie>) => {
@@ -319,6 +323,8 @@ export function VentanitaDatos({
                   const porDato = !lineas && !series;
                   alCambiar({
                     datos: aDatos(siguientes),
+                    // lo que el subrayador resaltó va con su dato (Plan 23)
+                    resaltados: pizarraResaltadosSinDato(grafico.resaltados, i),
                     ...(porDato ? { colores: colores.filter((_, j) => j !== i) } : {}),
                   });
                 }}

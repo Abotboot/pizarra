@@ -66,6 +66,8 @@ import {
   esGrupoPlegado,
   pizarraCosasDe,
   pizarraRecortar,
+  pizarraRectasResaltadoCarpeta,
+  pizarraResaltadoDeGrupo,
   pizarraTextoCosas,
   pizarraTextosCarpeta,
   pizarraTrazosCarpeta,
@@ -950,12 +952,25 @@ const pizarraPintarCarpeta = (
   context.textAlign = "left";
   const letraNombre = `500 ${t.nombre.letra}px ${PIZARRA_LETRA_CARPETA}`;
   context.font = letraNombre;
+  const titulo = getFrameLikeTitle(element);
+  const nombre = pizarraRecortar(titulo, letraNombre, t.ancho);
+  // PIZARRA (Plan 23): lo que resaltó el subrayador, detrás de las letras
+  const tramosNombre = pizarraResaltadoDeGrupo(element, titulo);
+  if (tramosNombre.length) {
+    for (const r of pizarraRectasResaltadoCarpeta(
+      w,
+      h,
+      titulo,
+      nombre,
+      tramosNombre,
+      (texto) => context.measureText(texto).width,
+    )) {
+      context.fillStyle = r.color;
+      context.fillRect(r.x, r.y, r.ancho, r.alto);
+    }
+  }
   context.fillStyle = PIZARRA_COLOR_NOMBRE_CARPETA;
-  context.fillText(
-    pizarraRecortar(getFrameLikeTitle(element), letraNombre, t.ancho),
-    t.x,
-    t.nombre.base,
-  );
+  context.fillText(nombre, t.x, t.nombre.base);
   const cosas = pizarraCosasDe(element.id, elementsMap);
   if (cosas > 0) {
     const letraCosas = `${t.cosas.letra}px ${PIZARRA_LETRA_CARPETA}`;

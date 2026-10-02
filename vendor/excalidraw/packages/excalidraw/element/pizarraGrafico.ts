@@ -16,6 +16,19 @@
  */
 
 import type { PizarraLetra, PizarraTrazo } from "./pizarraDibujo";
+import {
+  PIZARRA_MIN_SOBRE_TEXTO,
+  pizarraAjustarTramos,
+  pizarraLetrasDe,
+  pizarraQuitarTramo,
+  pizarraTramoDeRaya,
+  pizarraTramosEnTexto,
+  pizarraTramosValidos,
+  pizarraAplicarTramo,
+  pizarraSinEspaciosEnLasPuntas,
+  type PizarraLineaTramos,
+  type PizarraTramo,
+} from "./pizarraTramos";
 
 export const PIZARRA_TIPOS_GRAFICO = [
   "barras",
@@ -61,7 +74,15 @@ export type PizarraGrafico = {
   tam?: number;
   /** Y su LETRA (el número de familia; Inter, si no se dice: pizarraPiezas.ts). */
   letra?: number;
+  /**
+   * PIZARRA (Plan 23): lo que el SUBRAYADOR resaltó, por texto del gráfico (su
+   * `clave`: `etiqueta:2`, `leyenda:0`, `valor:1:0`…). Cada uno guarda el texto
+   * sobre el que se resaltó, y al dibujar se recoloca sobre el de ahora.
+   */
+  resaltados?: Record<string, PizarraResaltadoGrafico>;
 };
+
+export type PizarraResaltadoGrafico = { texto: string; tramos: PizarraTramo[] };
 
 export const PIZARRA_GRAFICO_MAX_DATOS = 12;
 /** El tamaño de letra más grande que se puede poner (el del «Tamaño» de los textos). */
@@ -80,6 +101,27 @@ export const PIZARRA_GRAFICO_COLORES = [
 const GRIS_REJILLA = "#dee2e6";
 const GRIS_PISTA = "#e9ecef";
 const RE_COLOR = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
+const RE_CLAVE = /^[a-z]{1,12}(:\d{1,3}){0,2}$/;
+const MAX_RESALTADOS = 200;
+
+/** Lo resaltado que llega de un archivo, comprobado (los que no valen, fuera). */
+const resaltadosDe = (valor: unknown): Record<string, PizarraResaltadoGrafico> | null => {
+  if (!valor || typeof valor !== "object" || Array.isArray(valor)) {
+    return null;
+  }
+  const salida: Record<string, PizarraResaltadoGrafico> = {};
+  for (const [clave, r] of Object.entries(valor as Record<string, any>).slice(0, MAX_RESALTADOS)) {
+    if (!RE_CLAVE.test(clave) || typeof r?.texto !== "string") {
+      continue;
+    }
+    const texto = r.texto.slice(0, 200);
+    const tramos = pizarraTramosValidos(r.tramos, texto.length);
+    if (tramos.length) {
+      salida[clave] = { texto, tramos };
+    }
+  }
+  return Object.keys(salida).length ? salida : null;
+};
 
 /** Números al estilo español: 1.234,5 (los de 4 cifras sin punto, como la RAE). */
 export const pizarraNumero = (valor: number, decimales = 2) => {
@@ -131,6 +173,7 @@ export const pizarraGraficoDe = (
   const colores = (Array.isArray(g.colores) ? g.colores : []).filter(
     (c: unknown): c is string => typeof c === "string" && RE_COLOR.test(c),
   );
+  const resaltados = resaltadosDe(g.resaltados);
   return {
     tipo: g.tipo,
     datos,
@@ -142,6 +185,7 @@ export const pizarraGraficoDe = (
     ...(conSeries ? { series } : {}),
     ...(typeof g.tam === "number" && g.tam >= 1 && g.tam <= TAM_MAXIMO ? { tam: g.tam } : {}),
     ...(typeof g.letra === "number" && Number.isInteger(g.letra) ? { letra: g.letra } : {}),
+    ...(resaltados ? { resaltados } : {}),
   };
 };
 
@@ -222,10 +266,10 @@ export const pizarraAltoProgreso = (
 ) => franjaProgreso(pizarraTamGrafico(g, ancho, 0)) * Math.max(1, g.datos.length);
 
 /**
- * El dibujo de un gráfico en una caja de `ancho × alto`. `tinta`: el color de
- * los textos y los ejes.
+ * El dibujo de un gráfico en una caja de `ancho × alto`, SIN el resaltado del
+ * subrayador. `tinta`: el color de los textos y los ejes.
  */
-export const pizarraGraficoDibujo = (
+const graficoDibujoBase = (
   g: PizarraGrafico,
   ancho: number,
   alto: number,
@@ -260,6 +304,8 @@ export const pizarraGraficoDibujo = (
       alinear: "center",
       base: "middle",
       ...opciones,
+      // el texto entero (antes de cortarlo con «…») de los que se pueden subrayar
+      ...(opciones.clave && opciones.completo === undefined ? { completo: t } : {}),
     });
 
   /**
@@ -270,7 +316,7 @@ export const pizarraGraficoDibujo = (
   const leyenda = (series: readonly PizarraSerie[]) => {
     const fila = tam * 1.6;
     const hueco = tam * 1.2;
-    const piezas = series.map((x) => ({ ...x, ancho: tam * 1.3 + letra.medir(x.nombre, tam) }));
+    const piezas = series.map((x, j) => ({ ...x, j, ancho: tam * 1.3 + letra.medir(x.nombre, tam) }));
     const filas: (typeof piezas)[] = [[]];
     let ocupado = 0;
     for (const p of piezas) {
@@ -290,7 +336,11 @@ export const pizarraGraficoDibujo = (
       const y = alto - altoTotal + fila * (i + 0.5);
       for (const p of f) {
         trazos.push({ t: "rect", x, y: y - tam * 0.4, ancho: tam * 0.8, alto: tam * 0.8, relleno: p.color, radio: tam * 0.15 });
-        texto(x + tam * 1.3, y, letra.cortar(p.nombre, ancho - x - tam * 1.3, tam), { alinear: "left" });
+        texto(x + tam * 1.3, y, letra.cortar(p.nombre, ancho - x - tam * 1.3, tam), {
+          alinear: "left",
+          clave: `leyenda:${p.j}`,
+          completo: p.nombre,
+        });
         x += p.ancho + hueco;
       }
     });
@@ -326,9 +376,14 @@ export const pizarraGraficoDibujo = (
             margen * 0.2,
             y,
             letra.cortar(dato.etiqueta, ancho - anchoCifra - tamFila, tamFila),
-            { alinear: "left", tam: tamFila },
+            { alinear: "left", tam: tamFila, clave: `progreso:${i}`, completo: dato.etiqueta },
           );
-          texto(ancho - margen * 0.2, y, cifra, { alinear: "right", negrita: true, tam: tamFila });
+          texto(ancho - margen * 0.2, y, cifra, {
+            alinear: "right",
+            negrita: true,
+            tam: tamFila,
+            clave: `cifra:${i}`,
+          });
         }
         trazos.push({
           t: "rect",
@@ -419,6 +474,8 @@ export const pizarraGraficoDibujo = (
         trazos.push({ t: "rect", x: x0, y: y - tam * 0.4, ancho: tam * 0.8, alto: tam * 0.8, relleno: color(i), radio: tam * 0.15 });
         texto(x0 + tam * 1.3, y, letra.cortar(textoLeyenda(d), anchoFila, tam), {
           alinear: "left",
+          clave: `circular:${i}`,
+          completo: textoLeyenda(d),
         });
       }
       return trazos;
@@ -450,6 +507,8 @@ export const pizarraGraficoDibujo = (
         const y = margen / 2 + hueco * i + (hueco - grueso) / 2;
         texto(x0 - tam * 0.4, y + grueso / 2, letra.cortar(d.etiqueta, anchoEtiquetas - tam * 0.6, tam), {
           alinear: "right",
+          clave: `etiqueta:${i}`,
+          completo: d.etiqueta,
         });
         valoresDe(d).forEach((v, j) => {
           const yb = y + unaBarra * j;
@@ -467,7 +526,11 @@ export const pizarraGraficoDibujo = (
             });
           }
           if (g.valores !== false) {
-            texto(x0 + largo + tam * 0.4, yb + hb / 2, numero(v), { alinear: "left", tam: series ? tam * 0.85 : tam });
+            texto(x0 + largo + tam * 0.4, yb + hb / 2, numero(v), {
+              alinear: "left",
+              tam: series ? tam * 0.85 : tam,
+              clave: `valor:${i}:${j}`,
+            });
           }
         });
       });
@@ -498,7 +561,12 @@ export const pizarraGraficoDibujo = (
       eje.marcas.forEach((v, i) => {
         const y = yDe(v);
         trazos.push({ t: "linea", puntos: [[x0, y], [x1, y]], color: GRIS_REJILLA, grosor: 1 });
-        texto(x0 - tam * 0.4, y, marcasTexto[i], { alinear: "right", tam: tam * 0.9, opacidad: 0.65 });
+        texto(x0 - tam * 0.4, y, marcasTexto[i], {
+          alinear: "right",
+          tam: tam * 0.9,
+          opacidad: 0.65,
+          clave: `eje:${i}`,
+        });
       });
       const hueco = (x1 - x0) / n;
       const cero = yDe(0);
@@ -526,6 +594,7 @@ export const pizarraGraficoDibujo = (
             if (g.valores !== false) {
               texto(x + wb / 2, v >= 0 ? top - tam * 0.7 : top + altoBarra + tam * 0.7, numero(v), {
                 tam: series ? tam * 0.8 : tam,
+                clave: `valor:${i}:${j}`,
               });
             }
           });
@@ -539,7 +608,10 @@ export const pizarraGraficoDibujo = (
           puntos.forEach(([x, y], i) => {
             trazos.push({ t: "circulo", x, y, r: grueso * 1.6, relleno: "#ffffff", borde: colorLinea, grosor: grueso });
             if (g.valores !== false) {
-              texto(x, y - tam * 0.9, numero(valoresDe(g.datos[i])[j] ?? 0), { tam: series ? tam * 0.8 : tam });
+              texto(x, y - tam * 0.9, numero(valoresDe(g.datos[i])[j] ?? 0), {
+                tam: series ? tam * 0.8 : tam,
+                clave: `valor:${i}:${j}`,
+              });
             }
           });
         }
@@ -548,9 +620,272 @@ export const pizarraGraficoDibujo = (
       g.datos.forEach((d, i) => {
         texto(x0 + hueco * (i + 0.5), y1 + (tam * 1.8) / 2, letra.cortar(d.etiqueta, hueco - tam * 0.3, tam), {
           opacidad: 0.8,
+          clave: `etiqueta:${i}`,
+          completo: d.etiqueta,
         });
       });
       return trazos;
     }
   }
+};
+
+// ── El subrayador en un gráfico (Plan 23) ─────────────────────────────────────
+
+type TrazoTexto = Extract<PizarraTrazo, { t: "texto" }>;
+
+/** Lo que enseña un texto: sin el «…» con que se cortó. */
+const visibleDe = (t: TrazoTexto) => (t.completo !== undefined && t.texto !== t.completo && t.texto.endsWith("…") ? t.texto.slice(0, -1) : t.texto);
+
+/** El renglón de un texto de gráfico: su caja (alto = 1,2 veces la letra, centrada en `y`). */
+const bandaDe = (t: TrazoTexto) => ({ top: t.y - t.tam * 0.6, alto: t.tam * 1.2 });
+
+const inicioDeTexto = (t: TrazoTexto, ancho: number) => (t.alinear === "left" ? t.x : t.alinear === "right" ? t.x - ancho : t.x - ancho / 2);
+
+/** Los tramos de un texto del gráfico (por su clave), recolocados sobre el texto que tiene ahora. */
+export const pizarraResaltadoDeClave = (g: Pick<PizarraGrafico, "resaltados">, clave: string, textoActual: string): PizarraTramo[] => {
+  const r = g.resaltados?.[clave];
+  return r ? pizarraTramosEnTexto(pizarraAjustarTramos(r.tramos, r.texto, textoActual), textoActual.length) : [];
+};
+
+/** Los resaltados con un tramo más (sin espacios en las puntas), sobre el texto de ahora. */
+export const pizarraResaltadosConTramo = (
+  resaltados: PizarraGrafico["resaltados"],
+  clave: string,
+  textoActual: string,
+  desde: number,
+  hasta: number,
+  color: string,
+): Record<string, PizarraResaltadoGrafico> => {
+  const salida = { ...resaltados };
+  const limpio = pizarraSinEspaciosEnLasPuntas(textoActual, desde, hasta);
+  const previos = pizarraResaltadoDeClave({ resaltados }, clave, textoActual);
+  const tramos = limpio ? pizarraAplicarTramo(previos, limpio.desde, limpio.hasta, color) : previos;
+  if (tramos.length) {
+    salida[clave] = { texto: textoActual, tramos };
+  } else {
+    delete salida[clave];
+  }
+  return salida;
+};
+
+/**
+ * Los resaltados sin el de ese tramo de ese texto; sin `clave`, todos. `textos`
+ * dice qué texto tiene cada clave ahora (para recolocar lo que se queda).
+ */
+export const pizarraResaltadosSin = (
+  resaltados: PizarraGrafico["resaltados"],
+  clave?: string,
+  textoActual?: string,
+  desde = 0,
+  hasta = Infinity,
+): Record<string, PizarraResaltadoGrafico> => {
+  if (clave === undefined) {
+    return {};
+  }
+  const salida = { ...resaltados };
+  const tramos = pizarraQuitarTramo(pizarraResaltadoDeClave({ resaltados }, clave, textoActual ?? ""), desde, hasta);
+  if (tramos.length) {
+    salida[clave] = { texto: textoActual ?? "", tramos };
+  } else {
+    delete salida[clave];
+  }
+  return salida;
+};
+
+/**
+ * El dibujo de un gráfico en una caja de `ancho × alto`: el de siempre y, detrás
+ * de cada texto que el subrayador resaltó, el color de sus letras. Un gráfico sin
+ * nada resaltado sale idéntico (el mismo arreglo de trazos).
+ */
+export const pizarraGraficoDibujo = (
+  g: PizarraGrafico,
+  ancho: number,
+  alto: number,
+  tinta: string,
+  letra: PizarraLetra,
+): PizarraTrazo[] => {
+  const base = graficoDibujoBase(g, ancho, alto, tinta, letra);
+  if (!g.resaltados) {
+    return base;
+  }
+  const salida: PizarraTrazo[] = [];
+  for (const t of base) {
+    if (t.t === "texto" && t.clave && g.resaltados[t.clave]) {
+      const completo = t.completo ?? t.texto;
+      const visible = visibleDe(t);
+      const tramos = pizarraResaltadoDeClave(g, t.clave, completo);
+      const negrita = !!t.negrita;
+      const medir = (x: string) => letra.medir(x, t.tam, negrita, t.cursiva);
+      const x0 = inicioDeTexto(t, medir(t.texto));
+      const { top, alto: altoLinea } = bandaDe(t);
+      for (const tr of tramos) {
+        const a = Math.min(tr.desde, visible.length);
+        const b = Math.min(tr.hasta, visible.length);
+        if (b <= a) {
+          continue;
+        }
+        const xa = x0 + medir(visible.slice(0, a));
+        salida.push({
+          t: "rect",
+          x: xa,
+          y: top,
+          ancho: x0 + medir(visible.slice(0, b)) - xa,
+          alto: altoLinea,
+          relleno: tr.color,
+          ...(t.opacidad !== undefined ? { opacidad: t.opacidad } : {}),
+        });
+      }
+    }
+    salida.push(t);
+  }
+  return salida;
+};
+
+/**
+ * Qué letras de qué textos de un gráfico cubre una raya del subrayador.
+ * `puntos`: la línea central de la raya, en las coordenadas de la caja del
+ * gráfico (0, 0 arriba a la izquierda, sin girar). Cuenta si va por UN renglón
+ * (al menos el 70 % de sus puntos: un barrido en vertical no es subrayar) y,
+ * dentro de él, por cada texto que cruza vale la misma cuenta que en un texto.
+ * Devuelve el tramo de cada texto, en su texto ENTERO (`texto`), con su `clave`.
+ */
+export const pizarraGraficoTramoDeRaya = (
+  g: PizarraGrafico,
+  ancho: number,
+  alto: number,
+  tinta: string,
+  letra: PizarraLetra,
+  puntos: readonly (readonly [number, number])[],
+): { clave: string; texto: string; desde: number; hasta: number }[] | null => {
+  if (!puntos.length) {
+    return null;
+  }
+  const candidatos = graficoDibujoBase(g, ancho, alto, tinta, letra).filter(
+    (t): t is TrazoTexto => t.t === "texto" && !!t.clave && t.texto !== "",
+  );
+  if (!candidatos.length) {
+    return null;
+  }
+  // puntos cada cuarto de letra
+  const paso = Math.max(1, Math.min(...candidatos.map((t) => t.tam)) / 4);
+  const densos: [number, number][] = [[puntos[0][0], puntos[0][1]]];
+  for (let i = 1; i < puntos.length; i++) {
+    const [ax, ay] = puntos[i - 1];
+    const [bx, by] = puntos[i];
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / paso));
+    for (let k = 1; k <= n; k++) {
+      densos.push([ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n]);
+    }
+  }
+  // el renglón (los textos que están a la misma altura) por el que más pasa
+  const enBanda = (t: TrazoTexto, y: number) => {
+    const { top, alto: a } = bandaDe(t);
+    return y >= top && y < top + a;
+  };
+  let mejor: TrazoTexto | null = null;
+  let mejorCuenta = 0;
+  for (const t of candidatos) {
+    const cuenta = densos.filter(([, y]) => enBanda(t, y)).length;
+    if (cuenta > mejorCuenta) {
+      mejorCuenta = cuenta;
+      mejor = t;
+    }
+  }
+  if (!mejor || mejorCuenta / densos.length < PIZARRA_MIN_SOBRE_TEXTO) {
+    return null;
+  }
+  const renglon = candidatos.filter((t) => Math.abs(t.y - mejor!.y) < mejor!.tam * 0.3);
+  const salida: { clave: string; texto: string; desde: number; hasta: number }[] = [];
+  for (const t of renglon) {
+    const visible = visibleDe(t);
+    const medir = (x: string) => letra.medir(x, t.tam, !!t.negrita, t.cursiva);
+    const anchoTexto = medir(t.texto);
+    const x0 = inicioDeTexto(t, anchoTexto);
+    const { top, alto: altoLinea } = bandaDe(t);
+    const hold = t.tam;
+    const suyos = densos.filter(([x, y]) => enBanda(t, y) && x >= x0 - hold && x <= x0 + anchoTexto + hold);
+    if (!suyos.length) {
+      continue;
+    }
+    const linea: PizarraLineaTramos = {
+      top,
+      alto: altoLinea,
+      x: x0,
+      ancho: anchoTexto,
+      celdas: () =>
+        pizarraLetrasDe(visible).map(([a, b]) => ({
+          desde: a,
+          hasta: b,
+          x0: x0 + medir(visible.slice(0, a)),
+          x1: x0 + medir(visible.slice(0, b)),
+        })),
+    };
+    const tramo = pizarraTramoDeRaya([linea], suyos);
+    if (tramo) {
+      salida.push({ clave: t.clave!, texto: t.completo ?? t.texto, ...tramo });
+    }
+  }
+  return salida.length ? salida : null;
+};
+
+/** ¿Tiene algo resaltado el gráfico? */
+export const pizarraGraficoConResaltado = (g: Pick<PizarraGrafico, "resaltados">) => !!g.resaltados && Object.keys(g.resaltados).length > 0;
+
+/**
+ * Los resaltados al quitar un DATO del gráfico: se va el de ese dato y los de
+ * los siguientes bajan un puesto (sus claves llevan el número del dato).
+ */
+export const pizarraResaltadosSinDato = (
+  resaltados: PizarraGrafico["resaltados"],
+  i: number,
+): Record<string, PizarraResaltadoGrafico> | undefined =>
+  remapear(resaltados, (nombre, a, b) => {
+    const dato = nombre === "leyenda" || nombre === "eje" ? null : a;
+    if (dato === null) {
+      return [a, b];
+    }
+    return dato === i ? null : [dato > i ? dato - 1 : dato, b];
+  });
+
+/**
+ * Los resaltados al quitar una SERIE (una línea o las barras de un color): se va
+ * el de esa serie y los de las siguientes bajan un puesto.
+ */
+export const pizarraResaltadosSinSerie = (
+  resaltados: PizarraGrafico["resaltados"],
+  j: number,
+): Record<string, PizarraResaltadoGrafico> | undefined =>
+  remapear(resaltados, (nombre, a, b) => {
+    const serie = nombre === "leyenda" ? a : nombre === "valor" ? b : null;
+    if (serie === null || serie === undefined) {
+      return [a, b];
+    }
+    if (serie === j) {
+      return null;
+    }
+    const nueva = serie > j ? serie - 1 : serie;
+    return nombre === "leyenda" ? [nueva, b] : [a, nueva];
+  });
+
+/** Cambia el número de cada clave (`nombre:a` o `nombre:a:b`); `null` la quita. Sin nada que guardar, `undefined`. */
+const remapear = (
+  resaltados: PizarraGrafico["resaltados"],
+  nuevo: (nombre: string, a: number, b: number | undefined) => [number, number | undefined] | null,
+): Record<string, PizarraResaltadoGrafico> | undefined => {
+  if (!resaltados) {
+    return undefined;
+  }
+  const salida: Record<string, PizarraResaltadoGrafico> = {};
+  for (const [clave, r] of Object.entries(resaltados)) {
+    const [nombre, a, b] = clave.split(":");
+    if (a === undefined) {
+      salida[clave] = r;
+      continue;
+    }
+    const hecho = nuevo(nombre, Number(a), b === undefined ? undefined : Number(b));
+    if (hecho) {
+      salida[hecho[1] === undefined ? `${nombre}:${hecho[0]}` : `${nombre}:${hecho[0]}:${hecho[1]}`] = r;
+    }
+  }
+  return Object.keys(salida).length ? salida : undefined;
 };
