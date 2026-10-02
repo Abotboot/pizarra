@@ -29,6 +29,7 @@
 --
 -- Se deshace con 0006_wb_contexto.deshacer.sql.
 -- Se aplica vía MCP de Supabase SOLO si Alejandro lo pide.
+-- APLICADA el 2026-10-02 (migración `0006_wb_contexto`), con AI Studio idéntico antes y después.
 -- =====================================================================
 
 alter table public.wb_pizarras

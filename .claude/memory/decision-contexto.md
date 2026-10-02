@@ -29,6 +29,7 @@ lee antes de cambiar (regla en `mcp/guia.md`); escribirlo a mano también cuenta
 y quita el aviso.
 
 **Why:** que quede claro qué decidió él y qué fue mío.
-**How to apply:** detalle y pruebas CX-… en `CLAUDE.md`. La migración **0006 se escribió y NO se
-aplicó**: sin ella, solo el panel y `contexto_leer`/`contexto_escribir` fallan (502 `migracion`).
-Tras tocar `mcp/`, reiniciar el programa del MCP. Sin probar: su Supabase real y el MCP de verdad.
+**How to apply:** detalle y pruebas CX-… en `CLAUDE.md`. La migración **0006 está APLICADA desde el
+2026-10-02** (a petición de Alejandro, con AI Studio idéntico antes y después: solo `wb_pizarras` ganó la
+columna `contexto`). Tras tocar `mcp/`, reiniciar el programa del MCP. Probado: el MCP de verdad desde
+Claude Code (firma «IA (Claude Code)»). Sin probar: guardar un Contexto con la clave de servidor REAL y Codex.

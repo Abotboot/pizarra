@@ -328,13 +328,15 @@ usa el MCP para los diagramas Mermaid.)
   **no mueve `actualizada_en`** (no son el dibujo, como renombrar) y el listado no los pide
   (regla #8). ⚠️ La sesión de las páginas trae su propia migración: **la suya es la 0004**.
 - **El «Contexto» vive en `wb_pizarras.contexto`** (jsonb, migración **0006**, Plan 23,
-  **escrita y SIN aplicar**: se aplica vía MCP de Supabase solo si Alejandro lo pide, con foto de
-  AI Studio antes y después): `{ version: 1, rev, fuentes[], peticion, decisiones, fuera, anadido,
+  **APLICADA el 2026-10-02** vía MCP de Supabase a petición de Alejandro, con AI Studio idéntico antes y
+  después: mismas 29 tablas con las mismas filas, mismos 13 disparadores, 8 funciones, 23 políticas, 3
+  espacios y 6.150 archivos, mismos avisos de seguridad; solo `wb_pizarras` gana la columna; la
+  migración se llama `0006_wb_contexto` en su historial): `{ version: 1, rev, fuentes[], peticion, decisiones, fuera, anadido,
   creado, actualizado }` (`lib/contexto.ts`). Aparte del dibujo y de los Apuntes (son las notas
   de la persona; esto es la memoria de cómo se hizo). Guardarlo **no mueve `actualizada_en`**.
   `rev` y las fechas las pone el SERVIDOR. «La pizarra cambió después» se calcula con
   `max(wb_paginas.actualizada_en)` y **NO con `wb_pizarras.actualizada_en`** (esa se mueve
-  también al abrir: el «espejo» de la página 1). **Sin la columna** (0006 sin aplicar) abrir,
+  también al abrir: el «espejo» de la página 1). **Sin la columna** (si se deshiciera la 0006) abrir,
   listar y dibujar siguen igual (regla #9: ningún `select` la nombra); solo el panel y las
   herramientas del MCP dicen «Falta aplicar la migración 0006» (502 `migracion`, nunca 503: el MCP
   lo tomaría por «sin llave»).
@@ -1319,7 +1321,7 @@ db/migrations/      0001_wb_guardado.sql, 0002_wb_adjuntos.sql, 0003_wb_notas.sq
                     0004_wb_paginas.sql y 0005_wb_estilos.sql (Plan 20, los estilos «Tuyos»;
                     aplicada el 2026-09-30 con AI Studio idéntico antes y después) (+ .deshacer.sql; el de la 0004 pierde las páginas 2
                     y siguientes). Aplicadas vía MCP. Y la 0006_wb_contexto.sql (Plan 23, la columna
-                    `contexto`): escrita y **SIN aplicar**
+                    `contexto`): **aplicada el 2026-10-02**
 docs/               auto-blindaje.md (errores) · auditorias.md (qué se ha revisado)
                     · separar-de-ai-studio.md (la mudanza futura, paso a paso)
 ```
@@ -2580,7 +2582,8 @@ con una Supabase de MENTIRA, `scripts/pantalla/`, y Chromium de Linux a 1440 × 
 | CX-2 | Las rutas de verdad | 19 de 19 (`probar-rutas-contexto.mjs`): sin la columna, 502 `migracion` en el panel y en el MCP (nunca 503) y abrir la pizarra sigue funcionando; con ella, GET `null` y la fecha del último dibujo (la de la PÁGINA); PUT base 0 → versión 1, creado y actualizado con fechas del servidor y «a mano»; 409 con lo de ahora y «ya lo tengo» 200; sin origen 403, id malo 404, JSON roto 400, forma mala 400, pasado de límite 413 con su motivo; el MCP sin llave 401; GET sin el texto entero de las fuentes, `completo` y `resumen`; PATCH mezcla por apartados, firma «IA (Claude Code)» y la fuente con `id` conserva su texto; el Contexto entero de más de 4 MB, 413 con su motivo; en la papelera 404; «cambió después» solo por dibujar en una página, no por `wb_pizarras.actualizada_en` |
 | CX-3 | Privacidad (regla #9) | Con la Supabase de mentira anotando cada petición: abrir `/p/<id>`, sus páginas, Inicio, Favoritas, Papelera, los Apuntes y `pizarras_listar` → 0 peticiones que nombren `contexto` (a `wb_pizarras` solo piden `id, nombre, notas` · `id, nombre` · las del espejo · las del listado · `notas`); copiar una página a otra pizarra → el destino sin contexto |
 | CX-4 | El panel en pantalla | 20 de 20 (`probar-panel-contexto.mjs`): el botón junto a «Apuntes»; sin la migración, el mensaje y «Reintentar»; el panel en x 68, y 60, 360 × 714, IGUAL que los Apuntes; abrir uno cierra el otro; escribir guarda a 1 s (versión 1, «a mano», «Guardado»); una fuente completa (tipo «Vídeo», título, enlace y 99.000 caracteres de texto) llega a la BD con su id; con 100.000 caracteres, una tecla tarda 26-44 ms; Escape en un apartado largo sale SIN borrar y el segundo cierra, en una casilla corta deshace; «r», Supr y Ctrl+A dentro del panel no tocan la pizarra; lo que escribe la IA con el panel cerrado aparece al reabrir («actualizado por IA (Claude Code)») y lo escrito a mano después se mezcla sin perderlo; si la IA guarda mientras escribes, sale «¿Con cuál te quedas?» al momento (los campos se apagan hasta elegir) y tanto «El mío» como «El guardado» dejan guardar encima; el aviso «La pizarra cambió después de escribir esto» sale al reabrir y se va al escribir otra vez; el panel de «Formas» sale a la derecha del Contexto (x 436 ≥ 428); «Encajar todo» deja lo dibujado a 31 px del panel, lo mismo que con los Apuntes; móvil (375): sin panel ni botón a la vista y sin scroll horizontal; tema oscuro (35, 35, 41); 0 errores en la consola (salvo los 409 y 502 que se provocan) |
-| CX-5 | **SIN medir** | Tu Windows y tu pantalla (las letras se dibujan distinto); **tu base de datos de verdad con la 0006 aplicada** (el compare-and-set `contexto->>rev` usa el mismo patrón que `notas`, pero la Supabase real no se ha probado); el MCP llamado de verdad desde Claude Code o Codex (y que `getClientVersion().name` dé «claude-code» o «codex»); el ratón y el dedo de verdad; un portátil bajo (1366 × 657); y la lista de «tipo» de una fuente abierta dentro de la tarjeta (se mueve con `useEncajar`, no se ha mirado con una fuente cerca del borde de abajo) |
+| CX-5 | **SIN medir** | Tu Windows y tu pantalla (las letras se dibujan distinto); **el camino de PostgREST con la clave de servidor REAL** (la 0006 YA está aplicada en la base de datos de verdad y se comprobó en SQL que `contexto->>rev` vale `null` sin Contexto y compara bien, pero la Pizarra no ha guardado un Contexto contra esa base con su clave: la prueba CX-6 de abajo se hizo con la Supabase de mentira); Codex de verdad (con Claude Code SÍ: CX-6); el ratón y el dedo de verdad; un portátil bajo (1366 × 657); y la lista de «tipo» de una fuente abierta dentro de la tarjeta (se mueve con `useEncajar`, no se ha mirado con una fuente cerca del borde de abajo) |
+| CX-6 | El MCP de verdad (2026-10-02, desde Claude Code) | Con la Pizarra y la Supabase de mentira en local (`.env.local` provisional, ya borrado): `pizarras_listar` ve la pizarra; `contexto_escribir` guarda y firma **«IA (Claude Code)»** (así que `getClientVersion().name` sí da el nombre de Claude Code); `contexto_leer` devuelve el resumen con las fuentes sin su texto entero y, con `completo: true`, el texto entero; la pizarra por su NOMBRE vale en lugar de su id; `ultimoDibujo` = la fecha de la página. Reiniciar el programa del MCP tras cambiar `mcp/` |
 
 - **Para probar con Chromium sin tu base de datos** (así se midió todo lo de arriba):
   `node scripts/pantalla/supabase-de-mentira.mjs`, y la Pizarra con
