@@ -6,6 +6,7 @@ import type { ExcalidrawImperativeAPI, NormalizedZoomValue } from "@excalidraw/e
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useBordeApuntes } from "../apuntes/abierto";
+import { useBordeContexto } from "../contexto/abierto";
 import { useVersionBarra } from "../barraSitio";
 import { estaEscondido, gruposPlegados } from "../grupos/catalogo";
 import { bordePaneles, limiteAbajo } from "../panelesIzquierda";
@@ -73,6 +74,7 @@ const vistaDe = (api: ExcalidrawImperativeAPI): Vista => {
 export function Minimapa({ api }: { api: ExcalidrawImperativeAPI | null }) {
   const visible = useMinimapaVisible();
   const bordeApuntes = useBordeApuntes();
+  const bordeContexto = useBordeContexto();
   const [sitio, setSitio] = useState<Sitio | null>(null);
   const [zen, setZen] = useState(false);
   const [cogido, setCogido] = useState(false);
@@ -132,7 +134,7 @@ export function Minimapa({ api }: { api: ExcalidrawImperativeAPI | null }) {
       observador.disconnect();
       window.removeEventListener("resize", colocar);
     };
-  }, [activo, bordeApuntes, versionBarra]);
+  }, [activo, bordeApuntes, bordeContexto, versionBarra]);
 
   // Dibujar y seguir a la pizarra
   useEffect(() => {

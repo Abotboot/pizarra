@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 
 /**
  * La LLAVE del MCP (Plan 14): mientras la Pizarra no tenga login, las rutas que
- * usa el programa MCP (`app/api/mcp/pizarras` y `app/api/mcp/orden`) piden la
+ * usa el programa MCP (`app/api/mcp/pizarras`, `app/api/mcp/orden`, `app/api/mcp/estilos` y `app/api/mcp/contexto`) piden la
  * cabecera `x-pizarra-mcp` con el valor de `PIZARRA_MCP_LLAVE` (.env.local).
  *
  * - Por CABECERA, nunca en la dirección (un `?llave=` acabaría en los registros).

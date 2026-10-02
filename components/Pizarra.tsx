@@ -37,6 +37,7 @@ import { useTabFormas } from "./formas/useTabFormas";
 import { ListaGrupos } from "./grupos/ListaGrupos";
 import { useGrupos } from "./grupos/useGrupos";
 import { Apuntes } from "./apuntes/Apuntes";
+import { Contexto } from "./contexto/Contexto";
 import { useAtajoLaser } from "./laser/useAtajoLaser";
 import { useFichasAjenas } from "./adjuntar/fichasAjenas";
 import { AvisoLeyendo } from "./pasarATexto/AvisoLeyendo";
@@ -285,14 +286,15 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
       </Excalidraw>
       </div>
       {/* Las páginas, abajo del todo (opción B: dos filas, como Canva). En su
-          fila 2, junto al zoom y deshacer: los «Apuntes» (Plan 10) y la lista de
-          los grupos (Plan 8) */}
+          fila 2, junto al zoom y deshacer: los «Apuntes» (Plan 10), el «Contexto»
+          (Plan 23: cómo y por qué se montó) y la lista de los grupos (Plan 8) */}
       <FranjaPaginas
         api={api}
         paginas={paginas}
         pie={
           <>
             <Apuntes api={api} pizarraId={pizarra.id} notasIniciales={notas} />
+            <Contexto api={api} pizarraId={pizarra.id} />
             <ListaGrupos api={api} />
           </>
         }

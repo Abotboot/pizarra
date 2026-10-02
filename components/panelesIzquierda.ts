@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useState, type CSSProperties, type RefObject } from "react";
 import { useBordeApuntes } from "./apuntes/abierto";
+import { useBordeContexto } from "./contexto/abierto";
 
 /**
  * Dónde van los paneles de las herramientas (el estuche, la cuadrícula de
@@ -25,11 +26,23 @@ const HUECO = 8;
 /** Lo que queda libre al final de la pizarra (lo mismo que la barra). */
 const MARGEN_ABAJO = 16;
 
-/** Dónde empiezan (a la derecha de la barra o de los Apuntes), en px de la ventana. */
+/**
+ * Los paneles que van a la izquierda, junto a la barra (los «Apuntes» y, desde el
+ * Plan 23, el «Contexto»: van en el mismo sitio y no se ven a la vez). Un panel
+ * lateral nuevo: su clase, aquí (también la usan `comunes/foco.ts` y el Ctrl+K
+ * de `formas/BarraForma.tsx`, para no tratar lo escrito en él como de la pizarra).
+ */
+export const PANELES_LATERALES = ".pizarra-apuntes, .pizarra-contexto";
+
+/** Dónde empiezan (a la derecha de la barra o del panel lateral abierto), en px de la ventana. */
 export const bordePaneles = (contenedor: HTMLElement, barra: DOMRect) => {
-  const apuntes = contenedor.querySelector<HTMLElement>(".pizarra-apuntes");
-  const r = apuntes && !apuntes.hidden ? apuntes.getBoundingClientRect() : null;
-  return Math.max(barra.right, r && r.width > 0 ? r.right : 0);
+  let borde = barra.right;
+  for (const panel of contenedor.querySelectorAll<HTMLElement>(PANELES_LATERALES)) {
+    if (panel.hidden) continue;
+    const r = panel.getBoundingClientRect();
+    if (r.width > 0) borde = Math.max(borde, r.right);
+  }
+  return borde;
 };
 
 /** Hasta dónde pueden bajar, en px de la ventana: 16 px antes del final de la pizarra. */
@@ -83,8 +96,9 @@ export function useSitioPanel(
   caja: RefObject<HTMLElement | null>,
 ): { estilo: CSSProperties; hoja: boolean } {
   const [sitio, setSitio] = useState<Sitio | null>(null);
-  // con los «Apuntes» abiertos, a su derecha (Plan 10)
+  // con los «Apuntes» o el «Contexto» abiertos, a su derecha (Plan 10, Plan 23)
   const apuntes = useBordeApuntes();
+  const contexto = useBordeContexto();
 
   useLayoutEffect(() => {
     const colocar = () => {
@@ -137,7 +151,7 @@ export function useSitioPanel(
       orientacion.disconnect();
       fila.removeEventListener("scroll", colocar);
     };
-  }, [barra, contenedor, apuntes, nombreBoton, caja]);
+  }, [barra, contenedor, apuntes, contexto, nombreBoton, caja]);
 
   if (!sitio) return { estilo: { visibility: "hidden" }, hoja: false };
   if (sitio.hoja) {

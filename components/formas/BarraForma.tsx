@@ -92,6 +92,7 @@ import { LAPICES, PUNTOS_GROSOR } from "../lapices";
 import { useEncajarAbiertos } from "../comunes/encajar";
 import { useDeslizar } from "../comunes/useDeslizar";
 import { devolverFocoALaPizarra } from "../comunes/foco";
+import { PANELES_LATERALES } from "../panelesIzquierda";
 
 /**
  * La barra ENCIMA de una forma seleccionada (Plan 6, como Miro; maqueta
@@ -587,8 +588,8 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
         setVentana(null);
         return;
       }
-      // escribiendo en los «Apuntes» (Plan 10), Ctrl+K no es de la forma elegida
-      const enApuntes = e.target instanceof Element && !!e.target.closest(".pizarra-apuntes");
+      // escribiendo en los «Apuntes» (Plan 10) o en el «Contexto» (Plan 23), Ctrl+K no es de la forma elegida
+      const enApuntes = e.target instanceof Element && !!e.target.closest(PANELES_LATERALES);
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k" && !enApuntes) {
         // AU-42 (auditoría 3): Ctrl+K es SOLO el enlace de esta barra. Antes lo
         // atendía también Excalidraw y salían dos cuadros (el suyo tapando la barra)

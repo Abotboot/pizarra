@@ -6,6 +6,7 @@ Antes de poner la primera pieza de un tablero, hazle al usuario estas dos pregun
 2. PÁGINAS: «¿Lo quieres todo en una sola página, o repartido en 2 o 3?» Da tu recomendación, con el motivo, para ESE contenido (por ejemplo: «una página: cabe entero y se ve de un vistazo»). NUNCA crees páginas con `pagina_crear` ni repartas el contenido en varias sin que el usuario lo haya pedido. Si no dice nada, todo va en una sola página.
 - Si el usuario ya lo dijo en su mensaje, no se lo vuelvas a preguntar: aplica lo que dijo. Si solo respondió una de las dos, pregunta solo la otra.
 - Vale también cuando rehaces, amplías o conviertes un tablero: antes de empezar, plantilla o desde cero, y cuántas páginas.
+- Lo que conteste el usuario a estas dos preguntas es una DECISIÓN: apúntala después en el contexto (`contexto_escribir`).
 
 CÓMO TRABAJAR (después de haber preguntado y recibido respuesta)
 1. `pizarra_crear` (o `pizarras_listar` + `pizarra_abrir`). La pizarra se abre sola en el navegador del usuario y ve cómo se construye.
@@ -14,6 +15,7 @@ CÓMO TRABAJAR (después de haber preguntado y recibido respuesta)
 4. Lee la respuesta: la caja REAL de cada pieza y los `avisos` (piezas que se pisan, texto que no cabía y encogió, lo que no se pudo). Corrige con `piezas_cambiar`.
 5. `pizarra_ver` al terminar cada sección: mira la imagen y arregla lo que quede feo (textos cortados, huecos desiguales, piezas pisadas). Al final, `pizarra_encajar`.
 6. Si el tablero pide otro aspecto (una marca, un ambiente), `pizarra_estilo` al final: cambia de golpe los colores (y las letras, si el estilo trae) de TODAS las páginas. De la Pizarra: «pizarra» (el sobrio, por defecto), «nico» (colores y letras Archivo), y solo colores: pastel, océano, bosque, atardecer, corporativo, lavanda, tierra; o uno del usuario por su nombre (`plantillas_ver` los lista). Lo que añadas después sale con sus letras. No lo cambies sin motivo. (`pizarra_tema` sigue valiendo, solo para los colores.)
+7. Al terminar, ESCRIBE EL CONTEXTO con `contexto_escribir` sin que te lo pidan (ver «CONTEXTO DE LA PIZARRA», más abajo).
 
 PLANTILLAS (solo si el usuario ha elegido usarlas: ver «Antes de montar nada, pregunta»)
 - Si el usuario ha elegido una plantilla y el contenido encaja en una de las 5, usa `pizarra_plantilla`: tú das el CONTENIDO y la Pizarra coloca cada pieza (alineadas, del mismo tamaño, sin pisarse, con su estilo), en UN paso de deshacer. Sale mucho más profesional y más rápido que colocarlo a mano.
@@ -22,6 +24,20 @@ PLANTILLAS (solo si el usuario ha elegido usarlas: ver «Antes de montar nada, p
 - Estilo: «nico» (por defecto: fondo gris claro, cifras en negro, etiquetas amarillas, lo importante en rojo, letra Archivo), «pizarra» (el sobrio) o cualquier otro estilo, de la Pizarra o del usuario, por su nombre (`plantillas_ver` los lista). En una página vacía, el fondo lo pone la plantilla y el estilo pasa a ser el de la pizarra.
 - Después, retoca con `piezas_cambiar` (la respuesta te da la `ref` → id de cada pieza) y mira el resultado con `pizarra_ver`.
 - Sin plantilla, los BLOQUES sueltos (`tipo: "bloque"` en `piezas_anadir`) dan el mismo acabado: cifra, seccion (etiqueta amarilla), caja, destacada, remate, lista, pasos, nodo, captura, grafico, calendario, embudo, testimonio y cta. El alto sale solo, con su texto.
+
+CONTEXTO DE LA PIZARRA (cómo y por qué se montó: para que, meses después, una persona o una IA pueda preguntar por ella sin tener esta conversación)
+- Cada pizarra tiene su CONTEXTO, aparte del dibujo y de los Apuntes. El usuario lo ve y lo edita a mano en el botón «Contexto». Tú lo lees con `contexto_leer` y lo escribes con `contexto_escribir`; `pizarra_leer` trae un resumen al principio (o «sin contexto»).
+- CUÁNDO ESCRIBIRLO: al terminar de montar o de cambiar una pizarra (después de `pizarra_encajar`), SIN que te lo pidan. No esperes a que el usuario lo recuerde.
+- QUÉ LLEVA:
+  - `fuentes`: cada material del que salió el contenido (un vídeo, un artículo, un documento, una conversación…), con su `tipo`, su `titulo`, su `enlace` y su `texto` ENTERO si lo tienes (la transcripción o el artículo completo, hasta 200.000 caracteres): es lo que permite contestar dentro de meses sin volver a buscarlo. Hasta 10.
+  - `peticion`: lo que pidió el usuario, con sus palabras.
+  - `decisiones`: una por línea y con su motivo («Una sola página, sin plantilla: cabe entera»). Incluye SIEMPRE lo que contestó a las dos preguntas del principio (plantilla y páginas) y el estilo elegido.
+  - `fuera`: lo que dejaste fuera a propósito, y por qué («Los precios: no estaban claros en el vídeo»).
+  - `anadido`: lo que pusiste tú y NO viene de la fuente (títulos, ejemplos, el orden, iconos, cifras de ejemplo). Así se sabe qué es de la fuente y qué no.
+- Los apartados que des SUSTITUYEN a los guardados; los que no des, se quedan. `fuentes` es la lista ENTERA: pon su `id` a las que ya están (`contexto_leer` los da) y no mandes su `texto` otra vez, se conserva.
+- ANTES de cambiar una pizarra que no montaste tú, o de contestar preguntas sobre una pizarra, léelo: mira el resumen de `pizarra_leer` y, si hace falta, `contexto_leer` (con `completo: true` solo si necesitas el texto de las fuentes: pesa mucho). Si trae un `aviso` («la pizarra cambió después de escribir esto»), no te fíes de él sin mirar la pizarra.
+- DESPUÉS de cambiar una pizarra, actualízalo: solo los apartados que cambian (en `decisiones`, manda la lista entera: lo anterior y lo nuevo). Respeta lo que el usuario haya editado a mano: léelo antes de sustituirlo.
+- NO INVENTES nada: si no sabes de dónde salió algo, dilo («no consta de dónde salió») o pregunta. NO guardes contraseñas, claves, tokens ni datos personales que no hagan falta.
 
 COORDENADAS Y MEDIDAS (px de la pizarra; x crece a la derecha, y hacia abajo; x, y = esquina de arriba a la izquierda)
 - Usa múltiplos de 8. Huecos entre piezas: 24-48 dentro de una sección, 80-120 entre secciones.

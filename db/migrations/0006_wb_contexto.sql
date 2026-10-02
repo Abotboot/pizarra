@@ -1,0 +1,37 @@
+-- =====================================================================
+-- 0006_wb_contexto.sql — Pizarra: el «Contexto» de cada pizarra (Plan 23).
+-- Guarda CÓMO y POR QUÉ se montó: de dónde salió el contenido (el enlace y el
+-- texto de un vídeo, un artículo…), qué pidió la persona, qué se decidió, qué
+-- se dejó fuera a propósito y qué se añadió que NO viene de la fuente. Así,
+-- meses después, una persona o una IA puede preguntar por la pizarra sin tener
+-- la conversación original.
+--
+-- Una columna nueva en wb_pizarras, APARTE del dibujo y de los «Apuntes»
+-- (`notas`, 0003: esas son las notas de la persona; esto, la memoria de cómo se
+-- hizo). Forma del JSON (lib/contexto.ts):
+--   { "version": 1, "rev": 3,
+--     "fuentes": [ { "id": "f1", "tipo": "video", "titulo": "…", "enlace": "…", "texto": "…" } ],
+--     "peticion": "…", "decisiones": "…", "fuera": "…", "anadido": "…",
+--     "creado": { "fecha": "…", "por": "IA (Claude Code)" },
+--     "actualizado": { "fecha": "…", "por": "a mano" } }
+-- null = nunca se escribió nada. Cada fuente puede llevar hasta 200.000
+-- caracteres de texto y el JSON entero hasta 4 MB (lo comprueba el servidor de
+-- la Pizarra: app/api/pizarras/[id]/contexto y app/api/mcp/contexto/[id]).
+--
+-- PRIVACIDAD (regla de oro #9 de la Pizarra): el Contexto no se pide al listar
+-- ni al abrir una pizarra (su columna no está en ningún `select` de esas rutas),
+-- no se copia con las páginas y no sale en lo que se exporta. Si algún día se
+-- comparte una pizarra, el Contexto NO va con ella salvo que su dueño lo active.
+--
+-- ⚠️ Vive en el proyecto de Supabase de AI STUDIO (Golden Rule #7 de la
+-- Pizarra): SOLO añade una columna a wb_pizarras. Ninguna tabla, función,
+-- disparador, regla de acceso ni espacio de AI Studio.
+--
+-- Se deshace con 0006_wb_contexto.deshacer.sql.
+-- Se aplica vía MCP de Supabase SOLO si Alejandro lo pide.
+-- =====================================================================
+
+alter table public.wb_pizarras
+  -- El Contexto de la pizarra (ver arriba). No se pide al listar ni al abrir
+  -- (regla #8 y #9 de la Pizarra): solo al abrir su panel o desde el MCP.
+  add column if not exists contexto jsonb;
