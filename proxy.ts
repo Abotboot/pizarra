@@ -13,6 +13,9 @@ import { GALLETA_PESTANA, llavePestanaValida, nuevaLlavePestana } from "@/lib/pe
  *    sus propias galletas: así no puede leer la sesión de AI Studio, que vive
  *    en `localhost`. Las PÁGINAS pedidas en `localhost` o 127.0.0.1 se mandan
  *    allí (las rutas `/api` no: una pestaña vieja o el MCP siguen funcionando).
+ *    Desde el 2026-10-06, con `PIZARRA_RED` puesta (Tailscale), se mandan a ESA
+ *    dirección —el único enlace de Alejandro en PC, móvil y tablet— y
+ *    `pizarra.localhost` queda solo como salida de emergencia, sin anunciarlo.
  * 3. AU-6: cada página lleva su «llave de pestaña» (lib/pestana.ts), que piden
  *    el canal del MCP y su respuesta.
  */
@@ -27,7 +30,8 @@ export async function proxy(request: NextRequest) {
   const puerto = (anfitrion ?? "").match(/:(\d+)$/)?.[1];
 
   if (!esApi && request.method === "GET" && (nombre === "localhost" || nombre === "127.0.0.1" || nombre === "[::1]")) {
-    const destino = new URL(`${url.pathname}${url.search}`, `http://pizarra.localhost${puerto ? `:${puerto}` : ""}`);
+    const red = process.env.PIZARRA_RED?.trim();
+    const destino = new URL(`${url.pathname}${url.search}`, `http://${red || "pizarra.localhost"}${puerto ? `:${puerto}` : ""}`);
     return NextResponse.redirect(destino, 307);
   }
 

@@ -309,7 +309,7 @@ propósito: dos proyectos con el mismo stack significa que lo aprendido en uno s
 | IA de «Pasar a texto» | Gemini **3.1 Flash-Lite** por su API REST, **solo desde el servidor** (`lib/escritura.ts`), clave `GEMINI_API_KEY` en `.env.local` | `gemini-3.1-flash-lite` (cambiable con `GEMINI_MODEL`) |
 | Guardado | Automático, 1 s después del último cambio, vía el servidor de la Pizarra | — |
 | Login | **Ninguno todavía.** Llega DESPUÉS de separar de AI Studio (Golden Rule #5) | — |
-| Despliegue | Sin decidir. En local, en **`http://pizarra.localhost:3000`** (desde el 2026-09-29, AU-8: con su propio nombre no ve las galletas de AI Studio) y solo en tu ordenador (`next dev -H 127.0.0.1`, AU-4: antes la veía toda la wifi). `localhost:3000` lleva solo a ella (`proxy.ts`) | — |
+| Despliegue | Sin decidir. En local, en **`http://100.79.70.74:3000`** en el PC, el iPhone y la tablet (desde el 2026-10-06, por **Tailscale**: ver «Tailscale» abajo). Es el ÚNICO enlace (Alejandro, 2026-10-06: «a partir de ahora accede a través del enlace…»): `localhost:3000` y `127.0.0.1:3000` llevan solos a él (`proxy.ts`, 307) y `pizarra.localhost:3000` (AU-8) ya no se usa ni se anuncia: queda solo como SALIDA DE EMERGENCIA si Tailscale falla. `next dev -H 0.0.0.0` + `PIZARRA_RED` en `.env.local`: sigue siendo SOLO tu ordenador y esa dirección, porque `proxy.ts` da 403 a cualquier otro anfitrión (AU-3/AU-4) | — |
 | Pagos | **Ninguno.** Fuera de alcance | — |
 
 **Previsto pero NO instalado** (se instala cuando toque su fase, no antes):
@@ -2767,7 +2767,46 @@ ordenador de verdad (en la pestaña en 0 × 0 Excalidraw deja el ☰ abajo, como
 sale de `limiteArriba`, el mismo que usan los «Apuntes»). Word y TXT siguen por su camino de antes
 (`abrirDocumento`), sin tocar.
 
-**Probar en el teléfono de Alejandro por la wifi** (2026-09-30). Se para el `npm run dev` de
+**Tailscale: el MISMO enlace en el PC, el iPhone y la tablet** (2026-10-06, pedido por Alejandro:
+«exactamente el mismo enlace en los tres… déjalo fijo siempre»). Su red privada (tailnet de
+`alejandrozlatin@gmail.com`, plan Free) tiene 3 aparatos: el PC `desktop-546qugg` (**`100.79.70.74`**,
+fijo), `iphone182` (`100.86.156.97`) y `xiaomi-pad-7` (`100.117.197.115`). El enlace de los tres es
+**`http://100.79.70.74:3000`** (con `http://`, no `https`). Cómo queda fijo: `package.json` (`dev`)
+arranca con `-H 0.0.0.0` y `.env.local` lleva `PIZARRA_RED=100.79.70.74` (lib/origen.ts y
+next.config.ts), así que `npm run dev` ya sirve esa dirección sin pedirle nada a nadie.
+- **Se enciende sola con Windows** (2026-10-06, pedido por Alejandro: «quiero que la pizarra esté siempre
+  encendida»): `Pizarra.vbs` en su carpeta de inicio (`shell:startup`, FUERA del repo) lanza `npm run dev`
+  oculto al iniciar sesión, con el registro en `%TEMP%\pizarra-dev.log`. Para quitarlo, borrar ese
+  archivo. ⚠️ Si ya hay una Pizarra en el 3000 (esa o una arrancada a mano), otra `npm run dev` se va al
+  3001 y los enlaces dejan de coincidir: para reiniciarla, parar lo que escucha en el 3000 (por el
+  puerto) y volver a lanzar el `.vbs`. Probado arrancándolo a mano (200 en los dos enlaces);
+  **sin probar:** el reinicio de Windows de verdad.
+- **Solo vale el NÚMERO, no el nombre** (`desktop-546qugg.tailc3d309.ts.net`): `PIZARRA_RED` admite
+  UN valor y se compara exacto; con el nombre daría 403.
+- **Qué cambia de dirección a dirección:** las pizarras y sus dibujos son los mismos (están en la
+  nube); lo que se guarda por dirección en el navegador (lápices, rueda, minimapa…, `localStorage`)
+  empieza vacío en cada una. Alejandro lo sabe y lo aceptó.
+- **Medido (2026-10-06):** por `100.79.70.74:3000` 200; `localhost:3000` → 307 a `pizarra.localhost`;
+  `pizarra.localhost:3000` 200; con un anfitrión falso (`Host: malvado.example`) y con la IP de la wifi
+  (`192.168.1.47`) 403. El PC en el navegador, el iPhone y la tablet: todo bien (lo probó Alejandro).
+- ⚠️ **Es una puerta más abierta, a propósito** (Alejandro, 2026-10-06): escuchar en `0.0.0.0` deja de
+  ser «solo tu ordenador» a nivel de red (AU-4); lo que lo sostiene es el guardia de anfitrión de
+  `proxy.ts`. Alguien en la wifi de casa que FALSEARA la cabecera `Host: 100.79.70.74:3000` sí pasaría.
+  Si alguna vez se publica o se comparte la wifi con desconocidos, volver a `-H 127.0.0.1` y quitar
+  `PIZARRA_RED`.
+- ⚠️ **El router de casa es un Starlink: no deja reservar un número** (por eso Tailscale y no «reservar
+  la IP en el router»). Y la llave de cada aparato en Tailscale caduca por defecto a los ~180 días:
+  se vuelve a entrar con Google (o se desactiva la caducidad en la web de Tailscale).
+- **El MCP y mis pruebas también usan ese enlace** (2026-10-06): `.mcp.json` lleva
+  `PIZARRA_URL=http://100.79.70.74:3000` (el de fábrica de `mcp/cliente.mjs` sigue siendo
+  `pizarra.localhost`, solo si falta la variable) y las pruebas en el navegador, a `100.79.70.74:3000`
+  (las pantalla/ con la Supabase de mentira no llevan `PIZARRA_RED`, así que siguen en `pizarra.localhost`).
+  Para que el MCP cambie hay que **reiniciar Claude Code** (o `/mcp`): el que está en marcha sigue con
+  la dirección vieja, que sigue valiendo. ⚠️ Con Tailscale caído, el MCP (y el PC) no llegan a la
+  Pizarra: la salida es `pizarra.localhost:3000` o arreglar Tailscale. **Sin probar:** que monte en una
+  pizarra abierta por el enlace de Tailscale (por diseño el canal es de la pizarra, no de la dirección).
+
+**Probar en el teléfono de Alejandro por la wifi** (2026-09-30; con Tailscale, ya no hace falta). Se para el `npm run dev` de
 siempre (por el puerto) y se arranca `PIZARRA_RED=<IP del ordenador> npx next dev -H 0.0.0.0 -p
 3000`, que abre `http://<IP>:3000`. `PIZARRA_RED` hace dos cosas: la deja pasar en
 `anfitrionPermitido` (lib/origen.ts) y la añade a `allowedDevOrigins` (next.config.ts). Al
@@ -3058,7 +3097,8 @@ tokens de color, dónde vive cada tipo de fichero.)*
 ## Comandos
 
 ```bash
-npm run dev       # arranca SOLO en tu ordenador (-H 127.0.0.1) y se abre en
+npm run dev       # arranca en 0.0.0.0 con PIZARRA_RED de .env.local: se ve en
+                  # http://100.79.70.74:3000 (PC, iPhone y tablet por Tailscale) y en
                   # http://pizarra.localhost:3000 (copia las fuentes antes, por `predev`)
 npm run build     # build de producción (copia las fuentes antes, por `prebuild`)
 npm run start     # sirve el build
