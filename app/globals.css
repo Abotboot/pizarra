@@ -376,7 +376,8 @@ body .excalidraw .pizarra-barra__boton svg {
 }
 /* Plegado (decisión A del móvil): al tocar la pizarra, el panel de Dibujo,
    Formas, Flecha o Láser se esconde, SIN desmontarse (el lápiz sigue puesto);
-   vuelve tocando otra vez su botón. */
+   vuelve tocando otra vez su botón. Desde el Plan 25 también en el ordenador, con
+   Láser, Dibujo y Borrador (qué herramientas: BarraHerramientas.tsx). */
 .pizarra-barra[data-plegada] ~ .pizarra-estuche,
 .pizarra-barra[data-plegada] ~ .pizarra-formas {
   display: none;

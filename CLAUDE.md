@@ -589,7 +589,9 @@ components/
                     centrada a la izquierda, compacta o deslizando si no cabe; el JS solo
                     mira si es móvil (clase `excalidraw--mobile`) y entonces va ABAJO en
                     horizontal (`data-orientacion`), con «Bloquear» el último, y pliega el
-                    panel de la herramienta al tocar la pizarra (`data-plegada`). Avisa a
+                    panel de la herramienta al tocar la pizarra (`data-plegada`; desde el
+                    Plan 25 también en el ordenador, solo con Láser, Dibujo y Borrador).
+                    Avisa a
                     Apuntes y minimapa (`barraSitio.ts`). «Dibujo» abre el estuche,
                     «Formas», la cuadrícula (components/formas/), «Flecha», su panel
                     (components/flechas/), «Adjuntar», el suyo (components/adjuntar/) y
@@ -1593,6 +1595,12 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
  salen los de antes"            → components/apuntes/guardarApuntes.ts (navegador), la ruta
                                    api/pizarras/[id]/notas y `guardarNotas` en
                                    lib/pizarras.ts. Repetir AP-5 y AP-7
+"El panel de Láser, Dibujo o
+ Borrador estorba, no se pliega
+ o se queda plegado"            → `plegada` / `PLEGABLES_EN_ORDENADOR` / `elegir` de
+                                   components/BarraHerramientas.tsx (qué herramientas lo hacen y
+                                   cuándo se abre) y `data-plegada` en app/globals.css (lo que
+                                   esconde). Pruebas PL-…
 "Un panel nuevo a la izquierda, o
  uno que tapa a los otros"      → components/panelesIzquierda.ts (`PANELES_LATERALES`; su
                                    `useBorde…` en `useSitioPanel` y en el minimapa)
@@ -2273,6 +2281,20 @@ tolerancia de `FranjaPaginas.tsx`, el imán de la recta o el chivato, se repiten
 - Un texto abierto se queda abierto: cerrarlo con Escape sobre su `contenteditable` ANTES de la siguiente medida, o se mide el texto anterior.
 - Una línea en modo de edición de puntos (Ctrl+Intro) que se deja a medias por un error de la prueba descoloca las siguientes: recargar la página.
 - Una miniatura se pulsa sobre `.pizarra-franja__dibujo` (el `DIV` de fuera no tiene el manejador).
+
+**Las pruebas del Plan 25** (2026-10-06, el panel de Láser, Dibujo y Borrador se pliega al tocar la
+pizarra; pizarra de pruebas del 3000 con clics y un arrastre de verdad, y el móvil en un `<iframe>`
+de 375 × 812). Si se toca `plegada` / `PLEGABLES_EN_ORDENADOR` / `elegir` de
+`BarraHerramientas.tsx` o el `data-plegada` de `globals.css`, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| PL-1 | Láser, Dibujo y Borrador (ordenador) | Recién elegida, su panel a la vista. Un clic en la pizarra → el panel plegado (`display: none`) y la herramienta SIGUE puesta. Su botón con el panel plegado → vuelve a verse, misma herramienta. Con el panel abierto, su botón la suelta (Selección), como siempre |
+| PL-2 | Reelegir | Con el panel plegado, Selección y la misma herramienta otra vez SIN tocar la pizarra → el panel sale abierto (sin el arreglo se quedaba plegado) |
+| PL-3 | Lo que no cambia | Formas y Flecha: panel fijo hasta poner una pieza (y su botón otra vez las suelta); Adjuntar, Redes y «+» se cierran al tocar la pizarra; un trazo de verdad con Dibujo se dibuja (1 freedraw) y el panel queda plegado |
+| PL-4 | Móvil (375, `<iframe>`) | Igual que antes: Dibujo y Láser se pliegan al tocar, su botón los abre y, abierto, los pliega; y Selección → Dibujo los deja abiertos |
+
+⚠️ **El panel de una herramienta se mide con `getComputedStyle(…).display`**: plegado, no se desmonta.
 
 **Las pruebas del Plan 17** (2026-09-30, en pizarras de pruebas del 3000, pestaña oculta,
 gestos fabricados y el MCP de verdad). Si se toca `pizarraAjuste.ts`, `pizarraLetraQueCabe`,

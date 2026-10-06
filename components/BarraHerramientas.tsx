@@ -69,6 +69,9 @@ import {
  *   «Bloquear», el último. Los paneles suben desde abajo como una hoja
  *   (components/panelesIzquierda.ts) y los de Dibujo, Formas, Flecha y Láser se
  *   PLIEGAN al tocar la pizarra; vuelven tocando otra vez su botón.
+ *   Plan 25 (2026-10-06, Alejandro): en el ordenador también, pero solo con las
+ *   herramientas que se quedan puestas (Láser, Dibujo y Borrador): su panel, fijo,
+ *   estorbaba al dibujar. Formas y Flecha no hace falta: acaban al poner una pieza.
  * - No sale en modo zen ni en solo lectura.
  *
  * Los botones: sin números de atajo; al pasar el RATÓN sale el nombre exacto
@@ -122,6 +125,11 @@ const BOTONES: readonly Boton[] = [
 
 const HUECO = 8; // px entre la barra y el nombre
 
+// Plan 25: las herramientas que, en el ORDENADOR, pliegan su panel al tocar la pizarra
+// (las que se quedan puestas: el panel fijo tapaba lo que se dibuja). En el móvil
+// pliegan también Formas y Flecha.
+const PLEGABLES_EN_ORDENADOR: readonly Tipo[] = ["freedraw", "laser", "eraser"];
+
 type Estado = { tipo: Tipo; forma: boolean; flecha: IdFlecha | null; bloqueada: boolean; oculta: boolean };
 type Nombre = { texto: string; left: number; top: number; arriba: boolean };
 
@@ -147,8 +155,9 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
   const [panel, setPanel] = useState<"adjuntar" | "redes" | "mas" | null>(null);
   const cerrarPanel = useCallback(() => setPanel(null), []);
   const adjuntando = panel === "adjuntar";
-  // En el móvil, el panel de Dibujo, Formas, Flecha o Láser, plegado (decisión A):
-  // se apunta CON QUÉ herramienta, y al cambiar de herramienta sale abierto.
+  // El panel de la herramienta puesta, plegado: en el móvil (decisión A) el de Dibujo,
+  // Formas, Flecha o Láser; en el ordenador (Plan 25), el de Láser, Dibujo o Borrador.
+  // Se apunta CON QUÉ herramienta, y al cambiar de herramienta sale abierto.
   const [plegadaCon, setPlegadaCon] = useState<string | null>(null);
   // Deslizando: por qué lado de la fila hay más botones (el difuminado)
   const [mas, setMas] = useState<LadoMas>(null);
@@ -185,13 +194,21 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
     return api.onChange((_, s) => leer(s));
   }, [api]);
 
-  // En el móvil, tocar la pizarra pliega el panel de la herramienta puesta
+  // Tocar la pizarra pliega el panel de la herramienta puesta (en el ordenador, solo
+  // el de Láser, Dibujo y Borrador)
   const clave = `${estado.tipo}|${estado.forma}|${estado.flecha}`;
-  const plegada = plegadaCon === clave;
+  const plegada = plegadaCon === clave && (horizontal || PLEGABLES_EN_ORDENADOR.includes(estado.tipo));
+  // Al cambiar de herramienta, su panel sale abierto: sin esto, Dibujo → Selección →
+  // Dibujo (sin tocar la pizarra entre medias) lo dejaba plegado
+  const [clavePrevia, setClavePrevia] = useState(clave);
+  if (clavePrevia !== clave) {
+    setClavePrevia(clave);
+    setPlegadaCon(null);
+  }
   useEffect(() => {
-    if (!api || !horizontal) return;
+    if (!api) return;
     return api.onPointerDown(() => setPlegadaCon(clave));
-  }, [api, horizontal, clave]);
+  }, [api, clave]);
 
   // Los que se colocan a su lado sin ser hijos suyos (Apuntes, minimapa)
   useLayoutEffect(() => {
@@ -212,8 +229,10 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
       estado.tipo === herramienta);
 
   const elegir = (herramienta: Accion) => {
-    // En el móvil, tocar la herramienta puesta pliega o abre su panel
-    if (horizontal && conPanelPuesta(herramienta)) {
+    // En el móvil, tocar la herramienta puesta pliega o abre su panel. En el
+    // ordenador (Plan 25), solo la abre, y solo si está plegado: con el panel abierto,
+    // tocarla la suelta, como siempre
+    if (conPanelPuesta(herramienta) && (horizontal || plegada)) {
       setPlegadaCon(plegada ? null : clave);
       return;
     }
@@ -318,8 +337,8 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
         // Excalidraw la aparta al encajar (vendor `pizarraMargenes`)
         data-pizarra-izquierda={horizontal ? undefined : ""}
         data-pizarra-abajo={horizontal ? "" : undefined}
-        // en el móvil, el panel de la herramienta, plegado (lo esconde el CSS)
-        data-plegada={horizontal && plegada ? "" : undefined}
+        // el panel de la herramienta, plegado (lo esconde el CSS)
+        data-plegada={plegada ? "" : undefined}
         // por qué lado hay más botones al deslizarla (el difuminado)
         data-mas={mas ?? undefined}
         role="toolbar"
