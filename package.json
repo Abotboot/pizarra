@@ -41,6 +41,7 @@
     "probar:pdf": "node --experimental-strip-types --no-warnings --test scripts/probar-pdf.mjs",
     "probar:subrayado": "node --experimental-strip-types --no-warnings --test scripts/probar-subrayado.mjs",
     "probar:colores": "node --experimental-strip-types --no-warnings --test scripts/probar-colores.mjs scripts/probar-colores-almacen.mjs",
+    "probar:carpetas": "node --experimental-strip-types --no-warnings --test scripts/probar-carpetas.mjs",
     "fuentes": "node scripts/copiar-fuentes.mjs",
     "iconos": "node scripts/preparar-iconos.mjs",
     "excalidraw:construir": "npm --prefix vendor/excalidraw run construir && node scripts/usar-excalidraw-propio.mjs"

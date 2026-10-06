@@ -4,6 +4,7 @@ import { IconChevronRight, IconDots, IconExternalLink, IconFolderShare, IconMenu
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
+import { carpetasEnOrden } from "@/lib/carpetas";
 import { PLANTILLAS_MCP, type IdPlantilla } from "@/lib/mcp/esquemas";
 import { PLANTILLAS_INFO } from "@/lib/plantillas/ejemplos";
 import type { Carpeta } from "@/lib/tipos-pizarra";
@@ -106,10 +107,12 @@ function TarjetaPlantilla({
                 </button>
               )}
               {enCarpeta &&
-                carpetas.map((c) => (
+                // Plan 28: el árbol de carpetas, cada subcarpeta sangrada bajo su madre
+                carpetasEnOrden(carpetas).map(({ carpeta: c, nivel }) => (
                   <button
                     key={c.id}
                     className="menu-flotante__item menu-flotante__item--sub"
+                    style={{ paddingLeft: 36 + nivel * 12 }}
                     role="menuitem"
                     onClick={() => {
                       cerrarMenu();

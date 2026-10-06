@@ -21,7 +21,7 @@ const VACIO = { type: "excalidraw", version: 2, elements: [], appState: {} };
 const COLUMNAS_BASE = {
   wb_pizarras: ["id", "nombre", "carpeta_id", "favorita", "documento", "vista", "version", "creada_en", "actualizada_en", "borrada_en", "notas", "pagina_espejo", "version_espejo", "version_pagina_espejo"],
   wb_paginas: ["id", "pizarra_id", "orden", "titulo", "bloqueada", "documento", "vista", "version", "creada_en", "actualizada_en", "borrada_en"],
-  wb_carpetas: ["id", "nombre", "creada_en", "actualizada_en", "borrada_en"],
+  wb_carpetas: ["id", "nombre", "creada_en", "actualizada_en", "borrada_en", "padre_id"],
   wb_estilos: ["id", "nombre", "datos", "creada_en", "actualizada_en"],
 };
 const TIEMPOS = new Set(["creada_en", "actualizada_en", "borrada_en"]);

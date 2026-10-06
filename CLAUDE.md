@@ -13,7 +13,8 @@
 > decisiones, preferencias). Este archivo describe la arquitectura estática; la memoria
 > describe qué ha pasado y por qué se decidió lo que se decidió.
 
-**Estado:** corre en local. Panel «Mis pizarras» (Inicio, Favoritos, **Plantillas**, Carpetas, Papelera;
+**Estado:** corre en local. Panel «Mis pizarras» (Inicio, Favoritos, **Plantillas**, Carpetas —**plegable y con
+subcarpetas** hasta 5 niveles, en árbol: Plan 28—, Papelera;
 «Nueva pizarra» pregunta: en blanco o una de las 5 plantillas, con su estilo; y cada plantilla se
 ABRE como una pizarra, solo para ver — Plan 20),
 cada pizarra se guarda sola en Supabase, y el texto se escribe como en Miro (29 fuentes,
@@ -529,6 +530,14 @@ lib/
   paginas.ts        PURO (`npm run probar:paginas`): el orden entre dos páginas, mover,
                     la vecina al quitar, ids repetibles (`uuidDe`, para «Recuperada»),
                     qué imágenes y adjuntos usa una página y el nombre del PNG
+  carpetas.ts       PURO y sin imports (`npm run probar:carpetas`), Plan 28: el ÁRBOL de carpetas.
+                    `construirArbol` / `carpetasEnOrden` (hermanas por nombre con tildes; una carpeta con
+                    un padre que no existe o metida en un ciclo va a la raíz y NO se pierde),
+                    `ancestros`, `descendientes`, `profundidad`, `alturaSubarbol`, `MAX_NIVELES` = 5 y
+                    `motivoNoPuedeColgar` (nunca dentro de sí misma ni de una hija suya; el tope cuenta
+                    TODO lo que cuelga de la que se mueve). Lo usan el servidor (crear y mover) y la
+                    barra lateral (apagar opciones con su motivo). La base de datos solo impide
+                    «dentro de sí misma»: sin disparadores (regla #7), lo demás lo impide esto
   fechas.ts         «Editada hoy / ayer / hace 3 días» y buscar sin tildes
 proxy.ts            (la «middleware» de Next 16) en TODAS las peticiones: 403 si el
                     anfitrión no es tu ordenador (AU-3); las páginas pedidas a localhost /
@@ -1344,7 +1353,11 @@ db/migrations/      0001_wb_guardado.sql, 0002_wb_adjuntos.sql, 0003_wb_notas.sq
                     0007_wb_quitar_contexto.sql la quitó (2026-10-06): no queda nada. La
                     0008_wb_colores.sql (Plan 26, los colores fijos; aplicada el 2026-10-06 con AI
                     Studio idéntico antes y después) crea `wb_colores`: una fila por lista, `datos`
-                    jsonb y `rev` para escribir con comprobación; sin dueño todavía (`propietario ''`)
+                    jsonb y `rev` para escribir con comprobación; sin dueño todavía (`propietario ''`). La
+                    0009_wb_carpetas_padre.sql (Plan 28, las subcarpetas; aplicada el 2026-10-06 con AI
+                    Studio idéntico antes y después) añade `padre_id` a `wb_carpetas`: clave foránea a sí
+                    misma con `on delete cascade` (borrar una carpeta se lleva sus subcarpetas; las
+                    pizarras no se borran: `carpeta_id` sigue en `set null`). Deshacer = carpetas planas
 docs/               auto-blindaje.md (errores) · auditorias.md (qué se ha revisado)
                     · separar-de-ai-studio.md (la mudanza futura, paso a paso)
 ```
@@ -1414,6 +1427,14 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
  papelera"                      → components/panel/* (qué se ve) + app/acciones.ts (qué
                                    cambia) + app/(panel)/panel.css (cómo se ve). Repetir
                                    las pruebas P-… de abajo
+"Las carpetas: plegar «Carpetas»,
+ subcarpetas, mover, borrar con
+ hijas, el tope de niveles"     → components/panel/ArbolCarpetas.tsx (la sección, cada nodo, su menú
+                                   «⋯»), lib/carpetas.ts (las reglas: `npm run probar:carpetas`,
+                                   añadir el caso ANTES de tocar nada) y lib/pizarras.ts (`crearCarpeta`,
+                                   `moverCarpeta`, `eliminarCarpeta`: la cascada es de la base de datos,
+                                   migración 0009). Qué está plegado: `usePreferencia` y
+                                   `usePreferenciaConjunto` (usePreferencia.ts, localStorage). Pruebas CA-N…
 "Colores"                       → blanco y negro, decisión de Alejandro (2026-09-26).
                                    Panel: tokens --p-* en app/(panel)/panel.css. Dentro de
                                    la pizarra: el bloque «Blanco y negro» de globals.css
@@ -1964,6 +1985,19 @@ Detalle en `docs/auto-blindaje.md`.
 | M-1 | Panel a 375 px | Nada se sale (`scrollWidth` = `clientWidth`); barra lateral escondida; las tres rayas la abren (0→280 px, por encima del fondo oscuro); Escape, tocar el fondo o un enlace la cierran; tarjeta y menú «⋯» dentro de la pantalla |
 | M-2 | Pizarra a 375 px | (Desde el Plan 12: BH-6 y BH-7.) La fila del menú, ARRIBA; «←» cuadrado y mide lo que el menú (36 px), con el punto del guardado a su lado; nuestra barra, abajo |
 | M-3 | Direcciones que no existen | Carpeta que no existe → «Esta carpeta no está» dentro del panel; cualquier otra → «Esta página no existe». Nada en inglés |
+| CA-N1 | Árbol (node) | `npm run probar:carpetas` (15 de 15): orden con tildes, huérfanas y ciclos sin perder carpetas, ancestros y descendientes, `motivoNoPuedeColgar` (sí misma, hija suya, tope de 5 niveles contando todo lo que cuelga) |
+| CA-N2 | Plegar «Carpetas» (Plan 28, 2026-10-06, `100.79.70.74:3000`, pestaña oculta, pestaña recargada) | Pulsar el nombre: `aria-expanded` falso y la lista fuera; recargar → sigue plegada (`pizarra:panel:carpetas`); el «+» con ella plegada la despliega y abre el campo «Nombre de la carpeta» |
+| CA-N3 | Crear y anidar | «⋯ → Nueva subcarpeta»: campo sangrado bajo su madre, la madre se despliega y se navega a la nueva; la cadena A → B → C → D → E, cada `padre_id` correcto en la base de datos. A 5 niveles, «Nueva subcarpeta» apagada con «Pasaría de 5 niveles» |
+| CA-N4 | Plegar una madre y abrir directo | La flecha de la madre esconde y enseña sus hijas y se recuerda al recargar (`pizarra:panel:carpetas-abiertas`); abrir `/carpetas/<id de la E>` con eso vacío → sus 4 antecesoras abiertas y ella marcada |
+| CA-N5 | El servidor también manda | Con las funciones de la barra (`ctx` sacado de React): crear una 6.ª dentro de la E → «No se pudo crear la carpeta: Pasaría de 5 niveles»; mover la A dentro de la D → «…No puede ir dentro de una de sus subcarpetas»; la B dentro de sí misma → «…No puede ir dentro de sí misma»; en la base de datos, nada cambió |
+| CA-N6 | Mover | «Mover a…» no ofrece a la carpeta ni a sus descendientes, marca la madre actual, apaga con su motivo lo que pasaría del tope (la A, de 5 niveles, no cabe bajo ninguna carpeta), sangra el árbol; mover la B (con C, D y E) bajo la Z → las 4 se van con ella (SQL) |
+| CA-N7 | Borrar con hijas | Aviso «Se borrarán también sus 4 subcarpetas. Las pizarras NO se borran…» y botón «Eliminar carpeta y subcarpetas»; estando dentro de una de ellas, vuelve a `/`; en la base de datos 0 filas del subárbol y la pizarra de prueba viva, con `carpeta_id` nulo (P-5) |
+| CA-N8 | Aspecto (maqueta B) | Flecha a la derecha (`right: 28px`), «⋯» pegado a su derecha (167-191 y 191-215: no se pisan), todas las filas de 32 px, línea guía de 1 px bajo la madre, 15 px por nivel; un nombre largo se corta con «…» |
+| CA-N9 | Otras listas | «Mover a carpeta» de una pizarra y «Usar en una carpeta» de una plantilla: el árbol en orden y sangrado (36 → 48 px) |
+| CA-N10 | Móvil (375, `<iframe>`) | `scrollWidth` = `clientWidth`; tocar la flecha de una carpeta NO cierra la barra y la pliega y despliega. **Sin medir:** el dedo de verdad (el «⋯» sale siempre con `@media (hover: none)`) |
+| CA-N11 | Lo de siempre | `npx next typegen && npx tsc --noEmit`, `eslint` y `npm run build` limpios; 0 errores en la consola; AI Studio idéntico tras la migración (mismos hashes) |
+
+⚠️ **Para probar los menús «⋯» del panel desde la consola** (`Desplegable.tsx`): un `.click()` fabricado NO dispara el `mousedown` que cierra los otros, así que dos menús pueden quedar abiertos a la vez y el siguiente `find` coge el menú equivocado (parecía un fallo de «Mover a…» y era la prueba). Cerrar antes con un `mousedown` sobre `document.body` (sobre `window` lanza «parameter 1 is not of type Node»), o un menú cada vez. Y el `ctx` de `NodoCarpeta` (todas las acciones de la barra) se saca de React subiendo por `__reactFiber` desde `.carpeta` hasta un `memoizedProps.ctx`.
 
 **Las pruebas de la barra ÚNICA** (Plan 12, pasadas el 2026-09-28 en una pizarra de pruebas en
 el 3000, en `<iframe>` de cada tamaño dentro de una pestaña oculta; sustituyen a las B- de la
@@ -3252,6 +3286,7 @@ npm run probar:pegar      # Plan 21: lo pegado de Excel o Sheets (gráfico, tabl
 npm run probar:pdf        # Plan 22: el visor de PDF (qué páginas se pintan, el contador)
 npm run probar:subrayado  # Plan 23: la cuenta común del subrayador, tablas y gráficos (letra a letra)
 npm run probar:colores    # Plan 26: los colores fijos (la lógica pura y el almacén del navegador con un servidor de mentira)
+npm run probar:carpetas   # Plan 28: el árbol de carpetas (orden, ciclos, tope de 5 niveles, huérfanas)
 (cd mcp && npm install)       # las dependencias del MCP (su SDK), la primera vez.
                               # ⚠️ DESDE DENTRO de mcp/: `npm --prefix mcp install` desde la
                               # raíz le añade `"pizarra": "file:.."` (medido)

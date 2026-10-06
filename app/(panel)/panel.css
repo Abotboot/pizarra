@@ -97,10 +97,27 @@
 .nav__boton { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--p-suave); }
 .nav__boton:hover { background: var(--p-borde); color: var(--p-texto); }
 
+/* La cabecera «Carpetas» (Plan 28): el nombre se pulsa para plegar; el «+» y la flecha, a la derecha. */
+.nav--seccion { padding-right: 4px; }
+.nav--seccion:hover { background: transparent; }
+.nav__seccion {
+  display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; height: 100%; padding: 0;
+  text-align: left; color: inherit; font: inherit;
+}
+.nav__seccion svg { flex: none; color: var(--p-suave); }
+.carpeta__giro { transition: transform 0.12s; }
+
+.lateral__carpetas, .carpeta__nodo, .carpeta__hijas { display: flex; flex-direction: column; gap: 2px; }
+/* La línea guía de las hijas (maqueta B): cuelga del icono de su madre. */
+.carpeta__hijas { margin-left: 15px; border-left: 1px solid var(--p-borde); }
+.carpeta__hijas .carpeta .nav { padding-left: 22px; }
+
 .carpeta { position: relative; }
-.carpeta .nav { height: 32px; padding-left: 30px; font-size: 13px; color: var(--p-suave); }
+.carpeta .nav { height: 32px; padding-left: 30px; padding-right: 28px; font-size: 13px; color: var(--p-suave); }
+.carpeta--con-hijas .nav { padding-right: 54px; }
 .carpeta .nav--activo { color: var(--p-texto); }
-.carpeta__texto { overflow: hidden; text-overflow: ellipsis; }
+.carpeta__texto { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.carpeta__flecha { position: absolute; right: 28px; top: 4px; }
 .carpeta__menu { position: absolute; right: 4px; top: 4px; opacity: 0; }
 .carpeta:hover .carpeta__menu, .carpeta__menu[data-abierto="true"] { opacity: 1; }
 .lateral__nueva input {
@@ -108,6 +125,7 @@
   border: 1px solid var(--p-borde-fuerte); border-radius: 7px;
   background: var(--p-fondo); color: var(--p-texto); font: inherit; font-size: 13px;
 }
+.carpeta__hijas .lateral__nueva input { width: calc(100% - 8px); margin-left: 8px; }
 .lateral__abajo { margin-top: auto; padding-top: 12px; }
 
 /* ── Zona principal ────────────────────────────────────────────────────── */
@@ -210,6 +228,14 @@
 .menu-flotante__item--peligro, .menu-flotante__item--peligro svg { color: var(--p-peligro); }
 .menu-flotante__item--sub { padding-left: 36px; color: var(--p-suave); }
 .menu-flotante__item--marcado { color: var(--p-texto); font-weight: 600; }
+.menu-flotante__item:disabled, .menu-flotante__item--apagado { opacity: 0.4; cursor: not-allowed; }
+.menu-flotante__item:disabled:hover, .menu-flotante__item--apagado:hover { background: transparent; }
+/* «Nueva subcarpeta» sin sitio: su motivo debajo, en pequeño (Plan 28). */
+.menu-flotante__item--apagado { height: auto; min-height: 32px; flex-wrap: wrap; row-gap: 0; padding: 6px 10px; }
+.menu-flotante__motivo { flex-basis: 100%; margin-left: 26px; font-size: 11px; color: var(--p-suave); white-space: normal; }
+/* «Mover a…» con muchas carpetas: la lista se desplaza dentro del menú. */
+.menu-flotante__lista { max-height: 240px; overflow-y: auto; max-width: 216px; }
+.menu-flotante__lista .menu-flotante__item { display: flex; }
 .menu-flotante__raya { height: 1px; margin: 4px 0; background: var(--p-borde); }
 
 /* Vacío: una invitación, no una disculpa */

@@ -13,6 +13,7 @@ import {
   type Op as OpColores,
   type Salida as SalidaColores,
 } from "./colores";
+import { motivoNoPuedeColgar } from "./carpetas";
 import { adjuntosDe, hayQueRenumerar, imagenesDe, ordenAlMover, ordenarPaginas, ordenEntre, tituloLimpio, uuidDe } from "./paginas";
 import { env } from "./env";
 import { sinCaracteresNulos } from "./limpiar";
@@ -316,18 +317,24 @@ export async function listarPizarras(filtro: Filtro): Promise<PizarraResumen[]> 
   return (data as FilaLista[]).map(aResumen);
 }
 
-/** Todas las carpetas vivas, por nombre. */
+const COLUMNAS_CARPETA = "id, nombre, padre_id";
+
+type FilaCarpeta = { id: string; nombre: string; padre_id: string | null };
+
+const aCarpeta = (f: FilaCarpeta): Carpeta => ({ id: f.id, nombre: f.nombre, padreId: f.padre_id });
+
+/** Todas las carpetas vivas (de todos los niveles), por nombre. El árbol lo arma lib/carpetas.ts. */
 export async function listarCarpetas(): Promise<Carpeta[]> {
-  const { data, error } = await db("carpetas").select("id, nombre").is("borrada_en", null).order("nombre");
+  const { data, error } = await db("carpetas").select(COLUMNAS_CARPETA).is("borrada_en", null).order("nombre");
   if (error) throw new Error(`No se pudieron listar las carpetas: ${error.message}`);
-  return data as Carpeta[];
+  return (data as FilaCarpeta[]).map(aCarpeta);
 }
 
 export async function obtenerCarpeta(id: string): Promise<Carpeta | null> {
   if (!esIdPizarra(id)) return null;
-  const { data, error } = await db("carpetas").select("id, nombre").eq("id", id).is("borrada_en", null).maybeSingle();
+  const { data, error } = await db("carpetas").select(COLUMNAS_CARPETA).eq("id", id).is("borrada_en", null).maybeSingle();
   if (error) throw new Error(`No se pudo leer la carpeta: ${error.message}`);
-  return (data as Carpeta | null) ?? null;
+  return data ? aCarpeta(data as FilaCarpeta) : null;
 }
 
 // ── Cambiar una pizarra ─────────────────────────────────────────────────────
@@ -441,8 +448,17 @@ export async function vaciarPapelera(): Promise<number> {
 
 // ── Carpetas ────────────────────────────────────────────────────────────────
 
-export async function crearCarpeta(nombre: string): Promise<string> {
-  const { data, error } = await db("carpetas").insert({ nombre }).select("id").single();
+/**
+ * Una carpeta nueva, dentro de otra si se da `padreId` (Plan 28). El tope de niveles y
+ * que el padre exista se comprueban aquí: la base de datos solo impide «dentro de sí misma».
+ */
+export async function crearCarpeta(nombre: string, padreId: string | null = null): Promise<string> {
+  if (padreId !== null) {
+    if (!esIdPizarra(padreId)) throw new Error("Carpeta no válida");
+    const motivo = motivoNoPuedeColgar(await listarCarpetas(), null, padreId);
+    if (motivo) throw new Error(`No se pudo crear la carpeta: ${motivo}`);
+  }
+  const { data, error } = await db("carpetas").insert({ nombre, padre_id: padreId }).select("id").single();
   if (error) throw new Error(`No se pudo crear la carpeta: ${error.message}`);
   return data.id;
 }
@@ -451,8 +467,25 @@ export const renombrarCarpeta = (id: string, nombre: string) =>
   cambiarUna("carpetas", id, { nombre, actualizada_en: new Date().toISOString() }, "No se pudo renombrar la carpeta");
 
 /**
- * Borra una carpeta. Sus pizarras NO se borran: la base de datos las deja sin
- * carpeta (`on delete set null`) y siguen en Inicio. Una carpeta es una
+ * Cuelga una carpeta de otra (`padreId`) o la sube a la raíz (`null`), con todo lo que
+ * cuelga de ella. Nunca dentro de sí misma ni de una hija suya (un ciclo) ni pasando
+ * del tope de niveles: lo mira `motivoNoPuedeColgar` sobre lo que hay AHORA. Sin
+ * disparadores en la base de datos (Golden Rule #7) nada más lo impide: dos pestañas
+ * moviendo carpetas a la vez podrían, en teoría, cruzarse; con un solo usuario no pasa.
+ */
+export async function moverCarpeta(id: string, padreId: string | null): Promise<void> {
+  if (!esIdPizarra(id) || (padreId !== null && !esIdPizarra(padreId))) throw new Error("Carpeta no válida");
+  const carpetas = await listarCarpetas();
+  if (!carpetas.some((c) => c.id === id)) throw new Error("No se pudo mover la carpeta: no existe");
+  const motivo = motivoNoPuedeColgar(carpetas, id, padreId);
+  if (motivo) throw new Error(`No se pudo mover la carpeta: ${motivo}`);
+  await cambiarUna("carpetas", id, { padre_id: padreId, actualizada_en: new Date().toISOString() }, "No se pudo mover la carpeta");
+}
+
+/**
+ * Borra una carpeta Y TODAS SUS SUBCARPETAS (`padre_id … on delete cascade`, Plan 28).
+ * Las pizarras NO se borran: la base de datos las deja sin carpeta
+ * (`wb_pizarras.carpeta_id … on delete set null`) y siguen en Inicio. Una carpeta es una
  * etiqueta; no se pierde trabajo por quitarla.
  */
 export async function eliminarCarpeta(id: string): Promise<void> {

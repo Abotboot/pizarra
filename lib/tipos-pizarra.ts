@@ -27,7 +27,8 @@ export type PizarraResumen = {
   borradaEn: string | null;
 };
 
-export type Carpeta = { id: string; nombre: string };
+/** `padreId`: la carpeta de la que cuelga (`null` = en la raíz; el árbol, en lib/carpetas.ts). */
+export type Carpeta = { id: string; nombre: string; padreId: string | null };
 
 export type Filtro =
   | { tipo: "todas" }

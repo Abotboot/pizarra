@@ -10,6 +10,7 @@ import {
   eliminarPizarraParaSiempre,
   enviarAPapelera,
   marcarFavorita,
+  moverCarpeta,
   moverPizarra,
   renombrarCarpeta,
   renombrarPizarra,
@@ -91,8 +92,9 @@ export async function accionVaciarPapelera() {
   return borradas;
 }
 
-export async function accionCrearCarpeta(nombre: string) {
-  const id = await crearCarpeta(Nombre.parse(nombre));
+/** `padreId`: dentro de esa carpeta (Plan 28); sin él, en la raíz. */
+export async function accionCrearCarpeta(nombre: string, padreId: string | null = null) {
+  const id = await crearCarpeta(Nombre.parse(nombre), Id.nullable().parse(padreId));
   refrescar();
   return id;
 }
@@ -102,7 +104,13 @@ export async function accionRenombrarCarpeta(id: string, nombre: string) {
   refrescar();
 }
 
-/** Sus pizarras no se borran: vuelven a Inicio sin carpeta. */
+/** Cuelga una carpeta (con lo suyo) de otra, o la sube a la raíz con `null` (Plan 28). */
+export async function accionMoverCarpeta(id: string, padreId: string | null) {
+  await moverCarpeta(Id.parse(id), Id.nullable().parse(padreId));
+  refrescar();
+}
+
+/** Se lleva sus subcarpetas. Las pizarras no se borran: vuelven a Inicio sin carpeta. */
 export async function accionEliminarCarpeta(id: string) {
   await eliminarCarpeta(Id.parse(id));
   refrescar();

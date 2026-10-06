@@ -43,7 +43,10 @@ Golden Rule #7: añadirlo aquí antes de seguir. La lista completa de lo creado 
    pizarras apuntan a las carpetas y las páginas a las pizarras), y después `wb_estilos` y
    `wb_colores` (no dependen de nada). Con `pg_dump --data-only -t public.wb_carpetas -t
    public.wb_pizarras -t public.wb_paginas -t public.wb_estilos -t public.wb_colores` desde el
-   proyecto viejo y restaurar en el nuevo.
+   proyecto viejo y restaurar en el nuevo. (Desde el Plan 28 `wb_carpetas` apunta a sí misma
+   —`padre_id`, las subcarpetas—: con `COPY`, que es lo que hace `pg_dump`, el orden de las filas
+   da igual porque la clave foránea se comprueba al acabar; si se copiara fila a fila, primero las
+   carpetas madre.)
 4. **Copiar las imágenes** de `wb-archivos` con la herramienta de archivos de Supabase
    (listar y copiar cada objeto, misma ruta `<id de pizarra>/<id de imagen>`).
 5. **Cambiar dos variables** en el `.env.local` de la Pizarra (y en el servidor donde esté

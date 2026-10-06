@@ -26,6 +26,7 @@ import {
   accionRenombrarPizarra,
   accionRestaurar,
 } from "@/app/acciones";
+import { carpetasEnOrden } from "@/lib/carpetas";
 import { haceCuanto } from "@/lib/fechas";
 import type { Carpeta, PizarraResumen } from "@/lib/tipos-pizarra";
 import { CampoNombre } from "./CampoNombre";
@@ -190,12 +191,17 @@ export function ElementoPizarra({
               />
             </button>
             {moviendo &&
-              [{ id: null, nombre: "Sin carpeta" } as { id: string | null; nombre: string }, ...carpetas].map((c) => (
+              [
+                { id: null, nombre: "Sin carpeta", nivel: 0 } as { id: string | null; nombre: string; nivel: number },
+                // Plan 28: el árbol de carpetas, cada subcarpeta sangrada bajo su madre
+                ...carpetasEnOrden(carpetas).map((f) => ({ id: f.carpeta.id, nombre: f.carpeta.nombre, nivel: f.nivel })),
+              ].map((c) => (
                 <button
                   key={c.id ?? "ninguna"}
                   className={`menu-flotante__item menu-flotante__item--sub ${
                     c.id === pizarra.carpetaId ? "menu-flotante__item--marcado" : ""
                   }`}
+                  style={{ paddingLeft: 36 + c.nivel * 12 }}
                   role="menuitemradio"
                   aria-checked={c.id === pizarra.carpetaId}
                   onClick={() => {
