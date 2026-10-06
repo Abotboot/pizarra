@@ -6,13 +6,12 @@
 //     PIZARRA_MCP_LLAVE=llave-de-prueba-llave-de-prueba-123456 \
 //     npx next dev -H 127.0.0.1 -p 3000                      (la Pizarra, con las variables en la orden: sin tocar .env.local)
 //
-// Con eso se prueban las rutas y el panel de verdad (`probar-rutas-contexto.mjs`,
-// `probar-panel-contexto.mjs`). ⚠️ Es una IMITACIÓN: prueba la lógica de la
+// Con eso se prueba la Pizarra de verdad (`probar-subrayado.mjs`). ⚠️ Es una IMITACIÓN: prueba la lógica de la
 // Pizarra, no el comportamiento de la Supabase de verdad. Cubre lo que usa lib/pizarras.ts: eq, neq, is,
 // not.is, in, order, limit, select (con sus columnas), single / maybeSingle,
 // insert, update y delete, y las columnas que existen o no (para probar una
 // migración sin aplicar). Apunta cada petición en un registro (/__admin/log): así se
-// comprueba QUÉ columnas pide cada ruta (la privacidad del Contexto, regla de oro #9).
+// comprueba QUÉ columnas pide cada ruta.
 import http from "node:http";
 import { randomUUID } from "node:crypto";
 

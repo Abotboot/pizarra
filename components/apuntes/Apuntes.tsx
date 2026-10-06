@@ -8,7 +8,6 @@ import { APUNTES_MAX_CARACTERES, type DocApuntes, type Notas } from "@/lib/apunt
 import { useVersionBarra } from "../barraSitio";
 import { IconoApuntes } from "../iconosBarra";
 import { limiteAbajo, limiteArriba } from "../panelesIzquierda";
-import { setContextoAbierto } from "../contexto/abierto";
 import { setApuntesAbiertos, setBordeApuntes, useApuntesAbiertos } from "./abierto";
 import { EditorApuntes } from "./EditorApuntes";
 import { PreguntaCopia } from "../paginas/PreguntaCopia";
@@ -175,11 +174,7 @@ export function Apuntes({
   }, [sitio]);
 
   const alternar = () => {
-    if (!abierto) {
-      setMontado(true);
-      // el «Contexto» (Plan 23) va en este mismo sitio: abrir uno cierra el otro
-      setContextoAbierto(false);
-    }
+    if (!abierto) setMontado(true);
     setApuntesAbiertos(!abierto);
   };
 

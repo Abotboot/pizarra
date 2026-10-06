@@ -8,7 +8,7 @@ subrayar de forma perfecta. Arréglalo de raíz y que no suceda en ningún lado 
 hasta donde el cliente lo haya subrayado: si subrayo la mitad de la palabra, la mitad de la palabra (siempre
 debe coger la letra y no quedarse a mitad de una letra)».
 
-**Qué se hizo (HECHO, subido a `main` junto al Contexto):**
+**Qué se hizo (HECHO, subido a `main` en el Plan 23):**
 - UNA cuenta común, PURA y con pruebas (`vendor/…/element/pizarraTramos.ts`, `npm run probar:subrayado`):
   una letra entra si la raya cubre su mitad o más; los signos («%)», «).») cuentan como cualquier letra;
   solo se quitan los espacios de las puntas; el 70 % de la raya tiene que caer sobre el texto o su forma o

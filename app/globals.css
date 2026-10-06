@@ -1880,36 +1880,6 @@ body .excalidraw .pizarra-casilla:disabled {
   opacity: 0.35;
 }
 
-/* El campo de texto de varias líneas (components/comunes/CampoTexto.tsx, Plan 23):
-   la casilla de siempre (borde, esquina de 6, letra de 13, borde negro al
-   escribir) pero que crece con lo escrito; la corta es un `.pizarra-casilla` */
-body .excalidraw textarea.pizarra-campo-texto {
-  box-sizing: border-box;
-  display: block;
-  width: 100%;
-  margin: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--default-border-color);
-  border-radius: 6px;
-  background-color: var(--island-bg-color);
-  color: var(--text-primary-color);
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.45;
-  resize: none;
-  outline: none;
-  box-shadow: none;
-}
-body .excalidraw textarea.pizarra-campo-texto:focus {
-  border-color: var(--color-primary);
-}
-body .excalidraw textarea.pizarra-campo-texto:disabled {
-  opacity: 0.35;
-}
-body .excalidraw .pizarra-campo-texto--corta {
-  width: 100%;
-}
-
 /* Los menús (el de la barra): lo elegido con el fondo negro de «Tamaño», y
    «Eliminar» en rojo en todos (decisión 2 A) */
 body .excalidraw .pizarra-barra-forma__menu button[aria-checked="true"] {

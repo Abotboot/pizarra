@@ -2,7 +2,6 @@
 
 import { useLayoutEffect, useState, type CSSProperties, type RefObject } from "react";
 import { useBordeApuntes } from "./apuntes/abierto";
-import { useBordeContexto } from "./contexto/abierto";
 
 /**
  * Dónde van los paneles de las herramientas (el estuche, la cuadrícula de
@@ -27,12 +26,12 @@ const HUECO = 8;
 const MARGEN_ABAJO = 16;
 
 /**
- * Los paneles que van a la izquierda, junto a la barra (los «Apuntes» y, desde el
- * Plan 23, el «Contexto»: van en el mismo sitio y no se ven a la vez). Un panel
- * lateral nuevo: su clase, aquí (también la usan `comunes/foco.ts` y el Ctrl+K
- * de `formas/BarraForma.tsx`, para no tratar lo escrito en él como de la pizarra).
+ * Los paneles que van a la izquierda, junto a la barra (hoy, los «Apuntes»). Un
+ * panel lateral nuevo: su clase, aquí (también la usan `comunes/foco.ts` y el
+ * Ctrl+K de `formas/BarraForma.tsx`, para no tratar lo escrito en él como de la
+ * pizarra).
  */
-export const PANELES_LATERALES = ".pizarra-apuntes, .pizarra-contexto";
+export const PANELES_LATERALES = ".pizarra-apuntes";
 
 /** Dónde empiezan (a la derecha de la barra o del panel lateral abierto), en px de la ventana. */
 export const bordePaneles = (contenedor: HTMLElement, barra: DOMRect) => {
@@ -96,9 +95,8 @@ export function useSitioPanel(
   caja: RefObject<HTMLElement | null>,
 ): { estilo: CSSProperties; hoja: boolean } {
   const [sitio, setSitio] = useState<Sitio | null>(null);
-  // con los «Apuntes» o el «Contexto» abiertos, a su derecha (Plan 10, Plan 23)
+  // con los «Apuntes» abiertos, a su derecha (Plan 10)
   const apuntes = useBordeApuntes();
-  const contexto = useBordeContexto();
 
   useLayoutEffect(() => {
     const colocar = () => {
@@ -151,7 +149,7 @@ export function useSitioPanel(
       orientacion.disconnect();
       fila.removeEventListener("scroll", colocar);
     };
-  }, [barra, contenedor, apuntes, contexto, nombreBoton, caja]);
+  }, [barra, contenedor, apuntes, nombreBoton, caja]);
 
   if (!sitio) return { estilo: { visibility: "hidden" }, hoja: false };
   if (sitio.hoja) {

@@ -67,14 +67,7 @@ su panel (color, grosor, cuánto dura o «mientras mantengas pulsado») y el ata
 la L**. Y abajo, junto al zoom, el botón **«Apuntes»** (Plan 10, como las «Notas» de Canva): un
 **panel a la izquierda** con las notas de la pizarra, que no se ven en ella, **con formato**
 (títulos, negrita…, color, listas y **tareas** que se tachan al marcarlas), hasta **5.000
-caracteres**, guardadas aparte del dibujo (hoy generales; preparadas para ir por página). Y a su
-lado el botón **«Contexto»** (Plan 23, 2026-10-02): **cómo y por qué se montó la pizarra** (de dónde
-salió el contenido —enlace y texto entero de un vídeo o un artículo—, qué se pidió, las decisiones,
-lo que se dejó fuera y lo que se añadió) en un panel que va en el sitio de los Apuntes (uno cierra
-el otro), con **apartados fijos de texto sencillo**, guardado APARTE (columna
-`wb_pizarras.contexto`, migración 0006) y un aviso automático de «la pizarra cambió después». La
-IA lo escribe sola al terminar de montar y lo lee antes de cambiar (MCP: `contexto_leer`,
-`contexto_escribir`, y un resumen en `pizarra_leer`). Y
+caracteres**, guardadas aparte del dibujo (hoy generales; preparadas para ir por página). Y
 debajo de «Adjuntar», el botón **«Redes sociales»** (Plan 11, como Poppy): se pega el enlace de
 una **publicación de Instagram, TikTok, X o YouTube** (vídeo, reel, carrusel, foto o tuit) y
 sale una **ficha «como en su red»** con su portada; al darle al ▶, su **reproductor oficial**
@@ -228,16 +221,7 @@ planes, ni registro. Primero que funcione y guste. Todo lo demás, después.
    `sfmap`: pedir los documentos para listar 129 páginas eran **31,92 MB y 8 s**; sin ellos,
    **0,02 MB y 0,56 s**.
 
-9. **El «Contexto» de una pizarra es PRIVADO por defecto** (Plan 23, 2026-10-02). Puede llevar
-   el texto entero de lo que dio el cliente (una transcripción, un artículo) y decisiones
-   internas. Por eso: su columna (`wb_pizarras.contexto`) **no sale en ningún `select` de abrir
-   ni de listar** (solo `leerContexto` y `guardarContexto`, en `lib/pizarras.ts`, la piden); **no
-   se copia con las páginas** a otra pizarra; y **no va en lo que se exporta** (PNG, SVG,
-   miniatura). Si algún día se comparte una pizarra, el Contexto NO va con ella salvo que su dueño
-   lo active. Medido con una base de datos de mentira que apunta cada petición (CX-3): abrir
-   una pizarra, sus páginas, Inicio, Favoritas, Papelera, los Apuntes y `pizarras_listar` no
-   nombran `contexto`. La guía del MCP le prohíbe a la IA guardar contraseñas, claves o datos
-   personales que no hagan falta.
+9. *(Hueco: regla retirada el 2026-10-06; los números no se renumeran.)*
 
 ---
 
@@ -328,19 +312,6 @@ usa el MCP para los diagramas Mermaid.)
   documento de TipTap. Van APARTE del documento (su ruta `…/notas`, su guardado): guardarlos
   **no mueve `actualizada_en`** (no son el dibujo, como renombrar) y el listado no los pide
   (regla #8). ⚠️ La sesión de las páginas trae su propia migración: **la suya es la 0004**.
-- **El «Contexto» vive en `wb_pizarras.contexto`** (jsonb, migración **0006**, Plan 23,
-  **APLICADA el 2026-10-02** vía MCP de Supabase a petición de Alejandro, con AI Studio idéntico antes y
-  después: mismas 29 tablas con las mismas filas, mismos 13 disparadores, 8 funciones, 23 políticas, 3
-  espacios y 6.150 archivos, mismos avisos de seguridad; solo `wb_pizarras` gana la columna; la
-  migración se llama `0006_wb_contexto` en su historial): `{ version: 1, rev, fuentes[], peticion, decisiones, fuera, anadido,
-  creado, actualizado }` (`lib/contexto.ts`). Aparte del dibujo y de los Apuntes (son las notas
-  de la persona; esto es la memoria de cómo se hizo). Guardarlo **no mueve `actualizada_en`**.
-  `rev` y las fechas las pone el SERVIDOR. «La pizarra cambió después» se calcula con
-  `max(wb_paginas.actualizada_en)` y **NO con `wb_pizarras.actualizada_en`** (esa se mueve
-  también al abrir: el «espejo» de la página 1). **Sin la columna** (si se deshiciera la 0006) abrir,
-  listar y dibujar siguen igual (regla #9: ningún `select` la nombra); solo el panel y las
-  herramientas del MCP dicen «Falta aplicar la migración 0006» (502 `migracion`, nunca 503: el MCP
-  lo tomaría por «sin llave»).
 - **Justo después de crear una tabla, la API de Supabase tarda unos segundos en verla**
   («Could not find the table … in the schema cache»). Una petición en ese momento falla; las
   siguientes no. No es un fallo del código: esperar y repetir.
@@ -461,16 +432,6 @@ app/
   api/pizarras/[id]/notas/route.ts              PUT los «Apuntes» (`{ notas }`): origen (403),
                     id (404), ≤ 256 KB (413), JSON y forma (400), ≤ 5.000 caracteres
                     (413) y pizarra viva (404: en la papelera no se guardan)
-  api/pizarras/[id]/contexto/route.ts           (Plan 23) GET (sin caché) `{ contexto,
-                    ultimoDibujo }` · PUT `{ contexto, base }` → `{ hecho, contexto }` con su
-                    versión y fechas (las pone el servidor): origen (403), id (404), forma
-                    (400), límites de lib/contexto.ts (413, con su motivo), pizarra viva (404),
-                    409 con lo de ahora si otra escritura se adelantó («ya lo tengo» = 200) y
-                    502 `migracion` sin la columna
-  api/mcp/contexto/[id]/route.ts                (Plan 23, con la llave) GET: las fuentes SIN su
-                    texto entero (`?completo=1` con él, `?resumen=1` corto) · PATCH
-                    `{ cambios, cliente? }`: lo dado sustituye y lo demás se queda; si el panel
-                    guarda a la vez, lo vuelve a mezclar (3 veces). Nunca 503
   api/pizarras/[id]/publicaciones/route.ts      POST `{ enlace }` (Plan 11) → los datos de la
                     publicación y su PORTADA ya bajada. Origen (403), id (404), enlace de las
                     4 redes (400 con el motivo), 20/min por pizarra y 60 en total (429),
@@ -509,15 +470,6 @@ lib/
   apuntes.ts        PURO y compartido: la forma de los «Apuntes» (`Notas`: versión 1,
                     `general` y, cuando haya páginas, `paginas`), el límite de 5.000
                     caracteres y cómo se cuentan (`comoNotas` comprueba lo que llega)
-  contexto.ts       ⭐ PURO (`npm run probar:contexto`), Plan 23: el «Contexto» de una pizarra
-                    (`Contexto`, `Fuente`, `LIMITES`: 20.000 caracteres por apartado, 200.000 por
-                    fuente, 10 fuentes, 4 MB). `comoContexto` comprueba lo que llega y **conserva
-                    los campos que no conoce**; `fallosContexto`; `fusionarContexto` (lo dado
-                    sustituye, una fuente con su `id` conserva su texto); `mismoContenido` («ya lo
-                    tengo»); `anticuado`/`avisoAnticuado` (el «cambió después», con el margen de
-                    5 s); `sinTextos` y `resumenContexto` (lo que lee la IA); `autorDeCliente` y
-                    `lineaAutoria`. Sin imports. `lib/mcp/contexto.ts` (solo zod) repite los
-                    números porque lo carga el programa MCP: la prueba comprueba que coinciden
   origen.ts         ¿la petición viene de la propia Pizarra? (cabecera Origin) y
                     `anfitrionPermitido` (solo tu ordenador: localhost, *.localhost,
                     127.0.0.1, ::1; AU-3, el truco del «DNS rebinding»)
@@ -783,25 +735,6 @@ components/
                       (`useBordeApuntes`: lo miran los paneles de las herramientas)
     apuntes.css       su aspecto, con las variables de Excalidraw (el oscuro sale solo).
                       Excalidraw quita los puntos de las listas: aquí se devuelven
-  contexto/         ⭐ «Contexto» (Plan 23, 2026-10-02): cómo y por qué se montó la pizarra. Su
-                    botón va en la fila 2 de la franja (prop `pie`, detrás de «Apuntes»); el panel,
-                    en el MISMO sitio que los Apuntes (360 de ancho; abrir uno cierra el otro).
-                    Solo en el ordenador y fuera del modo zen; a la vista con una página bloqueada:
-    Contexto.tsx      el botón y el panel: los 4 apartados (casillas que crecen), las fuentes (tipo,
-                      título, enlace y su texto entero plegado: «Ver») y el aviso de «cambió
-                      después». Se pide al servidor CADA VEZ que se abre (no al abrir la pizarra:
-                      regla #9) y, con algo sin subir, no se recarga encima. Si la IA u otra pestaña
-                      guarda mientras se escribe, sale AL MOMENTO «¿Con cuál te quedas?»
-                      (`PreguntaCopia`: «El guardado» / «El mío»). Para en su caja las teclas y
-                      copiar/cortar/pegar; Escape: en una casilla corta deshace, en un apartado
-                      largo sale SIN borrar, y el segundo cierra el panel
-    abierto.ts        abierto o cerrado y dónde acaba el panel (`useBordeContexto`)
-    guardarContexto.ts  copia el patrón de `apuntes/guardarApuntes.ts` EN UN ARCHIVO APARTE (así
-                      no se arriesgan los Apuntes): con versión, 1 s de espera, copia en el
-                      navegador (`pizarra:contexto:<id>`, solo si cabe en 1 MB: no llena el sitio de
-                      la red de seguridad del dibujo), `keepalive` solo hasta 60 KB, y los 502
-                      `migracion` y 413 no se reintentan solos (con la siguiente edición, sí)
-    contexto.css      su aspecto, con las variables de Excalidraw (el oscuro sale solo)
                     Y cada panel lateral, apartado de los de herramientas y del minimapa por
                     `PANELES_LATERALES` (components/panelesIzquierda.ts)
   minimapa/         ⭐ el MINIMAPA (2026-09-28, traído de AI Studio; opción A: su botón junto
@@ -944,9 +877,8 @@ components/
                     derecha de los «Apuntes»: `bordePaneles`) y, en el móvil, una HOJA a
                     todo el ancho encima de la barra (`data-hoja`). Y `limiteAbajo` (16 px
                     antes del final) y `limiteArriba` (debajo del ☰), que usan también la
-                    barra, los Apuntes y el minimapa. `PANELES_LATERALES` (Plan 23): las clases
-                    de los paneles que van a la izquierda (`.pizarra-apuntes`,
-                    `.pizarra-contexto`): los paneles de herramientas y el minimapa se apartan del
+                    barra, los Apuntes y el minimapa. `PANELES_LATERALES`: la clase
+                    de los paneles que van a la izquierda (`.pizarra-apuntes`): los paneles de herramientas y el minimapa se apartan del
                     abierto, y `comunes/foco.ts` y el Ctrl+K de `BarraForma.tsx` no tratan lo
                     escrito en ellos como de la pizarra. Un panel lateral nuevo: su clase, ahí
   barraSitio.ts     aviso de que la barra ha aparecido o cambiado (Apuntes, minimapa)
@@ -1251,19 +1183,15 @@ scripts/
   probar-siluetas.mjs, probar-alinear.mjs, probar-foto.mjs, probar-lineas.mjs,
   probar-graficos.mjs, probar-tabla.mjs, probar-tabla-datos.mjs, probar-temas.mjs,
   probar-iconos.mjs  las del Plan 13 (`npm run probar:<nombre>`), una por pieza nueva
-  probar-contexto.mjs, probar-contexto-mcp.mjs  (Plan 23, `npm run probar:contexto`) lo puro del
-                    Contexto y las herramientas del MCP contra un servidor de mentira
   probar-subrayado.mjs  (Plan 23, `npm run probar:subrayado`) la cuenta común del subrayador y lo
                     que cuelga de ella: letras, signos, media letra, varias líneas, girado, tablas
                     (varias líneas, casillas, ordenar), gráficos (todas las claves y los 6 tipos),
                     recolocar al editar
   pantalla/         (Plan 23) probar la Pizarra REAL sin tu base de datos: supabase-de-mentira.mjs
                     (PostgREST en memoria, apunta cada petición: así se mira qué columnas pide cada
-                    ruta), probar-rutas-contexto.mjs (las rutas de verdad) y
-                    probar-panel-contexto.mjs (el panel, con Chromium y Playwright) y
+                    ruta) y
                     probar-subrayado.mjs (el subrayador con el ratón de verdad: mide píxeles).
-                    Se arrancan a mano (ver la cabecera de cada uno y «Las pruebas del Contexto» y
-                    «Las pruebas del subrayador»)
+                    Se arrancan a mano (ver su cabecera y «Las pruebas del subrayador»)
   cargador-ts.mjs   para las pruebas de node: un import sin extensión busca el «.ts» (lo
                     registra `probar-temas.mjs` para probar components/temas/paletas.ts)
   preparar-iconos.mjs  Phosphor → public/iconos (índice + un JSON por grosor, sin marcas;
@@ -1341,8 +1269,8 @@ THIRD-PARTY-NOTICES.md  las licencias de lo de otros (también en /creditos)
 db/migrations/      0001_wb_guardado.sql, 0002_wb_adjuntos.sql, 0003_wb_notas.sql y
                     0004_wb_paginas.sql y 0005_wb_estilos.sql (Plan 20, los estilos «Tuyos»;
                     aplicada el 2026-09-30 con AI Studio idéntico antes y después) (+ .deshacer.sql; el de la 0004 pierde las páginas 2
-                    y siguientes). Aplicadas vía MCP. Y la 0006_wb_contexto.sql (Plan 23, la columna
-                    `contexto`): **aplicada el 2026-10-02**
+                    y siguientes). Aplicadas vía MCP. La 0006_wb_contexto.sql añadió una columna (2026-10-02) y la
+                    0007_wb_quitar_contexto.sql la quitó (2026-10-06): no queda nada
 docs/               auto-blindaje.md (errores) · auditorias.md (qué se ha revisado)
                     · separar-de-ai-studio.md (la mudanza futura, paso a paso)
 ```
@@ -1665,17 +1593,6 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
  salen los de antes"            → components/apuntes/guardarApuntes.ts (navegador), la ruta
                                    api/pizarras/[id]/notas y `guardarNotas` en
                                    lib/pizarras.ts. Repetir AP-5 y AP-7
-"El Contexto: el panel, qué lleva,
- el guardado, el aviso de «cambió
- después», lo que escribe la IA" → components/contexto/ (Contexto.tsx lo que se ve,
-                                   guardarContexto.ts el navegador), lib/contexto.ts (PURO:
-                                   forma, límites, fusionar, aviso: `npm run probar:contexto`),
-                                   las rutas api/pizarras/[id]/contexto y api/mcp/contexto/[id],
-                                   `leerContexto`/`guardarContexto` en lib/pizarras.ts y, en el
-                                   MCP, mcp/herramientas.mjs (`contexto_leer`,
-                                   `contexto_escribir`, el resumen de `pizarra_leer`) y la
-                                   sección «CONTEXTO DE LA PIZARRA» de mcp/guia.md. Repetir
-                                   CX-… (y reiniciar el programa del MCP)
 "Un panel nuevo a la izquierda, o
  uno que tapa a los otros"      → components/panelesIzquierda.ts (`PANELES_LATERALES`; su
                                    `useBorde…` en `useSitioPanel` y en el minimapa)
@@ -2631,25 +2548,11 @@ se lanzan con `ed.view.someProp('handleTextInput', f => f(ed.view, desde, hasta,
 Las tareas de TipTap 3 son `ul[data-type="taskList"] > li[data-checked]` (el `li` NO lleva
 `data-type`).
 
-**Las pruebas del «Contexto»** (Plan 23, 2026-10-02, en una Pizarra REAL de `npm run dev`
-con una Supabase de MENTIRA, `scripts/pantalla/`, y Chromium de Linux a 1440 × 900). Si se toca
-`lib/contexto.ts`, `components/contexto/*`, las rutas `contexto`, `leerContexto`/`guardarContexto`,
-`components/panelesIzquierda.ts` o las herramientas `contexto_*` del MCP, se repiten:
-
-| # | Qué | Tiene que pasar |
-|---|---|---|
-| CX-1 | Lo puro y el MCP (node) | `npm run probar:contexto`, 24 de 24: lo que llega se comprueba y **los campos que no conoce sobreviven** (en el Contexto y en cada fuente); ids `f1…` sin repetir (ni el de una fuente quitada); límites (apartado 20.000, fuente 200.000, 10 fuentes, 4 MB); fusionar (lo dado sustituye, una fuente con `id` conserva su texto y su enlace, «» los quita); «ya lo tengo» sin mirar versión ni fechas; el aviso con las fechas de Supabase (`+00:00`, 6 decimales) y su margen; resumen y vista sin el texto entero; quién escribe; la línea de autoría (el mismo autor el mismo día no se repite); el MCP acepta los MISMOS números; y `contexto_leer`, `contexto_escribir` y `pizarra_leer` contra un servidor de mentira (qué mandan, la llave, los errores con su motivo, el resumen al principio o «sin contexto», y que si falla `pizarra_leer` contesta como siempre) |
-| CX-2 | Las rutas de verdad | 19 de 19 (`probar-rutas-contexto.mjs`): sin la columna, 502 `migracion` en el panel y en el MCP (nunca 503) y abrir la pizarra sigue funcionando; con ella, GET `null` y la fecha del último dibujo (la de la PÁGINA); PUT base 0 → versión 1, creado y actualizado con fechas del servidor y «a mano»; 409 con lo de ahora y «ya lo tengo» 200; sin origen 403, id malo 404, JSON roto 400, forma mala 400, pasado de límite 413 con su motivo; el MCP sin llave 401; GET sin el texto entero de las fuentes, `completo` y `resumen`; PATCH mezcla por apartados, firma «IA (Claude Code)» y la fuente con `id` conserva su texto; el Contexto entero de más de 4 MB, 413 con su motivo; en la papelera 404; «cambió después» solo por dibujar en una página, no por `wb_pizarras.actualizada_en` |
-| CX-3 | Privacidad (regla #9) | Con la Supabase de mentira anotando cada petición: abrir `/p/<id>`, sus páginas, Inicio, Favoritas, Papelera, los Apuntes y `pizarras_listar` → 0 peticiones que nombren `contexto` (a `wb_pizarras` solo piden `id, nombre, notas` · `id, nombre` · las del espejo · las del listado · `notas`); copiar una página a otra pizarra → el destino sin contexto |
-| CX-4 | El panel en pantalla | 20 de 20 (`probar-panel-contexto.mjs`): el botón junto a «Apuntes»; sin la migración, el mensaje y «Reintentar»; el panel en x 68, y 60, 360 × 714, IGUAL que los Apuntes; abrir uno cierra el otro; escribir guarda a 1 s (versión 1, «a mano», «Guardado»); una fuente completa (tipo «Vídeo», título, enlace y 99.000 caracteres de texto) llega a la BD con su id; con 100.000 caracteres, una tecla tarda 26-44 ms; Escape en un apartado largo sale SIN borrar y el segundo cierra, en una casilla corta deshace; «r», Supr y Ctrl+A dentro del panel no tocan la pizarra; lo que escribe la IA con el panel cerrado aparece al reabrir («actualizado por IA (Claude Code)») y lo escrito a mano después se mezcla sin perderlo; si la IA guarda mientras escribes, sale «¿Con cuál te quedas?» al momento (los campos se apagan hasta elegir) y tanto «El mío» como «El guardado» dejan guardar encima; el aviso «La pizarra cambió después de escribir esto» sale al reabrir y se va al escribir otra vez; el panel de «Formas» sale a la derecha del Contexto (x 436 ≥ 428); «Encajar todo» deja lo dibujado a 31 px del panel, lo mismo que con los Apuntes; móvil (375): sin panel ni botón a la vista y sin scroll horizontal; tema oscuro (35, 35, 41); 0 errores en la consola (salvo los 409 y 502 que se provocan) |
-| CX-5 | **SIN medir** | Tu Windows y tu pantalla (las letras se dibujan distinto); **el camino de PostgREST con la clave de servidor REAL** (la 0006 YA está aplicada en la base de datos de verdad y se comprobó en SQL que `contexto->>rev` vale `null` sin Contexto y compara bien, pero la Pizarra no ha guardado un Contexto contra esa base con su clave: la prueba CX-6 de abajo se hizo con la Supabase de mentira); Codex de verdad (con Claude Code SÍ: CX-6); el ratón y el dedo de verdad; un portátil bajo (1366 × 657); y la lista de «tipo» de una fuente abierta dentro de la tarjeta (se mueve con `useEncajar`, no se ha mirado con una fuente cerca del borde de abajo) |
-| CX-6 | El MCP de verdad (2026-10-02, desde Claude Code) | Con la Pizarra y la Supabase de mentira en local (`.env.local` provisional, ya borrado): `pizarras_listar` ve la pizarra; `contexto_escribir` guarda y firma **«IA (Claude Code)»** (así que `getClientVersion().name` sí da el nombre de Claude Code); `contexto_leer` devuelve el resumen con las fuentes sin su texto entero y, con `completo: true`, el texto entero; la pizarra por su NOMBRE vale en lugar de su id; `ultimoDibujo` = la fecha de la página. Reiniciar el programa del MCP tras cambiar `mcp/` |
-
-- **Para probar con Chromium sin tu base de datos** (así se midió todo lo de arriba):
+- **Para probar con Chromium sin tu base de datos** (así se midió el subrayador):
   `node scripts/pantalla/supabase-de-mentira.mjs`, y la Pizarra con
   `SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SERVICE_ROLE_KEY=x PIZARRA_MCP_LLAVE=<32 letras> npx next dev -H 127.0.0.1 -p 3000`
-  (las variables en la orden, sin tocar `.env.local`). Luego `node scripts/pantalla/probar-rutas-contexto.mjs`
-  y `node scripts/pantalla/probar-panel-contexto.mjs` (Playwright: `PLAYWRIGHT_DIR=<node_modules que lo tenga>`;
+  (las variables en la orden, sin tocar `.env.local`). Luego `node scripts/pantalla/probar-subrayado.mjs`
+  (Playwright: `PLAYWRIGHT_DIR=<node_modules que lo tenga>`;
   capturas en `CAPTURAS=<carpeta>`). ⚠️ Es una IMITACIÓN de PostgREST: prueba la lógica de la Pizarra,
   no cómo se comporta la Supabase de verdad. ⚠️ **No hacer `npm run build` con ese `next dev`
   arrancado** (los dos escriben en `.next`): pararlo antes. ⚠️ **`npx tsc --noEmit` pide antes
@@ -3194,7 +3097,6 @@ npm run probar:plantillas # Plan 19: el motor de las plantillas y los bloques (m
 npm run probar:estilos    # Plan 20: los estilos (de fábrica, propios, a plantilla y de la pizarra)
 npm run probar:pegar      # Plan 21: lo pegado de Excel o Sheets (gráfico, tabla o texto)
 npm run probar:pdf        # Plan 22: el visor de PDF (qué páginas se pintan, el contador)
-npm run probar:contexto   # Plan 23: el Contexto (puro) y las herramientas del MCP contra un servidor de mentira
 npm run probar:subrayado  # Plan 23: la cuenta común del subrayador, tablas y gráficos (letra a letra)
 (cd mcp && npm install)       # las dependencias del MCP (su SDK), la primera vez.
                               # ⚠️ DESDE DENTRO de mcp/: `npm --prefix mcp install` desde la

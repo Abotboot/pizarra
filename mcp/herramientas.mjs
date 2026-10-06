@@ -4,7 +4,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { buscarIconos } from "../components/iconos/buscar.ts";
-import { CambiosContextoMcp } from "../lib/mcp/contexto.ts";
 import { Cambio, CONTENIDOS, EstiloMcp, Letra, Pieza, PLANTILLAS_MCP, TemaMcp, z } from "../lib/mcp/esquemas.ts";
 import { EJEMPLOS, PLANTILLAS_INFO } from "../lib/plantillas/ejemplos.ts";
 import { abrirYEsperar, direccionDe, esId, ordenar, pedir } from "./cliente.mjs";
@@ -51,32 +50,6 @@ async function listaDeEstilos() {
     // sin conexión: los de fábrica
   }
   return { fabrica: ["pizarra", "nico", "pastel", "oceano", "bosque", "atardecer", "corporativo", "lavanda", "tierra"] };
-}
-
-const SIN_CONTEXTO =
-  "sin contexto: cuando termines de montar o de cambiar esta pizarra, escríbelo con `contexto_escribir` (de dónde salió, qué se pidió, decisiones, lo que se dejó fuera y lo que añadiste)";
-
-/**
- * Plan 23: el resumen del Contexto de la pizarra, para `pizarra_leer` (va al
- * servidor, no a la pestaña). Si no se puede (sin la columna, la Pizarra caída),
- * `undefined`: `pizarra_leer` contesta como siempre, sin él.
- */
-async function resumenDeContexto(id) {
-  try {
-    const r = await pedir(`/api/mcp/contexto/${id}?resumen=1`);
-    if (r.estado === 200 && r.datos) return r.datos.resumen ?? SIN_CONTEXTO;
-  } catch {
-    // sin conexión o sin llave: lo demás de `pizarra_leer` ya avisará
-  }
-  return undefined;
-}
-
-/** Una respuesta del servidor que no es 200, como un error que la IA entienda. */
-function falloDeContexto(r, que) {
-  if (r.estado === 200) return;
-  if (r.estado === 404) throw new Error("Esa pizarra no existe o está en la papelera.");
-  const detalle = r.datos?.detalle ?? r.datos?.error ?? `error ${r.estado}`;
-  throw new Error(`No se pudo ${que} el contexto: ${detalle}`);
 }
 
 /** El índice de los iconos de la Pizarra (public/iconos, lo hace scripts/preparar-iconos.mjs). */
@@ -127,46 +100,11 @@ export const HERRAMIENTAS = [
   {
     nombre: "pizarra_leer",
     descripcion:
-      "Lo que hay en una página: sus páginas, el tema de colores y cada pieza con id, tipo (forma:rectangulo, texto, flecha, grupo, icono:house, grafico:barras, tabla, imagen…), caja (x, y, ancho, alto), texto, colores, grupo al que pertenece, la foto de una forma, los datos de un gráfico, las filas de una tabla y, en las flechas, qué piezas une. Al principio trae un resumen del CONTEXTO de la pizarra (cómo y por qué se montó, de dónde salió; con aviso si la pizarra cambió después de escribirlo) o «sin contexto»: para leerlo entero, `contexto_leer`.",
+      "Lo que hay en una página: sus páginas, el tema de colores y cada pieza con id, tipo (forma:rectangulo, texto, flecha, grupo, icono:house, grafico:barras, tabla, imagen…), caja (x, y, ancho, alto), texto, colores, grupo al que pertenece, la foto de una forma, los datos de un gráfico, las filas de una tabla y, en las flechas, qué piezas une.",
     esquema: z.object({ pizarra: PizarraRef, pagina: Pagina.optional() }),
     async hacer({ pizarra, pagina }) {
       const id = await idDe(pizarra);
-      const [leido, contexto] = await Promise.all([
-        ordenar(id, { tipo: "leer", ...(pagina ? { pagina } : {}) }),
-        resumenDeContexto(id),
-      ]);
-      return texto(contexto === undefined ? leido : { contexto, ...leido });
-    },
-  },
-  {
-    nombre: "contexto_leer",
-    descripcion:
-      "El CONTEXTO de una pizarra: cómo y por qué se montó (de dónde salió el contenido, qué se pidió, decisiones tomadas, lo que se dejó fuera a propósito y lo que se añadió que NO viene de la fuente), con quién y cuándo lo escribió. Léelo ANTES de cambiar una pizarra que no montaste tú o de contestar preguntas sobre ella. Sin `completo`, de cada fuente solo trae su tamaño y su principio (con su `id`); con `completo: true`, el texto ENTERO de las fuentes (puede ser larguísimo: pídelo solo si lo necesitas). Si la pizarra se dibujó después de escribirlo, trae un `aviso`. No hace falta la pestaña abierta.",
-    esquema: z.object({
-      pizarra: PizarraRef,
-      completo: z.boolean().optional().describe("true: también el texto entero de cada fuente (transcripciones, artículos…). Por defecto, solo su tamaño y su principio"),
-    }),
-    async hacer({ pizarra, completo }) {
-      const id = await idDe(pizarra);
-      const r = await pedir(`/api/mcp/contexto/${id}${completo ? "?completo=1" : ""}`);
-      falloDeContexto(r, "leer");
-      if (!r.datos?.contexto) return texto("Esta pizarra no tiene contexto todavía. Cuando termines de montarla (o de cambiarla), escríbelo con `contexto_escribir`.");
-      return texto(r.datos);
-    },
-  },
-  {
-    nombre: "contexto_escribir",
-    descripcion:
-      "Escribe el CONTEXTO de una pizarra (va al servidor: no hace falta la pestaña abierta): `fuentes` (de dónde salió el contenido, con su enlace y su texto ENTERO si lo tienes), `peticion` (lo que pidió la persona, con sus palabras), `decisiones` (una por línea, con su motivo), `fuera` (lo que se dejó fuera, y por qué) y `anadido` (lo que añadiste y no viene de la fuente). Los apartados que des SUSTITUYEN a los guardados; los que no des, se quedan. `fuentes` es la lista ENTERA: una fuente con su `id` y sin `texto` conserva el que tenía. Escríbelo al terminar de montar una pizarra, sin que te lo pidan, y actualízalo cuando la cambies. Devuelve un resumen de cómo ha quedado.",
-    esquema: z.object({ pizarra: PizarraRef, ...CambiosContextoMcp.shape }),
-    async hacer({ pizarra, ...cambios }, extra) {
-      if (!Object.values(cambios).some((v) => v !== undefined)) {
-        throw new Error("No has dado nada que escribir: da al menos `fuentes`, `peticion`, `decisiones`, `fuera` o `anadido`.");
-      }
-      const id = await idDe(pizarra);
-      const r = await pedir(`/api/mcp/contexto/${id}`, { method: "PATCH", cuerpo: { cambios, cliente: extra?.cliente } });
-      falloDeContexto(r, "escribir");
-      return texto(r.datos);
+      return texto(await ordenar(id, { tipo: "leer", ...(pagina ? { pagina } : {}) }));
     },
   },
   {

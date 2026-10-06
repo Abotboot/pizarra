@@ -60,8 +60,7 @@ servidor.setRequestHandler(CallToolRequestSchema, async (peticion) => {
   }
   const deMas = camposDeMas(h.esquema, peticion.params.arguments ?? {}).map(avisoDeCampo);
   try {
-    // el nombre del programa que se conectó (Claude Code, Codex…): firma lo que escribe en el Contexto
-    return conAvisos(await h.hacer(args.data, { cliente: servidor.getClientVersion?.()?.name }), deMas);
+    return conAvisos(await h.hacer(args.data), deMas);
   } catch (error) {
     return conAvisos({ isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }] }, deMas);
   }

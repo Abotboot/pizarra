@@ -6,7 +6,7 @@ import { PANELES_LATERALES } from "../panelesIzquierda";
  * una casilla de número, el foco se quedaba en ella: Escape no cerraba nada,
  * los atajos no llegaban y las flechas del teclado movían la barra.
  *
- * Nunca mientras se escribe (un texto de la pizarra, los Apuntes o el Contexto): quitarle el
+ * Nunca mientras se escribe (un texto de la pizarra o los Apuntes): quitarle el
  * foco terminaría de escribir.
  */
 export function devolverFocoALaPizarra() {

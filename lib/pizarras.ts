@@ -3,7 +3,6 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { esArchivoAdjunto, formatoDe, LIMITE_BYTES, TROZO_BYTES } from "./adjuntos";
 import { comoNotas, mismosApuntes, revDe, type Notas } from "./apuntes";
-import { comoContexto, conAutoria, mismoContenido, type Contexto } from "./contexto";
 import { adjuntosDe, hayQueRenumerar, imagenesDe, ordenAlMover, ordenarPaginas, ordenEntre, tituloLimpio, uuidDe } from "./paginas";
 import { env } from "./env";
 import { sinCaracteresNulos } from "./limpiar";
@@ -367,89 +366,6 @@ export async function guardarNotas(id: string, notas: Notas, base: number): Prom
   if (!ahora) return { tipo: "papelera" };
   if (mismosApuntes(ahora.notas, limpias)) return { tipo: "hecho", rev: revDe(ahora.notas) };
   return { tipo: "conflicto", notas: ahora.notas };
-}
-
-// ── El «Contexto» de una pizarra (Plan 23) ────────────────────────────────────
-//
-// PRIVACIDAD (regla de oro #9): la columna `contexto` solo la piden estas dos
-// funciones. NINGÚN `select` de abrir o de listar la nombra (todos dicen sus
-// columnas, ninguno usa `*`): ni se carga al abrir una pizarra, ni al listar, ni
-// se copia con las páginas (`crearPagina` con `copiarDe` solo toca `wb_paginas`
-// y archivos) y no va en lo que se exporta. Si algún día se comparte una pizarra,
-// el Contexto NO va con ella salvo que su dueño lo active.
-
-/** Falta la columna `contexto` (la migración 0006 aún no está aplicada). */
-export class ContextoNoDisponible extends Error {
-  constructor() {
-    super("Falta aplicar la migración 0006 (la columna `contexto` de wb_pizarras)");
-    this.name = "ContextoNoDisponible";
-  }
-}
-
-/** ¿El error de la base de datos es «esa columna no existe»? (PostgREST lo dice de dos maneras.) */
-const faltaColumnaContexto = (error: { message: string; code?: string }) =>
-  /contexto/i.test(error.message) && (error.code === "42703" || error.code === "PGRST204" || /does not exist|schema cache|could not find/i.test(error.message));
-
-/**
- * El Contexto de una pizarra viva tal cual está AHORA (`null` si no existe o
- * está en la papelera) y la fecha de su último DIBUJO guardado:
- * `max(wb_paginas.actualizada_en)` de sus páginas vivas. No `wb_pizarras.actualizada_en`:
- * esa se mueve también al abrir la pizarra (el «espejo» de la página 1) y daría
- * falsos «cambió después». Solo guardar un dibujo mueve la de las páginas.
- */
-export async function leerContexto(id: string): Promise<{ contexto: Contexto | null; ultimoDibujo: string | null } | null> {
-  if (!esIdPizarra(id)) return null;
-  const [fila, paginas] = await Promise.all([
-    db("pizarras").select("contexto").eq("id", id).is("borrada_en", null).maybeSingle(),
-    db("paginas")
-      .select("actualizada_en")
-      .eq("pizarra_id", id)
-      .is("borrada_en", null)
-      .order("actualizada_en", { ascending: false })
-      .limit(1),
-  ]);
-  if (fila.error) {
-    if (faltaColumnaContexto(fila.error)) throw new ContextoNoDisponible();
-    throw new Error(`No se pudo leer el contexto: ${fila.error.message}`);
-  }
-  if (!fila.data) return null;
-  if (paginas.error) console.warn(`[contexto] no se pudo mirar el último dibujo de ${id}: ${paginas.error.message}`);
-  const ultimo = paginas.data?.[0] as { actualizada_en?: string } | undefined;
-  return { contexto: comoContexto(fila.data.contexto), ultimoDibujo: ultimo?.actualizada_en ?? null };
-}
-
-export type ResultadoContexto =
-  | { tipo: "hecho"; contexto: Contexto }
-  | { tipo: "papelera" }
-  | { tipo: "conflicto"; contexto: Contexto | null };
-
-/**
- * Guarda el Contexto de una pizarra: SOLO la columna `contexto`, sin tocar el
- * dibujo, su versión ni `actualizada_en` (como los Apuntes: escribir el contexto
- * no es dibujar). `por` es quién lo escribe («a mano», «IA (Claude Code)»).
- *
- * CON VERSIÓN, como `guardarNotas`: se escribe SOLO si lo guardado sigue siendo
- * la versión `base` sobre la que se escribió (una sola orden a la base de datos:
- * dos a la vez no pueden ganar las dos). Si no, «conflicto» con lo que hay,
- * salvo que ya diga lo mismo («esto ya lo tengo»). Las fechas y la versión las
- * pone el SERVIDOR (`conAutoria`): quien llama no las decide.
- */
-export async function guardarContexto(id: string, contexto: Contexto, base: number, por: string): Promise<ResultadoContexto> {
-  if (!esIdPizarra(id)) return { tipo: "papelera" };
-  const limpio = sinCaracteresNulos(contexto); // AU-12: la base de datos no lo admite
-  const nuevo = conAutoria(limpio, por, new Date().toISOString(), base + 1);
-  let consulta = db("pizarras").update({ contexto: nuevo }).eq("id", id).is("borrada_en", null);
-  consulta = base === 0 ? consulta.is("contexto->>rev", null) : consulta.eq("contexto->>rev", String(base));
-  const { data, error } = await consulta.select("id");
-  if (error) {
-    if (faltaColumnaContexto(error)) throw new ContextoNoDisponible();
-    throw new Error(`No se pudo guardar el contexto: ${error.message}`);
-  }
-  if (data.length === 1) return { tipo: "hecho", contexto: nuevo };
-  const ahora = await leerContexto(id);
-  if (!ahora) return { tipo: "papelera" };
-  if (ahora.contexto && mismoContenido(ahora.contexto, limpio)) return { tipo: "hecho", contexto: ahora.contexto };
-  return { tipo: "conflicto", contexto: ahora.contexto };
 }
 
 export const renombrarPizarra = (id: string, nombre: string) =>

@@ -35,10 +35,8 @@ Golden Rule #7: añadirlo aquí antes de seguir. La lista completa de lo creado 
 1. **Crear el proyecto nuevo** de Supabase para la Pizarra (unos 10 $/mes en el plan Pro).
 2. **Aplicar en él las migraciones de `db/migrations/`**, en orden. Crean las tablas y el
    espacio de archivos vacíos. (La 0003 solo añade la columna `notas` a `wb_pizarras`, los
-   «Apuntes»: sus datos viajan con la tabla en el paso 3, sin hacer nada aparte. Y la 0006 solo
-   añade la columna `contexto` a `wb_pizarras`, el «Contexto» de cada pizarra (Plan 23): igual,
-   viaja con la tabla. Esta puede llevar textos enteros de lo que dio el cliente: al copiar la
-   base de datos, tratarla como lo más privado de la pizarra.)
+   «Apuntes»: sus datos viajan con la tabla en el paso 3, sin hacer nada aparte. La 0006 añadió
+   una columna a `wb_pizarras` y la 0007 la quitó: aplicadas las dos, no queda nada.)
 3. **Copiar los datos** de `wb_carpetas`, `wb_pizarras` y `wb_paginas`, en ese orden (las
    pizarras apuntan a las carpetas y las páginas a las pizarras). Con `pg_dump --data-only
    -t public.wb_carpetas -t public.wb_pizarras -t public.wb_paginas` desde el proyecto viejo y

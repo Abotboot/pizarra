@@ -118,20 +118,6 @@ export function IconoApuntes() {
   );
 }
 
-/**
- * «Contexto» (Plan 23): una hoja con la esquina doblada y una «i» (cómo y por
- * qué se montó la pizarra), en el mismo trazo que el de «Apuntes».
- */
-export function IconoContexto() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" {...TABLER} strokeWidth="1.5">
-      <path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
-      <path d="M14 3v5h5" />
-      <path d="M12 16.5v-4.5M12 9.5h.01" />
-    </svg>
-  );
-}
-
 export function IconoDibujo() {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true" {...TABLER}>

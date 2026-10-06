@@ -39,7 +39,6 @@
     "probar:estilos": "node --experimental-strip-types --no-warnings --test scripts/probar-estilos.mjs",
     "probar:pegar": "node --experimental-strip-types --no-warnings --test scripts/probar-pegar.mjs",
     "probar:pdf": "node --experimental-strip-types --no-warnings --test scripts/probar-pdf.mjs",
-    "probar:contexto": "node --experimental-strip-types --no-warnings --test scripts/probar-contexto.mjs scripts/probar-contexto-mcp.mjs",
     "probar:subrayado": "node --experimental-strip-types --no-warnings --test scripts/probar-subrayado.mjs",
     "fuentes": "node scripts/copiar-fuentes.mjs",
     "iconos": "node scripts/preparar-iconos.mjs",

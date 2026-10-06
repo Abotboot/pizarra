@@ -53,5 +53,4 @@ export function pedir(metodo, ruta, { cuerpo, cabeceras = {}, puerto = 3000, hos
   });
 }
 export const admin = (ruta, cuerpo = {}) => pedir("POST", ruta, { cuerpo, puerto: 54321, host: "127.0.0.1" }).then((r) => r.datos);
-export const mcp = (metodo, id, query = "", cuerpo) => pedir(metodo, `/api/mcp/contexto/${id}${query}`, { cuerpo, cabeceras: { "x-pizarra-mcp": LLAVE } });
 export const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
