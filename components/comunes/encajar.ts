@@ -33,6 +33,7 @@ export const SELECTOR_ABIERTOS = [
   ".pizarra-capa-tabla__menu",
   ".pizarra-apuntes__lista",
   ".pizarra-nombre-flotante",
+  ".pizarra-colores__etiqueta",
 ].join(",");
 
 type Limites = { left: number; top: number; right: number; bottom: number };
@@ -44,16 +45,20 @@ function limitesDe(el: HTMLElement): Limites {
     const s = getComputedStyle(p);
     const recortaX = s.overflowX !== "visible";
     const recortaY = s.overflowY !== "visible";
-    if (!recortaX && !recortaY) continue;
-    const c = p.getBoundingClientRect();
-    if (recortaX) {
-      l.left = Math.max(l.left, c.left);
-      l.right = Math.min(l.right, c.right);
+    if (recortaX || recortaY) {
+      const c = p.getBoundingClientRect();
+      if (recortaX) {
+        l.left = Math.max(l.left, c.left);
+        l.right = Math.min(l.right, c.right);
+      }
+      if (recortaY) {
+        l.top = Math.max(l.top, c.top);
+        l.bottom = Math.min(l.bottom, c.bottom);
+      }
     }
-    if (recortaY) {
-      l.top = Math.max(l.top, c.top);
-      l.bottom = Math.min(l.bottom, c.bottom);
-    }
+    // Plan 26: lo que cuelga de algo `position: fixed` (la hoja del móvil) no lo
+    // recorta nada de más arriba (la barra que se desliza): ahí se acaba el recorte
+    if (s.position === "fixed") break;
   }
   return l;
 }
@@ -69,8 +74,8 @@ export function encajar(el: HTMLElement) {
   }
   // Plan 21: en el MÓVIL, lo que se abre en la barra de una pieza es una HOJA
   // abajo a todo el ancho (su sitio lo pone el CSS); solo el nombre al pasar el
-  // ratón se sigue colocando
-  if (el.closest("[data-movil]") && !el.matches(".pizarra-barra-forma__nombre")) return;
+  // ratón se sigue colocando (y, Plan 26, la etiqueta de un color: cuelga de su muestra)
+  if (el.closest("[data-movil]") && !el.matches(".pizarra-barra-forma__nombre, .pizarra-colores__etiqueta")) return;
   const caja = el.getBoundingClientRect();
   if (!caja.width && !caja.height) return;
   const l = limitesDe(el);

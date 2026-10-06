@@ -437,6 +437,8 @@ export function EstucheDibujo({
           colores={colores}
           elegido={ajustes.color}
           alElegir={(color) => cambiar({ color })}
+          // Plan 26: una lista de colores fijos por lápiz (bolígrafo, rotulador, subrayador)
+          lista={tipo}
           usados={usados}
         />
 

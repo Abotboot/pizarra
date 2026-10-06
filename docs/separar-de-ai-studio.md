@@ -16,6 +16,8 @@
 | `public.wb_pizarras` | Tabla |
 | `public.wb_carpetas` | Tabla |
 | `public.wb_paginas` | Tabla (las páginas de cada pizarra, 2026-09-28; se borran con ella) |
+| `public.wb_estilos` | Tabla (los estilos «Tuyos», Plan 20; migración 0005; sin claves foráneas) |
+| `public.wb_colores` | Tabla (los colores fijos, Plan 26; migración 0008; una fila por lista, 4 como mucho; sin claves foráneas) |
 | `wb-archivos` | Espacio de archivos (imágenes de las pizarras) |
 
 **Nada más.** Si al separar aparece algo `wb_` que no está en esta lista, alguien se saltó la
@@ -38,9 +40,10 @@ Golden Rule #7: añadirlo aquí antes de seguir. La lista completa de lo creado 
    «Apuntes»: sus datos viajan con la tabla en el paso 3, sin hacer nada aparte. La 0006 añadió
    una columna a `wb_pizarras` y la 0007 la quitó: aplicadas las dos, no queda nada.)
 3. **Copiar los datos** de `wb_carpetas`, `wb_pizarras` y `wb_paginas`, en ese orden (las
-   pizarras apuntan a las carpetas y las páginas a las pizarras). Con `pg_dump --data-only
-   -t public.wb_carpetas -t public.wb_pizarras -t public.wb_paginas` desde el proyecto viejo y
-   restaurar en el nuevo.
+   pizarras apuntan a las carpetas y las páginas a las pizarras), y después `wb_estilos` y
+   `wb_colores` (no dependen de nada). Con `pg_dump --data-only -t public.wb_carpetas -t
+   public.wb_pizarras -t public.wb_paginas -t public.wb_estilos -t public.wb_colores` desde el
+   proyecto viejo y restaurar en el nuevo.
 4. **Copiar las imágenes** de `wb-archivos` con la herramienta de archivos de Supabase
    (listar y copiar cada objeto, misma ruta `<id de pizarra>/<id de imagen>`).
 5. **Cambiar dos variables** en el `.env.local` de la Pizarra (y en el servidor donde esté
@@ -48,7 +51,9 @@ Golden Rule #7: añadirlo aquí antes de seguir. La lista completa de lo creado 
 6. **Comprobar:** abrir varias pizarras, con imágenes, y ver que están todas. Comparar el
    número de filas de las dos tablas entre el proyecto viejo y el nuevo.
 7. **Solo entonces, y con permiso de Alejandro, borrar lo viejo** del proyecto de AI Studio:
-   - Las tablas: primero `db/migrations/0004_wb_paginas.deshacer.sql` y después
+   - Las tablas: primero `db/migrations/0008_wb_colores.deshacer.sql` y
+     `db/migrations/0005_wb_estilos.deshacer.sql` (no dependen de nada), después
+     `db/migrations/0004_wb_paginas.deshacer.sql` y al final
      `db/migrations/0001_wb_guardado.deshacer.sql` (al revés fallaría: las páginas apuntan a
      las pizarras).
    - El espacio de archivos: **con la herramienta de archivos de Supabase** (vaciarlo y

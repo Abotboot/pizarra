@@ -1118,6 +1118,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
               colores={bordesDe(temaElegido())}
               elegido={borde}
               sinColor="Sin borde"
+              lista="comun"
               usados={usados}
               alElegir={(color) => {
                 accionEn("pizarraColorBorde", { color }, idsParaBorde(color));
@@ -1196,6 +1197,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
             <Colores
               colores={bordesDe(temaElegido())}
               elegido={borde}
+              lista="comun"
               usados={usados}
               alElegir={(color) => {
                 accionForma("pizarraColorBorde", { color });
@@ -1270,6 +1272,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
             <Colores
               colores={textosDe(temaElegido())}
               elegido={colorTexto}
+              lista="comun"
               usados={usados}
               alElegir={(color) => {
                 accion("pizarraColorTexto", { color });
@@ -1340,6 +1343,8 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
             <Colores
               colores={coloresLapiz(lapiz.tipo, temaElegido())}
               elegido={borde}
+              // la lista de SU lápiz (con varios trazos de lápices distintos, la del primero)
+              lista={lapiz.tipo}
               usados={usados}
               alElegir={(color) => {
                 accionForma("pizarraColorBorde", { color });
@@ -1958,6 +1963,7 @@ export function PanelRelleno({
         // con foto, ningún color marcado: elegir uno la quita
         elegido={conFoto ? null : relleno}
         sinColor="Sin relleno"
+        lista="comun"
         usados={usados}
         alElegir={(color) => alCambiar(conOpacidad(color, color === "transparent" ? 100 : opacidad))}
         alPrevisualizar={(color) => alPrevisualizar(conOpacidad(color, opacidad))}

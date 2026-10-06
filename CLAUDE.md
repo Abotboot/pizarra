@@ -112,7 +112,12 @@ la Serpiente, el Duelo y la Cadena, con cualquier estilo desde el Plan 20): la I
 la Pizarra coloca cada pieza, medida, en un paso de deshacer; y **bloques** sueltos (cifra,
 etiqueta, caja, remate, pasos, embudo, calendario…); quien dibuja es la
 PESTAÑA abierta, con las funciones de siempre, y lo guarda por el camino de siempre (sin
-choques); si no está abierta, el MCP la abre. El detalle y lo verificado, en `.claude/memory/project_status.md`. **Un mapa inventado es peor
+choques); si no está abierta, el MCP la abre. Y la **paleta de colores** (Plan 26, 2026-10-06, la misma en el estuche y
+en todas las barras): filas **«Fijos»** (los de siempre del sitio − los que quitas + los que fijas, hasta 12) y
+**«Recientes»**, y «Otro color…» ABAJO del todo; al pasar el ratón (o tocar) por un color sale su
+**etiqueta**: nombre, código (un clic lo copia, también en `http://100.79.70.74:3000`), papelera roja o chincheta.
+Lo fijado se guarda en la base de datos (`wb_colores`): una lista por lápiz (bolígrafo, rotulador, subrayador) y
+una `comun` para todo lo demás, y se ve igual en el PC, la tablet y el móvil. El detalle y lo verificado, en `.claude/memory/project_status.md`. **Un mapa inventado es peor
 que no tener mapa**: lo que aún no existe no se describe aquí.
 
 ---
@@ -312,6 +317,13 @@ usa el MCP para los diagramas Mermaid.)
   documento de TipTap. Van APARTE del documento (su ruta `…/notas`, su guardado): guardarlos
   **no mueve `actualizada_en`** (no son el dibujo, como renombrar) y el listado no los pide
   (regla #8). ⚠️ La sesión de las páginas trae su propia migración: **la suya es la 0004**.
+- **Los colores fijos viven en `wb_colores`** (migración 0008, Plan 26): UNA fila por lista
+  (`boligrafo`, `rotulador`, `subrayador`, `comun`; `unique (lista, propietario)`). Se escribe con
+  `update … where rev = N` (dos aparatos a la vez no se pisan; hasta 4 reintentos) y la operación se
+  aplica en el SERVIDOR sobre lo último que hay (`lib/colores.ts`), no sobre lo que vio el navegador.
+  Sin cuentas todavía, son los mismos para quien abra la Pizarra; con el login, `propietario`
+  los separa (`lib/pizarras.ts` filtra en UN sitio). Lo «de siempre» de cada paleta NO está en la
+  base de datos: sale del Estilo (components/temas/paletas.ts) y solo se guarda la diferencia.
 - **Justo después de crear una tabla, la API de Supabase tarda unos segundos en verla**
   («Could not find the table … in the schema cache»). Una petición en ese momento falla; las
   siguientes no. No es un fallo del código: esperar y repetir.
@@ -440,6 +452,11 @@ app/
                     POST crear, GET/PATCH/DELETE uno. Origen (403), tope 16 KB (413), forma
                     comprobada (`lib/estilos/filas.ts`), 502 si la base de datos falla. Y
                     api/mcp/estilos (con la llave del MCP): los de fábrica y los tuyos
+  api/colores/route.ts, api/colores/[lista]/route.ts  (Plan 26) los COLORES FIJOS: GET las 4
+                    listas (`{ listas: { <lista>: { rev, datos } } }`, sin caché) · PATCH
+                    `{ op, color? }` (fijar, quitar o recuperar) sobre UNA lista. Origen (403)
+                    al escribir, tope 2 KB (413), lista que no existe (404), op o color mal (400),
+                    409 `tope` (12 fijados) u `ocupado` (4 reintentos), 502 si la base de datos falla
   globals.css       Tailwind + estilos propios DENTRO de la pizarra (menú, aviso,
                     botón «← Mis pizarras») + Excalidraw en blanco y negro
 lib/
@@ -458,6 +475,17 @@ lib/
                     `estiloDePlantilla` (un estilo → el de lib/plantillas), `estiloPropio` (lo
                     del editor), `estiloDesdePizarra` («Guardar el estilo de esta pizarra»).
                     filas.ts: una fila de `wb_estilos` ↔ un estilo
+  colores.ts        ⭐ PURO (sin imports, `npm run probar:colores`), Plan 26: los COLORES FIJOS. Las
+                    4 listas (`boligrafo`, `rotulador`, `subrayador` y `comun`), cada una
+                    `{ version: 1, fijados ≤ 12, quitados ≤ 64 }` con los campos desconocidos
+                    conservados (Golden Rule #3); `aplicar` (fijar, quitar, recuperar: conjuntos
+                    «tontos», sin saber la paleta de fábrica, que cambia con el Estilo: el navegador
+                    avisa con `deSiempre` si el color es de los de siempre de ESA paleta; así quitar
+                    uno fijado a mano no ensucia `quitados` y fijar uno de siempre quitado no gasta
+                    uno de los 12), `fijosDe`
+                    (los de siempre − quitados + fijados), `recientesDe`, `colorMarcado` (el aro
+                    también en un color que solo «se ve igual») y `cambiarConReintentos` (escribir
+                    con `rev`, con las funciones de la BD inyectadas para probar carreras sin BD)
   env.ts            variables del servidor (server-only)
   escritura.ts      «Pasar a texto»: la ÚNICA pieza que habla con Gemini (server-only).
                     Clave por cabecera, nunca en la dirección; AI Studio o Vertex
@@ -1008,6 +1036,20 @@ components/
                     (una lista). Algo nuevo que se abra: su clase en `SELECTOR_ABIERTOS`
   comunes/foco.ts   `devolverFocoALaPizarra`: al soltar una barra deslizante o confirmar
                     una casilla, los atajos y Escape vuelven a la pizarra (AU-26)
+  comunes/copiar.ts `copiarTexto` (Plan 26): copiar al portapapeles TAMBIÉN en `http://100.79.70.74:3000`
+                    (sin candado no existe `navigator.clipboard`): evento `copy` en `window`
+                    (captura, `stopImmediatePropagation`: Excalidraw atiende `copy` en `document` y
+                    pisa lo copiado con LO ELEGIDO; medido) y, si no basta, un `<textarea>` DENTRO
+                    de la etiqueta (fuera, el foco se iría y el texto que se escribe en una forma
+                    terminaría de escribirse). Decide todo sin `await` antes: Safari pierde el permiso
+  colores/          ⭐ (Plan 26) los COLORES FIJOS en el navegador. almacenFijos.ts (sin React, se
+                    prueba en node): las 4 listas con copia en `localStorage`
+                    (`pizarra-colores-fijos`); cada cambio se ve AL MOMENTO y sale en una cola de
+                    uno en uno; si falla, se vuelve a lo confirmado y se pide todo otra vez; una
+                    lectura que empezó antes de un cambio no lo pisa. fijos.ts: `useFijosDe(lista,
+                    base)` (`useSyncExternalStore`; lee al primer uso, al abrir una paleta y al volver a
+                    la pestaña, con 10 s de mínimo). elegidos.ts: los últimos 8 de «Otro color…»
+                    (`pizarra-colores-elegidos`, solo ese aparato)
   grupos/meter.ts   lo que se pone ENCIMA de un grupo entra en él (`conNuevos`, AU-30) y
                     un grupo crece en el MISMO paso de deshacer si lo de dentro crece
                     (`conGruposCrecidos`, AU-55): notas, fichas, publicaciones, piezas y MCP
@@ -1110,8 +1152,20 @@ components/
                       (`croppingElementId`); una FICHA, Abrir (components/abrirFicha.ts
                       avisa a su capa); escribiendo el texto de una FLECHA, su barra + Letra,
                       Tamaño, Formato, Alinear, enlace y Color del texto (`controlesTexto`)
-    Colores.tsx       muestras, «Otro color…» y «Ya usados en esta pizarra» (los comparte
-                      el estuche); dos colores que se ven igual cuentan como uno
+    Colores.tsx       ⭐ LA PALETA (Plan 26; la comparten el estuche y TODAS las barras): «Fijos»
+                      (con «Recuperar los de siempre» si quitaste alguno), «Recientes» (los
+                      elegidos con «Otro color…» y los usados en el dibujo, 8 como mucho, sin
+                      repetir los fijos) y «Otro color…» ABAJO del todo. Con `lista` guarda sus
+                      fijos en la BD; sin ella es una paleta CERRADA (Resaltado, Láser, Apuntes:
+                      solo copiar el código). Dos colores que se ven igual cuentan como uno.
+                      `FilaMuestras` sin `etiqueta` es la fila de siempre (grupos, notas)
+    EtiquetaColor.tsx ⭐ (Plan 26, «B+» sobre maqueta) una muestra con su ETIQUETA: al pasar el
+                      ratón (150 ms; se va a los 250), tocar con el dedo (se queda hasta tocar
+                      fuera) o llegar con el teclado, sale encima (o debajo si no cabe) nombre,
+                      código (un clic copia → «Copiado»), botón copiar y, con `lista`, la papelera
+                      ROJA (quitar de Fijos) en un fijo o la chincheta (fijar) en un reciente.
+                      Cuelga de la celda de su muestra, no de un portal; Escape la cierra ANTES
+                      que a la ventanita (escucha en `window`, en captura); solo una a la vez
     nombresColor.ts   el NOMBRE de cada color («Rojo claro»): los de las paletas, puestos;
                       cualquier otro, por su tono y su luz
     NombreAlPasar.tsx la etiqueta negra con el nombre de lo que hay bajo el ratón
@@ -1272,7 +1326,10 @@ db/migrations/      0001_wb_guardado.sql, 0002_wb_adjuntos.sql, 0003_wb_notas.sq
                     0004_wb_paginas.sql y 0005_wb_estilos.sql (Plan 20, los estilos «Tuyos»;
                     aplicada el 2026-09-30 con AI Studio idéntico antes y después) (+ .deshacer.sql; el de la 0004 pierde las páginas 2
                     y siguientes). Aplicadas vía MCP. La 0006_wb_contexto.sql añadió una columna (2026-10-02) y la
-                    0007_wb_quitar_contexto.sql la quitó (2026-10-06): no queda nada
+                    0007_wb_quitar_contexto.sql la quitó (2026-10-06): no queda nada. La
+                    0008_wb_colores.sql (Plan 26, los colores fijos; aplicada el 2026-10-06 con AI
+                    Studio idéntico antes y después) crea `wb_colores`: una fila por lista, `datos`
+                    jsonb y `rev` para escribir con comprobación; sin dueño todavía (`propietario ''`)
 docs/               auto-blindaje.md (errores) · auditorias.md (qué se ha revisado)
                     · separar-de-ai-studio.md (la mudanza futura, paso a paso)
 ```
@@ -1676,6 +1733,19 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    lib/pizarras.ts. Pruebas P20-…; y
                                    `cambiarTodas`/`deshacerTodas` en paginas/usePaginas.ts +
                                    `cambiarFuera` en paginas/guardado.ts. Pruebas TM-…
+"La paleta de colores: «Fijos»,
+ «Recientes», «Otro color…», la
+ etiqueta al pasar el ratón, copiar
+ el código, la papelera o la
+ chincheta, los fijos que no se
+ ven igual en el móvil"         → la paleta, en components/formas/Colores.tsx (qué filas, qué `lista`)
+                                   y la etiqueta, en EtiquetaColor.tsx (cuándo sale, dónde y qué
+                                   botones). Dónde se guardan: components/colores/ (el almacén,
+                                   `npm run probar:colores`), lib/colores.ts (la lógica), las rutas
+                                   api/colores y `wb_colores` en lib/pizarras.ts. Copiar:
+                                   components/comunes/copiar.ts. Un SITIO nuevo con colores: pasar
+                                   `lista` (una por lápiz en Dibujo; `comun` en lo demás; sin ella,
+                                   paleta cerrada). Pruebas CF-…
 "Un control se ve o funciona
  distinto en otra barra o panel
  (Tamaño, Letra, un interruptor,
@@ -1938,7 +2008,7 @@ página no lo lanza.
 | E-2 | Los 3 lápices | Cada trazo guarda `customData.pizarraLapiz` y el color, el ancho (`strokeWidth × 4,25` = grosor) y la opacidad de su lápiz. Rotulador parejo, bolígrafo como el Dibujar de antes (sin puntas afiladas, desde el Plan 5), subrayador con las puntas planas. Un clic deja un punto |
 | E-3 | Memoria | Cambiar el bolígrafo no toca el rotulador; al recargar sigue el lápiz elegido y sus ajustes; el panel de Excalidraw (rectángulos…) conserva sus valores |
 | E-4 | Subrayador | Letra negra bajo el amarillo: su píxel más oscuro sigue en ~(30,28,19), no en ~(142,135,70). Igual en el PNG exportado; en el SVG lleva `mix-blend-mode: multiply`; y mientras se dibuja, el lienzo del trazo a medias también multiplica |
-| E-5 | Color | Los 6, el «+» (color propio: se añade como 7.º) y «Usados en la pizarra» |
+| E-5 | Color | (Desde el Plan 26: CF-1…CF-12.) «Fijos» (los 6 del lápiz), «Recientes» y «Otro color…» al final: el elegido sale en «Recientes» (no como 7.º de los fijos) |
 | E-6 | Grosor y opacidad | 4 botones, barra y casilla (escribir 70 → 70) |
 | E-7 | Teclas | Escape vuelve a Selección; tras pulsar cualquier botón de la barra nueva, P funciona (el foco vuelve al lienzo) |
 | E-8 | Círculo | Sigue al ratón por el lienzo, del tamaño grosor × zoom |
@@ -2085,7 +2155,7 @@ los `pizarra*` de la API en `App.tsx`, se repiten:
 | FO-5 | Deshacer | Un Ctrl+Z quita la forma entera (también las de dibujo); «Cambiar forma» ×3 → 3 Ctrl+Z vuelven de triángulo a rectángulo, estrella, hexágono; rehacer las devuelve |
 | FO-6 | Las de dibujo | Cerradas (último punto = primero) y con `customData.pizarraForma`; seleccionadas SIN editar puntos (`selectedLinearElement` vacío), 4 asas que estiran la forma entera; sin el aviso «editar puntos»; al recargar siguen igual |
 | FO-7 | Escape | Con la herramienta propia, vuelve a Selección; a media forma, la cancela |
-| FO-9 | Interruptores (2026-09-28) | Panel de «Formas» de 226 px con «Relleno» y «Borde» debajo, apagados de fábrica; encendidos, sus colores (15 del relleno en 8 + 7), «Otro color…», «Ya usados», opacidad del relleno (10-100) y grosor del borde (4 botones, barra y casilla, 1-20). Recordados al recargar (`pizarra-formas-estilo`) |
+| FO-9 | Interruptores (2026-09-28) | Panel de «Formas» de 226 px con «Relleno» y «Borde» debajo, apagados de fábrica; encendidos, sus colores (15 del relleno en 8 + 7; desde el Plan 26, en «Fijos» y «Recientes»), «Otro color…», opacidad del relleno (10-100) y grosor del borde (4 botones, barra y casilla, 1-20). Recordados al recargar (`pizarra-formas-estilo`) |
 | FO-10 | Salen con su estilo | Relleno `#c6dcff` y borde `#1971c2` de 4: un clic con el cuadrado → 120 × 120 con ese relleno liso y ese borde; arrastrando un círculo, ya así MIENTRAS se arrastra; un triángulo y una estrella (de dibujo), igual; opacidad 50 → `#c6dcff80`. Los `currentItem*` de Excalidraw no cambian |
 | FO-11 | Apagados, como antes | Relleno `transparent`, borde `#1e1e1e` de 2 |
 | FO-12 | La letra | Al empezar a escribir: sobre negro (`#1b1b1f`) y azul (`#5b8def`), BLANCA (`#ffffff`, también en el editor); sobre azul claro al 50 % y rojo claro (`#ff6464`), la de siempre. «Hola» en la negra sigue blanco al recargar |
@@ -2096,7 +2166,7 @@ los `pizarra*` de la API en `App.tsx`, se repiten:
 | BF-2 | Dónde no sale | Selección mezclada (forma + flecha, forma + texto…) → la barrita de las mezclas (desde el 2026-09-29: pruebas SP-); móvil: desde el Plan 21, la barra ABAJO y los «+» también (pruebas MV-) |
 | BF-3 | Relleno | «Color de dentro» → `backgroundColor` y `fillStyle` liso; «Sin relleno» → `transparent` y la opacidad apagada; opacidad 50 (barra al soltar o casilla al salir) → `#rrggbb80` con `opacity` 100; en el PNG, rojo al 50 % sobre blanco = (255,127,127); el SVG lleva `#rrggbbaa`; no cambia el `currentItem*` |
 | BF-4 | Borde | Estilo (continuo, rayitas, puntos: se ven distintos), 4 grosores + barra (al soltar) y casilla (al salir, 45 → 20); esquinas (solo rectángulo y rombo); el color cambia el borde y NO el texto; no cambia el `currentItem*` |
-| BF-9 | Nombres y colores | Al pasar el ratón, la etiqueta negra 6 px encima y centrada: «Rojo», «Sin borde», «Discontinuo», «Amarillo claro»; también en el estuche; «Otro color…» abre el selector; en «Ya usados», #1b1b1f y #1e1e1e salen como UN negro |
+| BF-9 | Nombres y colores | Al pasar el ratón, la etiqueta negra 6 px encima y centrada: «Sin borde», «Discontinuo»…; también en el estuche; «Otro color…» abre el selector; #1b1b1f y #1e1e1e cuentan como UN negro. **Desde el Plan 26, en una muestra de color la etiqueta es la nueva (nombre + código + copiar + papelera o chincheta: CF-2); la de solo nombre se queda en «Sin relleno», «Automático», «Otro color…» y lo que no es un color** |
 | BF-10 | Tamaño | Un clic → la lista propia hacia abajo (a los 220 ms: si llega el doble clic, no se abre), la elegida en negro; doble clic → casilla solo con números (máx. 3 cifras), Enter o salir la pone, Escape la deja; Enter NO empieza a escribir en la forma |
 | BF-5 | Texto | Escribiendo con «mundo» elegida: color solo a «mundo» y el editor sigue abierto; relleno mientras se escribe → llega a la forma; sin escribir: color, letra, tamaño, negrita, vertical → al texto; Ctrl+K → la ventanita del enlace y el enlace en la palabra |
 | BF-6 | Cambiar forma | Rectángulo con texto y flecha → círculo: el texto se vuelve a partir, la flecha se recoloca; las 8 de dibujo apagadas con su motivo; dibujo ↔ dibujo ↔ nativa: misma caja, misma capa |
@@ -2296,6 +2366,42 @@ de 375 × 812). Si se toca `plegada` / `PLEGABLES_EN_ORDENADOR` / `elegir` de
 
 ⚠️ **El panel de una herramienta se mide con `getComputedStyle(…).display`**: plegado, no se desmonta.
 
+**Las pruebas de los colores fijos** (Plan 26, 2026-10-06, en una pizarra de pruebas del 3000 por
+Tailscale, pestaña OCULTA: ratón de verdad con `hover` por `ref` y clics, toques fabricados con
+`PointerEvent` de `pointerType: "touch"` + un `MouseEvent` de `detail: 1`, el móvil en un `<iframe>`
+de 375 × 812 y el portátil en uno de 1366 × 657). Si se toca `components/formas/Colores.tsx`,
+`EtiquetaColor.tsx`, `components/colores/*`, `components/comunes/copiar.ts`, lo de `.pizarra-colores__*`
+de `globals.css`, `encajar.ts` o las rutas `api/colores`, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| CF-1 | El diseño | Estuche de Dibujo: «Color» → «Fijos» (los 6 del lápiz) → «Recientes» → «Otro color…» ABAJO; sin «Ya usados». Relleno de una forma: «Fijos» (Sin relleno + 15), «Recientes», «Otro color…», «Hueco para foto», «Colores de nota» (esos, sin etiqueta) y la opacidad. Láser y Apuntes: sin «Fijos» ni «Recientes» |
+| CF-2 | La etiqueta | Al pasar el ratón (con `hover` por `ref`, a los ~2 s en la pestaña oculta) sale encima de la muestra, pegada a ella (su borde de abajo = el de arriba de la celda): «Verde fosforito · #9BF06B», copiar y papelera roja; en un reciente, copiar y chincheta; en Láser, solo copiar. No hay etiqueta sobre «Sin relleno», «Automático» ni «Otro color…» (su nombre de siempre). Una sola abierta a la vez |
+| CF-3 | Copiar | En `http://100.79.70.74:3000` (sin candado, `navigator.clipboard` no existe): clic en el código → «Copiado» y, pegado con Ctrl+V en una casilla, `#9BF06B` (también copiando con el editor de texto de una forma abierto: el editor y la ventanita siguen abiertos y el foco, en el editor). ⚠️ Excalidraw atiende `copy` en `document` y pisa lo copiado con lo elegido: por eso copiar.ts escucha en `window`, en captura, y corta. Antes del arreglo decía «Copiado» y el portapapeles llevaba otra cosa |
+| CF-4 | Papelera | Quitar «Verde fosforito» de Fijos → desaparece al momento, sale «Recuperar los de siempre» y en la BD `quitados: ["#9bf06b"]` (rev 1); desde OTRO origen (`pizarra.localhost:3000`) se ve igual |
+| CF-5 | Chincheta y tope | Un reciente → «Fijar» → pasa a Fijos con el aro y en la BD `fijados` (rev 2). Con 12 fijados en `comun`: la chincheta apagada (`aria-disabled`) con «Ya tienes 12 fijos: quita alguno para fijar otro» (en el título y, al pulsarla, en la etiqueta); el servidor, 409 `tope` a la 13.ª |
+| CF-6 | Otro color… | El que se elige sale en «Recientes» ya puesto (con el aro) sin haber dibujado; se guarda solo en ese aparato (`pizarra-colores-elegidos`). Con el selector nativo no se puede probar a mano: se pone el valor al `<input type="color">` y se lanza `input` y `change` |
+| CF-7 | Una lista por lápiz | Quitar y fijar en el subrayador no cambia el bolígrafo ni el rotulador; en la BD, la fila `subrayador` aparte de `comun` |
+| CF-8 | Lista común | Los 12 fijados de `comun` salen en Relleno (28 muestras en «Fijos»), Color del texto (20), los colores de un dato de un gráfico (22) … y en las demás barras con paleta |
+| CF-9 | Recuperar | «Recuperar los de siempre» → «Verde fosforito» vuelve a su sitio, lo fijado («Verde») se queda, el enlace desaparece y en la BD `quitados: []` (rev 3) |
+| CF-10 | Con otro Estilo | **(Sin medir a la vista; lo cubre `probar:colores`)** los de siempre cambian de tono con el Estilo y lo fijado, no |
+| CF-11 | Tema oscuro | La etiqueta con fondo claro (241, 241, 244) y la papelera `#c92a2a` (contraste 4,8:1); en claro, `#ff7b7b` sobre el negro (6,2:1) |
+| CF-12 | El aro de «se ve igual» | Un texto con `#1e1e1e` (el negro de Excalidraw) marca «Negro» en Color del texto (el nuestro es `#1b1b1f`); el aro, solo en una muestra |
+| CF-13 | Táctil | Un toque (con `detail: 1`) pone el color y deja la etiqueta, que se queda hasta tocar fuera (también cierra la ventanita, como siempre) o Escape; elegir con el dedo la deja y marca el color nuevo |
+| CF-14 | Teclado y Escape | Con el teclado (`:focus-visible`) sale al enfocar la muestra; Tab va muestra → código → copiar → papelera → la muestra siguiente (que abre la suya y cierra la anterior). Escape cierra primero la etiqueta y el siguiente, la ventanita |
+| CF-15 | Móvil (375, `<iframe>`) | La hoja del Relleno 359 × 383; la etiqueta SE QUEDA ENCIMA en la fila de arriba (el recorte de la barra que se desliza ya no cuenta: `limitesDe` corta en `position: fixed`) y se corre de lado (`translate` 58 px a la izquierda y −45 a la derecha: dentro de 16 → 359); `scrollWidth` 375 |
+| CF-16 | Portátil (1366 × 657) | La hoja de Relleno con 12 fijados mide 394 y se desplaza por dentro; las etiquetas de la primera, la de en medio y la última muestra, encima y dentro. Color del texto + Resaltado en la misma ventanita: 4 filas, la etiqueta de Resaltado solo con copiar |
+| CF-17 | El servidor | `GET /api/colores` sin caché; `PATCH` con `Origin`: fijar, quitar y recuperar; 409 `tope`; sin `Origin` 403; lista que no existe 404; color o `op` mal 400; los mismos datos desde `100.79.70.74:3000` y `pizarra.localhost:3000` |
+| CF-18 | «De siempre» o fijado a mano | Quitar uno de los de siempre («Rosa fosforito») → `quitados: ["#ff8fd8"]`; quitar uno fijado a mano («Verde») → solo sale de `fijados` y `quitados` no cambia; con 12 fijados, fijar uno de siempre quitado NO da «tope» (`probar:colores`) |
+| CF-19 | Revisor aparte (arreglos) | Pulsar sobre el NOMBRE de la etiqueta (no un botón) con el editor de una forma abierto: sigue escribiendo y el foco, en el editor (antes terminaba de escribir); el puente hacia la etiqueta cuelga de la celda (el punto 3 px encima de la muestra es de la celda), así no se atasca al subir a la fila de encima; «Recientes» mira 40 colores usados (8 ya eran todos de paleta y salía vacío); una lectura que salió con un cambio en vuelo y llega tarde no lo pisa (`probar:colores`); «Otro color…» solo cuenta en las paletas con fijos (no en Resaltado); un aviso de fallo sale solo en su paleta; una etiqueta oculta sin desmontar no se come Escape; tras fijar o quitar con el teclado, el foco vuelve a la pizarra |
+| CF-20 | Lo de siempre | `visual.mjs` (`auditoria.localhost:3000`): 882 aperturas, 0 cortadas (las etiquetas no se abren ahí); las 31 de node, tipos, lint y `npm run build`; 0 errores en la consola y el servidor |
+
+⚠️ **Sin medir desde aquí:** el dedo de verdad, copiar en el iPhone y la tablet (iOS pide un `<textarea>` sin
+`readonly` y `setSelectionRange`, ya puestos), y el selector de color nativo con el ratón.
+⚠️ **Limpiar al acabar**: las pruebas dejan filas en `wb_colores` (`delete from wb_colores`: son de prueba, la tabla
+nació vacía) y `pizarra-lapices` / `pizarra-colores-elegidos` / `pizarra-colores-fijos` en el navegador: devolver SOLO lo
+que la prueba tocó.
+
 **Las pruebas del Plan 17** (2026-09-30, en pizarras de pruebas del 3000, pestaña oculta,
 gestos fabricados y el MCP de verdad). Si se toca `pizarraAjuste.ts`, `pizarraLetraQueCabe`,
 `flowchart.ts`, `pizarraGoma.ts`, el borrador de `App.tsx`, `components/borrador/*`,
@@ -2445,7 +2551,7 @@ fabricados). Si se toca `pizarraPintarPuntos`, `renderSnaps.ts`, `snapping.ts` o
 
 | # | Qué | Tiene que pasar |
 |---|---|---|
-| LA-1 | Botón y panel | «Láser» el 3.º de la barra nueva (bajo Selección); pulsado → herramienta `laser`, marcado, y el panel a su altura (226 × 364): Color (6 + «Otro color…», sin «Ya usados»), Grosor (4 botones, barra y casilla 2-40), «Cuánto dura la estela» (barra 0,5-5 s, casilla «1,5 s»), «Mientras mantengas pulsado» y «Atajo: mantén la L y pulsa el ratón» |
+| LA-1 | Botón y panel | «Láser» el 3.º de la barra nueva (bajo Selección); pulsado → herramienta `laser`, marcado, y el panel a su altura (226 × 364): Color (6 + «Otro color…» ABAJO; sin «Fijos» ni «Recientes» —paleta cerrada, solo copiar el código—, Plan 26), Grosor (4 botones, barra y casilla 2-40), «Cuánto dura la estela» (barra 0,5-5 s, casilla «1,5 s»), «Mientras mantengas pulsado» y «Atajo: mantén la L y pulsa el ratón» |
 | LA-2 | La estela | De fábrica: `#e03131`, 8 px de alto, y al soltar se borra a los 1,4 s; grosor 22, azul y 4 s → 22 px, `#1971c2` y se borra a los 3,9 s. Con zoom 2, el mismo ancho en pantalla. 0 elementos en la pizarra |
 | LA-3 | «Mientras» | La barra de la duración, apagada; con el ratón pulsado 3 s la estela sigue entera (22 × 315); al soltar, se borra en 0,5 s |
 | LA-4 | Atajo | Rectángulo puesto; L pulsada → `laser` SIN panel; pintar → estela; soltar L → `rectangle`. Soltar la L con el ratón aún pulsado → sigue el láser hasta levantarlo, y luego la de antes. Un toque de L sin ratón → `line` (y el panel de Flecha). En una casilla, la L se escribe (no se coge) |
@@ -3120,6 +3226,7 @@ npm run probar:estilos    # Plan 20: los estilos (de fábrica, propios, a planti
 npm run probar:pegar      # Plan 21: lo pegado de Excel o Sheets (gráfico, tabla o texto)
 npm run probar:pdf        # Plan 22: el visor de PDF (qué páginas se pintan, el contador)
 npm run probar:subrayado  # Plan 23: la cuenta común del subrayador, tablas y gráficos (letra a letra)
+npm run probar:colores    # Plan 26: los colores fijos (la lógica pura y el almacén del navegador con un servidor de mentira)
 (cd mcp && npm install)       # las dependencias del MCP (su SDK), la primera vez.
                               # ⚠️ DESDE DENTRO de mcp/: `npm --prefix mcp install` desde la
                               # raíz le añade `"pizarra": "file:.."` (medido)

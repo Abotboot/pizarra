@@ -399,6 +399,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
           <Colores
             colores={bordesDe(temaElegido())}
             elegido={bordeIcono}
+            lista="comun"
             usados={usados}
             alElegir={(color) => {
               accion("pizarraColorBorde", { color });

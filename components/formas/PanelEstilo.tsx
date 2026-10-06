@@ -37,6 +37,7 @@ export function PanelEstilo({ api }: { api: ExcalidrawImperativeAPI }) {
             <Colores
               colores={rellenosDe(temaElegido())}
               elegido={relleno.color}
+              lista="comun"
               usados={usados}
               alElegir={(color) => setEstiloNuevas({ relleno: { color: colorBase(color) } })}
             />
@@ -91,6 +92,7 @@ export function PanelEstilo({ api }: { api: ExcalidrawImperativeAPI }) {
             <Colores
               colores={bordesDe(temaElegido())}
               elegido={borde.color}
+              lista="comun"
               usados={usados}
               alElegir={(color) => setEstiloNuevas({ borde: { color: colorBase(color) } })}
             />

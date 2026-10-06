@@ -302,6 +302,7 @@ export function VentanaTabla({
           <Colores
             colores={textosDe(tema)}
             elegido={comun(tabla, casillas, (c) => c.color) ?? null}
+            lista="comun"
             // una casilla sin color propio: el que se lea (blanco sobre un fondo
             // oscuro). La misma muestra que en los textos (decisión 3 A)
             automatico={{
@@ -509,6 +510,7 @@ function BordeTabla({
         // el gris de las rayas de fábrica, EN EL TEMA (el que lleva una tabla nueva)
         colores={[rayasTablaDe(temaElegido()), ...bordesDe(temaElegido())]}
         elegido={color}
+        lista="comun"
         usados={usados}
         alElegir={(c) => {
           setColor(c);

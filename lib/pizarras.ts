@@ -3,6 +3,16 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { esArchivoAdjunto, formatoDe, LIMITE_BYTES, TROZO_BYTES } from "./adjuntos";
 import { comoNotas, mismosApuntes, revDe, type Notas } from "./apuntes";
+import {
+  cambiarConReintentos,
+  comoDatos as comoDatosColores,
+  esLista,
+  type AlmacenColores,
+  type FilaColores,
+  type Lista,
+  type Op as OpColores,
+  type Salida as SalidaColores,
+} from "./colores";
 import { adjuntosDe, hayQueRenumerar, imagenesDe, ordenAlMover, ordenarPaginas, ordenEntre, tituloLimpio, uuidDe } from "./paginas";
 import { env } from "./env";
 import { sinCaracteresNulos } from "./limpiar";
@@ -34,7 +44,13 @@ import type {
 
 // ── Guardias ────────────────────────────────────────────────────────────────
 
-const TABLAS = { pizarras: "wb_pizarras", carpetas: "wb_carpetas", paginas: "wb_paginas", estilos: "wb_estilos" } as const;
+const TABLAS = {
+  pizarras: "wb_pizarras",
+  carpetas: "wb_carpetas",
+  paginas: "wb_paginas",
+  estilos: "wb_estilos",
+  colores: "wb_colores",
+} as const;
 const ESPACIO_ARCHIVOS = "wb-archivos";
 
 function tabla(nombre: string): string {
@@ -1387,3 +1403,60 @@ export async function borrarEstilo(id: string): Promise<boolean> {
   if (error) throw new Error(`No se pudo borrar el estilo: ${error.message}`);
   return data.length === 1;
 }
+
+// ── Colores fijos (Plan 26, tabla wb_colores: migración 0008) ───────────────
+//
+// Las 4 listas (bolígrafo, rotulador, subrayador y la común) de lo que el usuario
+// fija y quita en las paletas (lib/colores.ts). Una fila por lista, con su `rev`:
+// se escribe solo si nadie se adelantó. Sin cuentas todavía: `propietario` vacío
+// y se ven todas; cuando llegue el login, se filtra AQUÍ (y solo aquí) por el suyo.
+
+const COLUMNAS_COLORES = "lista, datos, rev";
+type FilaColoresBD = { lista: string; datos: unknown; rev: number };
+const filaDeColores = (f: FilaColoresBD): FilaColores => ({ rev: f.rev, datos: comoDatosColores(f.datos) });
+
+/** Las listas guardadas (las que aún no se han tocado no salen). */
+export async function leerColores(): Promise<Partial<Record<Lista, FilaColores>>> {
+  const { data, error } = await db("colores").select(COLUMNAS_COLORES).eq("propietario", "");
+  if (error) throw new Error(`No se pudieron leer los colores fijos: ${error.message}`);
+  const salida: Partial<Record<Lista, FilaColores>> = {};
+  for (const f of data as FilaColoresBD[]) if (esLista(f.lista)) salida[f.lista] = filaDeColores(f);
+  return salida;
+}
+
+const almacenColores: AlmacenColores = {
+  async leer(lista) {
+    const { data, error } = await db("colores")
+      .select(COLUMNAS_COLORES)
+      .eq("lista", lista)
+      .eq("propietario", "")
+      .maybeSingle();
+    if (error) throw new Error(`No se pudo leer la lista de colores: ${error.message}`);
+    return data ? filaDeColores(data as FilaColoresBD) : null;
+  },
+  async insertar(lista, datos) {
+    const { data, error } = await db("colores")
+      .insert({ lista, propietario: "", datos, rev: 1 })
+      .select(COLUMNAS_COLORES)
+      .single();
+    // otro aparato la creó justo antes (único por lista y propietario): se vuelve a leer
+    if (error?.code === "23505") return "existe";
+    if (error) throw new Error(`No se pudo crear la lista de colores: ${error.message}`);
+    return filaDeColores(data as FilaColoresBD);
+  },
+  async actualizar(lista, rev, datos) {
+    const { data, error } = await db("colores")
+      .update({ datos, rev: rev + 1, actualizada_en: new Date().toISOString() })
+      .eq("lista", lista)
+      .eq("propietario", "")
+      .eq("rev", rev)
+      .select(COLUMNAS_COLORES);
+    if (error) throw new Error(`No se pudo cambiar la lista de colores: ${error.message}`);
+    const fila = data?.[0] as FilaColoresBD | undefined;
+    return fila ? filaDeColores(fila) : null;
+  },
+};
+
+/** Fija, quita o recupera colores de una lista, sin pisar a otro aparato que cambie a la vez. */
+export const cambiarColores = (lista: Lista, op: OpColores): Promise<SalidaColores> =>
+  cambiarConReintentos(almacenColores, lista, op);

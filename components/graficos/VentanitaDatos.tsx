@@ -191,7 +191,7 @@ export function VentanitaDatos({
     abierto === clave && (
       <div className="pizarra-datos__colores">
         <div className="pizarra-estuche__titulo">{titulo}</div>
-        <Colores colores={graficosDe(temaElegido())} elegido={elegido} usados={usados} alElegir={alElegir} />
+        <Colores colores={graficosDe(temaElegido())} elegido={elegido} lista="comun" usados={usados} alElegir={alElegir} />
       </div>
     );
 
