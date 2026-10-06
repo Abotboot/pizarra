@@ -4,7 +4,8 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { Interruptor } from "../comunes/Interruptor";
 import { devolverFocoALaPizarra } from "../comunes/foco";
 import { BarraYCasilla } from "../formas/BarraForma";
-import { Colores, colorBase } from "../formas/Colores";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { Colores, colorBase, useColoresUsados } from "../formas/Colores";
 import { useNombreAlPasar } from "../formas/NombreAlPasar";
 import {
   getAjustesLaser,
@@ -31,8 +32,18 @@ const PUNTOS = [4, 7, 10, 14];
 const sinFoco = (e: { preventDefault: () => void }) => e.preventDefault();
 const segundos = (v: number) => `${String(v).replace(".", ",")} s`;
 
-export function PanelLaser({ contenedor, barra }: { contenedor: HTMLElement; barra: HTMLElement }) {
+export function PanelLaser({
+  api,
+  contenedor,
+  barra,
+}: {
+  api: ExcalidrawImperativeAPI;
+  contenedor: HTMLElement;
+  barra: HTMLElement;
+}) {
   const ajustes = useSyncExternalStore(suscribirAjustesLaser, getAjustesLaser, getAjustesLaser);
+  // Plan 27: como todas las paletas, con «Fijos» y «Recientes» (los usados en el dibujo)
+  const usados = useColoresUsados(api);
   const nombres = useNombreAlPasar();
   const caja = useRef<HTMLDivElement>(null);
 
@@ -55,6 +66,8 @@ export function PanelLaser({ contenedor, barra }: { contenedor: HTMLElement; bar
       <Colores
         colores={COLORES}
         elegido={ajustes.color}
+        lista="comun"
+        usados={usados}
         alElegir={(color) => setAjustesLaser({ color: colorBase(color) })}
       />
 

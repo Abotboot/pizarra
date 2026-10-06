@@ -14,7 +14,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { IconBold } from "@tabler/icons-react";
 import { useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { BarraYCasilla, GROSOR_MAXIMO, GROSORES, IconoGrosor, PanelRelleno } from "../formas/BarraForma";
-import { Colores } from "../formas/Colores";
+import { Colores, type Usados } from "../formas/Colores";
 import { Palanca } from "../comunes/Interruptor";
 import { BotonesAlinear, BotonesFormato, iconoAlinear, type Alinear, type Marca } from "../comunes/Formato";
 import { ListaLetra } from "../comunes/ListaDesplegable";
@@ -256,7 +256,7 @@ export function VentanaTabla({
   tabla: PizarraTabla | null;
   cual: VentanitaTabla;
   casillas: ReadonlySet<string> | null;
-  usados: readonly string[];
+  usados: Usados;
   alCerrar: () => void;
 }) {
   if (!tabla) return null;
@@ -339,6 +339,8 @@ export function VentanaTabla({
             colores={resaltadosDe(tema)}
             elegido={resaltadoEntero(tabla, casillas ?? cuerpoDe(tabla))}
             sinColor="Sin resaltar"
+            // Plan 27: los pálidos tienen su propia lista (la misma que el Resaltado de un texto)
+            lista="palidos"
             usados={usados}
             alElegir={(color) =>
               cambiar((t) =>
@@ -434,7 +436,7 @@ function BordeTabla({
 }: {
   tabla: PizarraTabla;
   casillas: ReadonlySet<string> | null;
-  usados: readonly string[];
+  usados: Usados;
   cambiar: (nueva: (t: PizarraTabla) => PizarraTabla) => void;
   /** lo mismo, mientras se arrastra la barra del grosor (sin paso de deshacer) */
   previsualizar: (nueva: (t: PizarraTabla) => PizarraTabla) => void;

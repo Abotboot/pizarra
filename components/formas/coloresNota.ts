@@ -1,9 +1,10 @@
 /**
  * Los 12 COLORES DE NOTA (los de la maqueta de las notas del 2026-09-27). Desde
  * el Plan 17 (2026-09-30) ya no hay botón «Notas»: una forma cualquiera hace de
- * nota (su letra se encoge: vendor/…/element/pizarraAjuste.ts) y estos colores
- * salen en su «Relleno», en una fila propia («Colores de nota»). Los usan
- * también el tema de colores (temas/paletas.ts) y el MCP (su pieza `nota`).
+ * nota (su letra se encoge: vendor/…/element/pizarraAjuste.ts). Plan 27: ya NO
+ * salen en el «Relleno» (la fila «Colores de nota» se quitó: no hay notas); se
+ * quedan para el MCP (su pieza `nota`), el Estilo (components/temas/recolorear.ts
+ * recolorea las formas ya pintadas con ellos) y los nombres de color.
  */
 export const COLORES_NOTA: readonly { color: string; nombre: string }[] = [
   { color: "#fff3a3", nombre: "Amarillo" },

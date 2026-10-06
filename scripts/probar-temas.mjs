@@ -87,27 +87,30 @@ test("la letra, legible sobre su relleno", () => {
 test("todas las paletas siguen el tema (2026-09-29); con «Pizarra», EXACTAMENTE las de antes", async () => {
   // components/temas/paletas.ts importa sin extensión: el cargador busca el «.ts»
   register("./cargador-ts.mjs", import.meta.url);
-  const { notasDe, gruposDe, coloresLapiz, resaltadosDe } = await import("../components/temas/paletas.ts");
+  const { gruposDe, fondosDe, coloresLapiz, resaltadosDe } = await import("../components/temas/paletas.ts");
   const { COLORES_NOTA } = await import("../components/formas/coloresNota.ts");
   const { COLORES_GRUPO } = await import("../components/grupos/catalogo.ts");
   const { LAPICES } = await import("../components/lapices.ts");
   const { nombresDeFila } = await import("../components/formas/nombresColor.ts");
-  assert.deepEqual(notasDe(TEMA_PIZARRA), COLORES_NOTA.map((c) => c.color));
   assert.deepEqual(gruposDe(TEMA_PIZARRA), [...COLORES_GRUPO]);
   for (const l of LAPICES) assert.deepEqual(coloresLapiz(l.tipo, TEMA_PIZARRA), [...l.colores]);
   // el resaltado: lo que deja el subrayador (amarillo al 50 % → #fff0a6, prueba S-1)
   assert.equal(resaltadosDe(TEMA_PIZARRA)[0], "#fff0a6");
-  // los nombres de las notas, los de siempre
-  assert.deepEqual(nombresDeFila(notasDe(TEMA_PIZARRA)), COLORES_NOTA.map((c) => c.nombre));
+  // los nombres de los 12 colores de nota (ya no hay fila de notas en el Relleno, Plan 27;
+  // los nombres siguen sirviendo a los Estilos y al MCP)
+  assert.deepEqual(nombresDeFila(COLORES_NOTA.map((c) => c.color)), COLORES_NOTA.map((c) => c.nombre));
+  // el fondo del lienzo (Plan 27): con «Pizarra», el blanco y los 8 pálidos de los grupos
+  assert.deepEqual(fondosDe(TEMA_PIZARRA), [...COLORES_GRUPO]);
   for (const t of TEMAS) {
-    const listas = { notas: notasDe(t), grupos: gruposDe(t), resaltado: resaltadosDe(t) };
+    const listas = { grupos: gruposDe(t), fondos: fondosDe(t), resaltado: resaltadosDe(t) };
     for (const l of LAPICES) listas[l.tipo] = coloresLapiz(l.tipo, t);
     for (const [nombre, lista] of Object.entries(listas)) {
       assert.equal(new Set(lista).size, lista.length, `${t.id} ${nombre}: sin dos iguales`);
       assert.equal(new Set(nombresDeFila(lista)).size, lista.length, `${t.id} ${nombre}: sin dos nombres iguales`);
     }
-    assert.equal(listas.notas.length, 12);
     assert.equal(listas.grupos.length, 9);
+    // el fondo del Estilo, siempre el primero del fondo del lienzo
+    assert.equal(listas.fondos[0], t.fondo, `${t.id}: el fondo del estilo va primero`);
     // el rotulador, los de los bordes del tema
     if (t.id !== TEMA_PIZARRA.id) assert.equal(listas.rotulador[0], t.tinta);
   }

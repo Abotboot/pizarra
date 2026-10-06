@@ -1,11 +1,14 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { estiloPropio, type CamposEstilo } from "@/lib/estilos/modelo";
 import { LETRAS } from "@/lib/mcp/esquemas";
 import { InterruptorFila } from "../comunes/Interruptor";
 import { ListaLetra } from "../comunes/ListaDesplegable";
+import { Colores, type Usados } from "../formas/Colores";
 import { TONOS } from "./catalogo";
+import { temaElegido } from "./eleccion";
+import { bordesDe, fondosDe } from "./paletas";
 import { VistaEstilo } from "./VistaEstilo";
 
 /**
@@ -22,6 +25,7 @@ export function EditorEstilo({
   inicial,
   trabajando,
   error,
+  usados,
   alCancelar,
   alGuardar,
 }: {
@@ -29,19 +33,68 @@ export function EditorEstilo({
   inicial: CamposEstilo;
   trabajando: boolean;
   error: string | null;
+  /** los colores usados en el dibujo, para los «Recientes» de cada paleta (Plan 27) */
+  usados: Usados;
   alCancelar: () => void;
   alGuardar: (c: CamposEstilo) => void;
 }) {
   const [c, setC] = useState<CamposEstilo>(inicial);
+  // Plan 27: cada color abre, debajo de los círculos, la MISMA paleta de todas las demás
+  // (Fijos, Recientes, «Otro color…») en vez de la ventana de colores de Windows
+  const [abierto, setAbierto] = useState<string | null>(null);
   const nombreAlEntrar = useRef(inicial.nombre);
   const estilo = estiloPropio(c);
-  const color = (nombre: string, valor: string, cambiar: (v: string) => void) => (
-    <label key={nombre} className="pizarra-temas__color">
+  // Escape cierra primero la paleta; el siguiente, el editor (PanelTemas). Antes que él.
+  useEffect(() => {
+    if (!abierto) return;
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setAbierto(null);
+    };
+    document.addEventListener("keydown", tecla, true);
+    return () => document.removeEventListener("keydown", tecla, true);
+  }, [abierto]);
+  const color = (nombre: string, valor: string) => (
+    <button
+      key={nombre}
+      type="button"
+      className="pizarra-temas__color"
+      aria-label={nombre}
+      aria-expanded={abierto === nombre}
+      onClick={() => setAbierto(abierto === nombre ? null : nombre)}
+    >
       <span className="pizarra-estuche__color" style={{ "--pizarra-color": valor } as CSSProperties} aria-hidden="true" />
-      <input type="color" className="pizarra-estuche__selector" aria-label={nombre} value={valor} onChange={(e) => cambiar(e.target.value)} />
       <span>{nombre}</span>
-    </label>
+    </button>
   );
+  /** La paleta del color que está abierto (`null` si ninguno). El fondo es de los pálidos; lo demás, de los de siempre. */
+  const paleta = () => {
+    if (!abierto) return null;
+    const tema = temaElegido();
+    const poner = (v: string) =>
+      setC((antes) =>
+        abierto === "Fondo"
+          ? { ...antes, fondo: v }
+          : abierto === "Tinta"
+          ? { ...antes, tinta: v }
+          : { ...antes, fuertes: antes.fuertes.map((x, j) => (TONOS[j] === abierto ? v : x)) },
+      );
+    const valor = abierto === "Fondo" ? c.fondo : abierto === "Tinta" ? c.tinta : c.fuertes[TONOS.findIndex((t) => t === abierto)];
+    return (
+      <div className="pizarra-estilo-editor__paleta" role="group" aria-label={`Color de «${abierto}»`}>
+        <Colores
+          colores={abierto === "Fondo" ? fondosDe(tema) : bordesDe(tema)}
+          elegido={valor ?? null}
+          lista={abierto === "Fondo" ? "palidos" : "comun"}
+          usados={usados}
+          alElegir={poner}
+          alPrevisualizar={poner}
+        />
+      </div>
+    );
+  };
   return (
     <div className="pizarra-estilo-editor">
       <div className="pizarra-estilo-editor__controles">
@@ -66,10 +119,11 @@ export function EditorEstilo({
           />
         </label>
         <div className="pizarra-temas__colores">
-          {color("Fondo", c.fondo, (v) => setC({ ...c, fondo: v }))}
-          {color("Tinta", c.tinta, (v) => setC({ ...c, tinta: v }))}
-          {c.fuertes.map((valor, i) => color(TONOS[i], valor, (v) => setC({ ...c, fuertes: c.fuertes.map((x, j) => (j === i ? v : x)) })))}
+          {color("Fondo", c.fondo)}
+          {color("Tinta", c.tinta)}
+          {c.fuertes.map((valor, i) => color(TONOS[i], valor))}
         </div>
+        {paleta()}
         <div className="pizarra-estilo-editor__campo">
           <span>Color de lo importante</span>
           <div className="pizarra-estilo-editor__acentos">

@@ -384,7 +384,7 @@ export function BarraHerramientas({ api }: { api: ExcalidrawImperativeAPI | null
         </div>
       </div>
       {estado.tipo === "freedraw" && barra && <EstucheDibujo api={api} contenedor={contenedor} barra={barra} />}
-      {estado.tipo === "laser" && !porAtajo && barra && <PanelLaser contenedor={contenedor} barra={barra} />}
+      {estado.tipo === "laser" && !porAtajo && barra && <PanelLaser api={api} contenedor={contenedor} barra={barra} />}
       {/* Plan 17: el borrador, «Entero» o «A trozos» (y su círculo junto al ratón) */}
       {estado.tipo === "eraser" && barra && <PanelBorrador contenedor={contenedor} barra={barra} />}
       {estado.tipo === "eraser" && <AnilloGoma api={api} contenedor={contenedor} />}

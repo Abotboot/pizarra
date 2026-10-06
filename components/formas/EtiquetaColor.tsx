@@ -1,6 +1,6 @@
 "use client";
 
-import { IconCheck, IconCopy, IconPin, IconTrash } from "@tabler/icons-react";
+import { IconPin, IconTrash } from "@tabler/icons-react";
 import {
   useCallback,
   useEffect,
@@ -20,9 +20,9 @@ import { devolverFocoALaPizarra } from "../comunes/foco";
 /**
  * Una MUESTRA de color con su ETIQUETA (Plan 26, «B+» elegida por Alejandro sobre
  * maqueta): al pasar el ratón por ella (o tocarla con el dedo, o llegar con el
- * teclado) sale una etiqueta negra con el nombre, el código (un clic lo copia),
- * el botón de copiar y, si la paleta tiene «Fijos», la papelera roja («Quitar de
- * Fijos», en un fijo) o la chincheta («Fijar», en un reciente).
+ * teclado) sale una etiqueta negra con el nombre, el código (un clic lo copia y
+ * dice «Copiado»: sin botón de copiar aparte, Plan 27) y la papelera roja
+ * («Quitar de Fijos», en un fijo) o la chincheta («Fijar», en un reciente).
  *
  * - La etiqueta CUELGA de la celda de su muestra (no va en un portal: las
  *   ventanitas se cierran con cualquier clic fuera de su caja) y sale encima; si
@@ -73,8 +73,8 @@ export function MuestraColor({
   nombre: string;
   marcada: boolean;
   alElegir: (color: string) => void;
-  /** Sin esto (paleta cerrada), la etiqueta solo deja copiar el código. */
-  fijos: ControlFijos | null;
+  /** Los fijos de la paleta: la papelera (en un fijo) o la chincheta (en un reciente). */
+  fijos: ControlFijos;
   /** ¿Está en la fila «Fijos»? (si no, en «Recientes») */
   esFijo: boolean;
   /** ¿Es de los de siempre de esta paleta? (fijarlo no gasta uno de los 12; quitarlo se apunta) */
@@ -201,9 +201,8 @@ export function MuestraColor({
   };
 
   // uno de los de siempre que se había quitado vuelve a su sitio sin gastar uno de los 12
-  const sinSitio = !esFijo && !deSiempre && fijos !== null && !fijos.puedeFijar;
+  const sinSitio = !esFijo && !deSiempre && !fijos.puedeFijar;
   const accion = async () => {
-    if (!fijos) return;
     if (sinSitio) {
       setAviso("Ya tienes 12 fijos: quita alguno para fijar otro");
       return;
@@ -271,27 +270,15 @@ export function MuestraColor({
               </button>
               <button
                 type="button"
-                className="pizarra-colores__icono"
-                aria-label="Copiar el código"
-                title="Copiar el código"
+                className={`pizarra-colores__icono ${esFijo ? "pizarra-colores__icono--quitar" : "pizarra-colores__icono--fijar"}`}
+                aria-label={esFijo ? "Quitar de Fijos" : "Fijar"}
+                aria-disabled={sinSitio || undefined}
+                title={sinSitio ? "Ya tienes 12 fijos: quita alguno para fijar otro" : esFijo ? "Quitar de Fijos" : "Fijar"}
                 onMouseDown={sinFoco}
-                onClick={copiar}
+                onClick={accion}
               >
-                {copiado === "si" ? <IconCheck aria-hidden="true" /> : <IconCopy aria-hidden="true" />}
+                {esFijo ? <IconTrash aria-hidden="true" /> : <IconPin aria-hidden="true" />}
               </button>
-              {fijos && (
-                <button
-                  type="button"
-                  className={`pizarra-colores__icono ${esFijo ? "pizarra-colores__icono--quitar" : "pizarra-colores__icono--fijar"}`}
-                  aria-label={esFijo ? "Quitar de Fijos" : "Fijar"}
-                  aria-disabled={sinSitio || undefined}
-                  title={sinSitio ? "Ya tienes 12 fijos: quita alguno para fijar otro" : esFijo ? "Quitar de Fijos" : "Fijar"}
-                  onMouseDown={sinFoco}
-                  onClick={accion}
-                >
-                  {esFijo ? <IconTrash aria-hidden="true" /> : <IconPin aria-hidden="true" />}
-                </button>
-              )}
             </span>
             {(aviso || copiado === "no") && (
               <span className="pizarra-colores__etiqueta-aviso" role="status">

@@ -1,7 +1,7 @@
 import { aplicar, comoDatos, DATOS_VACIOS, esLista, LISTAS, type DatosColores, type Lista, type Op } from "../../lib/colores";
 
 /**
- * El ALMACÉN de los colores fijos en el navegador (Plan 26): las 4 listas, tal
+ * El ALMACÉN de los colores fijos en el navegador (Plan 26): las 5 listas, tal
  * como las guarda el servidor (`/api/colores`), con una copia en el propio
  * navegador para verlas al instante. Sin React ni `window` aquí dentro: `fetch` y
  * el almacenamiento llegan de fuera, para probarlo en node (`npm run

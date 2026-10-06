@@ -11,7 +11,7 @@ import {
   type PizarraSerie,
 } from "@excalidraw/excalidraw";
 import { Fragment, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { Colores } from "../formas/Colores";
+import { Colores, type Usados } from "../formas/Colores";
 import { temaElegido } from "../temas/eleccion";
 import { colorLibre, graficosDe } from "./paletas";
 import { PaletasGrafico } from "./PaletasGrafico";
@@ -68,7 +68,7 @@ export function VentanitaDatos({
   alCambiar,
 }: {
   grafico: PizarraGrafico;
-  usados: readonly string[];
+  usados: Usados;
   alCambiar: (cambio: Partial<PizarraGrafico>) => void;
 }) {
   // lo que tiene sus colores abiertos: un dato (0, 1…), la línea (-1) o una serie (-10, -11…)

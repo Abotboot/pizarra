@@ -29,6 +29,7 @@ import { CapaTabla } from "./tabla/CapaTabla";
 import { EditorTabla } from "./tabla/EditorTabla";
 import { estiloElegido, setPizarraDelTema } from "./temas/eleccion";
 import { letraDeLoNuevo } from "./temas/aplicarTema";
+import { PanelFondo } from "./colores/PanelFondo";
 import { PanelTemas } from "./temas/PanelTemas";
 import { IndicadorGuardado } from "./IndicadorGuardado";
 import { MenuPrincipal } from "./MenuPrincipal";
@@ -298,7 +299,7 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
         //   viewModeEnabled · solo lectura
         // ────────────────────────────────────────────────────────────────
       >
-        <MenuPrincipal rueda={rueda} alCambiarRueda={setRueda} />
+        <MenuPrincipal api={api} rueda={rueda} alCambiarRueda={setRueda} />
       </Excalidraw>
       </div>
       {/* Las páginas, abajo del todo (opción B: dos filas, como Canva). En su
@@ -341,6 +342,8 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
       <CapaTabla api={api} />
       {/* Plan 13: «Tema de colores» (se abre desde el menú ☰) */}
       <PanelTemas api={api} cambiarTodas={paginas.cambiarTodas} />
+      {/* Plan 27: «Fondo del lienzo» (se abre desde el menú ☰), con la misma paleta de los demás */}
+      <PanelFondo api={api} />
       {/* botón «Texto» (opción A): al pasar por un enlace, su dirección y «Abrir» */}
       <EnlaceAlPasar api={api} />
       {/* siempre montado: la barra se esconde mientras se arrastra un «+» */}

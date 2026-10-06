@@ -2,9 +2,10 @@
  * COLORES FIJOS (Plan 26, 2026-10-06): lo que Alejandro «fija» en las paletas de
  * colores y lo que «quita» de los de siempre, guardado en la base de datos
  * (tabla `wb_colores`, migración 0008) para verlo igual en el PC, la tablet y el
- * móvil. Hay 4 listas: una por lápiz del estuche (bolígrafo, rotulador y
- * subrayador) y una COMÚN (relleno, borde y color del texto de formas, flechas,
- * tablas, iconos, gráficos…).
+ * móvil. Hay 5 listas: una por lápiz del estuche (bolígrafo, rotulador y
+ * subrayador), una COMÚN (relleno, borde y color del texto de formas, flechas,
+ * tablas, iconos, gráficos, láser, apuntes…) y una de PÁLIDOS (resaltado, color
+ * del grupo, fondo del lienzo: colores claros que no deben mezclarse con los demás).
  *
  * Los «de siempre» de cada sitio NO se guardan aquí: salen del tema de la pizarra
  * (components/temas/paletas.ts) y cambian con el Estilo. Lo que se guarda es la
@@ -15,9 +16,19 @@
  * (components/colores/) y las pruebas de node (`npm run probar:colores`).
  */
 
-export const LISTAS = ["boligrafo", "rotulador", "subrayador", "comun"] as const;
+export const LISTAS = ["boligrafo", "rotulador", "subrayador", "comun", "palidos"] as const;
 export type Lista = (typeof LISTAS)[number];
 export const esLista = (x: unknown): x is Lista => typeof x === "string" && (LISTAS as readonly string[]).includes(x);
+
+/**
+ * La FAMILIA de una lista: de cuál de los dos mundos de colores son sus
+ * «Recientes». Los pálidos (resaltado, grupos, fondo) tienen los suyos y todo lo
+ * demás —los 3 lápices incluidos— comparte los de siempre: un amarillo pastel
+ * elegido en Resaltado no tiene por qué salir en un Borde, ni el negro de una
+ * letra en un Resaltado.
+ */
+export type Familia = "comun" | "palidos";
+export const familiaDe = (lista: Lista): Familia => (lista === "palidos" ? "palidos" : "comun");
 
 /** Cuántos colores se pueden fijar por lista (los de siempre no cuentan). */
 export const MAX_FIJADOS = 12;

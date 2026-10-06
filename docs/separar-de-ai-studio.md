@@ -17,7 +17,7 @@
 | `public.wb_carpetas` | Tabla |
 | `public.wb_paginas` | Tabla (las páginas de cada pizarra, 2026-09-28; se borran con ella) |
 | `public.wb_estilos` | Tabla (los estilos «Tuyos», Plan 20; migración 0005; sin claves foráneas) |
-| `public.wb_colores` | Tabla (los colores fijos, Plan 26; migración 0008; una fila por lista, 4 como mucho; sin claves foráneas) |
+| `public.wb_colores` | Tabla (los colores fijos, Plan 26; migración 0008; una fila por lista, 5 como mucho desde el Plan 27; sin claves foráneas) |
 | `wb-archivos` | Espacio de archivos (imágenes de las pizarras) |
 
 **Nada más.** Si al separar aparece algo `wb_` que no está en esta lista, alguien se saltó la

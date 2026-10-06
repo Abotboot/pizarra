@@ -8,7 +8,8 @@ import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { APUNTES_MAX_CARACTERES, type DocApuntes } from "@/lib/apuntes";
 import { TEXTOS } from "../formas/BarraForma";
-import { Colores } from "../formas/Colores";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { Colores, useColoresUsados } from "../formas/Colores";
 import { useNombreAlPasar } from "../formas/NombreAlPasar";
 import { useEncajarAbiertos } from "../comunes/encajar";
 
@@ -35,10 +36,13 @@ const ENCABEZADOS = [
 const sinFoco = (e: { preventDefault: () => void }) => e.preventDefault();
 
 export function EditorApuntes({
+  api,
   inicial,
   alCambiar,
   alContar,
 }: {
+  /** la pizarra: de ella salen los «Recientes» de la paleta de color (Plan 27) */
+  api: ExcalidrawImperativeAPI;
   /** con qué abre (se lee al crearse: lo último, también al volver del tamaño móvil) */
   inicial: () => DocApuntes | null;
   alCambiar: (doc: DocApuntes) => void;
@@ -48,6 +52,8 @@ export function EditorApuntes({
   const [editor, setEditor] = useState<Editor | null>(null);
   const [, setVuelta] = useState(0);
   const [abierta, setAbierta] = useState<"encabezado" | "color" | null>(null);
+  // «Recientes»: solo se recorre la pizarra mientras la paleta se ve (AU-31)
+  const usados = useColoresUsados(api, abierta === "color");
   const nombres = useNombreAlPasar();
   const barra = useRef<HTMLDivElement>(null);
   // AU-10 (auditoría 3): la lista cabe dentro del panel (la de color se salía
@@ -210,6 +216,8 @@ export function EditorApuntes({
               <Colores
                 colores={COLORES}
                 elegido={colorActual ?? "transparent"}
+                lista="comun"
+                usados={usados}
                 sinColor="Color de siempre"
                 alElegir={(color) => {
                   if (color === "transparent") cadena().unsetColor().run();

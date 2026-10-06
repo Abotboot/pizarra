@@ -14,6 +14,7 @@ import {
   type EstiloPizarra,
 } from "@/lib/estilos/modelo";
 import { LETRAS } from "@/lib/mcp/esquemas";
+import { useColoresUsados } from "../formas/Colores";
 import type { CambiarTodas } from "../paginas/usePaginas";
 import { aplicarEstilo } from "./aplicarTema";
 import { EditorEstilo } from "./EditorEstilo";
@@ -87,6 +88,8 @@ function Abierto({ api, cambiarTodas }: { api: ExcalidrawImperativeAPI; cambiarT
   const [borrando, setBorrando] = useState<EstiloPizarra | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Plan 27: los «Recientes» de las paletas del editor (solo se mira la pizarra con el editor abierto)
+  const usados = useColoresUsados(api, editor !== null);
 
   // los tuyos, de la base de datos (al abrir y cada vez que cambian: `recargar`)
   const [vuelta, setVuelta] = useState(0);
@@ -287,6 +290,7 @@ function Abierto({ api, cambiarTodas }: { api: ExcalidrawImperativeAPI; cambiarT
           inicial={editor.inicial}
           trabajando={trabajando}
           error={error}
+          usados={usados}
           alCancelar={() => {
             setEditor(null);
             setError(null);

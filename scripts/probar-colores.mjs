@@ -276,3 +276,120 @@ test("cambiarConReintentos: dos aparatos a la vez, cada uno con lo suyo, no se p
     assert.equal(filas.get("comun").datos.fijados.length, 6, `ronda ${ronda}`);
   }
 });
+
+// ── Plan 27: la lista de los pálidos y «Recientes» por familia ───────────────
+
+test("las 5 listas: la de los pálidos existe, y cada lista tiene su familia", () => {
+  assert.deepEqual([...c.LISTAS], ["boligrafo", "rotulador", "subrayador", "comun", "palidos"]);
+  assert.equal(c.esLista("palidos"), true);
+  assert.equal(c.esLista("notas"), false);
+  // los pálidos tienen los suyos; los 3 lápices y lo común comparten los de siempre
+  assert.equal(c.familiaDe("palidos"), "palidos");
+  for (const l of ["boligrafo", "rotulador", "subrayador", "comun"]) assert.equal(c.familiaDe(l), "comun", l);
+});
+
+test("la lista de los pálidos se guarda aparte de la común", async () => {
+  const { almacen, filas } = baseDeMentira();
+  await c.cambiarConReintentos(almacen, "palidos", { op: "fijar", color: "#fcc2d7" });
+  await c.cambiarConReintentos(almacen, "comun", { op: "fijar", color: "#aa0000" });
+  assert.deepEqual(filas.get("palidos").datos.fijados, ["#fcc2d7"]);
+  assert.deepEqual(filas.get("comun").datos.fijados, ["#aa0000"]);
+  // quitar uno de los de siempre en una no toca la otra
+  await c.cambiarConReintentos(almacen, "palidos", { op: "quitar", color: "#fff0a6", deSiempre: true });
+  assert.deepEqual(filas.get("palidos").datos.quitados, ["#fff0a6"]);
+  assert.deepEqual(filas.get("comun").datos.quitados, []);
+});
+
+const u = await import("../components/colores/usados.ts");
+const el = (extra) => ({
+  type: "rectangle",
+  strokeColor: "#1b1b1f",
+  backgroundColor: "transparent",
+  updated: 1,
+  isDeleted: false,
+  ...extra,
+});
+
+test("usados: el resaltado y el fondo de un grupo van a los pálidos; lo demás, a lo común", () => {
+  const r = u.coloresUsados([
+    el({ type: "rectangle", strokeColor: "#e03131", backgroundColor: "#c6dcff80", updated: 5 }),
+    // un grupo (marco): su fondo es pálido, su raya es de las de siempre
+    el({ type: "frame", strokeColor: "#1b1b1f", backgroundColor: "#e6f1fb", updated: 4 }),
+    // un texto con una palabra roja y otra resaltada
+    el({
+      type: "text",
+      updated: 3,
+      richText: { paragraphs: [{ runs: [{ color: "#2f9e44" }, { highlight: "#fff0a6" }] }] },
+    }),
+  ]);
+  assert.deepEqual(r.palidos.slice().sort(), ["#e6f1fb", "#fff0a6"]);
+  assert.ok(r.comun.includes("#e03131") && r.comun.includes("#c6dcff") && r.comun.includes("#2f9e44") && r.comun.includes("#1b1b1f"));
+  // ni un resaltado ni un fondo de grupo se cuelan en lo común, ni lo común en los pálidos
+  assert.ok(!r.comun.includes("#fff0a6") && !r.comun.includes("#e6f1fb"));
+  assert.ok(!r.palidos.includes("#e03131") && !r.palidos.includes("#1b1b1f"));
+});
+
+test("usados: el resaltado de una casilla, de un gráfico y del nombre de un grupo cuenta como pálido", () => {
+  const r = u.coloresUsados([
+    el({
+      type: "rectangle",
+      updated: 9,
+      customData: {
+        pizarraTabla: {
+          celdas: [[{ color: "#7048e8", relleno: "#adf0c7", resaltados: [{ desde: 0, hasta: 2, color: "#ffc9c9" }] }]],
+        },
+      },
+    }),
+    el({
+      type: "rectangle",
+      updated: 8,
+      customData: {
+        pizarraGrafico: {
+          tipo: "barras",
+          datos: [1],
+          colores: ["#1971c2"],
+          resaltados: { eje: { texto: "x", tramos: [{ desde: 0, hasta: 1, color: "#d0ebff" }] } },
+        },
+      },
+    }),
+    el({
+      type: "frame",
+      updated: 7,
+      backgroundColor: "#ffffff",
+      customData: { pizarraGrupo: { resaltado: { texto: "Ideas", tramos: [{ desde: 0, hasta: 5, color: "#c3fae8" }] } } },
+    }),
+  ]);
+  for (const p of ["#ffc9c9", "#d0ebff", "#c3fae8"]) assert.ok(r.palidos.includes(p), `${p} es pálido`);
+  for (const p of ["#ffc9c9", "#d0ebff", "#c3fae8"]) assert.ok(!r.comun.includes(p), `${p} no es de los de siempre`);
+  // lo de la casilla (letra y relleno) y del gráfico (datos) sigue siendo de lo común
+  for (const p of ["#7048e8", "#adf0c7", "#1971c2"]) assert.ok(r.comun.includes(p), `${p} es de los de siempre`);
+});
+
+test("usados: lo borrado y lo que no es un color no cuentan; dos que se ven igual, uno; el último, primero", () => {
+  const r = u.coloresUsados([
+    el({ strokeColor: "#1b1b1f", updated: 1 }),
+    el({ strokeColor: "#1e1e1e", updated: 2 }), // el negro de Excalidraw: se ve igual que el nuestro
+    el({ strokeColor: "#aa0000", backgroundColor: "transparent", updated: 3, isDeleted: true }),
+    el({ strokeColor: "#fff", backgroundColor: "rojo", updated: 4 }),
+  ]);
+  assert.deepEqual(r.comun, ["#1e1e1e"]);
+  assert.deepEqual(r.palidos, []);
+});
+
+test("usados: como mucho 40 por familia", () => {
+  // 60 colores bien distintos (a más de 8 de 255 en algún canal: dos parecidos cuentan como uno)
+  const hex = (n) => n.toString(16).padStart(2, "0");
+  const muchos = Array.from({ length: 60 }, (_, i) =>
+    el({ strokeColor: `#${hex((i % 6) * 40)}${hex(Math.floor(i / 6) * 25)}40`, updated: i }),
+  );
+  assert.equal(u.coloresUsados(muchos).comun.length, 40);
+});
+
+test("recientes de los pálidos: sin lo que ya está en sus fijos, y sin el negro de una letra", () => {
+  const usados = u.coloresUsados([
+    el({ type: "text", strokeColor: "#1b1b1f", updated: 2, richText: { paragraphs: [{ runs: [{ highlight: "#fcc2d7" }, { highlight: "#fff0a6" }] }] } }),
+  ]);
+  const fijos = c.fijosDe(["#fff0a6", "#ffd8a8"], { fijados: [], quitados: [] });
+  const recientes = c.recientesDe({ elegidos: [], usados: usados.palidos, fijos });
+  assert.deepEqual(recientes, ["#fcc2d7"]);
+});

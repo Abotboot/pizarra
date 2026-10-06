@@ -1,7 +1,6 @@
 import type { PizarraTipoLapiz } from "@excalidraw/excalidraw";
 import { COLORES_GRUPO } from "../grupos/catalogo";
 import { LAPICES } from "../lapices";
-import { COLORES_NOTA } from "../formas/coloresNota";
 import { TEMA_PIZARRA, type Tema } from "./catalogo";
 import { colorDelPapel, crearRecolor } from "./recolorear";
 
@@ -44,14 +43,6 @@ const enTema = (t: Tema, colores: readonly string[], reserva: readonly string[])
   });
 };
 
-/** Los 12 colores de las notas (en el mismo sitio de la cuadrícula que hoy). */
-export const notasDe = (t: Tema) =>
-  enTema(
-    t,
-    COLORES_NOTA.map((c) => c.color),
-    [...t.claros, ...t.medios, t.grisClaro],
-  );
-
 /** Los 9 de los grupos: el blanco y 8 muy claros (para que se lea lo de dentro). */
 export const gruposDe = (t: Tema) =>
   enTema(t, COLORES_GRUPO, [
@@ -60,6 +51,13 @@ export const gruposDe = (t: Tema) =>
     ...[0, 1, 2, 3, 4, 5].map((i) => colorDelPapel(t, `tenue${i}`)),
     ...t.claros,
   ]);
+
+/**
+ * Los del FONDO del lienzo (Plan 27): el del Estilo primero y, detrás, los pálidos
+ * de los grupos (un fondo claro, para que se lea lo dibujado). Sin repetir el que
+ * ya esté (con «Pizarra», el blanco).
+ */
+export const fondosDe = (t: Tema) => [t.fondo, ...gruposDe(t)].filter((c, i, todos) => todos.indexOf(c) === i);
 
 /** Los colores de un lápiz del estuche. El rotulador, los de los bordes (sin el gris). */
 export const coloresLapiz = (tipo: PizarraTipoLapiz, t: Tema): string[] => {

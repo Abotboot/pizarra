@@ -100,18 +100,37 @@ body .excalidraw .pizarra-temas__tema:disabled {
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
 }
-.pizarra-temas__color {
+body .excalidraw .pizarra-temas__color {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-size: 11px;
   cursor: pointer;
 }
 /* «Crear el tuyo»: los mismos círculos que todos los colores (2026-09-29);
-   pulsar uno abre el selector de color */
+   Plan 27: pulsar uno abre, debajo, la paleta de siempre (Fijos, Recientes,
+   «Otro color…»); el que está abierto lleva el aro de «elegido» */
 .pizarra-temas__color .pizarra-estuche__color {
   display: block;
+}
+body .excalidraw .pizarra-temas__color[aria-expanded="true"] .pizarra-estuche__color {
+  box-shadow: 0 0 0 2px var(--island-bg-color), 0 0 0 3.5px var(--color-primary);
+}
+/* la paleta del color abierto, bajo los círculos */
+.pizarra-estilo-editor__paleta {
+  padding: 8px;
+  border-radius: var(--border-radius-lg);
+  background-color: var(--color-surface-low);
+}
+.pizarra-estilo-editor__paleta .pizarra-estuche__subtitulo:first-child {
+  margin-top: 0;
 }
 .pizarra-temas__acciones {
   display: grid;

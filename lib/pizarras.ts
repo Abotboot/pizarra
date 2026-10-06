@@ -1406,7 +1406,7 @@ export async function borrarEstilo(id: string): Promise<boolean> {
 
 // ── Colores fijos (Plan 26, tabla wb_colores: migración 0008) ───────────────
 //
-// Las 4 listas (bolígrafo, rotulador, subrayador y la común) de lo que el usuario
+// Las 5 listas (bolígrafo, rotulador, subrayador, la común y la de los pálidos) de lo que el usuario
 // fija y quita en las paletas (lib/colores.ts). Una fila por lista, con su `rev`:
 // se escribe solo si nadie se adelantó. Sin cuentas todavía: `propietario` vacío
 // y se ven todas; cuando llegue el login, se filtra AQUÍ (y solo aquí) por el suyo.

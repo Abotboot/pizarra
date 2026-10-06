@@ -65,7 +65,7 @@ import { IconoPunta, IconoTipoFlecha } from "../flechas/IconosFlecha";
 import { esGrupo, esPlegado } from "../grupos/catalogo";
 import { IconoCandadoAbierto, IconoCandadoCerrado, IconoGrupo } from "../iconosBarra";
 import { esPieza, FORMA_POR_ID, formaDe, type IdForma } from "./catalogo";
-import { Colores, FilaMuestras, useColoresUsados } from "./Colores";
+import { Colores, useColoresUsados, type Usados } from "./Colores";
 import { cajaAlCambiar, cajaDe, conEsquinasDe, conFotoDe, construirForma, estiloDe } from "./construirForma";
 import { CuadriculaFormas } from "./CuadriculaFormas";
 import { colocarLetrero, girar, type Caja, type Lado, type Punto } from "./geometriaUnir";
@@ -85,7 +85,7 @@ import { FilasFoto, type EstadoFoto } from "./FilasFoto";
 // Plan 13: las paletas, las del tema de colores de la pizarra (con el de
 // siempre, las constantes de arriba)
 import { temaElegido } from "../temas/eleccion";
-import { bordesDe, coloresLapiz, gruposDe, notasDe, rellenosDe, resaltadosDe, textosDe } from "../temas/paletas";
+import { bordesDe, coloresLapiz, gruposDe, rellenosDe, resaltadosDe, textosDe } from "../temas/paletas";
 import { luz } from "../temas/recolorear";
 // 2026-09-29, sin el panel de Excalidraw: las barras del trazo y de la ficha
 import { datosAdjunto, formatoDe } from "@/lib/adjuntos";
@@ -1056,8 +1056,6 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
         return (
           <PanelRelleno
             relleno={relleno}
-            // Plan 17: los 12 colores de nota, en su fila (sin «Notas»)
-            conNotas={!info.mezcla}
             usados={usados}
             alCambiar={(color) => {
               accionEn("pizarraRelleno", { color }, idsRellenables);
@@ -1301,6 +1299,8 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
               colores={resaltadosDe(temaElegido())}
               elegido={formato ? (formato.highlight === undefined ? null : formato.highlight ?? "transparent") : null}
               sinColor="Sin resaltar"
+              // Plan 27: los pálidos (resaltado, grupos, fondo del lienzo) tienen su propia lista
+              lista="palidos"
               usados={usados}
               alElegir={(c) => accion("changeRichText", { type: "highlight", color: c === "transparent" ? null : c })}
             />
@@ -1325,13 +1325,16 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
         return (
           <>
             <div className="pizarra-estuche__titulo">Color del grupo</div>
-            <FilaMuestras
+            <Colores
               colores={gruposDe(temaElegido())}
               elegido={relleno}
+              lista="palidos"
+              usados={usados}
               alElegir={(color) => {
                 accionForma("pizarraRelleno", { color });
                 alLienzo();
               }}
+              alPrevisualizar={(color) => previsualizarForma("pizarraRelleno", { color })}
             />
           </>
         );
@@ -1940,18 +1943,15 @@ export function PanelRelleno({
   alPrevisualizar,
   foto = null,
   conFoto = false,
-  conNotas = false,
 }: {
   relleno: string | null;
-  usados: readonly string[];
+  usados: Usados;
   alCambiar: (color: string) => void;
   alPrevisualizar: (color: string) => void;
   /** Plan 13: las filas de la foto (debajo de «Otro color…»). */
   foto?: ReactNode;
   /** Con foto o hueco, el color de dentro no se ve: sin la opacidad. */
   conFoto?: boolean;
-  /** Plan 17: los 12 colores de nota, en su fila (ya no hay botón «Notas»). */
-  conNotas?: boolean;
 }) {
   const opacidad = opacidadDe(relleno);
   const sinColor = !relleno || relleno === "transparent";
@@ -1969,16 +1969,6 @@ export function PanelRelleno({
         alPrevisualizar={(color) => alPrevisualizar(conOpacidad(color, opacidad))}
         despuesDeOtro={foto}
       />
-      {conNotas && (
-        <>
-          <div className="pizarra-estuche__titulo">Colores de nota</div>
-          <FilaMuestras
-            colores={notasDe(temaElegido())}
-            elegido={conFoto ? null : relleno}
-            alElegir={(color) => alCambiar(color)}
-          />
-        </>
-      )}
       {!conFoto && (
         <>
           <div className="pizarra-estuche__titulo">Opacidad del relleno</div>

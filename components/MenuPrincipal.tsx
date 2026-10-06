@@ -1,6 +1,8 @@
 "use client";
 
 import { MainMenu } from "@excalidraw/excalidraw";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { abrirFondo, useFondo } from "./colores/PanelFondo";
 import { abrirTemas } from "./temas/PanelTemas";
 import type { ModoRueda } from "./useRuedaRaton";
 
@@ -58,6 +60,44 @@ const IconoPaleta = (
   </svg>
 );
 
+/** Un lienzo con su fondo a medias (Plan 27: «Fondo del lienzo»), con el mismo trazo. */
+const IconoFondo = (
+  <svg
+    aria-hidden="true"
+    focusable="false"
+    role="img"
+    viewBox="0 0 20 20"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <rect x="3.5" y="3.5" width="13" height="13" rx="2.5" />
+    <path d="M3.5 12.5 12.5 3.5" />
+    <path d="M3.5 8.5 8.5 3.5" />
+  </svg>
+);
+
+/**
+ * «Fondo del lienzo» (Plan 27, opción 5A): su paleta se abre al lado del menú
+ * (components/colores/PanelFondo.tsx), como «Estilo». A la derecha, el color
+ * puesto. En una página de solo lectura (bloqueada) no sale, como el selector de
+ * fábrica al que sustituye.
+ */
+function FilaFondo({ api }: { api: ExcalidrawImperativeAPI | null }) {
+  const { fondo, soloVista } = useFondo(api);
+  if (!api || soloVista) return null;
+  return (
+    <MainMenu.Item icon={IconoFondo} onSelect={() => abrirFondo(true)}>
+      <span className="pizarra-fondo__fila">
+        Fondo del lienzo
+        <i className="pizarra-fondo__punto" style={{ backgroundColor: fondo }} aria-hidden="true" />
+      </span>
+    </MainMenu.Item>
+  );
+}
+
 const OPCIONES_RUEDA: { valor: ModoRueda; texto: string; ayuda: string }[] = [
   {
     valor: "desplazar",
@@ -72,9 +112,11 @@ const OPCIONES_RUEDA: { valor: ModoRueda; texto: string; ayuda: string }[] = [
 ];
 
 export function MenuPrincipal({
+  api,
   rueda,
   alCambiarRueda,
 }: {
+  api: ExcalidrawImperativeAPI | null;
   rueda: ModoRueda;
   alCambiarRueda: (modo: ModoRueda) => void;
 }) {
@@ -122,7 +164,7 @@ export function MenuPrincipal({
       <MainMenu.Item icon={IconoPaleta} onSelect={() => abrirTemas(true)}>
         Estilo
       </MainMenu.Item>
-      <MainMenu.DefaultItems.ChangeCanvasBackground />
+      <FilaFondo api={api} />
     </MainMenu>
   );
 }

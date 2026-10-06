@@ -27,7 +27,6 @@ const obtener = (): AlmacenFijos =>
 const ESTADO_SERVIDOR: EstadoFijos = { cargado: false, listas: {} };
 const getEstadoServidor = () => ESTADO_SERVIDOR;
 const getEstado = () => obtener().getEstado();
-const nadie = () => () => {};
 
 let suscriptores = 0;
 const alVolver = () => {
@@ -61,40 +60,32 @@ export type ControlFijos = {
 
 /**
  * Los «Fijos» de una paleta: `base` son los de siempre de ese sitio (cambian con el
- * Estilo) y `lista` cuál de las 4 listas guarda lo fijado y lo quitado. Sin
- * `lista` (paletas cerradas: Resaltado, Láser, Apuntes), `fijos` es `base` tal cual
- * y no se toca la red.
+ * Estilo) y `lista` cuál de las 5 listas guarda lo fijado y lo quitado. Plan 27: la
+ * lista es obligatoria; ya no hay paletas «cerradas» sin fijos.
  */
-export function useFijosDe(lista: Lista | undefined, base: readonly string[]): ControlFijos {
-  const estado = useSyncExternalStore(lista ? suscribir : nadie, lista ? getEstado : getEstadoServidor, getEstadoServidor);
-  const datos = (lista && estado.listas[lista]?.datos) || DATOS_VACIOS;
+export function useFijosDe(lista: Lista, base: readonly string[]): ControlFijos {
+  const estado = useSyncExternalStore(suscribir, getEstado, getEstadoServidor);
+  const datos = estado.listas[lista]?.datos || DATOS_VACIOS;
   // `base` es un array nuevo en cada render: se compara por su contenido
   const clave = base.join();
   /* eslint-disable react-hooks/exhaustive-deps */
-  const fijos = useMemo(() => (lista ? fijosDe(base, datos) : [...base]), [lista, clave, datos]);
-  const hayQuitados = useMemo(() => (lista ? hayQuitadosDeSiempre(base, datos) : false), [lista, clave, datos]);
+  const fijos = useMemo(() => fijosDe(base, datos), [clave, datos]);
+  const hayQuitados = useMemo(() => hayQuitadosDeSiempre(base, datos), [clave, datos]);
   /* eslint-enable react-hooks/exhaustive-deps */
   // al abrirse una ventanita de colores, por si otro aparato cambió algo
   useEffect(() => {
-    if (lista) void obtener().refrescar({ minimoMs: ESPERA_REFRESCO_MS });
-  }, [lista]);
+    void obtener().refrescar({ minimoMs: ESPERA_REFRESCO_MS });
+  }, []);
   const fijar = useCallback(
     (color: string, deSiempre = false) =>
-      lista
-        ? obtener().cambiar(lista, deSiempre ? { op: "fijar", color, deSiempre: true } : { op: "fijar", color })
-        : Promise.resolve<ResultadoOp>({ ok: true }),
+      obtener().cambiar(lista, deSiempre ? { op: "fijar", color, deSiempre: true } : { op: "fijar", color }),
     [lista],
   );
   const quitar = useCallback(
     (color: string, deSiempre = false) =>
-      lista
-        ? obtener().cambiar(lista, deSiempre ? { op: "quitar", color, deSiempre: true } : { op: "quitar", color })
-        : Promise.resolve<ResultadoOp>({ ok: true }),
+      obtener().cambiar(lista, deSiempre ? { op: "quitar", color, deSiempre: true } : { op: "quitar", color }),
     [lista],
   );
-  const recuperar = useCallback(
-    () => (lista ? obtener().cambiar(lista, { op: "recuperar" }) : Promise.resolve<ResultadoOp>({ ok: true })),
-    [lista],
-  );
+  const recuperar = useCallback(() => obtener().cambiar(lista, { op: "recuperar" }), [lista]);
   return { fijos, datos, hayQuitados, puedeFijar: datos.fijados.length < MAX_FIJADOS, fijar, quitar, recuperar };
 }

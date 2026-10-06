@@ -239,9 +239,10 @@ export function Apuntes({
                 <IconX aria-hidden="true" />
               </button>
             </div>
-            {carga ? (
+            {carga && api ? (
               <EditorApuntes
                 key={vueltaEditor}
+                api={api}
                 inicial={() => notas.current.general}
                 alCambiar={alCambiar}
                 alContar={setCaracteres}

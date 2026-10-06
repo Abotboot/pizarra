@@ -5,7 +5,7 @@ import { cambiarColores } from "@/lib/pizarras";
 
 /**
  * /api/colores/:lista — fijar, quitar o recuperar colores de UNA lista (Plan 26).
- * `lista`: boligrafo, rotulador, subrayador o comun (si no, 404).
+ * `lista`: boligrafo, rotulador, subrayador, comun o palidos (si no, 404).
  *
  * PATCH `{ op: "fijar" | "quitar", color: "#rrggbb" }` o `{ op: "recuperar" }`
  * → `{ lista, rev, datos }` con la lista como queda (la operación se aplica AQUÍ,

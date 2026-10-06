@@ -1,0 +1,46 @@
+/* ── «Fondo del lienzo» (Plan 27: PanelFondo.tsx) ─────────────────────────────
+   Un panel de los de la barra (`pizarra-estuche`: fondo de isla, sombra, radio,
+   relleno 10, 226 de ancho) colocado como «Estilo»: arriba a la izquierda,
+   debajo del ☰. */
+
+/* (con `.pizarra-estuche` delante: gana a su `z-index: 3` sin depender del orden de los CSS) */
+.pizarra-estuche.pizarra-fondo {
+  z-index: 5;
+  top: 64px;
+  left: 16px;
+  max-height: calc(100% - 80px);
+  overflow-y: auto;
+}
+/* En el móvil (la fila del ☰ arriba y la barra ABAJO), como «Estilo» (temas.css):
+   debajo de la fila y 8 px por encima de la barra */
+.excalidraw--mobile .pizarra-estuche.pizarra-fondo {
+  top: 76px;
+  max-height: calc(100% - 76px - 64px);
+}
+.pizarra-fondo__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pizarra-fondo__cabecera .pizarra-panel__titulo {
+  margin: 0;
+}
+
+/* La fila «Fondo del lienzo» del menú ☰: su nombre y, a la derecha, el color puesto. */
+.pizarra-fondo__fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+.pizarra-fondo__punto {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1px solid var(--default-border-color);
+  /* en el tema oscuro se ve como el lienzo (el filtro del tema) */
+  filter: var(--theme-filter);
+}
