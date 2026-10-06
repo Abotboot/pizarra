@@ -128,7 +128,7 @@ export declare const actionClearCanvas: {
                 name: "commandPalette";
             } | {
                 name: "elementLinkSelector";
-                sourceElementId: string; /** zoom content to cover X of the viewport, when fitToViewport=true */
+                sourceElementId: string;
             } | null;
             defaultSidebarDockedPreference: boolean;
             lastPointerDownWith: import("../element/types").PointerType;
@@ -294,7 +294,7 @@ export declare const actionZoomIn: {
                 name: "commandPalette";
             } | {
                 name: "elementLinkSelector";
-                sourceElementId: string; /** zoom content to cover X of the viewport, when fitToViewport=true */
+                sourceElementId: string;
             } | null;
             defaultSidebarDockedPreference: boolean;
             lastPointerDownWith: import("../element/types").PointerType;
@@ -483,7 +483,7 @@ export declare const actionZoomOut: {
                 name: "commandPalette";
             } | {
                 name: "elementLinkSelector";
-                sourceElementId: string; /** zoom content to cover X of the viewport, when fitToViewport=true */
+                sourceElementId: string;
             } | null;
             defaultSidebarDockedPreference: boolean;
             lastPointerDownWith: import("../element/types").PointerType;
@@ -672,7 +672,7 @@ export declare const actionResetZoom: {
                 name: "commandPalette";
             } | {
                 name: "elementLinkSelector";
-                sourceElementId: string; /** zoom content to cover X of the viewport, when fitToViewport=true */
+                sourceElementId: string;
             } | null;
             defaultSidebarDockedPreference: boolean;
             lastPointerDownWith: import("../element/types").PointerType;
@@ -867,7 +867,7 @@ export declare const zoomToFitBounds: ({ bounds, appState, canvasOffsets, fitToV
             name: "commandPalette";
         } | {
             name: "elementLinkSelector";
-            sourceElementId: string; /** zoom content to cover X of the viewport, when fitToViewport=true */
+            sourceElementId: string;
         } | null;
         defaultSidebarDockedPreference: boolean;
         lastPointerDownWith: import("../element/types").PointerType;
@@ -1058,7 +1058,7 @@ export declare const zoomToFit: ({ canvasOffsets, targetElements, appState, fitT
             name: "commandPalette";
         } | {
             name: "elementLinkSelector";
-            sourceElementId: string; /** zoom content to cover X of the viewport, when fitToViewport=true */
+            sourceElementId: string;
         } | null;
         defaultSidebarDockedPreference: boolean;
         lastPointerDownWith: import("../element/types").PointerType;
@@ -1241,7 +1241,7 @@ export declare const actionZoomToFitSelectionInViewport: {
                 name: "commandPalette";
             } | {
                 name: "elementLinkSelector";
-                sourceElementId: string; /** zoom content to cover X of the viewport, when fitToViewport=true */
+                sourceElementId: string;
             } | null;
             defaultSidebarDockedPreference: boolean;
             lastPointerDownWith: import("../element/types").PointerType;
@@ -1428,7 +1428,7 @@ export declare const actionZoomToFitSelection: {
                 name: "commandPalette";
             } | {
                 name: "elementLinkSelector";
-                sourceElementId: string; /** zoom content to cover X of the viewport, when fitToViewport=true */
+                sourceElementId: string;
             } | null;
             defaultSidebarDockedPreference: boolean;
             lastPointerDownWith: import("../element/types").PointerType;
@@ -1616,7 +1616,7 @@ export declare const actionZoomToFit: {
                 name: "commandPalette";
             } | {
                 name: "elementLinkSelector";
-                sourceElementId: string; /** zoom content to cover X of the viewport, when fitToViewport=true */
+                sourceElementId: string;
             } | null;
             defaultSidebarDockedPreference: boolean;
             lastPointerDownWith: import("../element/types").PointerType;
@@ -1806,7 +1806,7 @@ export declare const actionToggleTheme: {
                 name: "commandPalette";
             } | {
                 name: "elementLinkSelector";
-                sourceElementId: string; /** zoom content to cover X of the viewport, when fitToViewport=true */
+                sourceElementId: string;
             } | null;
             defaultSidebarDockedPreference: boolean;
             lastPointerDownWith: import("../element/types").PointerType;
@@ -1991,7 +1991,7 @@ export declare const actionToggleEraserTool: {
                 name: "commandPalette";
             } | {
                 name: "elementLinkSelector";
-                sourceElementId: string; /** zoom content to cover X of the viewport, when fitToViewport=true */
+                sourceElementId: string;
             } | null;
             defaultSidebarDockedPreference: boolean;
             lastPointerDownWith: import("../element/types").PointerType;
@@ -2173,7 +2173,7 @@ export declare const actionToggleHandTool: {
                 name: "commandPalette";
             } | {
                 name: "elementLinkSelector";
-                sourceElementId: string; /** zoom content to cover X of the viewport, when fitToViewport=true */
+                sourceElementId: string;
             } | null;
             defaultSidebarDockedPreference: boolean;
             lastPointerDownWith: import("../element/types").PointerType;

@@ -12,8 +12,9 @@ import { conGruposCrecidos, conNuevos } from "../grupos/meter";
  *
  * Como las notas (components/notas/crearNota.ts):
  * - En el CENTRO de lo que se ve (o, con `donde`, centrada en ese punto de la
- *   pizarra: Plan 21, donde se pega) y del mismo tamaño en PANTALLA con
- *   cualquier zoom (`ancho` y `alto` son px de pantalla: se dividen por el zoom).
+ *   pizarra: Plan 21, donde se pega) y del mismo tamaño en la PIZARRA con
+ *   cualquier zoom (`ancho` y `alto`, tal cual: desde el 2026-10-06 ya no se
+ *   dividen por el zoom).
  * - Elegida y en UN paso de deshacer (`pizarraReemplazarConHistorial` y la
  *   selección justo después, sin paso propio).
  */
@@ -37,9 +38,9 @@ export function meterPieza(
   },
 ): ExcalidrawElement {
   const s = api.getAppState();
-  const zoom = s.zoom.value;
-  const w = ancho / zoom;
-  const h = alto / zoom;
+  // el mismo tamaño en la pizarra con cualquier zoom (2026-10-06)
+  const w = ancho;
+  const h = alto;
   const centro = donde ?? centroDeLaVista(s);
   const [pieza] = convertToExcalidrawElements(
     [

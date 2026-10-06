@@ -186,11 +186,12 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
   // no hace nada (misma pizarra)
   setPizarraDelTema(pizarra.id);
 
-  // Un texto suelto nuevo (clic con «Texto», doble clic, pegar) se ve igual de
-  // grande en pantalla con cualquier zoom (opción 3 B): 24 ÷ zoom, redondeado a
-  // la lista. Lo pide Excalidraw al crearlo (vendor element/pizarraTexto.ts)
+  // Un texto suelto nuevo (clic con «Texto», doble clic, pegar) sale SIEMPRE del
+  // mismo tamaño con cualquier zoom, 24 (decisión «B» del 2026-10-06, como Miro
+  // y Canva; antes 24 ÷ zoom). Lo pide Excalidraw al crearlo (vendor
+  // element/pizarraTexto.ts)
   useEffect(() => {
-    setPizarraTamanoTextoNuevo((zoom) => tamanoTextoNuevo(zoom, PIZARRA_FONT_SIZES));
+    setPizarraTamanoTextoNuevo(() => tamanoTextoNuevo(PIZARRA_FONT_SIZES));
     return () => setPizarraTamanoTextoNuevo(null);
   }, []);
 
@@ -236,6 +237,22 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
       delete window.__pizarraPaginas;
     };
   }, [paginas]);
+
+  // El chivato de los clics (2026-10-06, SOLO en desarrollo): apunta en la terminal
+  // del servidor los clics que no hacen nada. Se quita borrando components/chivato/
+  // y este bloque (ver su cabecera)
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
+    let quitar: (() => void) | undefined;
+    let cancelado = false;
+    void import("./chivato/chivato").then((m) => {
+      if (!cancelado) quitar = m.iniciarChivato();
+    });
+    return () => {
+      cancelado = true;
+      quitar?.();
+    };
+  }, []);
 
   return (
     <div className="flex h-dvh w-screen flex-col">

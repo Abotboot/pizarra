@@ -6,7 +6,7 @@ import { coloresDelTema } from "../temas/eleccion";
 
 /**
  * «Más elementos» → Gráfico (Plan 13): uno de barras con datos de ejemplo, en
- * el centro de lo que se ve (360 × 240 en pantalla). Los datos, el tipo y los
+ * el centro de lo que se ve (360 × 240 en la pizarra, con cualquier zoom). Los datos, el tipo y los
  * colores se cambian en su barra de encima (components/piezas/BarraPieza.tsx);
  * lo dibuja vendor element/pizarraGrafico.ts. Los colores, los del tema de la
  * pizarra si tiene uno (components/temas/).

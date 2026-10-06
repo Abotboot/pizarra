@@ -18,8 +18,9 @@ import { ajustarACaja, contornoEnCaja, type FormaDibujo, type Punto } from "./po
  *   que se dibujan con su silueta (vendor `element/pizarraSilueta.ts`): como
  *   son nativas, admiten texto dentro, que va en su caja interior.
  *
- * `clic`: el tamaño, en px de PANTALLA, de la forma que se pone con un clic sin
- * arrastrar (se divide por el zoom al ponerla).
+ * `clic`: el tamaño, en la PIZARRA, de la forma que se pone con un clic sin
+ * arrastrar. Es el mismo con cualquier zoom (decisión de Alejandro,
+ * 2026-10-06, como Miro y Canva; antes se dividía por el zoom).
  */
 
 export type TipoNativo = "rectangle" | "ellipse" | "diamond";

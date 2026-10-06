@@ -540,11 +540,33 @@ const PIZARRA_ACCIONES: ReadonlySet<ActionName> = new Set<ActionName>([
 ]);
 
 /**
- * PIZARRA (flecha como Formas): el largo, en píxeles de pantalla, de la flecha
- * (o la línea) que pone un clic sin arrastrar. El mismo que el ancho de un
- * rectángulo puesto con un clic (components/formas/catalogo.ts).
+ * PIZARRA (flecha como Formas): el largo, en unidades de la pizarra, de la
+ * flecha (o la línea) que pone un clic sin arrastrar. El mismo que el ancho de
+ * un rectángulo puesto con un clic (components/formas/catalogo.ts) y el mismo
+ * con cualquier zoom (2026-10-06, como Miro y Canva: antes se dividía por el
+ * zoom para verse igual de larga en pantalla).
  */
 const PIZARRA_LARGO_CLIC = 160;
+
+/**
+ * PIZARRA (imán de la recta, 2026-10-06): las rayas azules de una punta de una
+ * línea o flecha: una por cada tramo vecino que ha quedado EXACTO en
+ * horizontal, vertical o diagonal (también con Mayúsculas a 45°). Las pinta
+ * `renderSnaps` como siempre (`appState.snapLines`).
+ */
+const pizarraRayasDeRecta = (
+  vecinos: readonly (readonly [number, number])[],
+  punto: readonly [number, number],
+): { type: "points"; points: GlobalPoint[] }[] =>
+  vecinos
+    .filter((vecino) => pizarraTramoRecto(vecino, punto) !== null)
+    .map((vecino) => ({
+      type: "points" as const,
+      points: [
+        pointFrom<GlobalPoint>(vecino[0], vecino[1]),
+        pointFrom<GlobalPoint>(punto[0], punto[1]),
+      ],
+    }));
 
 // PIZARRA (Plan 7): el texto de una flecha que se está deslizando, por gesto
 // (sin tocar el tipo de `PointerDownState`)
@@ -567,7 +589,6 @@ import {
 } from "./hyperlink/helpers";
 import { getShortcutFromShortcutName } from "../actions/shortcuts";
 import { actionTextAutoResize } from "../actions/actionTextAutoResize";
-import { getVisibleSceneBounds } from "../element/bounds";
 import { isMaybeMermaidDefinition } from "../mermaid";
 import NewElementCanvas from "./canvases/NewElementCanvas";
 import {
@@ -612,7 +633,12 @@ import {
   pizarraTextoCosas,
 } from "../element/pizarraGrupo";
 import { searchItemInFocusAtom } from "./SearchMenu";
-import type { LocalPoint, Radians } from "@excalidraw/math";
+import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
+// PIZARRA (2026-10-06): el imán para poner recta una flecha o una línea
+import {
+  pizarraImanRecta,
+  pizarraTramoRecto,
+} from "../element/pizarraImanRecta";
 import {
   clamp,
   pointFrom,
@@ -3876,7 +3902,7 @@ class App extends React.Component<AppProps, AppState> {
       opacity: this.state.currentItemOpacity,
       text,
       // PIZARRA: el texto pegado es un texto nuevo: el tamaño que diga la
-      // Pizarra (el mismo en pantalla con cualquier zoom)
+      // Pizarra (el mismo en la pizarra con cualquier zoom: 2026-10-06)
       fontSize:
         getPizarraTamanoTextoNuevo()?.(this.state.zoom.value) ??
         this.state.currentItemFontSize,
@@ -3890,9 +3916,11 @@ class App extends React.Component<AppProps, AppState> {
       fontFamily: textElementProps.fontFamily,
     });
     const lineHeight = getLineHeight(textElementProps.fontFamily);
-    const [x1, , x2] = getVisibleSceneBounds(this.state);
+    // PIZARRA (2026-10-06): el ancho de ajuste no depende del zoom (antes, la
+    // mitad de lo que se VE: con otro zoom, el mismo texto se partía distinto).
+    // Es el que daba a zoom 100 %: la mitad del ancho del lienzo.
     // long texts should not go beyond 800 pixels in width nor should it go below 200 px
-    const maxTextWidth = Math.max(Math.min((x2 - x1) * 0.5, 800), 200);
+    const maxTextWidth = Math.max(Math.min(this.state.width * 0.5, 800), 200);
     const LINE_GAP = 10;
     let currentY = y;
 
@@ -7389,7 +7417,8 @@ class App extends React.Component<AppProps, AppState> {
     const esNota =
       !!container && !isArrowElement(container) && pizarraEncoge(container);
     // PIZARRA: un texto SUELTO nuevo (clic con «Texto», doble clic en vacío),
-    // con el tamaño que diga la Pizarra: el mismo en pantalla con cualquier zoom
+    // con el tamaño que diga la Pizarra: el mismo en la pizarra con cualquier zoom
+    // (24; antes se calculaba con el zoom para verse igual en pantalla)
     const tamanoSuelto =
       !existingTextElement && !(shouldBindToContainer && container)
         ? getPizarraTamanoTextoNuevo()
@@ -7998,7 +8027,12 @@ class App extends React.Component<AppProps, AppState> {
     } else if (
       !this.state.newElement &&
       !this.state.selectedElementsAreBeingDragged &&
-      !this.state.selectionElement
+      !this.state.selectionElement &&
+      // PIZARRA (imán de la recta): arrastrando la punta de una línea o flecha
+      // las rayas azules son suyas: si se borraran aquí en cada movimiento,
+      // parpadearían
+      !this.state.selectedLinearElement?.isDragging &&
+      !this.state.editingLinearElement?.isDragging
     ) {
       this.setState((prevState) => {
         if (prevState.snapLines.length) {
@@ -9020,6 +9054,32 @@ class App extends React.Component<AppProps, AppState> {
       cursorButton: "down",
     });
     this.savePointer(event.clientX, event.clientY, "down");
+
+    // PIZARRA (2026-10-06): todo «down» tiene su «up». Excalidraw solo lo
+    // devolvía a «up» al soltar un clic izquierdo, la rueda o una barra de
+    // desplazar; con el botón DERECHO (con el que se mueve la pizarra), el de
+    // atrás, un toque cancelado o las salidas tempranas de más abajo se
+    // quedaba en «down». Y «down» cuenta como «a mitad de un gesto»: el
+    // cambio de página (`pizarraCambiarPagina` y `ocupado` de usePaginas.ts)
+    // se negaba EN SILENCIO hasta el siguiente clic izquierdo en el lienzo.
+    // Mismo pointer: al soltarlo, cancelarlo o perder el foco, vuelve a «up».
+    {
+      const pizarraId = event.pointerId;
+      const pizarraSoltar = (e?: Event) => {
+        if (e instanceof PointerEvent && e.pointerId !== pizarraId) {
+          return;
+        }
+        window.removeEventListener(EVENT.POINTER_UP, pizarraSoltar);
+        window.removeEventListener("pointercancel", pizarraSoltar);
+        window.removeEventListener(EVENT.BLUR, pizarraSoltar);
+        this.setState((prev) =>
+          prev.cursorButton === "down" ? { cursorButton: "up" } : null,
+        );
+      };
+      window.addEventListener(EVENT.POINTER_UP, pizarraSoltar);
+      window.addEventListener("pointercancel", pizarraSoltar);
+      window.addEventListener(EVENT.BLUR, pizarraSoltar);
+    }
 
     if (
       event.button === POINTER_BUTTON.ERASER &&
@@ -10834,6 +10894,36 @@ class App extends React.Component<AppProps, AppState> {
           pointerDownState.lastCoords.x = pointerCoords.x;
           pointerDownState.lastCoords.y = pointerCoords.y;
           pointerDownState.drag.hasOccurred = true;
+          // PIZARRA (imán de la recta, 2026-10-06): la raya azul de los tramos
+          // vecinos del punto arrastrado que han quedado exactos en horizontal,
+          // vertical o diagonal (el imán de `handlePointDragging`, o Mayúsculas)
+          {
+            const linea = LinearElementEditor.getElement(
+              linearElementEditor.elementId,
+              this.scene.getNonDeletedElementsMap(),
+            );
+            const elegidos = linearElementEditor.selectedPointsIndices;
+            let rayas: ReturnType<typeof pizarraRayasDeRecta> = [];
+            if (linea && !isElbowArrow(linea) && elegidos?.length === 1) {
+              const mapa = this.scene.getNonDeletedElementsMap();
+              const global = (indice: number) =>
+                LinearElementEditor.getPointGlobalCoordinates(
+                  linea,
+                  linea.points[indice],
+                  mapa,
+                );
+              const dentro = elegidos[0];
+              rayas = pizarraRayasDeRecta(
+                [dentro - 1, dentro + 1]
+                  .filter((j) => j >= 0 && j < linea.points.length)
+                  .map((j) => global(j)),
+                global(dentro),
+              );
+            }
+            this.setState((prev) => ({
+              snapLines: updateStable(prev.snapLines, rayas),
+            }));
+          }
           if (
             this.state.editingLinearElement &&
             !this.state.editingLinearElement.isDragging
@@ -11281,6 +11371,36 @@ class App extends React.Component<AppProps, AppState> {
               pointerCoords.x,
               pointerCoords.y,
             ));
+          } else if (
+            // PIZARRA (2026-10-06): IMÁN para ponerla recta, sin Mayúsculas. A
+            // menos de 5° de horizontal, vertical o diagonal, la punta se pega
+            // (element/pizarraImanRecta.ts). No con Ctrl/Cmd, ni con la rejilla,
+            // ni en una flecha en codo, ni si el ratón está sobre una forma a la
+            // que se enlazaría (el enlace gana)
+            points.length <= 2 &&
+            !event[KEYS.CTRL_OR_CMD] &&
+            !this.getEffectiveGridSize() &&
+            !isElbowArrow(newElement) &&
+            !(
+              isBindingElement(newElement, false) &&
+              getHoveredElementForBinding(
+                pointerCoords,
+                this.scene.getNonDeletedElements(),
+                this.scene.getNonDeletedElementsMap(),
+                this.state.zoom,
+                false,
+                false,
+              )
+            )
+          ) {
+            const iman = pizarraImanRecta(
+              [gridX, gridY],
+              [[newElement.x, newElement.y]],
+            );
+            if (iman.pegado) {
+              dx = iman.punto[0] - newElement.x;
+              dy = iman.punto[1] - newElement.y;
+            }
           }
 
           if (points.length === 1) {
@@ -11305,8 +11425,29 @@ class App extends React.Component<AppProps, AppState> {
             );
           }
 
+          // PIZARRA (imán de la recta): la raya azul si el tramo ha quedado
+          // exacto en horizontal, vertical o diagonal (también con Mayúsculas)
+          const pizarraIni = newElement.points[0];
+          const pizarraFin = newElement.points[newElement.points.length - 1];
           this.setState({
             newElement,
+            snapLines: updateStable(
+              this.state.snapLines,
+              newElement.points.length === 2 && !isElbowArrow(newElement)
+                ? pizarraRayasDeRecta(
+                    [
+                      [
+                        newElement.x + pizarraIni[0],
+                        newElement.y + pizarraIni[1],
+                      ],
+                    ],
+                    [
+                      newElement.x + pizarraFin[0],
+                      newElement.y + pizarraFin[1],
+                    ],
+                  )
+                : [],
+            ),
           });
 
           if (isBindingElement(newElement, false)) {
@@ -11741,7 +11882,7 @@ class App extends React.Component<AppProps, AppState> {
           !pointerDownState.drag.hasOccurred && !!newElement && !multiElement;
         let pizarraFinal = pointerCoords;
         if (pizarraClic) {
-          const largo = PIZARRA_LARGO_CLIC / this.state.zoom.value;
+          const largo = PIZARRA_LARGO_CLIC;
           mutateElement(newElement, {
             points: [newElement.points[0], pointFrom<LocalPoint>(largo, 0)],
           });
@@ -12746,7 +12887,8 @@ class App extends React.Component<AppProps, AppState> {
         imageElement.width < DRAGGING_THRESHOLD / this.state.zoom.value &&
         imageElement.height < DRAGGING_THRESHOLD / this.state.zoom.value
       ) {
-        const placeholderSize = 100 / this.state.zoom.value;
+        // PIZARRA (2026-10-06): 100 en la pizarra con cualquier zoom (antes, 100 en pantalla)
+        const placeholderSize = 100;
         mutateElement(imageElement, {
           x: imageElement.x - placeholderSize / 2,
           y: imageElement.y - placeholderSize / 2,
@@ -12768,9 +12910,12 @@ class App extends React.Component<AppProps, AppState> {
     ) {
       const minHeight = Math.max(this.state.height - 120, 160);
       // max 65% of canvas height, clamped to <300px, vh - 120px>
+      // PIZARRA (2026-10-06): el tope es el de zoom 100 % (la mitad del alto del
+      // lienzo), no «la mitad de lo que se ve»: una imagen suelta mide lo mismo
+      // con cualquier zoom, como Miro y Canva
       const maxHeight = Math.min(
         minHeight,
-        Math.floor(this.state.height * 0.5) / this.state.zoom.value,
+        Math.floor(this.state.height * 0.5),
       );
 
       const height = Math.min(image.naturalHeight, maxHeight);

@@ -4,6 +4,13 @@
 
 ## Dónde estamos
 
+**HECHO el 2026-10-06, probado desde aquí, SIN commit: PLAN 24** ([[decision-plan-24]]): (1) lo que se crea con
+un clic sale SIEMPRE del tamaño de zoom 100 % («B», medido en su Miro y su Canva); (2) el clic que no hacía
+nada = `cursorButton` «down» tras el botón derecho, reproducido y arreglado en vendor, más tolerancia en la
+franja y el chivato `components/chivato/` (solo `npm run dev`); (3) imán para poner recta una flecha o línea
+(5°, cada 45°, sin botón «Enderezar»). Hay que RECARGAR las pestañas abiertas. Pendiente: que lo pruebe él con
+su ratón, su dedo y su tablet.
+
 **HECHO el 2026-09-30, probado desde aquí, SIN commit: PLAN 20, plantillas (tanda 2)**
 ([[decision-mcp-tableros]]). UN concepto, **«Estilo»** en el ☰ (sustituye a «Tema de colores»: los
 8 temas, Nico con letras Archivo y los «Tuyos», en `wb_estilos`: migración 0005 APLICADA con su
@@ -221,7 +228,8 @@ diminuto (≤ 8 px) en sencillo, calibrado para que se vea igual; rehacer los di
 de 12 ms (antes, al parar la rueda, hasta 680 ms congelada con 2.150 cosas); los puntitos, una
 fila por zoom; y la vista guarda el zoom con 4 cifras. **Él lo probó: «funciona, me gusta».** ⚠️ Lo que NO cambia y se le dijo: a 1 % la letra no se lee (en Canva tampoco); y lo que
 se crea con un clic (notas, formas, fichas) sale del mismo tamaño EN PANTALLA con cualquier
-zoom, así que al 1 % una nota mide 20.000 de pizarra.
+zoom, así que al 1 % una nota mide 20.000 de pizarra. *(Ya NO es así desde el 2026-10-06, Plan 24:
+lo nuevo sale del tamaño de zoom 100 % con cualquier zoom: ver `decision-plan-24.md`.)*
 
 **Plan 8 HECHO y subido (4344d94, 2026-09-28): el botón «Grupo»** (como la «Sección» de Canva;
 plan en `~/.claude/plans/peaceful-puzzling-leaf.md`, aprobado). Es el Marco de Excalidraw con

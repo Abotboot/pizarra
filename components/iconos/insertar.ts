@@ -4,7 +4,7 @@ import { coloresDelTema } from "../temas/eleccion";
 import type { Trazos } from "./datos";
 
 /**
- * Poner un ICONO (Plan 13): en el centro de lo que se ve, 48 px en pantalla con
+ * Poner un ICONO (Plan 13): en el centro de lo que se ve, 48 en la pizarra con
  * cualquier zoom, elegido, en UN paso de deshacer. Lleva sus trazos DENTRO
  * (`customData.pizarraIcono`): se ve nítido con cualquier zoom y no necesita
  * pedir nada para dibujarse. Su color es el del elemento (`strokeColor`).

@@ -70,6 +70,8 @@ import {
   pizarraPuntoEnFraccion,
   type PizarraPuntoRecorrido,
 } from "./pizarraRecorrido";
+// PIZARRA (2026-10-06): el imán para poner recta una flecha o una línea
+import { pizarraImanRecta } from "./pizarraImanRecta";
 
 // PIZARRA (Plan 7): el recorrido de cada flecha (en sus coordenadas), por
 // versión: se calcula una vez aunque se pinte muchas veces
@@ -316,11 +318,65 @@ export class LinearElementEditor {
           },
         ]);
       } else {
+        let objetivoX = scenePointerX - linearElementEditor.pointerOffset.x;
+        let objetivoY = scenePointerY - linearElementEditor.pointerOffset.y;
+
+        // PIZARRA (2026-10-06): IMÁN para ponerla recta, sin Mayúsculas. Un solo
+        // punto elegido: a menos de 5° de horizontal, vertical o diagonal
+        // respecto a su vecino (a los dos, si es uno del medio), se pega
+        // (element/pizarraImanRecta.ts). No con Ctrl/Cmd, ni con la rejilla, ni
+        // en una flecha en codo, una forma cerrada de la Pizarra, una curva de
+        // varios puntos o un elemento girado, ni si la punta está sobre una
+        // forma a la que se enlazaría (el enlace gana)
+        if (
+          selectedPointsIndices.length === 1 &&
+          element.points.length >= 2 &&
+          !event[KEYS.CTRL_OR_CMD] &&
+          !app.getEffectiveGridSize() &&
+          !isElbowArrow(element) &&
+          !element.angle &&
+          !element.customData?.pizarraForma &&
+          !(element.roundness && element.points.length > 2)
+        ) {
+          const indice = selectedPointsIndices[0];
+          const esPunta = indice === 0 || indice === element.points.length - 1;
+          const sobreForma =
+            esPunta &&
+            isBindingElement(element, false) &&
+            !!getHoveredElementForBinding(
+              { x: scenePointerX, y: scenePointerY },
+              scene.getNonDeletedElements(),
+              elementsMap,
+              app.state.zoom,
+              false,
+              false,
+            );
+          if (!sobreForma) {
+            const vecino = (j: number) => {
+              const [x, y] = LinearElementEditor.getPointGlobalCoordinates(
+                element,
+                element.points[j],
+                elementsMap,
+              );
+              return [x, y] as [number, number];
+            };
+            const iman = pizarraImanRecta(
+              [objetivoX, objetivoY],
+              [indice - 1, indice + 1]
+                .filter((j) => j >= 0 && j < element.points.length)
+                .map(vecino),
+            );
+            if (iman.pegado) {
+              [objetivoX, objetivoY] = iman.punto;
+            }
+          }
+        }
+
         const newDraggingPointPosition = LinearElementEditor.createPointAt(
           element,
           elementsMap,
-          scenePointerX - linearElementEditor.pointerOffset.x,
-          scenePointerY - linearElementEditor.pointerOffset.y,
+          objetivoX,
+          objetivoY,
           event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
         );
 
@@ -335,8 +391,8 @@ export class LinearElementEditor {
                 ? LinearElementEditor.createPointAt(
                     element,
                     elementsMap,
-                    scenePointerX - linearElementEditor.pointerOffset.x,
-                    scenePointerY - linearElementEditor.pointerOffset.y,
+                    objetivoX,
+                    objetivoY,
                     event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
                   )
                 : pointFrom(

@@ -1,30 +1,32 @@
 /**
- * El tamaño de un texto NUEVO (botón «Texto», 2026-09-28, opción 3 B elegida
- * por Alejandro sobre maqueta): se ve igual de grande en pantalla con
- * cualquier zoom, como las notas y las fichas de Adjuntar. El número se
- * redondea al tamaño más cercano de la lista (los 12 de Miro), para que la
- * barra enseñe uno de los suyos: a zoom 100 % sale 24; a 50 %, 48; a 25 %, 80.
+ * El tamaño de un texto NUEVO (botón «Texto»): el MISMO con cualquier zoom, 24.
+ * Decisión de Alejandro del 2026-10-06 («B»), tras medir su Miro y su Canva: allí
+ * el texto nuevo no cambia de tamaño con el zoom (Miro 14, Canva 12 o 34). Antes
+ * (opción 3 B del 2026-09-28) se calculaba con el zoom, 24 ÷ zoom, para que se
+ * viera igual de grande en pantalla: a 50 % salía 48 y a 25 %, 80.
+ *
+ * El número es el de la lista que más se acerca (los 12 de Miro): para que la
+ * barra enseñe uno de los suyos. 24 está en la lista.
  *
  * PURO (sin imports: se prueba con node, `npm run probar:texto`). Lo usa
- * Excalidraw al nacer un texto suelto (vendor `element/pizarraTexto.ts`).
+ * Excalidraw al nacer un texto suelto (vendor `element/pizarraTexto.ts`) y el
+ * texto que se pega de una hoja de cálculo (components/pegar).
  */
 
-/** Lo que mide en PANTALLA la letra de un texto nuevo. */
-export const LETRA_EN_PANTALLA = 24;
+/** La letra de un texto nuevo, en unidades de la pizarra. */
+export const LETRA_NUEVA = 24;
 
 /**
- * El tamaño de la lista más cercano a `enPantalla ÷ zoom`. «Cercano» en
- * proporción, no en píxeles: entre 80 y 144, 110 queda más cerca de 144.
+ * El tamaño de la lista más cercano a `base` (24). «Cercano» en proporción, no
+ * en píxeles: entre 80 y 144, 110 queda más cerca de 144.
  */
 export function tamanoTextoNuevo(
-  zoom: number,
   tamanos: readonly number[],
-  enPantalla: number = LETRA_EN_PANTALLA,
+  base: number = LETRA_NUEVA,
 ): number {
-  const buscado = enPantalla / (zoom > 0 && Number.isFinite(zoom) ? zoom : 1);
-  let mejor = tamanos[0] ?? enPantalla;
+  let mejor = tamanos[0] ?? base;
   for (const t of tamanos) {
-    if (Math.abs(Math.log(t / buscado)) < Math.abs(Math.log(mejor / buscado))) mejor = t;
+    if (Math.abs(Math.log(t / base)) < Math.abs(Math.log(mejor / base))) mejor = t;
   }
   return mejor;
 }

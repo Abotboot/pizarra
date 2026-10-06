@@ -18,7 +18,7 @@ import type { Lectura } from "./leer";
 
 export type Ficha = {
   dataURL: string;
-  /** Tamaño en pantalla (px) al 100 %: se divide por el zoom al meterla. */
+  /** Tamaño en la pizarra: el mismo con cualquier zoom, el que tiene al 100 %. */
   ancho: number;
   alto: number;
   zonas: Pick<DatosAdjunto, "play" | "medio" | "onda" | "picos">;

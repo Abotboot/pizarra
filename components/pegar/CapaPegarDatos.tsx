@@ -15,6 +15,7 @@ import { graficoListo, tablaLista } from "../mcp/construir";
 import { paginaBloqueada } from "../paginas/eventos";
 import { meterPieza } from "../piezas/insertar";
 import { coloresDelTema } from "../temas/eleccion";
+import { LETRA_NUEVA } from "../texto/tamano";
 
 /**
  * Plan 21: lo que se PEGA desde Excel o Google Sheets sale como una pieza de la
@@ -41,7 +42,7 @@ const editable = (t: EventTarget | null) =>
 /** El nombre del MCP de cada tipo (el de la Pizarra, salvo «barrasH»). */
 const tipoMcp = (tipo: string) => (tipo === "barrasH" ? "barrasTumbadas" : tipo);
 
-/** Ancho de una columna pegada (px de pantalla): lo que pide su texto más largo, entre 80 y 240. */
+/** Ancho de una columna pegada (en la pizarra): lo que pide su texto más largo, entre 80 y 240. */
 const anchoColumna = (filas: string[][], c: number) =>
   Math.min(240, Math.max(80, Math.max(...filas.map((f) => (f[c] ?? "").length)) * 8.5 + 24));
 
@@ -128,16 +129,15 @@ export function CapaPegarDatos({ api }: { api: ExcalidrawImperativeAPI | null })
 
 /** Una tabla con lo pegado, centrada en `donde` (la primera fila, de cabecera). */
 function meterTabla(api: ExcalidrawImperativeAPI, filas: string[][], donde: Punto) {
-  const zoom = api.getAppState().zoom.value;
   const columnas = Math.max(...filas.map((f) => f.length));
-  // la letra y los anchos, de pantalla (como «Más elementos» → Tabla): igual de legible con cualquier zoom
-  const anchos = Array.from({ length: columnas }, (_, c) => anchoColumna(filas, c) / zoom);
-  const t = tablaLista({ filas, tamano: 16 / zoom, anchos });
+  // la letra y los anchos, los mismos con cualquier zoom (como «Más elementos» → Tabla)
+  const anchos = Array.from({ length: columnas }, (_, c) => anchoColumna(filas, c));
+  const t = tablaLista({ filas, tamano: 16, anchos });
   if (!t) return;
   const tema = coloresDelTema();
   meterPieza(api, {
-    ancho: t.ancho * zoom,
-    alto: t.alto * zoom,
+    ancho: t.ancho,
+    alto: t.alto,
     donde,
     strokeColor: tema?.tinta ?? "#1b1b1f",
     backgroundColor: "#ffffff",
@@ -145,7 +145,7 @@ function meterTabla(api: ExcalidrawImperativeAPI, filas: string[][], donde: Punt
   });
 }
 
-/** Lo pegado TAL CUAL, como un texto suelto centrado en `donde` (24 en pantalla, como el botón «Texto»). */
+/** Lo pegado TAL CUAL, como un texto suelto centrado en `donde` (24, como el botón «Texto»). */
 function meterTexto(api: ExcalidrawImperativeAPI, texto: string, donde: Punto) {
   const s = api.getAppState();
   const [t] = convertToExcalidrawElements([
@@ -154,7 +154,7 @@ function meterTexto(api: ExcalidrawImperativeAPI, texto: string, donde: Punto) {
       x: donde.x,
       y: donde.y,
       text: texto.replace(/\r\n?/g, "\n").replace(/\n$/, ""),
-      fontSize: 24 / s.zoom.value,
+      fontSize: LETRA_NUEVA,
       fontFamily: s.currentItemFontFamily,
       strokeColor: coloresDelTema()?.tinta ?? s.currentItemStrokeColor,
     },
@@ -166,7 +166,6 @@ function meterTexto(api: ExcalidrawImperativeAPI, texto: string, donde: Punto) {
 
 /** Un gráfico con lo pegado, del tipo elegido, centrado en `donde`. */
 function meterGrafico(api: ExcalidrawImperativeAPI, pegado: Eleccion["pegado"], tipo: string, donde: Punto) {
-  const zoom = api.getAppState().zoom.value;
   const g = graficoListo({
     grafico: tipoMcp(tipo) as Parameters<typeof graficoListo>[0]["grafico"],
     datos: pegado.datos,
@@ -175,7 +174,7 @@ function meterGrafico(api: ExcalidrawImperativeAPI, pegado: Eleccion["pegado"], 
   if (!g) return;
   const ancho = 360;
   // «progreso»: una barra por dato, crece lo que pidan (como en su barra de encima)
-  const alto = g.tipo === "progreso" ? Math.max(240, pizarraAltoProgreso(g, ancho / zoom) * zoom) : 240;
+  const alto = g.tipo === "progreso" ? Math.max(240, pizarraAltoProgreso(g, ancho)) : 240;
   const tema = coloresDelTema();
   meterPieza(api, { ancho, alto, donde, strokeColor: tema?.tinta ?? "#1b1b1f", customData: { pizarraGrafico: g } });
 }

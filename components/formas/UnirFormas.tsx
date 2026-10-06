@@ -139,9 +139,9 @@ const elegir = (api: ExcalidrawImperativeAPI, g: Extract<GestoUnir, { fase: "men
   const idForma = id === "misma" ? formaDe(origen) : id;
   const forma = idForma ? FORMA_POR_ID.get(idForma) : null;
   if (!origen || !forma) return;
-  const zoom = api.getAppState().zoom.value;
   const suya = cajaDe(origen);
-  const [ancho, alto] = id === "misma" ? [suya.ancho, suya.alto] : [forma.clic[0] / zoom, forma.clic[1] / zoom];
+  // el tamaño de un clic es el mismo con cualquier zoom (2026-10-06)
+  const [ancho, alto] = id === "misma" ? [suya.ancho, suya.alto] : forma.clic;
   const caja = apartarDelOrigen(cajaCentrada(g.punto, ancho, alto), cajaRecta(origen));
   const e = estiloDe(origen);
   const pieza = construirForma(forma, caja, {

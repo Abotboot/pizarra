@@ -6,7 +6,7 @@ import { rayasTablaDe } from "../temas/paletas";
 
 /**
  * «Más elementos» → Tabla (Plan 13): una de 3 × 3 con la cabecera escrita, en
- * el centro de lo que se ve (360 × 120 en pantalla; la letra, 16 en pantalla).
+ * el centro de lo que se ve (360 × 120 y letra 16 en la pizarra, con cualquier zoom).
  * Doble clic o Enter para escribir en sus casillas (components/tabla/
  * EditorTabla.tsx); la dibuja vendor element/pizarraTabla.ts.
  */
@@ -29,13 +29,12 @@ export const tablaVacia = (
 });
 
 export const insertarTabla = (api: ExcalidrawImperativeAPI) => {
-  const zoom = api.getAppState().zoom.value;
   const tema = coloresDelTema();
   meterPieza(api, {
     ancho: 360,
     alto: 120,
     strokeColor: tema?.tinta ?? "#1b1b1f",
     backgroundColor: "#ffffff",
-    customData: { pizarraTabla: tablaVacia(3, 3, 16 / zoom, tema?.tinta, tema ? rayasTablaDe(tema) : undefined) },
+    customData: { pizarraTabla: tablaVacia(3, 3, 16, tema?.tinta, tema ? rayasTablaDe(tema) : undefined) },
   });
 };

@@ -17,7 +17,7 @@ import { conNuevos } from "../grupos/meter";
  *   copiar, deshacer, guardar y exportar son los de siempre, y el guardado de
  *   las páginas sube su dibujo solo;
  * - en el CENTRO de lo que se ve (o donde está el ratón al pegar), del mismo
- *   tamaño en pantalla con cualquier zoom, y ELEGIDA;
+ *   tamaño en la pizarra con cualquier zoom (el de su ficha), y ELEGIDA;
  * - UN paso de deshacer (`pizarraReemplazarConHistorial` + la selección sin
  *   `captureUpdate`, sin `await` en medio).
  *
@@ -56,10 +56,10 @@ export async function insertarPublicacion(
   }
 
   const s = api.getAppState();
-  const zoom = s.zoom.value;
   const centro = donde ?? centroDeLaVista(s);
-  const ancho = ficha.ancho / zoom;
-  const alto = ficha.alto / zoom;
+  // el tamaño de la ficha es el mismo en la pizarra con cualquier zoom (2026-10-06)
+  const ancho = ficha.ancho;
+  const alto = ficha.alto;
   const fileId = `ficha-${idNuevo()}` as FileId;
   const archivo: BinaryFileData = {
     id: fileId,

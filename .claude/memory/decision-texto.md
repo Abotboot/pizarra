@@ -1,6 +1,6 @@
 ---
 name: decision-texto
-description: El botón «Texto» (2026-09-28) — qué eligió Alejandro sobre maqueta (1 A clic donde quieras, 2 A la barra de las Formas, 3 B igual de grande en pantalla), qué hace Miro, qué decidí yo y por qué
+description: El botón «Texto» (2026-09-28) — qué eligió Alejandro sobre maqueta (1 A clic donde quieras, 2 A la barra de las Formas, 3 B igual de grande en pantalla — CAMBIADO el 2026-10-06 a «siempre 24», ver decision-plan-24), qué hace Miro, qué decidí yo y por qué
 metadata:
   type: project
 ---
@@ -23,7 +23,8 @@ letra, tamaño con flechitas, enlace, candado y «⋯». Límite: 6.000 caracter
 - **2 A — la MISMA barra que las Formas y las Notas** (Letra, Tamaño, Formato, Alinear, Color
   del texto, candado, «⋯»). Descartadas: B (la de Miro, todo suelto: el doble de larga) y C (A
   + «Fondo» detrás del texto: habría que tocar Excalidraw, que no dibuja fondo en los textos).
-- **3 B — un texto nuevo se ve igual de grande en pantalla** (24 ÷ zoom, redondeado a la lista
+- **3 B — un texto nuevo se ve igual de grande en pantalla** *(CAMBIADO el 2026-10-06: ahora sale
+  SIEMPRE de 24 con cualquier zoom, como Miro y Canva: ver [[decision-plan-24]])* (24 ÷ zoom, redondeado a la lista
   de tamaños), como las notas. Descartada: A (el último tamaño elegido: de lejos, diminuto).
 
 **Después, sobre maqueta (2026-09-28, «B»):** el botón «Insertar enlace» A LA VISTA en la

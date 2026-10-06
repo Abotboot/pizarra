@@ -17,7 +17,7 @@ import { conNuevos } from "../grupos/meter";
  *   (lib/adjuntos.ts): mover, girar, copiar, deshacer, guardar y exportar son
  *   los de siempre.
  * - Van en el CENTRO de lo que se ve (o donde se soltaron), una al lado de otra,
- *   del mismo tamaño en pantalla con cualquier zoom, y quedan SELECCIONADAS.
+ *   del mismo tamaño en la pizarra con cualquier zoom, y quedan SELECCIONADAS.
  * - UN paso de deshacer para todas (`pizarraReemplazarConHistorial`, como
  *   «Pasar a texto»), y la selección en el MISMO paso: una llamada a
  *   `updateScene` sin `captureUpdate`, justo después y sin `await` en medio.
@@ -124,10 +124,10 @@ export async function adjuntar(
     return;
   }
   const s = api.getAppState();
-  const zoom = s.zoom.value;
   const centro = donde ?? centroDeLaVista(s);
-  const anchos = hechas.map((h) => h.ficha.ancho / zoom);
-  const total = anchos.reduce((a, b) => a + b, 0) + (HUECO / zoom) * (hechas.length - 1);
+  // el tamaño de la ficha es el mismo en la pizarra con cualquier zoom (2026-10-06)
+  const anchos = hechas.map((h) => h.ficha.ancho);
+  const total = anchos.reduce((a, b) => a + b, 0) + HUECO * (hechas.length - 1);
   let x = centro.x - total / 2;
   const ahora = Date.now();
   const archivosFicha: BinaryFileData[] = [];
@@ -139,7 +139,7 @@ export async function adjuntar(
       mimeType: (h.ficha.dataURL.startsWith("data:image/webp") ? "image/webp" : "image/png") as BinaryFileData["mimeType"],
       created: ahora,
     });
-    const alto = h.ficha.alto / zoom;
+    const alto = h.ficha.alto;
     const [elemento] = convertToExcalidrawElements(
       [
         {
@@ -155,7 +155,7 @@ export async function adjuntar(
       ],
       { regenerateIds: false },
     );
-    x += anchos[i] + HUECO / zoom;
+    x += anchos[i] + HUECO;
     return elemento as ExcalidrawElement;
   });
 

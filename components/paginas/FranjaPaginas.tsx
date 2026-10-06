@@ -238,12 +238,15 @@ export function FranjaPaginas({
       window.removeEventListener("pointerup", alSoltar, true);
       window.removeEventListener("pointercancel", alSoltar, true);
       setArrastre(null);
-      if (!moviendo) {
+      const antes = lista.findIndex((p) => p.id === id);
+      // Soltar en el MISMO hueco del que se empezó es un clic, aunque se haya movido
+      // más de UMBRAL_ARRASTRE (con el dedo, casi siempre): antes no hacía nada
+      // y la página no cambiaba (2026-10-06)
+      if (!moviendo || destino === antes) {
         if (ev.type === "pointerup") void c.irA(id);
         return;
       }
-      const antes = lista.findIndex((p) => p.id === id);
-      if (destino === antes || antes < 0) return;
+      if (antes < 0) return;
       const ids = lista.map((p) => p.id).filter((x) => x !== id);
       ids.splice(destino, 0, id);
       setProvisional({ base: c.lista, ids });

@@ -21,6 +21,7 @@
     "probar:publicaciones": "node --experimental-strip-types --no-warnings --test scripts/probar-publicaciones.mjs",
     "probar:minimapa": "node --experimental-strip-types --no-warnings --test scripts/probar-minimapa.mjs",
     "probar:giro": "node --experimental-strip-types --no-warnings --test scripts/probar-giro.mjs",
+    "probar:iman-recta": "node --experimental-strip-types --no-warnings --test scripts/probar-iman-recta.mjs",
     "probar:siluetas": "node --experimental-strip-types --no-warnings --test scripts/probar-siluetas.mjs",
     "probar:alinear": "node --experimental-strip-types --no-warnings --test scripts/probar-alinear.mjs",
     "probar:foto": "node --experimental-strip-types --no-warnings --test scripts/probar-foto.mjs",

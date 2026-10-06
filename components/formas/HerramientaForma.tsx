@@ -19,7 +19,7 @@ import { grupoQueContiene } from "../grupos/meter";
  *   con su herramienta. Aquí solo se retoca la forma recién hecha en
  *   `onPointerUp`, que llega ANTES de que Excalidraw borre lo diminuto (su
  *   `isInvisiblySmallElement`) y cierre la forma: un clic sin arrastrar le da
- *   el tamaño de un clic (dividido por el zoom, centrada en el clic), las
+ *   el tamaño de un clic (el mismo con cualquier zoom, centrada en el clic), las
  *   líneas salen limpias (`roughness 0`) y las esquinas, las de la forma
  *   elegida. Luego Excalidraw hace lo suyo (seleccionar, un paso de deshacer,
  *   volver a Selección) y, sin candado, se empieza a escribir dentro
@@ -50,10 +50,13 @@ const MIN_ARRASTRE = 3; // px de pantalla: menos es un clic
 
 type Gesto = { pointerId: number; forma: Forma; origen: [number, number]; inicio: [number, number]; caja: Caja | null };
 
-/** La caja de un clic: el tamaño de la forma, dividido por el zoom, centrada. */
-const cajaDeClic = (forma: Forma, [x, y]: readonly [number, number], zoom: number): Caja => {
-  const ancho = forma.clic[0] / zoom;
-  const alto = forma.clic[1] / zoom;
+/**
+ * La caja de un clic: el tamaño de la forma, SIEMPRE el mismo en la pizarra con
+ * cualquier zoom (decisión de Alejandro, 2026-10-06: como Miro y Canva; antes se
+ * dividía por el zoom para verse igual de grande en pantalla), centrada.
+ */
+const cajaDeClic = (forma: Forma, [x, y]: readonly [number, number]): Caja => {
+  const [ancho, alto] = forma.clic;
   return { x: x - ancho / 2, y: y - alto / 2, ancho, alto };
 };
 
@@ -97,7 +100,7 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
       };
       if (nueva.width < 2 && nueva.height < 2) {
         const origen = pointerDownState.origin;
-        const caja = cajaDeClic(forma, [origen.x, origen.y], s.zoom.value);
+        const caja = cajaDeClic(forma, [origen.x, origen.y]);
         Object.assign(cambios, { x: caja.x, y: caja.y, width: caja.ancho, height: caja.alto });
       }
       mutateElement(nueva, cambios as Parameters<typeof mutateElement>[1]);
@@ -184,8 +187,7 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
       if (!gesto || e.pointerId !== gesto.pointerId) return;
       const g = gesto;
       quitar();
-      const s = api.getAppState();
-      const caja = g.caja ?? cajaDeClic(g.forma, g.origen, s.zoom.value);
+      const caja = g.caja ?? cajaDeClic(g.forma, g.origen);
       poner(g.forma, caja);
     };
 

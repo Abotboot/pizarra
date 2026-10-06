@@ -9797,10 +9797,10 @@ var pizarraSiluetaInterior = (id, w, h, volteo = { h: false, v: false }) => {
   }
   return caja;
 };
-var pizarraSiluetaCrecer = (id, eje, necesario, w, h) => {
+var pizarraSiluetaCrecer = (id, eje2, necesario, w, h) => {
   const cabe = (d) => {
-    const c = eje === "ancho" ? pizarraSiluetaInterior(id, d, h) : pizarraSiluetaInterior(id, w, d);
-    return (eje === "ancho" ? c.ancho : c.alto) >= necesario;
+    const c = eje2 === "ancho" ? pizarraSiluetaInterior(id, d, h) : pizarraSiluetaInterior(id, w, d);
+    return (eje2 === "ancho" ? c.ancho : c.alto) >= necesario;
   };
   let bajo = Math.max(1, necesario);
   if (cabe(bajo)) {
@@ -11877,8 +11877,8 @@ var graficoDibujoBase = (g, ancho, alto, tinta, letra) => {
       const k = series ? series.length : 1;
       const valoresDe = (d) => pizarraValoresDe(g, d);
       const todos = g.datos.flatMap(valoresDe);
-      const eje = pizarraMarcasEje(Math.min(0, ...todos), Math.max(0, ...todos));
-      const marcasTexto = eje.marcas.map((v) => pizarraNumero(v, 2));
+      const eje2 = pizarraMarcasEje(Math.min(0, ...todos), Math.max(0, ...todos));
+      const marcasTexto = eje2.marcas.map((v) => pizarraNumero(v, 2));
       const anchoEje = Math.max(0, ...marcasTexto.map((t) => letra.medir(t, tam * 0.9))) + tam * 0.6;
       const abajo = tam * 1.8 + (series ? leyenda(series) : 0);
       const arriba = g.valores !== false ? tam * 1.5 : margen;
@@ -11889,8 +11889,8 @@ var graficoDibujoBase = (g, ancho, alto, tinta, letra) => {
       if (x1 - x0 < 4 || y1 - y0 < 4) {
         return trazos;
       }
-      const yDe = (v) => y1 - (v - eje.desde) / (eje.hasta - eje.desde) * (y1 - y0);
-      eje.marcas.forEach((v, i) => {
+      const yDe = (v) => y1 - (v - eje2.desde) / (eje2.hasta - eje2.desde) * (y1 - y0);
+      eje2.marcas.forEach((v, i) => {
         const y = yDe(v);
         trazos.push({ t: "linea", puntos: [[x0, y], [x1, y]], color: GRIS_REJILLA, grosor: 1 });
         texto(x0 - tam * 0.4, y, marcasTexto[i], {
@@ -18288,14 +18288,116 @@ var pizarraFraccionMasCercana = (puntos, p) => {
 };
 var pizarraMuestrearBezier = (p0, p1, p2, p3, pasos = 16) => {
   const punto = (t) => {
-    const eje = (i) => Math.pow(1 - t, 3) * p3[i] + 3 * t * Math.pow(1 - t, 2) * p2[i] + 3 * Math.pow(t, 2) * (1 - t) * p1[i] + p0[i] * Math.pow(t, 3);
-    return [eje(0), eje(1)];
+    const eje2 = (i) => Math.pow(1 - t, 3) * p3[i] + 3 * t * Math.pow(1 - t, 2) * p2[i] + 3 * Math.pow(t, 2) * (1 - t) * p1[i] + p0[i] * Math.pow(t, 3);
+    return [eje2(0), eje2(1)];
   };
   const salida = [];
   for (let i = 0; i <= pasos; i++) {
     salida.push(punto(1 - i / pasos));
   }
   return salida;
+};
+
+// element/pizarraImanRecta.ts
+var PIZARRA_IMAN_RECTA_PASO = Math.PI / 4;
+var PIZARRA_IMAN_RECTA_GRADOS = 5 * Math.PI / 180;
+var DIAG = Math.SQRT1_2;
+var DIRECCIONES = [
+  [1, 0],
+  [DIAG, DIAG],
+  [0, 1],
+  [-DIAG, DIAG],
+  [-1, 0],
+  [-DIAG, -DIAG],
+  [0, -1],
+  [DIAG, -DIAG]
+];
+var eje = (paso) => paso % 4 === 0 ? "h" : paso % 4 === 2 ? "v" : "d";
+var masCercana = (dx, dy) => {
+  const angulo = Math.atan2(dy, dx);
+  const k = Math.round(angulo / PIZARRA_IMAN_RECTA_PASO);
+  const falta = Math.abs(k * PIZARRA_IMAN_RECTA_PASO - angulo);
+  const paso = (k % 8 + 8) % 8;
+  return { paso, falta };
+};
+var pizarraTramoRecto = (desde, hasta, tolerancia = 1e-6) => {
+  const dx = hasta[0] - desde[0];
+  const dy = hasta[1] - desde[1];
+  if (Math.hypot(dx, dy) < 1e-9) {
+    return null;
+  }
+  const { paso, falta } = masCercana(dx, dy);
+  if (falta > tolerancia && falta * Math.hypot(dx, dy) > 1e-9) {
+    return null;
+  }
+  return { paso, eje: eje(paso) };
+};
+var rectaCercana = (destino, referencia, umbral) => {
+  const dx = destino[0] - referencia[0];
+  const dy = destino[1] - referencia[1];
+  if (Math.hypot(dx, dy) < 1e-9) {
+    return null;
+  }
+  const { paso, falta } = masCercana(dx, dy);
+  if (falta > umbral) {
+    return null;
+  }
+  return { r: referencia, u: DIRECCIONES[paso], eje: eje(paso), falta };
+};
+var proyectar = (recta, p) => {
+  if (recta.eje === "h") {
+    return [p[0], recta.r[1]];
+  }
+  if (recta.eje === "v") {
+    return [recta.r[0], p[1]];
+  }
+  const t = (p[0] - recta.r[0]) * recta.u[0] + (p[1] - recta.r[1]) * recta.u[1];
+  return [recta.r[0] + recta.u[0] * t, recta.r[1] + recta.u[1] * t];
+};
+var cruzar = (a, b) => {
+  if (a.eje === "h" && b.eje === "v") {
+    return [b.r[0], a.r[1]];
+  }
+  if (a.eje === "v" && b.eje === "h") {
+    return [a.r[0], b.r[1]];
+  }
+  if (a.eje === "h" && b.eje === "d") {
+    const s = (a.r[1] - b.r[1]) / b.u[1];
+    return [b.r[0] + b.u[0] * s, a.r[1]];
+  }
+  if (a.eje === "d" && b.eje === "h") {
+    return cruzar(b, a);
+  }
+  if (a.eje === "v" && b.eje === "d") {
+    const s = (a.r[0] - b.r[0]) / b.u[0];
+    return [a.r[0], b.r[1] + b.u[1] * s];
+  }
+  if (a.eje === "d" && b.eje === "v") {
+    return cruzar(b, a);
+  }
+  const denom = a.u[0] * b.u[1] - a.u[1] * b.u[0];
+  if (Math.abs(denom) < 1e-9) {
+    return null;
+  }
+  const t = ((b.r[0] - a.r[0]) * b.u[1] - (b.r[1] - a.r[1]) * b.u[0]) / denom;
+  return [a.r[0] + a.u[0] * t, a.r[1] + a.u[1] * t];
+};
+var paralelas = (a, b) => Math.abs(a.u[0] * b.u[1] - a.u[1] * b.u[0]) < 1e-9;
+var pizarraImanRecta = (destino, referencias, umbral = PIZARRA_IMAN_RECTA_GRADOS) => {
+  const rectas = referencias.map((r) => rectaCercana(destino, r, umbral)).filter((r) => r !== null);
+  if (!rectas.length) {
+    return { punto: [destino[0], destino[1]], pegado: false };
+  }
+  rectas.sort((a, b) => a.falta - b.falta);
+  const mejor = rectas[0];
+  const otra = rectas.find((r, i) => i > 0 && !paralelas(mejor, r));
+  if (otra) {
+    const cruce = cruzar(mejor, otra);
+    if (cruce) {
+      return { punto: cruce, pegado: true };
+    }
+  }
+  return { punto: proyectar(mejor, destino), pegado: true };
 };
 
 // element/linearElementEditor.ts
@@ -18431,11 +18533,42 @@ var _LinearElementEditor = class _LinearElementEditor {
           }
         ]);
       } else {
+        let objetivoX = scenePointerX - linearElementEditor.pointerOffset.x;
+        let objetivoY = scenePointerY - linearElementEditor.pointerOffset.y;
+        if (selectedPointsIndices.length === 1 && element.points.length >= 2 && !event[KEYS.CTRL_OR_CMD] && !app.getEffectiveGridSize() && !isElbowArrow(element) && !element.angle && !element.customData?.pizarraForma && !(element.roundness && element.points.length > 2)) {
+          const indice = selectedPointsIndices[0];
+          const esPunta = indice === 0 || indice === element.points.length - 1;
+          const sobreForma = esPunta && isBindingElement(element, false) && !!getHoveredElementForBinding(
+            { x: scenePointerX, y: scenePointerY },
+            scene.getNonDeletedElements(),
+            elementsMap,
+            app.state.zoom,
+            false,
+            false
+          );
+          if (!sobreForma) {
+            const vecino = (j) => {
+              const [x, y] = _LinearElementEditor.getPointGlobalCoordinates(
+                element,
+                element.points[j],
+                elementsMap
+              );
+              return [x, y];
+            };
+            const iman = pizarraImanRecta(
+              [objetivoX, objetivoY],
+              [indice - 1, indice + 1].filter((j) => j >= 0 && j < element.points.length).map(vecino)
+            );
+            if (iman.pegado) {
+              [objetivoX, objetivoY] = iman.punto;
+            }
+          }
+        }
         const newDraggingPointPosition = _LinearElementEditor.createPointAt(
           element,
           elementsMap,
-          scenePointerX - linearElementEditor.pointerOffset.x,
-          scenePointerY - linearElementEditor.pointerOffset.y,
+          objetivoX,
+          objetivoY,
           event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize()
         );
         const deltaX = newDraggingPointPosition[0] - draggingPoint[0];
@@ -18446,8 +18579,8 @@ var _LinearElementEditor = class _LinearElementEditor {
             const newPointPosition = pointIndex === lastClickedPoint ? _LinearElementEditor.createPointAt(
               element,
               elementsMap,
-              scenePointerX - linearElementEditor.pointerOffset.x,
-              scenePointerY - linearElementEditor.pointerOffset.y,
+              objetivoX,
+              objetivoY,
               event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize()
             ) : pointFrom(
               element.points[pointIndex][0] + deltaX,
@@ -30288,7 +30421,7 @@ var parseFileContents = async (blob) => {
   let contents;
   if (blob.type === MIME_TYPES.png) {
     try {
-      return await (await import("./data/image-OMNZRLQD.js")).decodePngMetadata(blob);
+      return await (await import("./data/image-UE4LDPQZ.js")).decodePngMetadata(blob);
     } catch (error) {
       if (error.message === "INVALID") {
         throw new ImageSceneDataError(
@@ -31412,6 +31545,8 @@ export {
   pizarraFraccionGuardada,
   pizarraPuntoEnFraccion,
   pizarraFraccionMasCercana,
+  pizarraTramoRecto,
+  pizarraImanRecta,
   LinearElementEditor,
   originalContainerCache,
   updateOriginalContainerCache,
@@ -31483,4 +31618,4 @@ export {
   getNormalizedZoom,
   getNormalizedGridStep
 };
-//# sourceMappingURL=chunk-OFS3VYHA.js.map
+//# sourceMappingURL=chunk-TEO2LGUP.js.map

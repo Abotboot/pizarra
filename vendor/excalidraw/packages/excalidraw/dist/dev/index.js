@@ -586,6 +586,7 @@ import {
   pizarraGraficoTramoDeRaya,
   pizarraGrupoConResaltado,
   pizarraIconoDe,
+  pizarraImanRecta,
   pizarraLetraDeFamilia,
   pizarraLetraMaxima,
   pizarraLetrasDe,
@@ -627,6 +628,7 @@ import {
   pizarraTramoDeNombreEnDom,
   pizarraTramoDeRaya,
   pizarraTramoDeRayaCarpeta,
+  pizarraTramoRecto,
   pizarraTrozosDeNombre,
   pizarraValoresDe,
   pizarraVolteoDe,
@@ -739,7 +741,7 @@ import {
   wrapText,
   youtubeIcon,
   zoomAreaIcon
-} from "./chunk-OFS3VYHA.js";
+} from "./chunk-TEO2LGUP.js";
 import {
   define_import_meta_env_default
 } from "./chunk-XVLJCLW2.js";
@@ -7929,7 +7931,7 @@ var exportCanvas = async (type, elements, appState, files, {
     let blob = canvasToBlob(tempCanvas);
     if (appState.exportEmbedScene) {
       blob = blob.then(
-        (blob2) => import("./data/image-OMNZRLQD.js").then(
+        (blob2) => import("./data/image-UE4LDPQZ.js").then(
           ({ encodePngMetadata }) => encodePngMetadata({
             blob: blob2,
             metadata: serializeAsJSON(elements, appState, files, "local")
@@ -26547,6 +26549,13 @@ var PIZARRA_ACCIONES = /* @__PURE__ */ new Set([
   "finalize"
 ]);
 var PIZARRA_LARGO_CLIC = 160;
+var pizarraRayasDeRecta = (vecinos, punto) => vecinos.filter((vecino) => pizarraTramoRecto(vecino, punto) !== null).map((vecino) => ({
+  type: "points",
+  points: [
+    pointFrom(vecino[0], vecino[1]),
+    pointFrom(punto[0], punto[1])
+  ]
+}));
 var PIZARRA_ETIQUETAS = /* @__PURE__ */ new WeakMap();
 var PIZARRA_UMBRAL_ETIQUETA = 4;
 var AppContext = React43.createContext(null);
@@ -30357,7 +30366,10 @@ var App = class _App extends React43.Component {
             originSnapOffset: nextOriginOffset
           };
         });
-      } else if (!this.state.newElement && !this.state.selectedElementsAreBeingDragged && !this.state.selectionElement) {
+      } else if (!this.state.newElement && !this.state.selectedElementsAreBeingDragged && !this.state.selectionElement && // PIZARRA (imán de la recta): arrastrando la punta de una línea o flecha
+      // las rayas azules son suyas: si se borraran aquí en cada movimiento,
+      // parpadearían
+      !this.state.selectedLinearElement?.isDragging && !this.state.editingLinearElement?.isDragging) {
         this.setState((prevState) => {
           if (prevState.snapLines.length) {
             return {
@@ -31038,6 +31050,23 @@ var App = class _App extends React43.Component {
         cursorButton: "down"
       });
       this.savePointer(event.clientX, event.clientY, "down");
+      {
+        const pizarraId = event.pointerId;
+        const pizarraSoltar = (e) => {
+          if (e instanceof PointerEvent && e.pointerId !== pizarraId) {
+            return;
+          }
+          window.removeEventListener("pointerup" /* POINTER_UP */, pizarraSoltar);
+          window.removeEventListener("pointercancel", pizarraSoltar);
+          window.removeEventListener("blur" /* BLUR */, pizarraSoltar);
+          this.setState(
+            (prev) => prev.cursorButton === "down" ? { cursorButton: "up" } : null
+          );
+        };
+        window.addEventListener("pointerup" /* POINTER_UP */, pizarraSoltar);
+        window.addEventListener("pointercancel", pizarraSoltar);
+        window.addEventListener("blur" /* BLUR */, pizarraSoltar);
+      }
       if (event.button === POINTER_BUTTON.ERASER && this.state.activeTool.type !== TOOL_TYPE.eraser) {
         this.setState(
           {
@@ -32256,7 +32285,7 @@ var App = class _App extends React43.Component {
       const image = isInitializedImageElement(imageElement) && this.imageCache.get(imageElement.fileId)?.image;
       if (!image || image instanceof Promise) {
         if (imageElement.width < DRAGGING_THRESHOLD / this.state.zoom.value && imageElement.height < DRAGGING_THRESHOLD / this.state.zoom.value) {
-          const placeholderSize = 100 / this.state.zoom.value;
+          const placeholderSize = 100;
           mutateElement(imageElement, {
             x: imageElement.x - placeholderSize / 2,
             y: imageElement.y - placeholderSize / 2,
@@ -32273,7 +32302,7 @@ var App = class _App extends React43.Component {
         const minHeight = Math.max(this.state.height - 120, 160);
         const maxHeight = Math.min(
           minHeight,
-          Math.floor(this.state.height * 0.5) / this.state.zoom.value
+          Math.floor(this.state.height * 0.5)
         );
         const height = Math.min(image.naturalHeight, maxHeight);
         const width = height * (image.naturalWidth / image.naturalHeight);
@@ -34324,7 +34353,7 @@ var App = class _App extends React43.Component {
       opacity: this.state.currentItemOpacity,
       text,
       // PIZARRA: el texto pegado es un texto nuevo: el tamaño que diga la
-      // Pizarra (el mismo en pantalla con cualquier zoom)
+      // Pizarra (el mismo en la pizarra con cualquier zoom: 2026-10-06)
       fontSize: getPizarraTamanoTextoNuevo()?.(this.state.zoom.value) ?? this.state.currentItemFontSize,
       fontFamily: this.state.currentItemFontFamily,
       textAlign: DEFAULT_TEXT_ALIGN,
@@ -34336,8 +34365,7 @@ var App = class _App extends React43.Component {
       fontFamily: textElementProps.fontFamily
     });
     const lineHeight = getLineHeight(textElementProps.fontFamily);
-    const [x1, , x2] = getVisibleSceneBounds(this.state);
-    const maxTextWidth = Math.max(Math.min((x2 - x1) * 0.5, 800), 200);
+    const maxTextWidth = Math.max(Math.min(this.state.width * 0.5, 800), 200);
     const LINE_GAP = 10;
     let currentY = y;
     const lines = isPlainPaste ? [text] : text.split("\n");
@@ -35101,6 +35129,30 @@ var App = class _App extends React43.Component {
           pointerDownState.lastCoords.x = pointerCoords.x;
           pointerDownState.lastCoords.y = pointerCoords.y;
           pointerDownState.drag.hasOccurred = true;
+          {
+            const linea = LinearElementEditor.getElement(
+              linearElementEditor.elementId,
+              this.scene.getNonDeletedElementsMap()
+            );
+            const elegidos = linearElementEditor.selectedPointsIndices;
+            let rayas = [];
+            if (linea && !isElbowArrow(linea) && elegidos?.length === 1) {
+              const mapa = this.scene.getNonDeletedElementsMap();
+              const global = (indice) => LinearElementEditor.getPointGlobalCoordinates(
+                linea,
+                linea.points[indice],
+                mapa
+              );
+              const dentro = elegidos[0];
+              rayas = pizarraRayasDeRecta(
+                [dentro - 1, dentro + 1].filter((j) => j >= 0 && j < linea.points.length).map((j) => global(j)),
+                global(dentro)
+              );
+            }
+            this.setState((prev) => ({
+              snapLines: updateStable(prev.snapLines, rayas)
+            }));
+          }
           if (this.state.editingLinearElement && !this.state.editingLinearElement.isDragging) {
             this.setState({
               editingLinearElement: {
@@ -35412,6 +35464,29 @@ var App = class _App extends React43.Component {
               pointerCoords.x,
               pointerCoords.y
             ));
+          } else if (
+            // PIZARRA (2026-10-06): IMÁN para ponerla recta, sin Mayúsculas. A
+            // menos de 5° de horizontal, vertical o diagonal, la punta se pega
+            // (element/pizarraImanRecta.ts). No con Ctrl/Cmd, ni con la rejilla,
+            // ni en una flecha en codo, ni si el ratón está sobre una forma a la
+            // que se enlazaría (el enlace gana)
+            points.length <= 2 && !event[KEYS.CTRL_OR_CMD] && !this.getEffectiveGridSize() && !isElbowArrow(newElement2) && !(isBindingElement(newElement2, false) && getHoveredElementForBinding(
+              pointerCoords,
+              this.scene.getNonDeletedElements(),
+              this.scene.getNonDeletedElementsMap(),
+              this.state.zoom,
+              false,
+              false
+            ))
+          ) {
+            const iman = pizarraImanRecta(
+              [gridX, gridY],
+              [[newElement2.x, newElement2.y]]
+            );
+            if (iman.pegado) {
+              dx = iman.punto[0] - newElement2.x;
+              dy = iman.punto[1] - newElement2.y;
+            }
           }
           if (points.length === 1) {
             mutateElement(
@@ -35431,8 +35506,25 @@ var App = class _App extends React43.Component {
               { isDragging: true }
             );
           }
+          const pizarraIni = newElement2.points[0];
+          const pizarraFin = newElement2.points[newElement2.points.length - 1];
           this.setState({
-            newElement: newElement2
+            newElement: newElement2,
+            snapLines: updateStable(
+              this.state.snapLines,
+              newElement2.points.length === 2 && !isElbowArrow(newElement2) ? pizarraRayasDeRecta(
+                [
+                  [
+                    newElement2.x + pizarraIni[0],
+                    newElement2.y + pizarraIni[1]
+                  ]
+                ],
+                [
+                  newElement2.x + pizarraFin[0],
+                  newElement2.y + pizarraFin[1]
+                ]
+              ) : []
+            )
           });
           if (isBindingElement(newElement2, false)) {
             this.maybeSuggestBindingsForLinearElementAtCoords(
@@ -35768,7 +35860,7 @@ var App = class _App extends React43.Component {
         const pizarraClic = !pointerDownState.drag.hasOccurred && !!newElement2 && !multiElement;
         let pizarraFinal = pointerCoords;
         if (pizarraClic) {
-          const largo = PIZARRA_LARGO_CLIC / this.state.zoom.value;
+          const largo = PIZARRA_LARGO_CLIC;
           mutateElement(newElement2, {
             points: [newElement2.points[0], pointFrom(largo, 0)]
           });

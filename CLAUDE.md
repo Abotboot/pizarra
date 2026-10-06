@@ -54,8 +54,9 @@ el **«+» (clic) y Ctrl + flecha crean la forma SIN flecha** (arrastrar el «+�
 botón «Borrador» tiene su panel con **«Entero» o «A trozos»** (una goma que corta solo el trozo
 de un dibujo a mano por donde pasa, con su tamaño) y, en el MCP, una **flecha que pasaría por
 encima de otras piezas las rodea** en codo, enganchada y con su texto. Y su botón «Texto», como
-Miro: clic donde quieras y a escribir (arrastrando, una caja de ese ancho), un texto nuevo **se
-ve igual de grande con cualquier zoom** (24 en pantalla) y un texto elegido lleva **la misma
+Miro: clic donde quieras y a escribir (arrastrando, una caja de ese ancho), un texto nuevo **sale
+siempre del mismo tamaño con cualquier zoom** (24; y lo mismo todo lo que se crea con un clic: formas,
+flechas, iconos, gráficos, tablas y fichas, como Miro y Canva, Plan 24) y un texto elegido lleva **la misma
 barra encima que las Formas**, también mientras escribes. Y su botón «Grupo» (Plan 8,
 como la «Sección» de Canva): una **zona con nombre y color que se lleva lo de dentro** (es el
 marco de Excalidraw): «Agrupar» encima de lo elegido y Ctrl+G, 9 colores claros, **crece
@@ -594,6 +595,16 @@ components/
                       (pasar a texto, adjuntar, unir formas, el letrerito) suelta lo suyo
     imagenes.ts       las imágenes de cada página, pedidas una vez al servidor
     paginas.css       sus estilos, en claro y en oscuro (está FUERA de Excalidraw)
+  chivato/          el CHIVATO de los clics (Plan 24, 2026-10-06, SOLO `npm run dev`; se quita
+                    borrando la carpeta y su `useEffect` de Pizarra.tsx): `chivato.ts` apunta, de cada
+                    pulsar → soltar sobre el lienzo o una miniatura de la franja que NO cambia nada,
+                    qué había bajo el dedo y en qué estado estaba la pizarra. Sale en la terminal del
+                    servidor como `[browser] [chivato] {…}` (Next 16 reenvía los `console.warn`; el
+                    iPhone y la tablet también) y en `.next/dev/logs/next-development.log`. Franja:
+                    todo clic que no cambia de página; lienzo: solo con algo raro al pulsar
+                    (`cursorButton` «down», un gesto a medias, lápiz…) o, con
+                    `localStorage.chivato = "todo"`, todos. Tope: 5 por segundo y 300 por sesión;
+                    lo último, en `window.__chivato`
   IndicadorGuardado.tsx  el aviso «Guardado» de arriba a la derecha (data-estado)
   useMoverTablero.ts  la MANO con el ratón, como Miro y Canva (2026-09-28; antes,
                     como AI Studio, el izquierdo en vacío movía el tablero): el
@@ -691,8 +702,8 @@ components/
     IconosFlecha.tsx  los dibujos de los tipos y las puntas, como salen
                     La barra de encima de la flecha vive en formas/BarraForma.tsx (la
                     misma pieza que la de las formas, rama `flechas`). Un clic con la
-                    flecha pone una de 160 px ÷ zoom hacia la derecha: eso es vendor
-                    (App.tsx, `PIZARRA_LARGO_CLIC`)
+                    flecha pone una de 160 hacia la derecha, con cualquier zoom: eso es
+                    vendor (App.tsx, `PIZARRA_LARGO_CLIC`)
   adjuntar/         ⭐ el botón «Adjuntar», como Poppy (2026-09-27, sobre maqueta: panel A
                     «como el estuche», documento D «una ficha»). TODO por fuera: cada
                     FICHA es una IMAGEN de Excalidraw (su dibujo, generado aquí) con
@@ -710,7 +721,7 @@ components/
                       8), a doble resolución y en WebP (pocos KB), y dónde están el ▶,
                       el vídeo y la onda en PROPORCIONES de la ficha
     insertar.ts       mete las fichas en el centro (o donde se sueltan), del mismo tamaño
-                      en pantalla con cualquier zoom, seleccionadas, en UN paso de
+                      en la pizarra con cualquier zoom, seleccionadas, en UN paso de
                       deshacer (`pizarraReemplazarConHistorial` + la selección sin
                       `captureUpdate` justo después) y empieza a subirlas
     subidas.ts        la cola de subidas por trozos (fuera de React): porcentaje, 3
@@ -729,13 +740,14 @@ components/
                     (el panel y `AnilloGoma`, el círculo que sigue al ratón). Lo que corta,
                     en vendor (element/pizarraGoma.ts y `pizarraGomaPasar` en App.tsx)
   texto/            el botón «Texto», como Miro (2026-09-28, sobre maqueta: 1 A clic donde
-                    quieras, 2 A la barra de las Formas, 3 B igual de grande en pantalla).
-                    Clic y arrastrar ya los hacía Excalidraw (arrastrar > 36 px = ancho
+                    quieras, 2 A la barra de las Formas; el 3 B «igual de grande en pantalla»
+                    se CAMBIÓ el 2026-10-06: ahora, siempre 24 con cualquier zoom, como Miro y
+                    Canva). Clic y arrastrar ya los hacía Excalidraw (arrastrar > 36 px = ancho
                     fijo). La barra de encima de un texto SUELTO es la de
                     formas/BarraForma.tsx (rama `textos`: Letra, Tamaño, Formato, Alinear
                     sin «Vertical», Insertar enlace, Color del texto, candado y «⋯»;
                     también escribiendo)
-    tamano.ts         PURO (`npm run probar:texto`): 24 en pantalla ÷ zoom, redondeado al
+    tamano.ts         PURO (`npm run probar:texto`): `LETRA_NUEVA` = 24 (sin zoom), el
                       tamaño de la lista más cercano (en proporción). Pizarra.tsx se lo da
                       a Excalidraw (`setPizarraTamanoTextoNuevo`, vendor
                       element/pizarraTexto.ts): vale al hacer clic con «Texto», con doble
@@ -828,13 +840,13 @@ components/
                     copiar, deshacer, guardar, exportar y miniatura son los de siempre. Sin
                     texto dentro, sin «+» y macizas al tocarlas. Letra: Inter (17)
   piezas/           lo común: insertar.ts (`meterPieza`: en el centro, del mismo tamaño en
-                    pantalla, elegida, UN paso de deshacer; `cambiarPiezas`: cambiar una en
+                    la pizarra con cualquier zoom, elegida, UN paso de deshacer; `cambiarPiezas`: cambiar una en
                     UN paso), BarraPieza.tsx (la barra de encima: la del icono, la del
                     gráfico, la de la tabla, candado y «⋯»), CapaPiezas.tsx (doble clic y
                     Enter abren el editor de la tabla o los datos del gráfico), pedido.ts,
                     piezas.css
   iconos/           Iconos Phosphor: PanelIconos.tsx (buscador, categorías, 4 grosores,
-                    rejilla; un clic pone uno de 48 px en pantalla y el panel sigue abierto),
+                    rejilla; un clic pone uno de 48 con cualquier zoom y el panel sigue abierto),
                     buscar.ts (PURO, `npm run probar:iconos`: inglés + ~230 palabras en
                     español), categorias.ts (17, sin marcas), datos.ts (pide `public/iconos`
                     una vez por grosor), insertar.ts, iconos.css. El grosor elegido, en
@@ -949,7 +961,7 @@ components/
                       reproductor sin zoom: Instagram MEDIDO (1,25 × ancho + 189; 340 → 614),
                       X calculado por su texto (su reproductor ajusta el alto al abrirse)
     insertar.ts       pide la publicación a la ruta y mete la ficha como las de Adjuntar
-                      (centro o ratón, mismo tamaño en pantalla, elegida, UN paso de deshacer)
+                      (centro o ratón, el tamaño de su ficha con cualquier zoom, elegida, UN paso de deshacer)
     CapaPublicaciones.tsx  (en Pizarra.tsx) el reproductor oficial (`<iframe>`) encima de la
                       ficha, a su TAMAÑO REAL en pantalla (si se agrandaba una copia pequeña,
                       la red mandaba baja calidad; bajo el ancho mínimo de Instagram, 326, y
@@ -1128,7 +1140,7 @@ components/
     CuadriculaFormas.tsx  la cuadrícula (nombre al pasar el ratón) y su sitio junto a la
                       barra (como el estuche). La usa también «Cambiar forma»
     HerramientaForma.tsx  PONER: las nativas se retocan en `onPointerUp` (llega antes de
-                      que Excalidraw borre lo diminuto): clic = tamaño de un clic ÷ zoom,
+                      que Excalidraw borre lo diminuto): clic = tamaño de un clic (el mismo con cualquier zoom),
                       `roughness 0`, esquinas; luego, sin candado, a escribir dentro
                       (`pizarraEditarTexto`). Las de dibujo: el gesto entero (vista previa,
                       Mayúsculas = proporcionada, Escape), en UN paso de deshacer
@@ -1230,9 +1242,12 @@ scripts/
   probar-recorrido.mjs  las del recorrido de una flecha (vendor pizarraRecorrido.ts,
                     `npm run probar:recorrido`): por dónde se desliza su texto
   probar-texto.mjs  las del tamaño de un texto nuevo (components/texto/tamano.ts,
-                    `npm run probar:texto`): 24 en pantalla con cualquier zoom
+                    `npm run probar:texto`): 24 con cualquier zoom
   probar-giro.mjs   las del imán al girar (vendor pizarraGiro.ts, `npm run probar:giro`):
                     dónde se pega, con varias cosas, con Mayúsculas y los grados
+  probar-iman-recta.mjs  las del imán para poner recta una flecha o línea (Plan 24, vendor
+                    pizarraImanRecta.ts, `npm run probar:iman-recta`): las 8 direcciones a ±3° exactas,
+                    el límite de 5°, dos referencias (un punto del medio) y el barrido de 0° a 360°
   probar-siluetas.mjs, probar-alinear.mjs, probar-foto.mjs, probar-lineas.mjs,
   probar-graficos.mjs, probar-tabla.mjs, probar-tabla-datos.mjs, probar-temas.mjs,
   probar-iconos.mjs  las del Plan 13 (`npm run probar:<nombre>`), una por pieza nueva
@@ -1280,6 +1295,12 @@ vendor/excalidraw/  ⭐ NUESTRA COPIA DE EXCALIDRAW 0.18.1 (Golden Rule #1). Lo 
                     calcula la Pizarra: components/texto/tamano.ts)
   packages/excalidraw/element/pizarraGiro.ts  girar con IMÁN (PURO): a menos de 5° de un
                     múltiplo de 45° se queda en él; lo pinta `pizarraPintarGiro` (renderSnaps.ts)
+  packages/excalidraw/element/pizarraImanRecta.ts  (Plan 24, PURO: `npm run probar:iman-recta`) el
+                    imán para poner RECTA una flecha o línea: a menos de 5° de horizontal, vertical o
+                    diagonal, la punta se pega (`pizarraImanRecta`) y `pizarraTramoRecto` dice si un
+                    tramo ya cayó exacto. Se usa en App.tsx (línea o flecha NUEVA al arrastrar) y en
+                    `linearElementEditor.ts` (`handlePointDragging`: una punta o un vértice de una que
+                    ya está); la raya azul son `appState.snapLines` de siempre (`renderSnaps.ts`)
   packages/excalidraw/pizarraLaser.ts  los ajustes del láser que pone la Pizarra (sin
                     tocar, los de Excalidraw: rojo, 4 px, 1 s) y el modo «mientras»
   packages/excalidraw/element/pizarraTinta.ts  la letra BLANCA al empezar a escribir en una
@@ -1485,6 +1506,20 @@ con formato, las fuentes— está en `vendor/excalidraw/`** (Golden Rule #1).
                                    su uso en resizeElements.ts (una cosa y varias) y
                                    `pizarraPintarGiro` en renderer/renderSnaps.ts (lo que se
                                    pinta). Pruebas GI-5…GI-9
+"Una flecha o línea no se pega a
+ recto, se pega donde no debe o
+ la raya azul parpadea"          → vendor element/pizarraImanRecta.ts (la cuenta: `npm run
+                                   probar:iman-recta`), sus 2 enganches (App.tsx, rama de la línea
+                                   NUEVA de `onPointerMoveFromPointerDownHandler`, y
+                                   `handlePointDragging` en linearElementEditor.ts) y la raya:
+                                   `pizarraRayasDeRecta` + el borrado de `snapLines` al pasar el
+                                   ratón (App.tsx). Pruebas IM-…
+"Un clic no hace nada (miniatura
+ de página, lienzo)"             → primero `__pizarra.getAppState().cursorButton`: si dice «down»
+                                   sin tener nada pulsado, es lo de docs/auto-blindaje.md (vendor
+                                   App.tsx, `handleCanvasPointerDown`, el «down» con su «up»). Si
+                                   no, el CHIVATO (components/chivato/, solo `npm run dev`): sale
+                                   en la terminal como `[browser] [chivato] …`. Pruebas CL-…
 "El texto de una flecha: cogerlo,
  deslizarlo, dónde se queda"    → vendor element/pizarraRecorrido.ts, linearElementEditor.ts
                                    (`getBoundTextElementPosition`) y el gesto en App.tsx
@@ -2119,7 +2154,7 @@ los `pizarra*` de la API en `App.tsx`, se repiten:
 | # | Qué | Tiene que pasar |
 |---|---|---|
 | FO-1 | Abrir | «Formas» (barra nueva o de Excalidraw), R, D u O → la cuadrícula a la derecha de la barra y el panel de Excalidraw escondido; nombre al pasar el ratón; «Formas» marcado |
-| FO-2 | Un clic | Rectángulo a zoom 100 % → 160 × 100 centrado en el clic; rombo a 50 % → 280 × 220 (140 × 110 ÷ 0,5); `roughness 0`; seleccionado y en Selección |
+| FO-2 | Un clic | **(Plan 24, 2026-10-06: el MISMO tamaño con cualquier zoom)** Cada forma, a 25 · 50 · 100 · 200 · 500 %: su `clic` de `catalogo.ts` (rectángulo 160 × 100, cuadrado y círculo 120 × 120, rombo 140 × 110, las 8 de dibujo 120 × 120, píldora 160 × 70, cilindro 120 × 140…), centrada en el clic; `roughness 0`; seleccionada y en Selección. Medido: 18 formas × 5 zooms = 90 de 90 |
 | FO-3 | Arrastrar | El tamaño arrastrado; con Mayúsculas, ancho = alto (hexágono 200 × 60 → 200 × 200) |
 | FO-4 | Escribir al momento | Tras poner una nativa, el editor abierto; lo escrito queda dentro (`containerId`). Con candado: 2 clics → 2 formas de 120 × 120, sin editor, herramienta sigue |
 | FO-5 | Deshacer | Un Ctrl+Z quita la forma entera (también las de dibujo); «Cambiar forma» ×3 → 3 Ctrl+Z vuelven de triángulo a rectángulo, estrella, hexágono; rehacer las devuelve |
@@ -2175,7 +2210,7 @@ marcado **(sin medir)** no se ha comprobado todavía:
 | UN-1 | Arrastrar a otra forma | Guía azul, contorno y punto en su borde; la barra y los otros 3 «+» escondidos; al soltar, flecha en codo enganchada a las dos y elegida (con su barra); UN Ctrl+Z |
 | UN-2 | Por dónde llega | En su centro, el lado que mira al origen (medido); por los bordes, las pruebas de node |
 | UN-3 | Destinos | Rectángulo y formas de dibujo, medidos; texto suelto e imagen **(sin medir)**; el origen o cerca (40 px): nada |
-| UN-4 | Soltar en un hueco | Menú a +12 del punto, 12 formas; Enter → copia exacta (160 × 100, mismos colores) centrada; rombo a zoom 50 % → 280 × 220 con los colores del origen; editor abierto; UN Ctrl+Z quita las dos piezas |
+| UN-4 | Soltar en un hueco | Menú a +12 del punto, 12 formas; Enter → copia exacta (160 × 100, mismos colores) centrada; rombo → 140 × 110 y estrella → 120 × 120 con los colores del origen y con cualquier zoom (medido a 25 · 50 · 200 · 500 %); editor abierto; UN Ctrl+Z quita las dos piezas |
 | UN-5 | Cancelar | Escape o clic fuera con el menú: 0 piezas nuevas y el origen sigue elegido (el clic no llega al lienzo) |
 | UN-6 | Rueda | Con el tablero movido a media unión, el principio de la guía se va con él (+100) y el final sigue al ratón |
 | UN-7 | Marcos | La forma nueva entra en el marco donde cae su centro, y queda antes que él en las capas |
@@ -2214,7 +2249,7 @@ marcado **(sin medir)** no se ha comprobado todavía:
 |---|---|---|
 | FL-1 | Abrir | «Flecha» → el panel (Línea, Recta, Curva, En codo) 8 px a la derecha de la barra, a la altura del botón; la última elegida marcada; el panel de Excalidraw, escondido |
 | FL-2 | Elegir | Línea → sin puntas; Recta/Curva/En codo → `arrowType` sharp/round/elbow con punta final; recordado en `pizarra-flechas` |
-| FL-3 | Un clic | Una flecha de 160 (a zoom 100 %) desde el clic hacia la derecha, elegida, en Selección, sin zigzag (`multiElement` vacío). En codo: también 160 de ancho (antes salía 0). Con el candado de la herramienta: dos clics, dos flechas, y sigue la flecha |
+| FL-3 | Un clic | Una flecha de 160 (con cualquier zoom desde el 2026-10-06; antes 160 ÷ zoom) desde el clic hacia la derecha, elegida, en Selección, sin zigzag (`multiElement` vacío). En codo: también 160 de ancho (antes salía 0). Con el candado de la herramienta: dos clics, dos flechas, y sigue la flecha |
 | FL-4 | Arrastrar | Del largo arrastrado, como siempre; UN Ctrl+Z la quita |
 | FL-5 | La barra | Tipo, puntas (5), Dar la vuelta, Color, Estilo y grosor (en directo, UN Ctrl+Z), Texto en la flecha (el editor dentro de la flecha), Bloquear (solo «Desbloquear»), «⋯». 48 px encima y centrada. No cambia el `currentItem*` |
 | FL-6 | Líneas de antes (tecla L) | Su barra sin puntas ni texto; «En codo» apagado con su motivo; Curva → `roundness` |
@@ -2297,6 +2332,31 @@ onda y su duración salen de descodificarlo, que sí va oculto). Y pdf.js pinta 
   («BLOCKED»). Se bajan del servidor, que ya las tiene: `curl` a
   `/api/pizarras/<id>/imagenes/<fileId>` (WebP) y se juntan con Python (PIL) en un PNG.
 
+**Las pruebas del Plan 24** (2026-10-06, en una pizarra de pruebas del 3000 por Tailscale, pestaña
+OCULTA, un ratón de verdad para el derecho y `PointerEvent` fabricados para lo demás). Si se toca
+el tamaño de lo que se crea con un clic, el arreglo del «down» de `handleCanvasPointerDown`, la
+tolerancia de `FranjaPaginas.tsx`, el imán de la recta o el chivato, se repiten:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| TF-1 | Tamaño fijo, texto y formas | Con zoom 0,25 · 0,5 · 1 · 2 · 5: texto (clic con «Texto») `fontSize` 24; las 18 formas, su `clic` de `catalogo.ts` (90 de 90 mediciones); el menú del «+» (rombo 140 × 110, estrella 120 × 120); datos pegados «como texto» 24 |
+| TF-2 | Tamaño fijo, piezas | Iconos 48 × 48; gráfico 360 × 240; tabla 360 × 120 con letra 16; tabla pegada de 2 columnas 184 × 154 con letra 16 y gráfico pegado 360 × 240; ficha de un `.txt` 200 × 186 y de YouTube 320 × 180; flecha y línea de un clic 160 × 0; imagen suelta 870 × 580 (la PNG de 3000 × 2000, con un lienzo de 2266 × 1693); texto largo pegado, ~775 de ancho (tope 800) con cualquier zoom. Todos IGUALES en los cinco zooms |
+| CL-1 | El «down» que se quedaba | Antes del arreglo (REPRODUCIDO con ratón de verdad): clic derecho o arrastre derecho → `getAppState().cursorButton === "down"`; el clic en la miniatura llega (`pointerdown`, `pointerup` y `click` en el espía) pero la página no cambia; un clic izquierdo en el lienzo lo devolvía a «up». Después: tras 4 arrastres derechos seguidos, `cursorButton` «up» y 4 de 4 cambios de página |
+| CL-2 | Tolerancia de la franja | Un toque que se mueve 8 px y se suelta sobre la misma miniatura cambia de página (antes no hacía nada) |
+| IM-1 | El imán al dibujar | Flecha de 300 a 2° → `points[1] = [299,817; 0]` (y EXACTA) con 1 raya durante y 0 al soltar; a 44° → diagonal exacta (212,1 · 212,1); a 10° libre y sin raya; con Mayúsculas a 28° → 30° (salto de 15°), sin raya; con Ctrl en los movimientos, libre; una línea a 91,5° → vertical exacta; a 178° → horizontal hacia la izquierda |
+| IM-2 | El imán en una que ya está | La punta de una flecha de (700, 500) a (1000, 540), arrastrada hacia el ratón en (1100, 512): sin Ctrl queda `[400, 0]` con raya; con Ctrl pulsado A MITAD del arrastre, `[400, 12]` libre. El punto del medio de una línea de 3 puntos (arrastrado a (802, 503)): `[102, 0]`, las dos rayas, y recta de verdad. ⚠️ Con Ctrl desde el pulsar, Excalidraw mueve el TABLERO (I-4) |
+| IM-3 | Lo que no actúa | El enlace gana: una flecha hacia un rectángulo termina enlazada (`endBinding`, 1 `suggestedBindings`) en su punto libre (300, 10), no pegada; flecha en codo: sin rayas |
+| IM-4 | Lo de siempre | GU-1 (alinear al mover: 3 rayas y 400 exacto) e I-4 (Ctrl mueve el tablero 100 · 50 y la forma, quieta) |
+| CH-1 | El chivato | En la consola de la pestaña sale `[chivato] on {...}`; en la terminal del servidor, como `[browser] [chivato] …`. Con `next build` no existe |
+| TF-3 | Lo de siempre | Las 31 suites de node (`probar:texto` 5, `probar:iman-recta` 14…), tipos de la app (`npx next typegen && npx tsc --noEmit`) y de la copia de Excalidraw (se comprueban al compilar), lint y `npm run build` sin errores |
+
+⚠️ **Para medir gestos con una pestaña OCULTA (Plan 24):**
+- Los movimientos tienen que ir al **LIENZO** (`canvas.interactive.dispatchEvent`), no a `window`: el manejador de Excalidraw descarta lo que no viene de un `HTMLElement`.
+- Y con `requestAnimationFrame` cambiado por uno de `MessageChannel` mientras dura el gesto (y devuelto al acabar): sus manejadores van limitados por `requestAnimationFrame`, congelado.
+- Un texto abierto se queda abierto: cerrarlo con Escape sobre su `contenteditable` ANTES de la siguiente medida, o se mide el texto anterior.
+- Una línea en modo de edición de puntos (Ctrl+Intro) que se deja a medias por un error de la prueba descoloca las siguientes: recargar la página.
+- Una miniatura se pulsa sobre `.pizarra-franja__dibujo` (el `DIV` de fuera no tiene el manejador).
+
 **Las pruebas del Plan 17** (2026-09-30, en pizarras de pruebas del 3000, pestaña oculta,
 gestos fabricados y el MCP de verdad). Si se toca `pizarraAjuste.ts`, `pizarraLetraQueCabe`,
 `flowchart.ts`, `pizarraGoma.ts`, el borrador de `App.tsx`, `components/borrador/*`,
@@ -2330,7 +2390,7 @@ en P17-2…P17-6). Pasadas el 2026-09-27, en una pizarra de pruebas en el
 | # | Qué | Tiene que pasar |
 |---|---|---|
 | NT-1 | Panel | 198 de ancho, relleno 10, 12 colores de 40 × 40 en 4 × 3 con su nombre, a la altura de «Notas» y 8 px a su derecha; Escape, fuera, otra herramienta y elegir color lo cierran; abrir Notas cierra Adjuntar y al revés; en oscuro, fondo de isla (35,35,41) y colores con el filtro del lienzo |
-| NT-2 | Crear | Rectángulo con `customData.pizarraNota`, el color elegido, `strokeColor` transparente, `roughness 0`, en el centro de la vista, elegido y escribiendo con letra 12 % del lado, `#1b1b1f` y opaca. 200 × 200 a zoom 1 (letra 24, esquina 6), 400 × 400 a zoom 0,5 (48, 12), 100 × 100 a zoom 2 (12, 3). Un Ctrl+Z la quita |
+| NT-2 | Crear *(HISTÓRICA: ya no hay notas, Plan 17; y las medidas «a zoom 0,5 → 400 × 400» ya no valen: lo nuevo sale del mismo tamaño con cualquier zoom, Plan 24)* | Rectángulo con `customData.pizarraNota`, el color elegido, `strokeColor` transparente, `roughness 0`, en el centro de la vista, elegido y escribiendo con letra 12 % del lado, `#1b1b1f` y opaca. 200 × 200 a zoom 1 (letra 24, esquina 6), 400 × 400 a zoom 0,5 (48, 12), 100 × 100 a zoom 2 (12, 3). Un Ctrl+Z la quita |
 | NT-3 | La letra se encoge | Escribiendo mucho, la nota sigue 200 × 200 y el texto cabe EN CADA TECLA (24 → 19,5 → 10,5); borrarlo todo → 24; estirar la nota a 400 → la letra crece (10,5 → 21) y cabe; deshacer y rehacer, coherentes; al recargar, la misma letra y la misma versión |
 | NT-4 | Tab | 3 Tabs → 4 notas en fila (cada 216 a zoom 1), mismo color y tamaño, cada una con su texto y la última escribiendo; cada Tab son dos pasos de deshacer (texto y nota) y se rehacen; Tab en una nota vacía la deja vacía; **en un texto que no es nota, Tab mete 4 espacios** y no crea nada |
 | NT-5 | «+», Ctrl + flecha y unir | Con los 4 «+» (Plan 7) o Ctrl + flecha: nota nueva (mismo color, `customData`) unida con flecha `#1b1b1f` y escribiendo; un Ctrl+Z quita nota y flecha. Unir dos notas arrastrando el «+» (`pizarraConectar`) → flecha `#1b1b1f`, no invisible. Desde una forma normal, como el Plan 7 (forma igual, flecha del color del borde, escribiendo) |
@@ -2352,7 +2412,7 @@ se repiten:
 |---|---|---|
 | TX-1 | Clic con «Texto» | Texto en el punto, escribiendo, herramienta en Selección; la barra 48 px encima y centrada (864 = 864) con Letra, Tamaño, Formato, Alinear, Color del texto, Bloquear y Más; sin «+»; panel de Excalidraw escondido, también con «Texto» elegido antes del clic |
 | TX-2 | Arrastrar | Caja del ancho arrastrado (399 = 399), `autoResize` falso, el texto salta de línea |
-| TX-3 | Tamaño nuevo | Zoom 1 → 24; 0,5 → 48 (clic, doble clic en vacío y en móvil); 0,25 → 80 (clic y pegar); 2 → 12. Dentro de una forma, el último elegido, como antes; en una nota, 24 |
+| TX-3 | Tamaño nuevo | **(Plan 24, 2026-10-06, «B», como Miro y Canva)** `fontSize` 24 con zoom 0,25 · 0,5 · 1 · 2 · 5 (clic con «Texto», doble clic en vacío, pegar y datos pegados «como texto»; medido). Dentro de una forma, el último elegido, como antes. `npm run probar:texto` (5 de 5). *Antes (2026-09-28): 24 ÷ zoom, redondeado a la lista (48 a 0,5; 80 a 0,25; 12 a 2).* ⚠️ En pruebas, cerrar el editor de texto entre medidas (Escape sobre su `contenteditable`): si se queda abierto, se mide el texto anterior |
 | TX-4 | Barra escribiendo | Con «mundo» elegida: negrita y color solo a «mundo» y el editor sigue abierto; Tamaño (36) a todo el texto y al editor; Escape cierra primero la ventanita |
 | TX-5 | Barra sin escribir | Cursiva a todo; Alinear solo Izquierda/Centro/Derecha (en una forma, también Vertical); Letra (Inter = 17); Ctrl+K abre el enlace; los 6 del «⋯» (Duplicar: 2 textos) |
 | TX-12 | El letrerito del enlace | Al pasar por «web»: 6 px encima (394 = 400 − 6), centrado (741 ≈ 740,6), «miro.com» + «Abrir» (`_blank`, `noopener noreferrer`); se va al salir (300 ms; 950 con la pestaña oculta: Chrome frena los relojes) y NO si se entra en él; clic en el texto → elegido, 0 aperturas; Ctrl+clic → 1; escribiendo → no sale; girado 90° → encima de toda la palabra (347 < 353); pegado arriba → debajo (40 = 34 + 6); táctil: con el texto ya elegido sale y se queda, sin elegir no, tocar fuera lo quita |
@@ -2360,12 +2420,12 @@ se repiten:
 | TX-6 | Varios | Dos textos → su barra con «Agrupar» y el tamaño cambia en los dos; texto + forma → solo «Agrupar» y el panel de Excalidraw, como antes |
 | TX-7 | Deshacer | Cada cambio de la barra, un Ctrl+Z (derecha → izquierda → sin cursiva); rehacer los devuelve |
 | TX-8 | Candado de la herramienta | Sigue en «Texto» escribiendo, la barra sale; dos textos con dos clics |
-| TX-9 | Móvil (375, en `<iframe>`) | Nada se sale (375); el texto nuevo a 48 con zoom 0,5 (desde el Plan 12, con la barra abajo) |
+| TX-9 | Móvil (375, en `<iframe>`) | Nada se sale (375); el texto nuevo a 24 con cualquier zoom (desde el Plan 24; antes 48 con zoom 0,5; desde el Plan 12, con la barra abajo) |
 | TX-10 | Candado del texto | Bloqueado → solo «Desbloquear»; al soltarlo, la barra entera y sigue elegido |
 
 - ⚠️ **Letra y alineación elegidas en la barra se recuerdan** para lo siguiente (como en las
-  Formas: `accion` cambia el `currentItem*`); el TAMAÑO de un texto suelto nuevo, no (manda el
-  zoom).
+  Formas: `accion` cambia el `currentItem*`); el TAMAÑO de un texto suelto nuevo, no (sale
+  siempre 24 con cualquier zoom, desde el Plan 24).
 - ⚠️ **Al probar, no cambiar el zoom ni la herramienta desde la consola justo antes de un
   clic**: el primer clic puede quedarse a medias y deja un texto vacío (sin abrir el editor)
   que no se borra hasta recargar. Con clics de verdad no pasa; y al recargar, Excalidraw lo
@@ -2863,7 +2923,7 @@ fila (ver el árbol de decisión), se repite su fila; si se toca `richText.ts`, 
 | FT-1 | Foto | «Una foto» → hueco gris con letrero; recortada en círculo y cilindro; SVG con 2 imágenes recortadas y sin letrero; PNG: amarillo en el centro, blanco en la esquina; un color la quita; el «+» da un hueco vacío; al recargar y al copiar la página a otra pizarra sigue (el archivo se copia: 200); en oscuro NO se invierte (como una imagen). Soltar una imagen encima: resaltado exacto (500, 300, 200 × 130) que se va al salir, la foto dentro (sin imagen suelta), UN Ctrl+Z, subida (200, PNG) |
 | TP-1 | Tamaño por palabra | «18» a 44 con el resto a 24: líneas 54,97 + 30 = la caja (84,99); la barra dice 44; el SVG lleva un `font-size` por trozo; se guarda y se copia (85); en las notas no hay tamaños (NT-3) |
 | T-11 | Texto de antes, idéntico | 6 textos con formato SIN tamaños (5 letras, listas, enlace, resaltado, uno dentro de una caja) con la versión anterior (el `dist` de HEAD) y la nueva: el MISMO resultado (e85a3c7e) y 0 de 6.300 bloques distintos. Control: una píldora sale rectángulo en la de antes y píldora en la nueva |
-| IC-1 | Iconos | «casa» y «house» dan la casa; 48 px en pantalla; color y grosor en su barra (cambiar de grosor cambia el dibujo); UN Ctrl+Z; SVG con su trazo; sin marcas (`probar:iconos`); 49 peticiones y 0 fuera; `/creditos` 200 |
+| IC-1 | Iconos | «casa» y «house» dan la casa; 48 × 48 con cualquier zoom (medido a 25 · 50 · 100 · 200 · 500 %); color y grosor en su barra (cambiar de grosor cambia el dibujo); UN Ctrl+Z; SVG con su trazo; sin marcas (`probar:iconos`); 49 peticiones y 0 fuera; `/creditos` 200 |
 | GF-1 | Gráficos | Barras 360 × 240; cambiar un dato (1250,5 → 77), UN Ctrl+Z y rehacer; tipo anillo; añadir dato; el SVG con sus letras (Inter con `@font-face`) y cortadas con «…» |
 | TB-1 | Tabla | 3 × 3 de 360 × 120; el editor justo encima (644, 784, 360 × 120); Tab, Enter, fila nueva sola; una fila crece con su texto (141) y la nueva sale de 40; pegar 2 × 4 de una hoja → 6 × 5 y las columnas nuevas «Columna N»; arrastrar la raya (120 → 180 / 60); TODO lo del editor, UN Ctrl+Z y rehacer; la barra: «Con rayas», «+ Fila», «− Columna», letra 18, cada uno un paso; Modo datos: tipos solos [texto, número, estado], ordenar (40, 12, 3,5), filtrar apaga; SVG con 24 textos, PNG con la cabecera (27, 27, 31) |
 | TM-1 | Temas | «Océano»: fondo `#f5fafc` y cada color al de su papel; volver a «Pizarra» deja los colores EXACTOS de antes. Con 2 páginas: «Bosque» cambia las dos (la 2.ª, también en la BD); el «Deshacer» del aviso (8 s) devuelve las dos (BD: versión 4); Ctrl+Z quita el tema SOLO de la página que se ve, y rehacer. «Crear el tuyo»: relleno claro → letra oscura, relleno oscuro → blanca; las paletas de la barra salen del tema |
@@ -3091,6 +3151,15 @@ tokens de color, dónde vive cada tipo de fichero.)*
   cosa, el MOTIVO va escrito en su comentario. Antes de entregar una pieza nueva, repasar la
   tabla CO- de abajo. *(Origen: una auditoría encontró 47 incoherencias, todas por lo mismo:
   cada pieza nueva se hizo con sus propios controles. Ficha 2 de `docs/auditorias.md`.)*
+- **Lo que se crea con un clic sale SIEMPRE del tamaño que tiene a zoom 100 %: nunca `÷ zoom` ni
+  `× zoom` al CREAR** (Plan 24, 2026-10-06: Alejandro, «B», tras medir su Miro y su Canva, donde el
+  texto nuevo no cambia con el zoom: Miro 14, Canva 12 o 34). Vale para texto (24), formas
+  (su `clic` de `components/formas/catalogo.ts`), flechas y líneas (160), iconos (48), gráficos
+  (360 × 240), tablas (360 × 120, letra 16), fichas (el de su ficha) e imágenes sueltas. Una pieza
+  NUEVA que se cree con un clic se mide a 25 · 50 · 100 · 200 · 500 % y tiene que dar lo mismo.
+  Las tolerancias de clic o de arrastre, el HTML sobre el lienzo y la interfaz SÍ usan el zoom (no
+  son lo que se crea). *(Antes se dividía por el zoom para que se viera igual de grande en
+  pantalla: de lejos, lo nuevo salía enorme en la pizarra y desentonaba con lo ya dibujado.)*
 
 ---
 
@@ -3115,6 +3184,7 @@ npm run probar:paginas    # lib/paginas.ts: orden, mover, ids repetibles, nombre
 npm run probar:publicaciones  # lib/publicaciones.ts: enlaces de las 4 redes, fichas, portadas
 npm run probar:minimapa   # las cuentas del minimapa (vista, encuadre, rueda)
 npm run probar:giro       # el imán al girar (dónde se pega, varias cosas, los grados)
+npm run probar:iman-recta # Plan 24: el imán para poner recta una flecha o línea (8 direcciones, 5°, un punto del medio)
 npm run probar:mcp        # el MCP: relevo de órdenes, flechas, piezas (Plan 14)
 npm run probar:auditoria  # lo puro de la auditoría 3: nulos, versión de los Apuntes,
                           # anfitrión permitido, cuerpo con tope y llave de pestaña

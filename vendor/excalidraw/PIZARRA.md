@@ -150,7 +150,7 @@ El panel y la barra de la flecha viven en la Pizarra (`components/flechas/` y la
 
 | Archivo | Por qué |
 |---|---|
-| `components/App.tsx` | Un CLIC sin arrastrar con la flecha o la línea ya no empieza la línea punto a punto (se quedaba pegada al ratón hasta Esc): pone una de `PIZARRA_LARGO_CLIC` (160 px ÷ zoom) hacia la derecha y sigue como tras un arrastre (se engancha, se elige, vuelve a Selección salvo con candado). En codo, se recalcula otra vez con los dos puntos (con uno, `updateElbowArrowPoints` no da el tamaño y salía de ancho 0). Y `changeArrowType`, `changeArrowhead` y `pizarraInvertirPuntas` en `PIZARRA_ACCIONES` |
+| `components/App.tsx` | Un CLIC sin arrastrar con la flecha o la línea ya no empieza la línea punto a punto (se quedaba pegada al ratón hasta Esc): pone una de `PIZARRA_LARGO_CLIC` (160, el mismo con cualquier zoom desde el 2026-10-06; antes 160 ÷ zoom) hacia la derecha y sigue como tras un arrastre (se engancha, se elige, vuelve a Selección salvo con candado). En codo, se recalcula otra vez con los dos puntos (con uno, `updateElbowArrowPoints` no da el tamaño y salía de ancho 0). Y `changeArrowType`, `changeArrowhead` y `pizarraInvertirPuntas` en `PIZARRA_ACCIONES` |
 | `actions/actionPizarraFormas.ts`, `actions/index.ts`, `actions/types.ts` | `pizarraInvertirPuntas`: «Dar la vuelta», la punta del principio pasa al final y al revés, en UN paso |
 | `locales/es-ES.json` | Los avisos de arriba con la flecha y la línea: «Haz clic para poner una flecha o arrastra para hacerla a tu medida» (antes hablaban de «varios puntos») |
 
@@ -264,9 +264,13 @@ El «ajustar a objetos» se enciende POR FUERA: `objectsSnapModeEnabled: true` e
 
 ## Qué hemos cambiado (2026-09-28: el botón «Texto», opción 3 B)
 
-Un texto SUELTO nuevo se ve igual de grande en pantalla con cualquier zoom (24 en pantalla,
-redondeado a la lista de tamaños). La cuenta está FUERA (`components/texto/tamano.ts`, puro);
-aquí solo se pregunta. Lo demás del botón (clic, arrastrar = ancho fijo, la barra de encima)
+> **CAMBIADO el 2026-10-06 (Plan 24, «B»):** el texto suelto nuevo sale SIEMPRE de 24 con
+> cualquier zoom (como Miro y Canva), ya no «24 ÷ zoom». El gancho de aquí abajo sigue igual
+> (se le pasa el zoom, pero la Pizarra ya no lo usa). Lo demás de esta sección, como estaba.
+
+Un texto SUELTO nuevo se veía igual de grande en pantalla con cualquier zoom (24 en pantalla,
+redondeado a la lista de tamaños): hoy sale siempre de 24. La cuenta está FUERA
+(`components/texto/tamano.ts`, puro); aquí solo se pregunta. Lo demás del botón (clic, arrastrar = ancho fijo, la barra de encima)
 ya lo hacía Excalidraw o es código de la Pizarra.
 
 | Archivo | Por qué |
@@ -607,3 +611,17 @@ Ahora hay UNA cuenta, letra a letra, para todo.
   (ver `docs/auto-blindaje.md`).
 - **Actualizar Excalidraw desde npm lo borraría todo**: la versión del `package.json` de la
   raíz va fija en `0.18.1` y el script comprueba que sea esa.
+
+## Qué hemos cambiado (2026-10-06: Plan 24 — tamaño fijo, el clic y el imán de la recta)
+
+Tres cosas, pedidas por Alejandro (el detalle y las pruebas, en `CLAUDE.md`: «Plan 24»).
+
+| Archivo | Por qué |
+|---|---|
+| `components/App.tsx` (`handleCanvasPointerDown`) | **El clic que no hacía nada.** Excalidraw ponía `cursorButton: "down"` en CADA `pointerdown` del lienzo, pero solo lo devolvía a `"up"` al soltar un clic izquierdo, la rueda o una barra de desplazar. Con el botón DERECHO (con el que se mueve la pizarra), el de atrás, un toque cancelado y las salidas tempranas (enlaces, `didAddPoint`) se quedaba en `"down"`, y «down» cuenta como «a mitad de un gesto»: `pizarraCambiarPagina` y el `ocupado` de `usePaginas.ts` se negaban EN SILENCIO a cambiar de página hasta el siguiente clic izquierdo en el lienzo. Ahora cada «down» registra su «up» (`pointerup`, `pointercancel` y `blur` de ese mismo pointer, una sola vez). Reproducido y comprobado con ratón de verdad (`docs/auto-blindaje.md`) |
+| `components/App.tsx` | **Tamaño fijo (B).** `PIZARRA_LARGO_CLIC` (la flecha de un clic) ya no se divide por el zoom; `addTextFromPaste`: el ancho de ajuste del texto pegado es el de zoom 100 % (`this.state.width * 0.5`, entre 200 y 800) en vez de la mitad de lo que se VE (se quitó el import de `getVisibleSceneBounds`, que ya no se usaba); `initializeImageDimensions`: el marcador de una imagen suelta es 100 y su tope, la mitad del alto del lienzo, sin `/ zoom` (el umbral clic/arrastre `DRAGGING_THRESHOLD / zoom` se queda) |
+| `element/pizarraTexto.ts` | Solo el comentario: el gancho se queda y devuelve 24 (`components/texto/tamano.ts`) |
+| `element/pizarraImanRecta.ts` (nuevo, PURO, sin imports; `npm run probar:iman-recta`) | **El imán para poner recta una flecha o línea:** `pizarraImanRecta(destino, referencias, umbral)` lleva el destino a la recta (horizontal, vertical o diagonal) que pasa por una referencia si está a menos de 5°; con dos referencias (un punto del medio) usa la de menos desvío o, si valen las dos y no son paralelas, su cruce. H y V, EXACTOS. `pizarraTramoRecto(desde, hasta)`: ¿ya cae exacto en 45°? (para la raya) |
+| `components/App.tsx` (`onPointerMoveFromPointerDownHandler`, rama de la línea NUEVA) | El imán al dibujar una línea o flecha: tras la rama de Mayúsculas (que sigue con sus saltos de 15°). No con Ctrl/Cmd, ni con la rejilla, ni en una flecha en codo, ni si el ratón está sobre una forma a la que se enlazaría (el enlace gana). Y `snapLines` con la raya (`pizarraRayasDeRecta`: una por cada tramo que quedó exacto, también con Mayúsculas a 45°) |
+| `element/linearElementEditor.ts` (`handlePointDragging`, rama libre) | El imán al arrastrar una punta o un vértice de una línea o flecha que ya está: con UN punto elegido, respecto a su vecino (a los dos, si es uno del medio). No en codo, formas cerradas de la Pizarra (`customData.pizarraForma`), curvas de varios puntos ni elementos girados; el enlace gana sobre el imán |
+| `components/App.tsx` (`onPointerMove` del lienzo) y tras `didDrag` | Las rayas azules de la punta arrastrada (`snapLines`); el borrado de `snapLines` al pasar el ratón NO actúa mientras se arrastra un punto de una línea (si no, la raya parpadeaba) |
