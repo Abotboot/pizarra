@@ -2925,12 +2925,15 @@ fijo), `iphone182` (`100.86.156.97`) y `xiaomi-pad-7` (`100.117.197.115`). El en
 arranca con `-H 0.0.0.0` y `.env.local` lleva `PIZARRA_RED=100.79.70.74` (lib/origen.ts y
 next.config.ts), así que `npm run dev` ya sirve esa dirección sin pedirle nada a nadie.
 - **Se enciende sola con Windows** (2026-10-06, pedido por Alejandro: «quiero que la pizarra esté siempre
-  encendida»): `Pizarra.vbs` en su carpeta de inicio (`shell:startup`, FUERA del repo) lanza `npm run dev`
-  oculto al iniciar sesión, con el registro en `%TEMP%\pizarra-dev.log`. Para quitarlo, borrar ese
-  archivo. ⚠️ Si ya hay una Pizarra en el 3000 (esa o una arrancada a mano), otra `npm run dev` se va al
+  encendida»): la **tarea programada «Pizarra»** (al iniciar sesión, desde el 2026-10-23) lanza
+  `C:\Users\alex\pizarra-autostart\run-hidden.vbs` (FUERA del repo), que hace `npm run dev` oculto con el
+  registro en `C:\Users\alex\pizarra-autostart\registro.log`. Antes era `Pizarra.vbs` en la carpeta Inicio
+  y Windows lo arrancaba ~3 min después de entrar (medido el 2026-10-23); con la tarea responde a los ~7 s.
+  No vuelvas a ponerlo en la carpeta Inicio. Para quitarlo, borrar la tarea («Programador de tareas»).
+  ⚠️ Si ya hay una Pizarra en el 3000 (esa o una arrancada a mano), otra `npm run dev` se va al
   3001 y los enlaces dejan de coincidir: para reiniciarla, parar lo que escucha en el 3000 (por el
-  puerto) y volver a lanzar el `.vbs`. Probado arrancándolo a mano (200 en los dos enlaces);
-  **sin probar:** el reinicio de Windows de verdad.
+  puerto) y lanzar la tarea (`Start-ScheduledTask Pizarra`). Probado lanzando la tarea a mano (los dos
+  enlaces responden); **sin probar:** el reinicio de Windows de verdad.
 - **Solo vale el NÚMERO, no el nombre** (`desktop-546qugg.tailc3d309.ts.net`): `PIZARRA_RED` admite
   UN valor y se compara exacto; con el nombre daría 403.
 - **Qué cambia de dirección a dirección:** las pizarras y sus dibujos son los mismos (están en la
