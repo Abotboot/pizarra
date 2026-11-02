@@ -2956,8 +2956,11 @@ next.config.ts), así que `npm run dev` ya sirve esa dirección sin pedirle nada
   (las pantalla/ con la Supabase de mentira no llevan `PIZARRA_RED`, así que siguen en `pizarra.localhost`).
   Para que el MCP cambie hay que **reiniciar Claude Code** (o `/mcp`): el que está en marcha sigue con
   la dirección vieja, que sigue valiendo. ⚠️ Con Tailscale caído, el MCP (y el PC) no llegan a la
-  Pizarra: la salida es `pizarra.localhost:3000` o arreglar Tailscale. **Sin probar:** que monte en una
-  pizarra abierta por el enlace de Tailscale (por diseño el canal es de la pizarra, no de la dirección).
+  Pizarra: la salida es `pizarra.localhost:3000` o arreglar Tailscale. **Montar en una pizarra abierta por
+  el enlace de Tailscale funciona desde el 2026-11-02** (antes el canal daba 403: esa dirección es `http` y no
+  trae `Sec-Fetch-*` ni `navigator.locks`): las pestañas se turnan por `BroadcastChannel`
+  (components/mcp/eleccion.ts) y el canal se pide con `turno=1` (lib/origen.ts, `canalDelMismoSitio`).
+  Medido con 8 pestañas en Comet: 1 canal, todo responde y el MCP monta. El detalle, en docs/auto-blindaje.md.
 
 **Probar en el teléfono de Alejandro por la wifi** (2026-09-30; con Tailscale, ya no hace falta). Se para el `npm run dev` de
 siempre (por el puerto) y se arranca `PIZARRA_RED=<IP del ordenador> npx next dev -H 0.0.0.0 -p

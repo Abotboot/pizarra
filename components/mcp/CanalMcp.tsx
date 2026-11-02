@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { Orden } from "@/lib/mcp/esquemas";
 import type { ControlPaginas } from "../paginas/usePaginas";
 import { enCola } from "./cola";
+import { crearTurno, type Turno } from "./eleccion";
 import { ejecutar, ErrorMcp } from "./ejecutar";
 
 /**
@@ -24,6 +25,12 @@ import { ejecutar, ErrorMcp } from "./ejecutar";
  *    última). Si se cierra, el candado pasa solo a otra.
  *  - Si la conexión se corta con un error del servidor, se vuelve a abrir sola
  *    (antes se quedaba cerrada para siempre: S-78).
+ *  - Sin candado (2026-11-02): `navigator.locks` solo existe en direcciones
+ *    seguras, y por el enlace de Tailscale (`http://100.79.70.74:3000`) no está.
+ *    Antes cada pestaña abría entonces su canal y con 8 se quedaba TODO
+ *    cargando; ahora las pestañas se turnan hablando por el `BroadcastChannel`
+ *    (components/mcp/eleccion.ts). El canal se pide con `turno=1`: el servidor
+ *    solo abre uno sin cabeceras de origen a quien se turna (lib/mcp/canal.ts).
  * Las órdenes llegan también con la pestaña oculta.
  */
 
@@ -127,7 +134,7 @@ export function CanalMcp({
       if (fuente && nuevas === lista && fuente.readyState !== EventSource.CLOSED) return;
       fuente?.close();
       lista = nuevas;
-      const f = new EventSource(`/api/mcp/canal?pizarras=${encodeURIComponent(nuevas)}`);
+      const f = new EventSource(`/api/mcp/canal?pizarras=${encodeURIComponent(nuevas)}&turno=1`);
       fuente = f;
       f.addEventListener("hola", () => {
         espera = 1000;
@@ -183,10 +190,12 @@ export function CanalMcp({
     };
 
     // ── Lo que dicen las demás pestañas ───────────────────────────────────────
+    let turno: Turno | null = null;
     if (canal) {
       canal.onmessage = (e: MessageEvent<Mensaje>) => {
         const m = e.data;
         if (!m || typeof m !== "object") return;
+        turno?.recibir(m);
         if (m.tipo === "soy") {
           const antes = otras.get(m.pestana)?.pizarra;
           otras.set(m.pestana, { pizarra: m.pizarra, foco: m.foco, visto: Date.now() });
@@ -207,11 +216,24 @@ export function CanalMcp({
     const tomarCanal = () => {
       soyElCanal = true;
       decir({ tipo: "lista?" });
+      if (pasarLista) clearInterval(pasarLista);
       pasarLista = setInterval(() => {
         decir({ tipo: "lista?" });
         listaCambiada();
       }, PASAR_LISTA_MS);
       abrirCanal();
+    };
+    /** Sin candado: lo lleva otra pestaña (o esta se congela): se cierra el canal. */
+    const soltarCanal = () => {
+      soyElCanal = false;
+      if (pasarLista) clearInterval(pasarLista);
+      if (reconectar) clearTimeout(reconectar);
+      if (cambioLista) clearTimeout(cambioLista);
+      pasarLista = reconectar = cambioLista = null;
+      fuente?.close();
+      fuente = null;
+      lista = "";
+      espera = 1000;
     };
     if (typeof navigator !== "undefined" && navigator.locks) {
       navigator.locks
@@ -223,9 +245,28 @@ export function CanalMcp({
         .catch(() => {
           // se cerró la pestaña antes de tenerlo
         });
+    } else if (canal) {
+      // sin candado (http: Tailscale, el iPhone, la tablet): se turnan
+      turno = crearTurno({
+        pestana: yo,
+        nacio: Date.now(),
+        decir: (m) => canal.postMessage(m),
+        reloj: { poner: (fn, ms) => setTimeout(fn, ms), quitar: (id) => clearTimeout(id as ReturnType<typeof setTimeout>), ahora: Date.now },
+        alTomar: tomarCanal,
+        alSoltar: soltarCanal,
+      });
     } else {
-      tomarCanal(); // sin candados (navegador viejo): cada pestaña el suyo, como antes
+      tomarCanal(); // ni candado ni BroadcastChannel (navegador viejo): cada pestaña el suyo, como antes
     }
+    // si Chrome la congela o la guarda en su caché, la que se turna suelta el canal antes
+    const alCongelar = () => turno?.soltar();
+    const alVolver = () => turno?.volver();
+    const alMostrarse = (e: PageTransitionEvent) => {
+      if (e.persisted) turno?.volver();
+    };
+    document.addEventListener("freeze", alCongelar);
+    document.addEventListener("resume", alVolver);
+    window.addEventListener("pageshow", alMostrarse);
 
     // ── Cuándo la miraste por última vez ──────────────────────────────────────
     const alVerse = () => {
@@ -233,7 +274,10 @@ export function CanalMcp({
       foco = Date.now();
       presentarme();
     };
-    const alIrse = () => decir({ tipo: "adios", pestana: yo });
+    const alIrse = () => {
+      decir({ tipo: "adios", pestana: yo });
+      turno?.soltar();
+    };
     document.addEventListener("visibilitychange", alVerse);
     window.addEventListener("focus", alVerse);
     window.addEventListener("pagehide", alIrse);
@@ -245,6 +289,10 @@ export function CanalMcp({
       document.removeEventListener("visibilitychange", alVerse);
       window.removeEventListener("focus", alVerse);
       window.removeEventListener("pagehide", alIrse);
+      document.removeEventListener("freeze", alCongelar);
+      document.removeEventListener("resume", alVolver);
+      window.removeEventListener("pageshow", alMostrarse);
+      turno?.cerrar();
       if (pasarLista) clearInterval(pasarLista);
       if (reconectar) clearTimeout(reconectar);
       if (cambioLista) clearTimeout(cambioLista);

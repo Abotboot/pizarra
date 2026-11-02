@@ -10,7 +10,7 @@ import { test } from "node:test";
 import { canonico, comoNotas, mismosApuntes, revDe } from "../lib/apuntes.ts";
 import { leerBytesConTope, leerJsonConTope } from "../lib/cuerpo.ts";
 import { sinCaracteresNulos } from "../lib/limpiar.ts";
-import { anfitrionPermitido, vieneDeLaPizarra } from "../lib/origen.ts";
+import { anfitrionPermitido, canalDelMismoSitio, vieneDeLaPizarra } from "../lib/origen.ts";
 import { llavePestanaValida, nuevaLlavePestana } from "../lib/pestana.ts";
 
 test("AU-12: los caracteres nulos se quitan de textos y claves, lo demás igual", () => {
@@ -52,6 +52,37 @@ test("AU-3: solo tu ordenador (y *.localhost) puede ser el anfitrión", () => {
   assert.equal(vieneDeLaPizarra(peticion("localhost:3000", "https://malvado.example")), false);
   // sin Origin
   assert.equal(vieneDeLaPizarra(peticion("localhost:3000", null)), false);
+});
+
+test("AU-6b: el canal del MCP se abre también por la dirección de Tailscale (sin Sec-Fetch-*)", () => {
+  const antes = process.env.PIZARRA_RED;
+  const canal = (host, cabeceras = {}) => new Request("http://x/", { headers: { host, ...cabeceras } });
+  try {
+    process.env.PIZARRA_RED = "100.79.70.74";
+    // como lo manda el navegador en http://100.79.70.74:3000: ni Origin ni Sec-Fetch-*
+    assert.equal(canalDelMismoSitio(canal("100.79.70.74:3000"), true), true);
+    // en pizarra.localhost, el navegador sí manda Sec-Fetch-Site
+    assert.equal(canalDelMismoSitio(canal("pizarra.localhost:3000", { "sec-fetch-site": "same-origin" }), true), true);
+    // con Origin, como siempre
+    assert.equal(canalDelMismoSitio(canal("100.79.70.74:3000", { origin: "http://100.79.70.74:3000" }), true), true);
+    // desde otra web: el navegador dice de dónde viene, y no vale
+    assert.equal(canalDelMismoSitio(canal("100.79.70.74:3000", { origin: "https://malvado.example" }), true), false);
+    assert.equal(canalDelMismoSitio(canal("pizarra.localhost:3000", { "sec-fetch-site": "cross-site" }), true), false);
+    assert.equal(canalDelMismoSitio(canal("pizarra.localhost:3000", { "sec-fetch-site": "same-site" }), true), false);
+    // una pestaña con el código de antes (no se turna): sin cabeceras, no
+    assert.equal(canalDelMismoSitio(canal("100.79.70.74:3000"), false), false);
+    // con Sec-Fetch-Site (pizarra.localhost, con candado) no hace falta turnarse
+    assert.equal(canalDelMismoSitio(canal("pizarra.localhost:3000", { "sec-fetch-site": "same-origin" }), false), true);
+    // un anfitrión que no es tu ordenador, aunque no traiga nada
+    assert.equal(canalDelMismoSitio(canal("malvado.example:3000"), true), false);
+    assert.equal(canalDelMismoSitio(canal("192.168.1.47:3000"), true), false);
+    // sin PIZARRA_RED, la dirección de Tailscale no es tu ordenador
+    delete process.env.PIZARRA_RED;
+    assert.equal(canalDelMismoSitio(canal("100.79.70.74:3000"), true), false);
+  } finally {
+    if (antes === undefined) delete process.env.PIZARRA_RED;
+    else process.env.PIZARRA_RED = antes;
+  }
 });
 
 test("AU-7: el cuerpo se deja de leer al pasar del tope", async () => {

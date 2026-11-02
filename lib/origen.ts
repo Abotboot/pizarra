@@ -40,3 +40,27 @@ export function vieneDeLaPizarra(request: Request): boolean {
     return false;
   }
 }
+
+/**
+ * ¿El canal del MCP (un GET de `EventSource`, que no lleva `Origin`) lo abre la propia
+ * Pizarra? Vale `Origin` igual que el anfitrión o `Sec-Fetch-Site: same-origin`.
+ *
+ * Y, si no trae NINGUNA de las dos, también vale con un anfitrión permitido
+ * (2026-11-02): en una dirección que no es segura (`http://100.79.70.74:3000`, la de
+ * Tailscale) el navegador no manda `Sec-Fetch-*`, y sin esto el canal daba 403 siempre
+ * y el MCP no podía montar nada. Lo que protege entonces es la llave de pestaña, que el
+ * canal exige SIEMPRE después (lib/pestana.ts): `HttpOnly` y `SameSite=Strict`, así que
+ * el navegador nunca la manda desde otra web. Si trae una de las dos y es de fuera, no.
+ *
+ * ⚠️ Y solo si la pestaña dice que SE TURNA (`seTurna`: el canal pedido con `turno=1`,
+ * components/mcp/CanalMcp.tsx). En esas direcciones no hay `navigator.locks`, y una
+ * pestaña con el código de antes abría cada una su canal: con 8 se acababan las 6
+ * conexiones del navegador y se quedaba TODO cargando (pasó el 2026-11-02). Esas siguen
+ * sin canal hasta que se recargan, pero no atascan nada.
+ */
+export function canalDelMismoSitio(request: Request, seTurna: boolean): boolean {
+  if (vieneDeLaPizarra(request)) return true;
+  const sitio = request.headers.get("sec-fetch-site");
+  if (sitio) return sitio === "same-origin";
+  return seTurna && !request.headers.get("origin") && anfitrionPermitido(request.headers.get("host"));
+}

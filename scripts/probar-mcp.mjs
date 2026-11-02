@@ -8,6 +8,7 @@ import { anchoParaPalabra, cajaDeGrupo, ladoHacia, piezasEnMedio, pisadas, punto
 import { campoParecido, camposDeMas, Cambio, comprobarPieza, conFormatoDeTodo, Orden, Pieza, textoPlano, z } from "../lib/mcp/esquemas.ts";
 import { cajaDeImagen, celdaDeMcp, colorLargo, graficoDeMcp, proporcionDeTamano, tablaDeMcp } from "../lib/mcp/piezas.ts";
 import { firmaValida, tipoDeImagen } from "../lib/imagenes.ts";
+import { crearTurno, esMensajeTurno } from "../components/mcp/eleccion.ts";
 
 const cerca = (a, b, margen = 0.01) => Math.abs(a - b) <= margen;
 
@@ -348,4 +349,169 @@ test("Plan 18 (revisión): grosor en número o en palabra, sin GIF y errores de 
   assert.equal(Orden.safeParse({ tipo: "anadir", piezas: [{}], imagenes: { a: { datos: "x", tipo: "image/gif", nombre: "a" } } }).success, false);
   // un error largo (una dirección firmada) no tumba la orden entera
   assert.equal(Orden.safeParse({ tipo: "anadir", piezas: [{}], imagenes: { ["https://x/" + "a".repeat(1900)]: { error: "e".repeat(600) } } }).success, true);
+});
+
+// ── El turno del canal sin candado (2026-11-02: Tailscale, http) ─────────────
+// Un navegador de mentira: un reloj que se avanza a mano y un BroadcastChannel
+// que entrega cada mensaje a las DEMÁS pestañas al cabo de `retraso` ms.
+function navegadorDeMentira({ retraso = 2 } = {}) {
+  let ahora = 0;
+  let siguiente = 0;
+  const tareas = new Map();
+  const reloj = {
+    poner: (fn, ms) => {
+      const id = ++siguiente;
+      tareas.set(id, { cuando: ahora + ms, fn });
+      return id;
+    },
+    quitar: (id) => tareas.delete(id),
+    ahora: () => ahora,
+  };
+  const pestanas = [];
+  let abiertos = 0;
+  let maxAbiertos = 0;
+  const avanzar = (ms) => {
+    const fin = ahora + ms;
+    for (;;) {
+      let elegida = null;
+      for (const [id, t] of tareas) if (t.cuando <= fin && (!elegida || t.cuando < elegida[1].cuando)) elegida = [id, t];
+      if (!elegida) break;
+      tareas.delete(elegida[0]);
+      ahora = Math.max(ahora, elegida[1].cuando);
+      elegida[1].fn();
+    }
+    ahora = fin;
+  };
+  const abrir = (nombre) => {
+    const p = { nombre, abierto: false, viva: true, turno: null };
+    p.turno = crearTurno({
+      pestana: nombre,
+      nacio: ahora,
+      reloj,
+      decir: (m) => {
+        if (!p.viva) return; // colgada: ya no habla
+        for (const otra of pestanas) if (otra !== p && otra.viva) reloj.poner(() => otra.viva && otra.turno.recibir(structuredClone(m)), retraso);
+      },
+      alTomar: () => {
+        assert.equal(p.abierto, false, `${nombre} abre el canal dos veces`);
+        p.abierto = true;
+        abiertos += 1;
+        maxAbiertos = Math.max(maxAbiertos, abiertos);
+      },
+      alSoltar: () => {
+        assert.equal(p.abierto, true, `${nombre} cierra un canal que no tenía`);
+        p.abierto = false;
+        abiertos -= 1;
+      },
+    });
+    pestanas.push(p);
+    return p;
+  };
+  // una pestaña que se cuelga o se mata sin decir nada: deja de oír y de hablar
+  const matar = (p) => {
+    p.viva = false;
+    if (p.abierto) {
+      p.abierto = false;
+      abiertos -= 1;
+    }
+  };
+  const conCanal = () => pestanas.filter((p) => p.viva && p.abierto).map((p) => p.nombre);
+  return { abrir, avanzar, matar, conCanal, maxAbiertos: () => maxAbiertos, ahora: () => ahora };
+}
+
+test("turno: 8 pestañas abiertas a la vez → UNA con canal, la más antigua, y nunca dos", () => {
+  const n = navegadorDeMentira();
+  for (let i = 0; i < 8; i++) n.abrir(`p${i}`); // nacen en el mismo milisegundo: decide el id
+  n.avanzar(5000);
+  assert.deepEqual(n.conCanal(), ["p0"]);
+  assert.equal(n.maxAbiertos(), 1);
+  // y sigue así, con sus latidos, durante 10 minutos
+  n.avanzar(600_000);
+  assert.deepEqual(n.conCanal(), ["p0"]);
+  assert.equal(n.maxAbiertos(), 1);
+});
+
+test("turno: una pestaña nueva no le quita el canal a la que lo lleva", () => {
+  const n = navegadorDeMentira();
+  n.abrir("a");
+  n.avanzar(3000);
+  assert.deepEqual(n.conCanal(), ["a"]);
+  n.avanzar(1000);
+  for (let i = 0; i < 6; i++) {
+    n.abrir(`z${i}`);
+    n.avanzar(700);
+  }
+  n.avanzar(5000);
+  assert.deepEqual(n.conCanal(), ["a"]);
+  assert.equal(n.maxAbiertos(), 1);
+});
+
+test("turno: si la del canal se cierra, otra lo coge en menos de 1 s (la más antigua)", () => {
+  const n = navegadorDeMentira();
+  const a = n.abrir("a");
+  n.avanzar(3000);
+  n.abrir("b");
+  n.avanzar(100);
+  n.abrir("c");
+  n.avanzar(100);
+  n.abrir("d");
+  n.avanzar(3000);
+  a.turno.cerrar();
+  a.viva = false;
+  n.avanzar(1000);
+  assert.deepEqual(n.conCanal(), ["b"]);
+  assert.equal(n.maxAbiertos(), 1);
+});
+
+test("turno: si la del canal se cuelga sin avisar, otra lo coge (a los 150 s, no antes)", () => {
+  const n = navegadorDeMentira();
+  const a = n.abrir("a");
+  n.avanzar(3000);
+  n.abrir("b");
+  n.abrir("c");
+  n.avanzar(3000);
+  n.matar(a);
+  n.avanzar(60_000);
+  assert.deepEqual(n.conCanal(), []);
+  n.avanzar(130_000);
+  assert.deepEqual(n.conCanal(), ["b"]);
+  assert.equal(n.maxAbiertos(), 1);
+});
+
+test("turno: congelada lo suelta; al volver no lo quita; si eran dos, la joven se retira", () => {
+  const n = navegadorDeMentira();
+  const a = n.abrir("a");
+  n.avanzar(3000);
+  const b = n.abrir("b");
+  n.avanzar(3000);
+  a.turno.soltar(); // Chrome la congela
+  n.avanzar(1000);
+  assert.deepEqual(n.conCanal(), ["b"]);
+  a.turno.volver(); // se descongela: es más antigua, pero b ya lo lleva y se lo dice
+  n.avanzar(5000);
+  assert.equal(n.conCanal().length, 1);
+  assert.equal(n.maxAbiertos(), 1);
+  // dos que lo llevan a la vez (no se oían): al oírse, la joven lo cierra
+  const m = navegadorDeMentira({ retraso: 3000 });
+  m.abrir("x");
+  m.abrir("y");
+  m.avanzar(2500); // aún no se han oído: las dos lo han abierto
+  assert.deepEqual(m.conCanal(), ["x", "y"]);
+  m.avanzar(5000);
+  assert.deepEqual(m.conCanal(), ["x"]);
+  void b;
+});
+
+test("turno: lo que no es del turno se ignora y los mensajes se reconocen", () => {
+  assert.equal(esMensajeTurno({ tipo: "turno-llevo", pestana: "a", nacio: 1 }), true);
+  assert.equal(esMensajeTurno({ tipo: "turno-suelto", pestana: "a" }), true);
+  assert.equal(esMensajeTurno({ tipo: "turno-llevo", pestana: "a" }), false);
+  assert.equal(esMensajeTurno({ tipo: "soy", pestana: "a", pizarra: "p", foco: 0 }), false);
+  assert.equal(esMensajeTurno(null), false);
+  const n = navegadorDeMentira();
+  const a = n.abrir("a");
+  a.turno.recibir({ tipo: "orden", destino: "a" });
+  a.turno.recibir("hola");
+  n.avanzar(3000);
+  assert.deepEqual(n.conCanal(), ["a"]);
 });

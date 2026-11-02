@@ -1,5 +1,5 @@
 import "server-only";
-import { vieneDeLaPizarra } from "@/lib/origen";
+import { canalDelMismoSitio } from "@/lib/origen";
 import { llaveDePeticion, llavePestanaValida } from "@/lib/pestana";
 import { esIdPizarra, pizarraActiva } from "@/lib/pizarras";
 import { conectar, desconectar } from "./relevo";
@@ -16,7 +16,9 @@ import { conectar, desconectar } from "./relevo";
  * pasa cada orden a la de su pizarra.
  *
  * Solo desde una pestaña de la Pizarra de verdad: su llave de pestaña (AU-6,
- * lib/pestana.ts) y, además, del mismo sitio. Un «latido» cada 15 s mantiene la
+ * lib/pestana.ts) y, además, del mismo sitio (`canalDelMismoSitio`, lib/origen.ts;
+ * por http, como el enlace de Tailscale, sin cabeceras de origen: solo a la pestaña
+ * que se turna con las demás, `turno=1`). Un «latido» cada 15 s mantiene la
  * conexión viva; al cerrarse, se da de baja y sus órdenes a medias fallan en el
  * acto (el MCP lo reintenta: lib/mcp/esquemas.ts, `tanda`).
  */
@@ -25,11 +27,9 @@ const LATIDO_MS = 15_000;
 /** Como mucho, las pizarras que escucha un navegador a la vez. */
 const MAX_PIZARRAS = 50;
 
-const delMismoSitio = (request: Request) =>
-  vieneDeLaPizarra(request) || request.headers.get("sec-fetch-site") === "same-origin";
-
 export async function abrirCanal(request: Request, pedidas: readonly string[]): Promise<Response> {
-  if (!delMismoSitio(request) || !(await llavePestanaValida(llaveDePeticion(request)))) {
+  const seTurna = new URL(request.url).searchParams.get("turno") === "1";
+  if (!canalDelMismoSitio(request, seTurna) || !(await llavePestanaValida(llaveDePeticion(request)))) {
     return Response.json({ error: "origen" }, { status: 403, headers: { "cache-control": "no-store" } });
   }
   const unicas = [...new Set(pedidas)].filter(esIdPizarra).slice(0, MAX_PIZARRAS);
