@@ -33,10 +33,25 @@ type CeldaMcp = PiezaTabla["filas"][number][number];
 const ALINEAR = { izquierda: "left", centro: "center", derecha: "right" } as const;
 
 /** Una casilla de la tabla, como la guarda la Pizarra. */
-export const celdaDeMcp = (c: CeldaMcp) => {
+export const celdaDeMcp = (c: CeldaMcp, tamTabla = 16) => {
   if (typeof c === "string") return { texto: c };
+  // 2026-11-10, punto 5 B: el tamaño de la casilla y el formato por palabra
+  // (el tamaño de un trozo, como proporción del de su casilla, como en la Pizarra)
+  const tc = c.tamano ?? tamTabla;
+  const rico = c.trozos?.map((t) => ({
+    text: t.texto,
+    ...(t.negrita ? { bold: true as const } : {}),
+    ...(t.cursiva ? { italic: true as const } : {}),
+    ...(t.subrayado ? { underline: true as const } : {}),
+    ...(t.tachado ? { strike: true as const } : {}),
+    ...(t.color ? { color: colorLargo(t.color) } : {}),
+    ...(t.tamano && proporcionDeTamano(t.tamano, tc) ? { size: proporcionDeTamano(t.tamano, tc)! } : {}),
+  }));
   return {
-    texto: c.texto,
+    // con `trozos`, su texto es el de los trozos (esquemas.ts `textoDeCelda`: aquí sin importarlo, PURO)
+    texto: rico ? rico.map((t) => t.text).join("") : (c.texto ?? ""),
+    ...(c.tamano ? { tam: c.tamano } : {}),
+    ...(rico ? { rico } : {}),
     ...(c.negrita ? { negrita: true } : {}),
     ...(c.cursiva ? { cursiva: true } : {}),
     ...(c.subrayado ? { subrayado: true } : {}),
@@ -63,8 +78,8 @@ export function tablaDeMcp(
   estiloBase: { cabecera: boolean; colorCabecera: string; rayas: boolean; borde: string },
 ) {
   const columnas = Math.max(...p.filas.map((f) => f.length));
-  const celdas = p.filas.map((f) => Array.from({ length: columnas }, (_, c) => (f[c] !== undefined ? celdaDeMcp(f[c]) : { texto: "" })));
   const tam = p.tamano ?? 16;
+  const celdas = p.filas.map((f) => Array.from({ length: columnas }, (_, c) => (f[c] !== undefined ? celdaDeMcp(f[c], tam) : { texto: "" })));
   const pedidos = p.anchos?.slice(0, columnas) ?? [];
   const sinAncho = columnas - pedidos.length;
   // lo que queda del ancho pedido, repartido entre las que no dicen el suyo

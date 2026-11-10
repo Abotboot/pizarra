@@ -5,7 +5,7 @@ import type { ExcalidrawElement } from "../element/types";
  * `cambios`. La usan esta acción y `changeFontSize` (Ctrl+Mayús+&lt; y &gt;, y
  * «Tamaño» con formas y textos sueltos elegidos a la vez).
  */
-export declare const pizarraPonerTope: (forma: ExcalidrawElement, tope: number | null, elementsMap: Parameters<typeof getBoundTextElement>[1], cambios: Map<string, ExcalidrawElement>) => void;
+export declare const pizarraPonerTope: (forma: ExcalidrawElement, tope: number | null, elementsMap: Parameters<typeof getBoundTextElement>[1], cambios: Map<string, ExcalidrawElement>, fijo?: boolean) => void;
 export declare const actionPizarraTopeTexto: {
     name: "pizarraTopeTexto";
     label: string;

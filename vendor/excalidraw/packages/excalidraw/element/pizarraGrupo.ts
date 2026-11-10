@@ -18,6 +18,12 @@ import {
   type PizarraCelda,
   type PizarraTramo,
 } from "./pizarraTramos";
+// PIZARRA (grupos dentro de grupos): el árbol de los grupos (puro, sin imports)
+import {
+  pizarraCuentasDeGrupos,
+  pizarraProfundidadGrupo,
+  type PizarraCuentaGrupo,
+} from "./pizarraGruposArbol";
 import type {
   ElementsMap,
   ExcalidrawElement,
@@ -72,8 +78,20 @@ export const pizarraEscondido = (
   if (profundidad > 3) {
     return false;
   }
-  if (element.frameId && esGrupoPlegado(elementsMap.get(element.frameId))) {
-    return true;
+  // PIZARRA (grupos dentro de grupos): escondido si CUALQUIER grupo de fuera
+  // está plegado (plegar el de fuera esconde también lo de los de dentro)
+  let grupoId = element.frameId;
+  const vistos = new Set<string>([element.id]);
+  while (grupoId && !vistos.has(grupoId)) {
+    vistos.add(grupoId);
+    const grupo = elementsMap.get(grupoId);
+    if (!grupo || !esMarco(grupo)) {
+      break;
+    }
+    if (esGrupoPlegado(grupo)) {
+      return true;
+    }
+    grupoId = grupo.frameId;
   }
   if (element.type === "text" && element.containerId) {
     const contenedor = elementsMap.get(element.containerId);
@@ -128,24 +146,41 @@ export const pizarraSinEscondidos = <T extends ExcalidrawElement>(
 };
 
 /**
- * Cuántas cosas tiene cada grupo dentro (sin contar los textos de dentro de
- * una forma, que van con ella), para el «· 3 cosas» de su nombre.
+ * Lo que tiene cada grupo dentro (sin contar los textos de dentro de una
+ * forma, que van con ella), para el «· 3 cosas» de su nombre. Desde los grupos
+ * dentro de grupos, también cuántos grupos tiene y todo lo que esconde
+ * plegado (pizarraGruposArbol.ts).
  */
 export const pizarraCosasPorGrupo = (
-  elements: readonly NonDeletedExcalidrawElement[],
-) => {
-  const cuenta = new Map<string, number>();
-  for (const element of elements) {
-    if (
-      !element.frameId ||
-      element.isDeleted ||
-      (element.type === "text" && element.containerId)
-    ) {
-      continue;
-    }
-    cuenta.set(element.frameId, (cuenta.get(element.frameId) ?? 0) + 1);
+  elements: readonly ExcalidrawElement[],
+): Map<string, PizarraCuentaGrupo> => pizarraCuentasDeGrupos(elements);
+
+export {
+  pizarraTextoCuentaGrupo,
+  type PizarraCuentaGrupo,
+} from "./pizarraGruposArbol";
+
+/**
+ * PIZARRA (grupos dentro de grupos): los grupos de una lista, de FUERA a
+ * DENTRO, para pintar sus fondos (el de fuera primero: si no, taparía al de
+ * dentro, que en las capas va antes que él). Los del mismo nivel, en su orden.
+ */
+export const pizarraGruposDeFueraADentro = <T extends ExcalidrawElement>(
+  elements: readonly T[],
+  elementsMap: ElementsMap,
+): T[] => {
+  const grupos = elements.filter((element) => esMarco(element));
+  if (!grupos.some((grupo) => grupo.frameId)) {
+    return grupos;
   }
-  return cuenta;
+  return grupos
+    .map((grupo, i) => ({
+      grupo,
+      i,
+      nivel: pizarraProfundidadGrupo(grupo.id, elementsMap),
+    }))
+    .sort((a, b) => a.nivel - b.nivel || a.i - b.i)
+    .map((x) => x.grupo);
 };
 
 /** «1 cosa», «3 cosas». */
@@ -250,9 +285,12 @@ export const pizarraRecortar = (texto: string, font: string, max: number) => {
   return corte > 0 ? `${texto.slice(0, corte).trimEnd()}…` : "…";
 };
 
-const cosasCache = new WeakMap<ElementsMap, Map<string, number>>();
-/** Cuántas cosas tiene el grupo (con caché por mapa de elementos). */
-export const pizarraCosasDe = (frameId: string, elementsMap: ElementsMap) => {
+const cosasCache = new WeakMap<ElementsMap, Map<string, PizarraCuentaGrupo>>();
+/** Lo que tiene el grupo dentro (con caché por mapa de elementos). */
+export const pizarraCosasDe = (
+  frameId: string,
+  elementsMap: ElementsMap,
+): PizarraCuentaGrupo | undefined => {
   let cuenta = cosasCache.get(elementsMap);
   if (!cuenta) {
     cuenta = pizarraCosasPorGrupo(
@@ -260,8 +298,12 @@ export const pizarraCosasDe = (frameId: string, elementsMap: ElementsMap) => {
     );
     cosasCache.set(elementsMap, cuenta);
   }
-  return cuenta.get(frameId) ?? 0;
+  return cuenta.get(frameId);
 };
+
+/** ¿Tiene algo dentro (grupos o cosas, a cualquier profundidad)? */
+export const pizarraCuentaConAlgo = (cuenta: PizarraCuentaGrupo | undefined) =>
+  !!cuenta && (cuenta.grupos > 0 || cuenta.cosasEnTotal > 0);
 
 // ── El resaltado del nombre de un grupo (Plan 23) ─────────────────────────────
 //

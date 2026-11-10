@@ -57,6 +57,16 @@ export declare const unifyRichTextSizes: (richText: RichText | null | undefined,
 } | null;
 /** PIZARRA (Plan 13): el texto sin tamaños por palabra (en una nota no hay). */
 export declare const stripRichTextSizes: (richText: RichText) => RichText | null;
+/**
+ * PIZARRA (2026-11-10, punto 4): dónde y de qué tamaño va el CÍRCULO de una viñeta.
+ * Como el disco que pinta el navegador en el editor (un tercio de la letra, a media
+ * altura de las minúsculas), con su borde derecho donde acababa la letra «•».
+ */
+export declare const pizarraVineta: (x: number, baseline: number, fontSize: number) => {
+    cx: number;
+    cy: number;
+    r: number;
+};
 /** Sangría de los párrafos de lista (ahí va la viñeta o el número). */
 export declare const getRichTextListIndent: (fontSize: number) => number;
 /**

@@ -43,6 +43,10 @@ const cambiarTabla = (t: Datos, r: (c: string) => string): Datos => {
             ...c,
             ...(typeof c.color === "string" ? { color: r(c.color) } : {}),
             ...(typeof c.relleno === "string" ? { relleno: r(c.relleno) } : {}),
+            // y el color de sus palabras (formato por palabra, 2026-11-10, punto 5 B)
+            ...(Array.isArray(c.rico)
+              ? { rico: (c.rico as Datos[]).map((t) => (typeof t.color === "string" ? { ...t, color: r(t.color) } : t)) }
+              : {}),
             // y las rayas propias de cada casilla (bordes por casilla, 2026-09-29)
             ...(c.bordes && typeof c.bordes === "object"
               ? {

@@ -19,6 +19,7 @@ import type {
 } from "../types";
 import type { MakeBrand } from "../utility-types";
 import type { UserIdleState } from "../constants";
+import type { PizarraCuentaGrupo } from "../element/pizarraGruposArbol";
 
 export type RenderableElementsMap = NonDeletedElementsMap &
   MakeBrand<"RenderableElementsMap">;
@@ -54,7 +55,7 @@ export type SVGRenderConfig = {
    */
   reuseImages: boolean;
   /** PIZARRA (Plan 9): las cosas de cada grupo, contadas ANTES de quitar lo escondido. */
-  pizarraCosas?: Map<string, number>;
+  pizarraCosas?: Map<string, PizarraCuentaGrupo>;
 };
 
 export type InteractiveCanvasRenderConfig = {

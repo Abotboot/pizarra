@@ -936,6 +936,8 @@ declare class App extends React.Component<AppProps, AppState> {
      * grupo queda elegido.
      */
     pizarraPlegarGrupo: (id: string, plegar: boolean) => boolean;
+    /** PIZARRA (Plan 8): el grupo plegado (una carpeta) o desplegado, sin guardarlo. */
+    private pizarraGrupoPlegadoONo;
     /**
      * PIZARRA (Plan 8): la lista de grupos: lleva la pizarra hasta el grupo (sin
      * pasar del 100 %) y lo elige.
@@ -1228,6 +1230,15 @@ declare class App extends React.Component<AppProps, AppState> {
     private getElementLinkAtPosition;
     private redirectToLink;
     private getTopLayerFrameAtSceneCoords;
+    /**
+     * PIZARRA (grupos dentro de grupos): el grupo donde caerá lo que se está
+     * arrastrando: el más interior bajo el punto, sin contar los grupos que se
+     * arrastran ni los de dentro de ellos, y donde quepan sin pasar de 5 niveles.
+     * Un GRUPO arrastrado solo entra en otro si cabe ENTERO dentro (no basta con
+     * que lo toque, como una forma): así, mover un grupo grande por encima de uno
+     * pequeño no lo mete dentro sin querer.
+     */
+    private pizarraGrupoDestinoEn;
     private handleCanvasPointerMove;
     /**
      * PIZARRA (Plan 17): el borrador «A trozos» (pizarraBorrador.ts) en esta

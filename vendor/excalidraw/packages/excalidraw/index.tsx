@@ -278,6 +278,28 @@ export {
   pizarraDatosGrupoSinResaltado,
   pizarraGrupoConResaltado,
 } from "./element/pizarraGrupo";
+// PIZARRA (grupos dentro de grupos, 2026-11-10): el árbol de los grupos (la
+// lista de grupos, la barra, el MCP)
+export {
+  PIZARRA_GRUPOS_MAX_NIVELES,
+  pizarraAgruparEn,
+  pizarraAlturaGrupo,
+  pizarraAntepasadosGrupo,
+  pizarraCuentasDeGrupos,
+  pizarraDescendientesDeGrupos,
+  pizarraDescendientesGrupo,
+  pizarraGrupoComun,
+  pizarraGrupoMasInterior,
+  pizarraHijosPorGrupo,
+  pizarraMotivoNoPuedeIrDentro,
+  pizarraPadreGrupo,
+  pizarraProfundidadGrupo,
+  pizarraTextoCuentaGrupo,
+} from "./element/pizarraGruposArbol";
+export type {
+  PizarraCuentaGrupo,
+  PizarraNodoGrupo,
+} from "./element/pizarraGruposArbol";
 export {
   pizarraGraficoConResaltado,
   pizarraResaltadoDeClave,
@@ -363,8 +385,19 @@ export {
   pizarraTablaOscuro,
   pizarraTablaRaya,
   pizarraTablaRelleno,
+  // PIZARRA (2026-11-10, punto 5 B): tamaño y formato por casilla y por palabra
+  PIZARRA_MARCAS_TROZO,
+  pizarraTamDeCelda,
+  pizarraTamVistoDeCelda,
+  pizarraTrozosDeCelda,
+  pizarraTrozosLimpios,
+  pizarraCeldaConTrozos,
+  pizarraCeldaSinMarcasDeTrozo,
+  pizarraCeldaConMarca,
 } from "./element/pizarraTabla";
 export type {
+  PizarraTrozoCelda,
+  PizarraMarcaTrozo,
   PizarraTabla,
   PizarraCelda,
   PizarraEstiloTabla,

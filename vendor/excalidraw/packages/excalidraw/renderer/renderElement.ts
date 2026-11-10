@@ -68,7 +68,8 @@ import {
   pizarraRecortar,
   pizarraRectasResaltadoCarpeta,
   pizarraResaltadoDeGrupo,
-  pizarraTextoCosas,
+  pizarraTextoCuentaGrupo,
+  pizarraCuentaConAlgo,
   pizarraTextosCarpeta,
   pizarraTrazosCarpeta,
 } from "../element/pizarraGrupo";
@@ -971,13 +972,14 @@ const pizarraPintarCarpeta = (
   }
   context.fillStyle = PIZARRA_COLOR_NOMBRE_CARPETA;
   context.fillText(nombre, t.x, t.nombre.base);
-  const cosas = pizarraCosasDe(element.id, elementsMap);
-  if (cosas > 0) {
+  // PIZARRA (grupos dentro de grupos): «3 grupos · 5 cosas», todo lo que esconde
+  const cuenta = pizarraCosasDe(element.id, elementsMap);
+  if (pizarraCuentaConAlgo(cuenta)) {
     const letraCosas = `${t.cosas.letra}px ${PIZARRA_LETRA_CARPETA}`;
     context.font = letraCosas;
     context.fillStyle = PIZARRA_COLOR_COSAS_CARPETA;
     context.fillText(
-      pizarraRecortar(pizarraTextoCosas(cosas), letraCosas, t.ancho),
+      pizarraRecortar(pizarraTextoCuentaGrupo(cuenta, true), letraCosas, t.ancho),
       t.x,
       t.cosas.base,
     );

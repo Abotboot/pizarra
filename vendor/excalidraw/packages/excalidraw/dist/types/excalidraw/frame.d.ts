@@ -2,6 +2,20 @@ import type { ElementsMap, ElementsMapOrArray, ExcalidrawElement, ExcalidrawFram
 import type { AppClassProperties, AppState, StaticCanvasAppState } from "./types";
 import type { ExcalidrawElementsIncludingDeleted } from "./scene/Scene";
 import type { ReadonlySetLike } from "./utility-types";
+/**
+ * PIZARRA (grupos dentro de grupos): ¿puede este GRUPO (marco) entrar en
+ * `frame`? Nunca en sí mismo ni en uno de los suyos, y sin pasar de 5 niveles
+ * (pizarraGruposArbol.ts). Lo que no es un grupo, siempre (como antes).
+ */
+export declare const pizarraGrupoPuedeEntrar: (element: ExcalidrawElement, frame: ExcalidrawFrameLikeElement, allElements: Iterable<ExcalidrawElement>) => boolean;
+/**
+ * PIZARRA (grupos dentro de grupos): el grupo `desde` y los de fuera de él,
+ * estirados (solo crecen, con 16 de margen) hasta que quepa entero lo que
+ * tienen dentro. Como `pizarraCrecerGrupos` (App), pero sin tocar la escena:
+ * devuelve la lista nueva, para las acciones (p. ej. «Agrupar» dentro de un
+ * grupo, con su margen de 24, puede salirse del de fuera).
+ */
+export declare const pizarraConGruposCrecidos: <T extends ExcalidrawElement>(elements: readonly T[], desde: string | null) => T[];
 export declare const bindElementsToFramesAfterDuplication: (nextElements: readonly ExcalidrawElement[], oldElements: readonly ExcalidrawElement[], oldIdToDuplicatedId: Map<ExcalidrawElement["id"], ExcalidrawElement["id"]>) => void;
 export declare function isElementIntersectingFrame(element: ExcalidrawElement, frame: ExcalidrawFrameLikeElement, elementsMap: ElementsMap): boolean;
 export declare const getElementsCompletelyInFrame: (elements: readonly ExcalidrawElement[], frame: ExcalidrawFrameLikeElement, elementsMap: ElementsMap) => ExcalidrawElement[];
@@ -20,6 +34,11 @@ export declare const groupsAreCompletelyOutOfFrame: (elements: readonly NonDelet
  */
 export declare const groupByFrameLikes: (elements: readonly ExcalidrawElement[]) => Map<string, ExcalidrawElement[]>;
 export declare const getFrameChildren: (allElements: ElementsMapOrArray, frameId: string) => ExcalidrawElement[];
+/**
+ * PIZARRA (grupos dentro de grupos): TODO lo de dentro de un grupo, a cualquier
+ * profundidad (lo de sus grupos de dentro también), en el orden de la lista.
+ */
+export declare const pizarraContenidoDeGrupo: <T extends ExcalidrawElement>(allElements: readonly T[], frameId: string) => T[];
 export declare const getFrameLikeElements: (allElements: ExcalidrawElementsIncludingDeleted) => ExcalidrawFrameLikeElement[];
 /**
  * Returns ExcalidrawFrameElements and non-frame-children elements.

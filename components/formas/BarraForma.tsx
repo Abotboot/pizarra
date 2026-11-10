@@ -9,6 +9,7 @@ import {
   getPizarraTamanoElegido,
   newElementWith,
   PIZARRA_ANCHO_POR_STROKE_WIDTH,
+  pizarraAgruparEn,
   pizarraDatosGrupoSinResaltado,
   pizarraEncoge,
   pizarraGrupoConResaltado,
@@ -42,6 +43,8 @@ import {
   IconLayoutAlignTop,
   IconLetterT,
   IconLineDashed,
+  IconLayersSubtract,
+  IconLayersUnion,
   IconLink,
   IconPencil,
   IconPlayerPlay,
@@ -72,6 +75,7 @@ import { colocarLetrero, girar, type Caja, type Lado, type Punto } from "./geome
 import { claveGestoUnir, getGestoUnir, setGestoUnir, suscribirGestoUnir } from "./gestoUnir";
 import { IconoForma } from "./IconoForma";
 import { SelectorTamano } from "./SelectorTamano";
+import { guardarUltimoTamano } from "../texto/ultimoTamano";
 import { ACCION_QUITAR_RESALTADO, opcionesMas } from "../comunes/menuMas";
 import { abreUnaLista, esCasillaDe } from "../comunes/escape";
 import { ListaLetra } from "../comunes/ListaDesplegable";
@@ -229,8 +233,12 @@ type Info = {
   /** Un GRUPO elegido (Plan 8): su barra. Y si está plegado. */
   grupo: boolean;
   plegado: boolean;
-  /** Dos o más cosas elegidas (sin ningún grupo entre ellas): el botón «Agrupar». */
+  /** Dos o más cosas elegidas: el botón «Agrupar» (también con grupos entre ellas: quedan dentro del nuevo). */
   puedeAgrupar: boolean;
+  /** Grupos dentro de grupos: por qué «Agrupar» sale apagado (pasaría de 5 niveles), o `null`. */
+  motivoNoAgrupar: string | null;
+  /** Hay algún grupo entre lo elegido (entonces no sale «Juntar»: es para cosas sueltas). */
+  conGrupos: boolean;
   /** Una MEZCLA sin barra propia (2026-09-29, opción A): Relleno, Borde, Agrupar, Alinear, candado y «⋯». */
   mezcla: boolean;
   /** Solo trazos a mano: Color, Grosor y Opacidad, como el estuche de Dibujo. */
@@ -362,6 +370,8 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
     grupo: false,
     plegado: false,
     puedeAgrupar: false,
+    motivoNoAgrupar: null,
+    conGrupos: false,
     mezcla: false,
     trazos: false,
     imagenes: false,
@@ -379,15 +389,32 @@ function leerInfo(api: ExcalidrawImperativeAPI): Info | null {
   // LIBRE y solo lo cambia a ello (antes pintaba también lo bloqueado). Las
   // acciones de Excalidraw se lo saltan también (vendor `pizarraEjecutarAccion`)
   if (formas.some((e) => e.locked)) formas = formas.filter((e) => !e.locked);
+  // «Agrupar» con lo elegido: dónde iría el grupo nuevo (dentro del grupo común,
+  // si lo hay) y, si pasaría de 5 niveles de grupos, por qué no (sale apagado)
+  const motivoAgrupar = () =>
+    pizarraAgruparEn(
+      api.getSceneElements().filter((e) => !e.isDeleted),
+      formas.map((e) => e.id),
+    ).motivo;
   // Un GRUPO (Plan 8): su barra. Con más cosas a la vez, la barrita de las
-  // mezclas, sin «Agrupar» (un grupo no va dentro de otro) ni «Alinear»
+  // mezclas, con «Agrupar» (grupos dentro de grupos, 2026-11-10: los elegidos
+  // quedan dentro del nuevo) pero sin «Juntar»
   if (formas.some(esGrupo)) {
     if (editando) return null;
     if (formas.length === 1) return { ...base, formas, grupo: true, plegado: esPlegado(formas[0]) };
-    return { ...base, formas, mezcla: true, alinear: puedeAlinear(formas, false) };
+    return {
+      ...base,
+      formas,
+      mezcla: true,
+      alinear: puedeAlinear(formas, false),
+      puedeAgrupar: true,
+      conGrupos: true,
+      motivoNoAgrupar: motivoAgrupar(),
+    };
   }
   // «Agrupar» (1 A): con dos o más cosas elegidas y sin estar escribiendo
   const puedeAgrupar = !editando && formas.length >= 2;
+  if (puedeAgrupar) base.motivoNoAgrupar = motivoAgrupar();
   // «Alinear y repartir» (Plan 13), junto a «Agrupar»
   const alinear = puedeAlinear(formas, !!editando);
   // Flechas y líneas: su barra. Escribiendo su texto, también, con lo del texto
@@ -671,6 +698,8 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
     info.grupo,
     info.plegado,
     info.puedeAgrupar,
+    info.motivoNoAgrupar,
+    info.conGrupos,
     info.mezcla,
     info.trazos,
     info.imagenes,
@@ -1515,9 +1544,9 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
         alSalir={() => setNombre(null)}
       />
       {/* en una forma (Plan 17; antes, solo en las notas), «Auto» (la letra se
-          ajusta sola) o un tope: si no cabe, la letra baja lo justo (vendor
-          actions/actionPizarraTope.ts). Con palabras elegidas escribiendo, el
-          tamaño de ESAS palabras (Plan 13) */}
+          ajusta sola) o un número FIJO (2026-11-10, punto 9 A): si no cabe, la
+          forma crece (vendor actions/actionPizarraTope.ts). Con palabras elegidas
+          escribiendo, el tamaño de ESAS palabras (Plan 13) */}
       {info.ajustan && !porPalabras ? (
         <SelectorTamano
           valor={tope || tamano}
@@ -1525,7 +1554,11 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
           alAuto={() => accionForma("pizarraTopeTexto", null)}
           alCambiar={(t) => accionForma("pizarraTopeTexto", t)}
           alTerminar={alLienzo}
-          apagado={sinTexto}
+          ayudaAuto="La letra se ajusta a la forma"
+          ayudaNumeros="Fijo: si no cabe, la forma crece"
+          // en una forma, el tamaño es SUYO (no de su texto): se elige también
+          // vacía y el texto nace con él (2026-11-10: antes salía apagado y en un
+          // círculo vacío no se podía elegir la letra antes de escribir)
           alPasar={mostrarNombre}
           alSalir={() => setNombre(null)}
         />
@@ -1533,7 +1566,11 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
         <SelectorTamano
           valor={tamano}
           mezclado={tamanoMezclado}
-          alCambiar={(t) => accion("changeFontSize", t)}
+          alCambiar={(t) => {
+            accion("changeFontSize", t);
+            // un texto suelto entero: los siguientes salen de este tamaño (punto 13 B)
+            if (info.textos && !porPalabras) guardarUltimoTamano(t);
+          }}
           alTerminar={alLienzo}
           apagado={sinTexto}
           alPasar={mostrarNombre}
@@ -1563,6 +1600,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
   );
 
   // «Agrupar» (Plan 8, 1 A): con la palabra, y el atajo al pasar el ratón
+  // (grupos dentro de grupos: apagado, con su motivo, si pasaría de 5 niveles)
   const botonAgrupar = boton(
     "Agrupar lo elegido (Ctrl+G)",
     <>
@@ -1570,8 +1608,41 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
       <span>Agrupar</span>
     </>,
     agrupar,
-    { texto: true },
+    { texto: true, apagado: info.motivoNoAgrupar ?? undefined },
   );
+  // «Juntar» (2026-11-10, punto 3 A): el «Agrupar objetos» de Miro, el grupo
+  // INVISIBLE de Excalidraw (se mueven juntas, un clic elige todas, doble clic una
+  // sola). Si lo elegido ya está junto, el mismo botón dice «Separar». «Agrupar»
+  // (Ctrl+G) sigue siendo el Grupo con nombre y color
+  const grupoComun = formas[0]?.groupIds.at(-1);
+  const yaJuntas = formas.length >= 2 && !!grupoComun && formas.every((e) => e.groupIds.includes(grupoComun));
+  const botonJuntar = yaJuntas
+    ? boton(
+        "Separar (Ctrl+Alt+Mayús+G)",
+        <>
+          <IconLayersSubtract />
+          <span>Separar</span>
+        </>,
+        () => {
+          setAbierta(null);
+          api.pizarraEjecutarAccion("ungroup" as NombreAccion);
+          alLienzo();
+        },
+        { texto: true },
+      )
+    : boton(
+        "Juntar: se mueven juntas (Ctrl+Alt+G)",
+        <>
+          <IconLayersUnion />
+          <span>Juntar</span>
+        </>,
+        () => {
+          setAbierta(null);
+          api.pizarraEjecutarAccion("group" as NombreAccion);
+          alLienzo();
+        },
+        { texto: true },
+      );
   // «Alinear y repartir» (Plan 13), justo detrás de «Agrupar»
   const botonAlinear =
     info.alinear.alinear &&
@@ -1583,7 +1654,12 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
       .map((t) => t.filter(Boolean))
       .filter((t) => t.length)
       .flatMap((t, i) => (i ? [<div key={`raya-${i}`} className="pizarra-barra-forma__separador" />, ...t] : t));
-  const agruparYAlinear = [info.puedeAgrupar && botonAgrupar, botonAlinear];
+  const agruparYAlinear = [
+    info.puedeAgrupar && botonAgrupar,
+    // «Juntar» es para cosas sueltas: con un grupo entre lo elegido, no
+    info.puedeAgrupar && !info.conGrupos && botonJuntar,
+    botonAlinear,
+  ];
   const candadoYMas = [
     boton("Bloquear (Ctrl+Mayús+L)", <IconoCandadoAbierto />, () => accionForma("toggleElementLock")),
     boton("Más", <IconDots />, abrir("mas"), { ventanita: "mas" }),

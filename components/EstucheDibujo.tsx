@@ -24,6 +24,7 @@ import { useSitioPanel } from "./panelesIzquierda";
 import { LAPICES, PUNTOS_GROSOR } from "./lapices";
 import { temaElegido } from "./temas/eleccion";
 import { coloresLapiz } from "./temas/paletas";
+import { estaEscribiendo } from "./comunes/escribiendo";
 
 /**
  * El ESTUCHE de Dibujo de la barra nueva (components/BarraHerramientas.tsx):
@@ -266,7 +267,7 @@ export function EstucheDibujo({
       if (e.key !== "Escape" || e.defaultPrevented) return;
       // `instanceof`: una tecla lanzada sobre `document` no tiene `closest`
       const objetivo = e.target instanceof Element ? e.target : null;
-      if (objetivo?.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (estaEscribiendo(objetivo)) return;
       const s = api.getAppState();
       if (s.activeTool.type !== "freedraw" || s.newElement) return;
       api.setActiveTool({ type: "selection" });

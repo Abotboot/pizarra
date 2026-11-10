@@ -19,6 +19,7 @@ import { updateActiveTool } from "../utils";
 import { TrashIcon } from "../components/icons";
 import { CaptureUpdateAction } from "../store";
 import { getContainerElement } from "../element/textElement";
+import { pizarraDescendientesDeGrupos } from "../element/pizarraGruposArbol";
 
 const deleteSelectedElements = (
   elements: readonly ExcalidrawElement[],
@@ -31,6 +32,21 @@ const deleteSelectedElements = (
       appState,
     ).map((el) => el.id),
   );
+  // PIZARRA (grupos dentro de grupos): borrar un grupo borra también los grupos
+  // de dentro (y, con ellos, lo de dentro de cada uno)
+  if (framesToBeDeleted.size) {
+    const vivos = elements.filter((el) => !el.isDeleted);
+    const porId = new Map(vivos.map((el) => [el.id, el]));
+    for (const id of pizarraDescendientesDeGrupos(
+      [...framesToBeDeleted],
+      vivos,
+    )) {
+      const el = porId.get(id);
+      if (el && isFrameLikeElement(el)) {
+        framesToBeDeleted.add(id);
+      }
+    }
+  }
 
   const selectedElementIds: Record<ExcalidrawElement["id"], true> = {};
 

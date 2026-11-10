@@ -45,6 +45,21 @@ export declare const pizarraEncoge: (caja: Caja) => boolean;
  */
 export declare const pizarraTopeDe: (caja: Caja) => number | null;
 /**
+ * PIZARRA (2026-11-10, punto 9 de Alejandro, opción A): un tamaño FIJO. Elegir un
+ * número en «Tamaño» de la barra lo deja fijo (`pizarraTexto.fijo`): la letra NO
+ * baja y, si el texto no cabe, la FORMA crece (el «crece» de Excalidraw de
+ * siempre, que vuelve a encoger al borrar). «Auto» sigue ajustando la letra. Las
+ * formas de antes y el `tamano` del MCP siguen siendo un tope (sin `fijo`).
+ */
+export declare const pizarraLetraFija: (caja: Caja) => boolean;
+/**
+ * ¿La letra se ENCOGE para caber (la forma no crece)? Las formas con texto, salvo
+ * las de tamaño fijo. Es lo que decide «encoger la letra o crecer la forma» al
+ * medir (textElement, newElement, textWysiwyg); `pizarraEncoge` sigue diciendo
+ * si la forma tiene «Tamaño» con «Auto» y tope (la barra, Tab, el «+»).
+ */
+export declare const pizarraAjustaLetra: (caja: Caja) => boolean;
+/**
  * La letra más grande de una forma (la de una vacía o con poco texto): el tope
  * elegido o, en «Auto», el 20 % del lado corto.
  */

@@ -35,7 +35,7 @@ import { getElementAbsoluteCoords } from ".";
 import { getResizedElementAbsoluteCoords } from "./bounds";
 import { getBoundTextMaxWidth, pizarraLetraQueCabe } from "./textElement";
 // PIZARRA (Plan 17): la letra se ajusta a la forma (antes, solo en las notas)
-import { pizarraConMarcaDeAjuste, pizarraEncoge } from "./pizarraAjuste";
+import { pizarraAjustaLetra, pizarraConMarcaDeAjuste } from "./pizarraAjuste";
 import { wrapText } from "./textWrapping";
 import {
   getRichTextPlainText,
@@ -457,7 +457,8 @@ export const refreshTextDimensions = (
   // devuelve; antes, solo en las notas).
   // Con el texto NUEVO (`text`): el `originalText` del elemento aún es el de
   // antes de la tecla (medido: con él, la letra iba una tecla por detrás)
-  const esNota = !!container && pizarraEncoge(container);
+  // (2026-11-10: con tamaño fijo, la letra no se toca: la forma crece)
+  const esNota = !!container && pizarraAjustaLetra(container);
   const textElement =
     esNota && container
       ? {

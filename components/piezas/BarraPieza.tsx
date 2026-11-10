@@ -595,6 +595,7 @@ function Barra({ api, info }: { api: ExcalidrawImperativeAPI; info: Info }) {
                 ids={ids}
                 tabla={pizarraTablaDe(primera)}
                 cual={b.lista}
+                casillas={casillas}
                 alPasar={mostrarNombre}
                 alSalir={() => setNombre(null)}
                 alLienzo={alLienzo}

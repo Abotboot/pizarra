@@ -23,6 +23,7 @@ import { getFontString } from "../utils";
 import { TEXT_AUTOWRAP_THRESHOLD } from "../constants";
 import { getGridPoint } from "../snapping";
 import { getMinTextElementWidth } from "./textMeasurements";
+import { pizarraDescendientesDeGrupos } from "./pizarraGruposArbol";
 
 export const dragSelectedElements = (
   pointerDownState: PointerDownState,
@@ -69,8 +70,12 @@ export const dragSelectedElements = (
     .map((f) => f.id);
 
   if (frames.length > 0) {
-    for (const element of scene.getNonDeletedElements()) {
-      if (element.frameId !== null && frames.includes(element.frameId)) {
+    // PIZARRA (grupos dentro de grupos): lo de dentro a CUALQUIER profundidad
+    // (lo de los grupos de dentro también se va con el de fuera)
+    const vivos = scene.getNonDeletedElements();
+    const dentro = new Set(pizarraDescendientesDeGrupos(frames, vivos));
+    for (const element of vivos) {
+      if (dentro.has(element.id)) {
         elementsToUpdate.add(element);
       }
     }

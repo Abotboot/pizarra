@@ -3,7 +3,7 @@
 import { CaptureUpdateAction, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { IconArrowsMove, IconExternalLink, IconLoader2, IconX } from "@tabler/icons-react";
+import { IconArrowsMaximize, IconArrowsMinimize, IconArrowsMove, IconExternalLink, IconLoader2, IconX } from "@tabler/icons-react";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as EventoPuntero } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -21,9 +21,9 @@ import { estaEscondido, gruposPlegados } from "../grupos/catalogo";
 import { paginaBloqueada } from "../paginas/eventos";
 import { alSonarOtro, avisarQueSuena } from "../reproduciendo";
 import { alAbrirFicha } from "../abrirFicha";
-import { registrarPegadorDelMenu } from "../comunes/pegarMenu";
 import { insertarPublicacion } from "./insertar";
 import "./redes.css";
+import { estaEscribiendo } from "../comunes/escribiendo";
 
 /**
  * Todo lo que pasa ALREDEDOR de las fichas de publicaciones (Plan 11), por
@@ -57,9 +57,9 @@ import "./redes.css";
  *   (rayas de alinear, flechas enganchadas, grupos, un paso de deshacer).
  * - PEGAR un enlace de las 4 redes: con Ctrl+V (captura en `window`: antes que
  *   Excalidraw, que haría con YouTube y X su «embed», cargando la red al abrir la
- *   pizarra) y con el clic derecho → «Pegar» (Excalidraw lee el portapapeles él
- *   mismo, sin el evento del navegador: se coge el clic en su menú). Su ficha,
- *   donde está el ratón. Ctrl+Mayús+V pega texto.
+ *   pizarra) y con el clic derecho → «Pegar» (que llega como el mismo `paste`:
+ *   components/comunes/pegarMenu.ts). Su ficha, donde está el ratón (con el menú,
+ *   donde se hizo el clic derecho). Ctrl+Mayús+V pega texto.
  * - Las fichas NO se recortan ni se voltean (como las de adjuntos: la marca
  *   `.pizarra-adjunto-elegido` esconde esos botones).
  *
@@ -78,11 +78,18 @@ const TRAS_PREPARADO_MS = 1500;
 // (Loom no dice nada al reproductor de fuera: se enseña al cargar su página y un poco)
 const COMO_MUCHO_MS: Record<Red, number> = { instagram: 2500, x: 2500, youtube: 5000, tiktok: 5000, loom: 1500 };
 
-// (el visor de un PDF, Plan 22, tiene sus teclas: como una casilla)
-const editable = (t: EventTarget | null) =>
-  t instanceof HTMLElement && !!t.closest("input, textarea, select, [contenteditable='true'], [data-pizarra-visor-pdf]");
-
 const elegidos = (s: AppState) => Object.keys(s.selectedElementIds).filter((id) => s.selectedElementIds[id]);
+
+/**
+ * Por dónde iba cada vídeo (id de su ficha → segundos), para que al volver a
+ * abrirlo siga ahí (2026-11-10, punto 7 de Alejandro). Lo dicen YouTube
+ * (`infoDelivery` con `currentTime`) y TikTok (`onCurrentTime`); Instagram, X y
+ * Loom no dicen por dónde van: esos empiezan de cero. Mientras la pestaña esté
+ * abierta (como la página de un PDF, pdf/abierto.ts); al terminar el vídeo, se olvida.
+ */
+const SEGUNDOS = new Map<string, number>();
+/** «Ver en grande» (opción 8 A): la parte de la pizarra que ocupa. */
+const GRANDE = 0.8;
 
 /** Los datos de la ficha, si el elemento es una publicación (imagen viva con `customData.pizarraPublicacion`). */
 export function publicacionDe(e: ExcalidrawElement | undefined | null): DatosPublicacion | null {
@@ -90,7 +97,16 @@ export function publicacionDe(e: ExcalidrawElement | undefined | null): DatosPub
   return datosPublicacion(e.customData);
 }
 
-type Aviso = { alto: number | null; pintado: boolean; sonando: boolean; preparado: boolean };
+type Aviso = {
+  alto: number | null;
+  pintado: boolean;
+  sonando: boolean;
+  preparado: boolean;
+  /** Por dónde va (segundos), si la red lo dice. */
+  tiempo: number | null;
+  /** El vídeo ha terminado (YouTube `playerState` 0, TikTok `onStateChange` 0). */
+  terminado: boolean;
+};
 
 /**
  * Lo que dice el reproductor (medido el 2026-09-28): su alto (Instagram
@@ -100,7 +116,7 @@ type Aviso = { alto: number | null; pintado: boolean; sonando: boolean; preparad
  * `onPlayerReady`).
  */
 function mensajeDelReproductor(dato: unknown): Aviso {
-  const nada: Aviso = { alto: null, pintado: false, sonando: false, preparado: false };
+  const nada: Aviso = { alto: null, pintado: false, sonando: false, preparado: false, tiempo: null, terminado: false };
   let d = dato;
   if (typeof d === "string") {
     try {
@@ -113,7 +129,7 @@ function mensajeDelReproductor(dato: unknown): Aviso {
     type?: unknown;
     value?: unknown;
     event?: unknown;
-    info?: { playerState?: unknown } | null;
+    info?: { playerState?: unknown; currentTime?: unknown } | null;
     details?: { height?: unknown };
     "x-tiktok-player"?: unknown;
     "twttr.embed"?: { method?: unknown; params?: { height?: unknown }[] };
@@ -123,11 +139,24 @@ function mensajeDelReproductor(dato: unknown): Aviso {
   const alto = o.type === "MEASURE" ? o.details?.height : metodo === "twttr.private.resize" ? o["twttr.embed"]?.params?.[0]?.height : null;
   const tiktok = o["x-tiktok-player"] === true;
   const estado = o.event === "infoDelivery" ? o.info?.playerState : tiktok && o.type === "onStateChange" ? o.value : null;
+  // por dónde va: YouTube en `info.currentTime`; TikTok en `onCurrentTime` (su valor,
+  // un número o `{ currentTime }`)
+  const valor = o.value as { currentTime?: unknown } | number | undefined;
+  const tiempo =
+    o.event === "infoDelivery"
+      ? o.info?.currentTime
+      : tiktok && o.type === "onCurrentTime"
+        ? typeof valor === "number"
+          ? valor
+          : valor?.currentTime
+        : null;
   return {
     alto: typeof alto === "number" && alto >= 80 && alto <= 6000 ? alto : null,
     pintado: metodo === "twttr.private.rendered",
     sonando: estado === 1 || estado === 2,
     preparado: o.event === "onReady" || (tiktok && o.type === "onPlayerReady"),
+    tiempo: typeof tiempo === "number" && Number.isFinite(tiempo) && tiempo >= 0 ? tiempo : null,
+    terminado: estado === 0,
   };
 }
 
@@ -138,6 +167,14 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
   const [marca, setMarca] = useState(false);
   const [arrastrando, setArrastrando] = useState(false);
   const [, setVista] = useState("");
+  // Por dónde empieza (fijo mientras suena: si cambiara, cambiaría su dirección y se recargaría)
+  const [desde, setDesde] = useState(0);
+  // «Ver en grande» (opción 8 A): el MISMO reproductor, en el centro y al 80 %
+  const [grande, setGrande] = useState(false);
+  const grandeRef = useRef(false);
+  useEffect(() => {
+    grandeRef.current = grande;
+  }, [grande]);
   const activoRef = useRef<string | null>(null);
   const reproductor = useRef<HTMLIFrameElement>(null);
   const espera = useRef(0);
@@ -148,6 +185,7 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
     setActivo(null);
     setAltoReal(null);
     setListo(false);
+    setGrande(false);
   }, []);
 
   const reproducir = useCallback((e: ExcalidrawElement) => {
@@ -157,6 +195,8 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
     activoRef.current = e.id;
     setAltoReal(null);
     setListo(false);
+    setGrande(false);
+    setDesde(SEGUNDOS.get(e.id) ?? 0);
     setActivo(e.id);
   }, []);
 
@@ -207,7 +247,15 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
   useEffect(() => {
     const alMensaje = (e: MessageEvent) => {
       if (!reproductor.current || e.source !== reproductor.current.contentWindow) return;
-      const { alto, pintado, sonando, preparado } = mensajeDelReproductor(e.data);
+      const { alto, pintado, sonando, preparado, tiempo, terminado } = mensajeDelReproductor(e.data);
+      const id = activoRef.current;
+      if (id && terminado) SEGUNDOS.delete(id);
+      else if (id && tiempo !== null && tiempo > 0) SEGUNDOS.set(id, tiempo);
+      // TikTok no admite empezar en un segundo en su dirección: se le manda ahí al estar listo
+      if (preparado && id && e.origin === "https://www.tiktok.com") {
+        const s = SEGUNDOS.get(id);
+        if (s && s >= 1) (e.source as Window).postMessage({ type: "seekTo", value: s, "x-tiktok-player": true }, e.origin);
+      }
       // Instagram manda antes un alto a medias (medido: 226 de 547): ese no.
       // Lo previsto es el alto que tiene ahora (sin contar el encogido)
       const previsto = reproductor.current.parentElement?.offsetHeight ?? 0;
@@ -292,9 +340,11 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
 
     const alTeclear = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === "KeyV") pegarTexto = true;
-      if (editable(e.target)) return;
+      if (estaEscribiendo(e.target)) return;
       if (e.key === "Escape" && activoRef.current) {
-        parar();
+        // en grande, Escape lo devuelve a su sitio (sonando); si no, lo cierra
+        if (grandeRef.current) setGrande(false);
+        else parar();
         return;
       }
       const ids = elegidos(api.getAppState());
@@ -325,22 +375,14 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
       if (!reconocerEnlace(texto).ok) return; // no es de las 4 redes: lo de siempre
       // Las mismas condiciones que Excalidraw: foco en la pizarra, ratón encima
       const c = contenedor();
-      if (!c || !c.contains(document.activeElement) || editable(document.activeElement)) return;
+      if (!c || !c.contains(document.activeElement) || estaEscribiendo(document.activeElement)) return;
       if (!puntero || !(document.elementFromPoint(puntero.x, puntero.y) instanceof HTMLCanvasElement)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       pegarPublicacion(texto, puntero);
     };
 
-    // «Pegar» en el menú del clic derecho: si es un enlace de las 4 redes, su
-    // ficha (la pieza común, components/comunes/pegarMenu.ts; si no, lo de siempre)
-    const quitarDelMenu = registrarPegadorDelMenu((texto, donde) => {
-      const limpio = texto.trim();
-      if (!reconocerEnlace(limpio).ok) return false;
-      api.updateScene({ appState: { contextMenu: null } });
-      pegarPublicacion(limpio, donde);
-      return true;
-    });
+    // («Pegar» del clic derecho llega aquí como un `paste` más: components/comunes/pegarMenu.ts)
 
     const alMover = (e: PointerEvent) => {
       puntero = { x: e.clientX, y: e.clientY };
@@ -363,7 +405,6 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
       window.removeEventListener("keydown", alTeclear, true);
       window.removeEventListener("keyup", alSoltarTecla, true);
       window.removeEventListener("paste", alPegar, true);
-      quitarDelMenu();
       window.removeEventListener("pointermove", alMover, true);
     };
   }, [api, pizarraId, reproducir, parar]);
@@ -441,12 +482,22 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
   const datos = publicacionDe(encima);
 
   let reproductorEncima = null;
+  let velo = null;
   if (encima && datos) {
     const z = s.zoom.value;
+    // En grande (8 A): centrado, al 80 % de la pizarra con la forma de su ficha y sin
+    // girar. Es el MISMO árbol (caja → reproductor → iframe) con otro estilo: si el
+    // iframe cambiara de sitio en la página, se recargaría y empezaría de nuevo
+    const fichaW = encima.width;
+    const fichaH = encima.height;
+    const cw = contenedor.clientWidth;
+    const ch = contenedor.clientHeight;
+    const escalaGrande = Math.min((cw * GRANDE) / fichaW, (ch * GRANDE - 40) / fichaH);
+    const enGrande = grande ? { w: fichaW * escalaGrande, h: fichaH * escalaGrande } : null;
     // A su tamaño REAL en pantalla (la red manda la calidad que ve); por debajo
     // de su ancho mínimo, a ese ancho y encogido
-    const anchoPantalla = encima.width * z;
-    const altoPantalla = encima.height * z;
+    const anchoPantalla = enGrande ? enGrande.w : encima.width * z;
+    const altoPantalla = enGrande ? enGrande.h : encima.height * z;
     const ancho = Math.max(anchoPantalla, ANCHO_MINIMO[datos.red]);
     const escala = anchoPantalla / ancho;
     const tarjeta = datos.red === "instagram" || datos.red === "x";
@@ -455,11 +506,33 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
     // El marco rodea el reproductor (si Instagram o X miden más, también eso)
     const altoMarco = Math.max(altoPantalla, alto * escala);
     const red = NOMBRE_RED[datos.red];
+    const estiloCaja = enGrande
+      ? { left: (cw - enGrande.w) / 2, top: (ch - enGrande.h) / 2 + 20, width: enGrande.w, height: enGrande.h }
+      : cajaEnPantalla(encima, s);
+    if (grande) {
+      // Detrás del reproductor: un clic en lo oscuro lo devuelve a su sitio (sonando)
+      velo = (
+        <div
+          className="pizarra-publicacion__velo"
+          aria-hidden
+          onPointerDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setGrande(false);
+          }}
+        />
+      );
+    }
     reproductorEncima = (
-      <div className="pizarra-adjunto__caja pizarra-publicacion__caja" style={cajaEnPantalla(encima, s)}>
-        {/* El marco: se coge para moverla (el reproductor va encima, en medio) */}
+      <div
+        className="pizarra-adjunto__caja pizarra-publicacion__caja"
+        data-grande={grande ? "si" : undefined}
+        style={estiloCaja}
+      >
+        {/* El marco: se coge para moverla (el reproductor va encima, en medio). En grande, no */}
         <div
           className="pizarra-publicacion__marco"
+          hidden={grande}
           style={{ left: -MARCO, top: -MARCO, width: anchoPantalla + MARCO * 2, height: altoMarco + MARCO * 2 }}
           onPointerDown={arrastrar}
         />
@@ -475,7 +548,7 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
           <iframe
             key={encima.id}
             ref={reproductor}
-            src={reproductorDe(datos, window.location.origin)}
+            src={reproductorDe(datos, window.location.origin, desde)}
             title={`Publicación de ${red}`}
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write"
             allowFullScreen
@@ -506,9 +579,20 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
           </div>
         )}
         <div className="pizarra-publicacion__mandos">
-          <button type="button" className="pizarra-publicacion__mover" onPointerDown={arrastrar}>
-            <IconArrowsMove stroke={1.8} />
-            Mover
+          {!grande && (
+            <button type="button" className="pizarra-publicacion__mover" onPointerDown={arrastrar}>
+              <IconArrowsMove stroke={1.8} />
+              Mover
+            </button>
+          )}
+          <button
+            type="button"
+            className="pizarra-publicacion__grande"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setGrande((g) => !g)}
+          >
+            {grande ? <IconArrowsMinimize stroke={1.8} /> : <IconArrowsMaximize stroke={1.8} />}
+            {grande ? "Volver a su sitio" : "Ver en grande"}
           </button>
           <a href={enlaceDe(datos)} target="_blank" rel="noopener noreferrer" onMouseDown={(e) => e.preventDefault()}>
             Abrir en {red}
@@ -525,6 +609,8 @@ export function CapaPublicaciones({ api, pizarraId }: { api: ExcalidrawImperativ
   return createPortal(
     <>
       {marca && <i className="pizarra-adjunto-elegido" hidden />}
+      {/* el velo, ANTES y siempre en su hueco: el reproductor no cambia de sitio en la lista */}
+      {velo}
       {reproductorEncima}
     </>,
     contenedor,

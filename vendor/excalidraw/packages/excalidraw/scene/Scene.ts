@@ -26,6 +26,7 @@ import { arrayToMap } from "../utils";
 import { toBrandedType } from "../utils";
 import { ENV } from "../constants";
 import { getElementsInGroup } from "../groups";
+import { pizarraOrdenarConGrupos } from "../element/pizarraGruposArbol";
 
 type ElementIdKey = InstanceType<typeof LinearElementEditor>["elementId"];
 type ElementKey = ExcalidrawElement | ElementIdKey;
@@ -296,7 +297,13 @@ class Scene {
 
     validateIndicesThrottled(_nextElements);
 
-    this.elements = syncInvalidIndices(_nextElements);
+    // PIZARRA (grupos dentro de grupos): con un grupo dentro de otro, lo de
+    // dentro de cada grupo justo antes de él, a cada nivel (sin grupos dentro
+    // de grupos, la MISMA lista: no cambia nada de lo de siempre). Lo cambiado
+    // de sitio recibe su índice nuevo en `syncInvalidIndices`
+    this.elements = syncInvalidIndices(
+      pizarraOrdenarConGrupos(_nextElements) as ExcalidrawElement[],
+    );
     this.elementsMap.clear();
     this.elements.forEach((element) => {
       if (isFrameLikeElement(element)) {

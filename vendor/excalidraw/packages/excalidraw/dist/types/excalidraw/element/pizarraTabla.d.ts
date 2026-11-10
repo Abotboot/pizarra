@@ -55,7 +55,46 @@ export type PizarraCelda = {
      */
     resaltados?: PizarraTramo[];
     resaltadoTexto?: string;
+    /**
+     * PIZARRA (2026-11-10, punto 5 B): el tamaño de la letra de ESTA casilla, en
+     * px de la pizarra. Sin él, el de la tabla (`tam`).
+     */
+    tam?: number;
+    /**
+     * PIZARRA (2026-11-10, punto 5 B): el formato POR PALABRA, como en un texto:
+     * el texto de la casilla en trozos, cada uno con sus marcas. Unidos dan
+     * EXACTAMENTE `texto` (que sigue siendo el texto plano: lo usan ordenar y
+     * filtrar, pegar, el MCP y el subrayador). Si alguien cambia `texto` sin
+     * tocar esto, ya no casa y se ignora (se dibuja como texto llano, con las
+     * marcas de la casilla entera). Las marcas de la casilla (negrita, color…)
+     * valen para todo su texto; las de un trozo se suman (y su color manda).
+     */
+    rico?: PizarraTrozoCelda[];
 };
+/**
+ * PIZARRA (2026-11-10, punto 5 B): un trozo de una casilla con su formato. La
+ * misma forma que un trozo del texto con formato de la pizarra (`RichTextRun`
+ * de element/types.ts), con las marcas que admite una casilla. Un salto de
+ * línea va dentro del texto (`\n`).
+ */
+export type PizarraTrozoCelda = {
+    text: string;
+    bold?: true;
+    italic?: true;
+    underline?: true;
+    strike?: true;
+    color?: string;
+    /** el tamaño de estas palabras, como proporción del de la casilla (como `size` en los textos) */
+    size?: number;
+};
+/** Las marcas que se encienden o apagan de un trozo, y su nombre en la casilla entera. */
+export declare const PIZARRA_MARCAS_TROZO: {
+    readonly bold: "negrita";
+    readonly italic: "cursiva";
+    readonly underline: "subrayado";
+    readonly strike: "tachado";
+};
+export type PizarraMarcaTrozo = keyof typeof PIZARRA_MARCAS_TROZO;
 export declare const PIZARRA_TIPOS_COLUMNA: readonly ["texto", "numero", "estado", "fecha"];
 export type PizarraTipoColumna = (typeof PIZARRA_TIPOS_COLUMNA)[number];
 export type PizarraDatosTabla = {
@@ -100,6 +139,12 @@ export declare const PIZARRA_TABLA_MAX = 30;
 /** El interlineado de las casillas. */
 export declare const PIZARRA_TABLA_INTERLINEADO = 1.3;
 export declare const PIZARRA_ESTILO_TABLA: PizarraEstiloTabla;
+/**
+ * Los trozos de una casilla, limpios: sin trozos vacíos, los seguidos con las
+ * mismas marcas en uno, y solo si unidos dan `texto` y alguno lleva algo (si
+ * no, `undefined`: la casilla es texto llano).
+ */
+export declare const pizarraTrozosLimpios: (v: unknown, texto: string) => PizarraTrozoCelda[] | undefined;
 /** La tabla de un elemento (comprobada: sin casillas de más ni de menos), o `null`. */
 export declare const pizarraTablaDe: (elemento: {
     type: string;
@@ -143,6 +188,39 @@ export declare const pizarraCeldaSinResaltado: (celda: PizarraCelda, desde?: num
  * juntas desde el texto de la primera vez).
  */
 export declare const pizarraTablaRebasada: (tabla: PizarraTabla) => PizarraTabla;
+/** El tamaño de la letra de una casilla: el suyo o, si no tiene, el de la tabla. */
+export declare const pizarraTamDeCelda: (tabla: Pick<PizarraTabla, "tam">, celda: Pick<PizarraCelda, "tam">) => number;
+/** El texto de una casilla en trozos (uno solo, sin marcas, si es texto llano; ninguno si está vacía). */
+export declare const pizarraTrozosDeCelda: (celda: Pick<PizarraCelda, "texto" | "rico">) => PizarraTrozoCelda[];
+/**
+ * La casilla con estos trozos: su `texto` pasa a ser el de los trozos, y sin
+ * `rico` si ninguno lleva marcas. Lo resaltado se recoloca solo al guardar
+ * (`pizarraTablaRebasada`).
+ */
+export declare const pizarraCeldaConTrozos: (celda: PizarraCelda, trozos: readonly PizarraTrozoCelda[]) => PizarraCelda;
+/**
+ * La casilla sin estas marcas en sus trozos: lo que se hace al cambiarlas a la
+ * casilla ENTERA desde la barra (poner o quitar la negrita de toda la casilla
+ * quita la de sus palabras, como en un texto).
+ */
+export declare const pizarraCeldaSinMarcasDeTrozo: (celda: PizarraCelda, marcas: readonly (PizarraMarcaTrozo | "color" | "size")[]) => PizarraCelda;
+/** ¿Tiene TODO el texto de la casilla esta marca? (la casilla entera, o todos sus trozos con letras) */
+export declare const pizarraCeldaConMarca: (celda: PizarraCelda, marca: PizarraMarcaTrozo) => boolean;
+/**
+ * El tamaño que se ve en una casilla (px), o `null` si sus palabras tienen
+ * varios. Una casilla vacía, el suyo.
+ */
+export declare const pizarraTamVistoDeCelda: (tabla: Pick<PizarraTabla, "tam">, celda: PizarraCelda) => number | null;
+/**
+ * Las líneas de un texto en un ancho, como `pizarraPartir` (la MISMA regla),
+ * pero midiendo TRAMOS del texto (`medir(desde, hasta)`): para una casilla con
+ * palabras de distinto formato. Devuelve dónde empieza y acaba cada línea
+ * (sin los espacios del final).
+ */
+export declare const pizarraPartirTramos: (texto: string, ancho: number, medir: (desde: number, hasta: number) => number) => {
+    desde: number;
+    hasta: number;
+}[];
 /** ¿Tiene alguna casilla de la tabla algo resaltado? */
 export declare const pizarraTablaConResaltado: (tabla: Pick<PizarraTabla, "celdas">) => boolean;
 /**

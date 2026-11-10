@@ -94,9 +94,17 @@ export const LETRAS: Readonly<Record<string, number>> = {
   "Archivo Black": 37,
   "Courier Prime": 38,
 };
+
+/**
+ * La letra de FÁBRICA de la Pizarra para todo lo nuevo: Noto Sans (2026-11-10,
+ * Alejandro: «por defecto quiero que la letra sea Noto Sans, no Excalifont»).
+ * Textos, formas, flechas, tablas, gráficos y el MCP (con un estilo que trae
+ * letras, la del estilo). Lo que ya está dibujado no cambia.
+ */
+export const LETRA_DE_FABRICA = LETRAS["Noto Sans"];
 export const Letra = z
   .enum(Object.keys(LETRAS) as [string, ...string[]])
-  .describe("Tipo de letra. Por defecto «Inter». Títulos llamativos: «Montserrat», «Abril Fatface», «Bangers»; a mano: «Caveat»");
+  .describe("Tipo de letra. Por defecto «Noto Sans» (o la del estilo de la pizarra). Títulos llamativos: «Montserrat», «Abril Fatface», «Bangers»; a mano: «Caveat»");
 
 /** Los tamaños de la lista (los de Miro: components/PizarraFontSize.tsx). Otros valen también. */
 export const TAMANOS = [10, 12, 14, 16, 18, 24, 36, 48, 64, 80, 144, 288] as const;
@@ -452,7 +460,7 @@ export const PiezaFlecha = z.object({
   texto: z.string().min(1).max(500).optional().describe("Texto sobre la flecha (p. ej. «Sí», «después»)"),
   // Plan 19 (plantillas): lo que se curva (las de la serpiente, alternando) y la letra de su texto
   curvatura: z.number().min(-0.6).max(0.6).optional().describe("«curva»: cuánto se curva y hacia qué lado (−0,6 a 0,6; por defecto 0,15)"),
-  letra: Letra.optional().describe("La letra de su texto (por defecto Inter)"),
+  letra: Letra.optional().describe("La letra de su texto (por defecto Noto Sans, o la del estilo)"),
   tamano: Tamano.optional().describe("El tamaño de su texto (por defecto 16)"),
   colorTexto: Color.optional().describe("El color de su texto (por defecto, el de la flecha)"),
 });
@@ -460,7 +468,11 @@ export const PiezaFlecha = z.object({
 export const PiezaGrupo = z.object({
   tipo: z.literal("grupo"),
   ref: Ref.optional(),
-  contiene: z.array(z.string().min(1).max(64)).min(1).max(500).describe("Las piezas de dentro: `ref` de esta tanda o ids"),
+  contiene: z
+    .array(z.string().min(1).max(64))
+    .min(1)
+    .max(500)
+    .describe("Las piezas de dentro: `ref` de esta tanda o ids (también otros grupos: grupos dentro de grupos, hasta 5 niveles)"),
   nombre: z.string().min(1).max(120).optional(),
   color: z
     .enum(Object.keys(COLORES_GRUPO_MCP) as [string, ...string[]])
@@ -531,19 +543,48 @@ export const PiezaGrafico = z.object({
 
 const MAX_TABLA = 30;
 
+/**
+ * Un trozo de una casilla con su formato (2026-11-10, punto 5 B: formato POR
+ * PALABRA en una tabla): lo de un trozo de texto que admite una casilla.
+ */
+export const TrozoCelda = Trozo.pick({
+  texto: true,
+  negrita: true,
+  cursiva: true,
+  subrayado: true,
+  tachado: true,
+  color: true,
+  tamano: true,
+});
+
 const Celda = z.union([
   z.string().max(2000),
-  z.object({
-    texto: z.string().max(2000),
-    negrita: z.boolean().optional(),
-    cursiva: z.boolean().optional(),
-    subrayado: z.boolean().optional(),
-    tachado: z.boolean().optional(),
-    color: Color.optional(),
-    relleno: Color.optional(),
-    alinear: Alinear.optional(),
-  }),
+  z
+    .object({
+      texto: z.string().max(2000).optional().describe("Su texto (con `trozos`, no hace falta: es el de los trozos)"),
+      negrita: z.boolean().optional(),
+      cursiva: z.boolean().optional(),
+      subrayado: z.boolean().optional(),
+      tachado: z.boolean().optional(),
+      color: Color.optional(),
+      relleno: Color.optional(),
+      alinear: Alinear.optional(),
+      // 2026-11-10, punto 5 B: tamaño de ESTA casilla y formato por palabra
+      tamano: Tamano.optional().describe("Tamaño de letra de ESTA casilla (si no, el de la tabla)"),
+      trozos: z
+        .array(TrozoCelda)
+        .min(1)
+        .max(100)
+        .optional()
+        .describe("Formato POR PALABRA: el texto de la casilla en trozos (negrita, color, tamano… de cada uno). Unidos, son su texto; un salto de línea, «\\n» dentro de un trozo"),
+    })
+    .refine((c) => c.texto !== undefined || !!c.trozos, "una casilla lleva `texto` o `trozos`")
+    .refine((c) => !c.trozos || c.texto === undefined || c.trozos.map((t) => t.texto).join("") === c.texto, "`texto` tiene que ser los `trozos` unidos (o no ponerlo)"),
 ]);
+
+/** El texto de una casilla del MCP (el suyo o el de sus trozos unidos). */
+export const textoDeCelda = (c: z.infer<typeof Celda>) =>
+  typeof c === "string" ? c : c.trozos ? c.trozos.map((t) => t.texto).join("") : (c.texto ?? "");
 
 export const PiezaTabla = z.object({
   tipo: z.literal("tabla"),
@@ -552,7 +593,9 @@ export const PiezaTabla = z.object({
     .array(z.array(Celda).min(1).max(MAX_TABLA, `como mucho ${MAX_TABLA} columnas`))
     .min(1)
     .max(MAX_TABLA, `como mucho ${MAX_TABLA} filas`)
-    .describe("Las filas, cada una con sus casillas (texto o { texto, negrita, color, relleno, alinear… }). La primera es la cabecera"),
+    .describe(
+      "Las filas, cada una con sus casillas (texto o { texto, negrita, color, relleno, alinear, tamano… }; por palabra, { trozos: [{ texto, negrita, color, tamano… }] }). La primera es la cabecera",
+    ),
   cabecera: z.boolean().optional().describe("La primera fila, de cabecera (oscura, en negrita): sí, por defecto"),
   colorCabecera: Color.optional(),
   rayas: z.boolean().optional().describe("Filas alternas un poco más oscuras"),

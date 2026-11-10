@@ -2403,6 +2403,36 @@ tolerancia de `FranjaPaginas.tsx`, el imán de la recta o el chivato, se repiten
 - Una línea en modo de edición de puntos (Ctrl+Intro) que se deja a medias por un error de la prueba descoloca las siguientes: recargar la página.
 - Una miniatura se pulsa sobre `.pizarra-franja__dibujo` (el `DIV` de fuera no tiene el manejador).
 
+**Las pruebas de los 13 puntos** (2026-11-10, plan aprobado sobre maqueta `plans/maquetas-13-puntos.html`:
+2 ok · 3 A · 4 ok · 5 B · 6 A · 8 A · 9 A · 10 A+B+C+D · 12 ok · 13 B, enlace con candado y Noto Sans de fábrica;
+medido en una pizarra de PRUEBAS por el enlace https, pestaña A LA VISTA en Comet). Piezas nuevas:
+`components/comunes/pegarMenu.ts` (`usePegarDelMenu`: LA puerta de «Pegar» del clic derecho, fabrica el
+mismo `paste` que Ctrl+V), `components/comunes/escribiendo.ts` (`estaEscribiendo`: UNA forma de saber si
+la tecla va a algo editable; `[contenteditable='true']` no veía las casillas `plaintext-only`),
+`components/comunes/useAltSinMenu.ts`, `components/texto/ultimoTamano.ts`, vendor
+`element/pizarraImanes.ts` (PURO, `npm run probar:imanes`), `element/pizarraGruposArbol.ts` (PURO, `npm run
+probar:grupos`), `components/tabla/BarraEscribiendo.tsx` y `rico.ts`. Si se toca lo de una fila, se repite:
+
+| # | Qué | Tiene que pasar |
+|---|---|---|
+| 13P-1 | Pegar con el clic derecho | Con el portapapeles de un enlace de YouTube / un texto / datos de Sheets: ficha, texto (Noto Sans 36) y «Elige el gráfico», los tres en el punto del clic derecho y con el menú cerrado (la LECTURA se simuló cambiando `navigator.clipboard.read`: escribir en el portapapeles desde la página se cuelga sin el foco y leerlo pide el permiso de Chrome, que da Alejandro la primera vez). Sin candado: «Para pegar desde aquí hace falta el enlace con candado: pulsa Ctrl+V» |
+| 13P-2 | La «L» en una casilla | Escribir «hola lila» en una casilla con el teclado de verdad → se escribe entera y la herramienta sigue en Selección |
+| 13P-3 | Vídeo | YouTube sonando, ×, Enter → la dirección lleva `start=34` (siguió donde iba). «Ver en grande» → 1.386 de 1.733 (80 %), velo detrás y el MISMO `contentWindow` (no se recarga); «Volver a su sitio» → 320 de ancho, mismo `contentWindow`. ⚠️ Probar los vídeos SIN SONIDO (molesta a Alejandro) |
+| 13P-4 | Texto nuevo y letra | Texto, tabla y gráfico nuevos con `fontFamily`/`letra` 12 (Noto Sans); texto pegado a 36; `probar:texto` 7/7 |
+| 13P-5 | Viñetas | Una lista escrita con «- » se dibuja con CÍRCULOS del tamaño de los del editor al salir del texto |
+| 13P-6 | Tamaño fijo | Círculo vacío: «Tamaño» YA activo (antes apagado «primero escribe algo»); 16 → `pizarraTexto { tope: 16, fijo: true }`; texto largo → letra 16 y el círculo 300 → 385 de alto; `probar:ajuste` 6/6 |
+| 13P-7 | Juntar | Texto + rectángulo → «Juntar» → mismos `groupIds`, el botón dice «Separar»; un clic real en el texto elige los dos |
+| 13P-8 | Imanes | Texto al centro de un rectángulo → se pega (320, 175) con las dos rayas que lo cruzan; 4 rombos en página vacía → hueco horizontal 170 = vertical 170 con dos rayas rosas; estirar 100 → 140 con «= 140» en las dos; alinear con una pieza fuera de la pantalla (120,5); Alt + pasar por otra → 120 y 20 (los esperados); `probar:imanes` 7/7. ⚠️ En una página llena, el hueco en cruz se pega a los huecos de otras piezas (es lo correcto): medir en una página vacía |
+| 13P-9 | Colores de la tabla | Asa ⋮⋮ de la columna → 3 casillas elegidas, barra «… de las casillas elegidas»; Amarillo claro → la columna entera; «Sin relleno» → la cabecera `#ffffff` (no vuelve a negro) con la letra oscura |
+| 13P-10 | Formato por palabra | Doble clic en una casilla → editor TipTap con foco; «El plan más vendido», Mayús+← ×11, Ctrl+B y Tamaño 24 → `rico: [{text:"El plan "},{text:"más vendido",bold:true,size:1.5}]`, dibujado así y la fila crece; `probar:tabla` 20/20 (tablas de antes idénticas) |
+| 13P-11 | Menú de la columna | 254 de ancho y las 4 opciones en una línea (32 de alto cada una) |
+| 13P-12 | Grupos dentro de grupos | 3 grupos → «Agrupar» → los 3 con `frameId` del nuevo, «Grupo · 3 grupos»; Plegar → carpeta «3 grupos · 6 cosas» y nada de dentro a la vista; 2 Ctrl+Z → 3 grupos sueltos sin plegar; 2 rehacer → igual que antes y se guarda; `probar:grupos` 21/21 |
+| 13P-13 | Enlace con candado | https → 200; `100.79.70.74:3000/` y `localhost:3000/…` → 307 al enlace; `/api` por la IP → 200; `Host` falso → 403; `isSecureContext` verdadero; Funnel sigue solo en el 443 |
+| 13P-14 | Lo de siempre | Las 34+ suites de node sin fallos, `npx tsc --noEmit` y `eslint` limpios, compilación de vendor |
+
+**Sin medir desde aquí:** el iPhone y la tablet con el enlace nuevo, el permiso de leer el portapapeles de
+Chrome la primera vez, el dedo de verdad, y TikTok recordando el segundo (`seekTo` sin medir).
+
 **Las pruebas del Plan 25** (2026-10-06, el panel de Láser, Dibujo y Borrador se pliega al tocar la
 pizarra; pizarra de pruebas del 3000 con clics y un arrastre de verdad, y el móvil en un `<iframe>`
 de 375 × 812). Si se toca `plegada` / `PLEGABLES_EN_ORDENADOR` / `elegir` de
@@ -2916,6 +2946,18 @@ la rama `fichas` de `BarraForma.tsx` o `pizarraMargenes`, se repiten:
 ordenador de verdad (en la pestaña en 0 × 0 Excalidraw deja el ☰ abajo, como en el móvil: su arriba
 sale de `limiteArriba`, el mismo que usan los «Apuntes»). Word y TXT siguen por su camino de antes
 (`abrirDocumento`), sin tocar.
+
+**⚠️ Desde el 2026-11-10 el enlace es CON CANDADO: `https://desktop-546qugg.tailc3d309.ts.net:8443`**
+(punto 1 de Alejandro: sin https el navegador no deja leer el portapapeles desde «Pegar» del clic
+derecho). Lo da `tailscale serve --bg --https=8443 http://127.0.0.1:3000` (solo dentro de la red de
+Tailscale, SIN Funnel; se guarda en Tailscale y vuelve solo tras reiniciar). ⚠️ El puerto 443 de ese
+nombre es del «Conector Obsidian» (Funnel, público): no tocarlo. Tailscale pasa el `Host` tal cual
+(`desktop-546qugg.tailc3d309.ts.net:8443`, medido con un eco), así que `Origin` y `Host` coinciden.
+`.env.local` lleva `PIZARRA_ENLACE` (lib/origen.ts `enlacePizarra`): ese nombre es anfitrión permitido
+y proxy.ts manda las PÁGINAS de `100.79.70.74:3000`, `localhost` y `127.0.0.1` (307) al enlace nuevo;
+las rutas `/api` no se redirigen (pestañas viejas, MCP de una sesión anterior). `.mcp.json` →
+`PIZARRA_URL` el enlace https (reiniciar Claude Code para que lo coja). Lo de abajo (la IP y
+`PIZARRA_RED`) sigue valiendo como entrada de las rutas `/api` y como historia.
 
 **Tailscale: el MISMO enlace en el PC, el iPhone y la tablet** (2026-10-06, pedido por Alejandro:
 «exactamente el mismo enlace en los tres… déjalo fijo siempre»). Su red privada (tailnet de

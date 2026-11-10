@@ -1,25 +1,24 @@
 // Pruebas del tamaño de un texto nuevo (botón «Texto», decisión «B» del
-// 2026-10-06, components/texto/tamano.ts). Se lanzan con `npm run probar:texto`:
+// 2026-10-06 y punto 13 B del 2026-11-10, components/texto/tamano.ts). Se lanzan
+// con `npm run probar:texto`:
 //   node --experimental-strip-types --test scripts/probar-texto.mjs
 //
-// Un texto nuevo sale SIEMPRE del mismo tamaño en la pizarra (24), con cualquier
-// zoom, y su número es uno de los de la lista (como en Miro y Canva, medidos el
-// 2026-10-06). Antes (2026-09-28) se dividía por el zoom para verse igual de
-// grande en pantalla. Si esto falla, un texto nuevo vuelve a cambiar de tamaño
-// según el zoom con el que se escribió.
+// Un texto nuevo sale SIEMPRE del mismo tamaño en la pizarra, con cualquier zoom:
+// 36 de fábrica, o el último que se eligió en un texto suelto. Si esto falla, un
+// texto nuevo vuelve a cambiar de tamaño según el zoom, o se olvida lo elegido.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LETRA_NUEVA, tamanoTextoNuevo } from "../components/texto/tamano.ts";
+import { LETRA_NUEVA, tamanoDeTextoNuevo, tamanoTextoNuevo } from "../components/texto/tamano.ts";
 
 // los 12 de Miro (vendor components/PizarraFontSize.tsx, PIZARRA_FONT_SIZES)
 const TAMANOS = [10, 12, 14, 16, 18, 24, 36, 48, 64, 80, 144, 288];
 
-test("la letra de un texto nuevo es 24, esté el zoom como esté", () => {
-  assert.equal(LETRA_NUEVA, 24);
+test("la letra de fábrica de un texto nuevo es 36, esté el zoom como esté", () => {
+  assert.equal(LETRA_NUEVA, 36);
   // ya no hay zoom: la función ni lo recibe, así que no puede depender de él
   assert.equal(tamanoTextoNuevo.length, 1);
-  assert.equal(tamanoTextoNuevo(TAMANOS), 24);
+  assert.equal(tamanoTextoNuevo(TAMANOS), 36);
 });
 
 test("siempre uno de la lista", () => {
@@ -37,6 +36,17 @@ test("fuera de la lista, el extremo: muy grande 288, muy pequeño 10", () => {
 });
 
 test("una lista vacía no rompe nada: sale la base", () => {
-  assert.equal(tamanoTextoNuevo([]), 24);
-  assert.equal(tamanoTextoNuevo([], 36), 36);
+  assert.equal(tamanoTextoNuevo([]), 36);
+  assert.equal(tamanoTextoNuevo([], 24), 24);
+});
+
+test("recuerda el último elegido (punto 13 B), también uno escrito a mano", () => {
+  assert.equal(tamanoDeTextoNuevo(48, TAMANOS), 48);
+  assert.equal(tamanoDeTextoNuevo(30, TAMANOS), 30);
+});
+
+test("sin último, o uno que no vale: el de fábrica", () => {
+  for (const malo of [null, undefined, 0, -5, Number.NaN, Number.POSITIVE_INFINITY, 5000]) {
+    assert.equal(tamanoDeTextoNuevo(malo, TAMANOS), 36);
+  }
 });

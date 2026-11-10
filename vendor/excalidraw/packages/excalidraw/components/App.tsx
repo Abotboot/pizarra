@@ -104,6 +104,7 @@ import {
   dragSelectedElements,
   duplicateElement,
   getCommonBounds,
+  getElementBounds,
   getCursorForResizingElement,
   getDragOffsetXY,
   getElementWithTransformHandleType,
@@ -414,6 +415,7 @@ import {
   getFrameLikeTitle,
   getElementsOverlappingFrame,
   filterElementsEligibleAsFrameChildren,
+  elementsAreInFrameBounds,
 } from "../frame";
 import {
   excludeElementsInFramesFromSelection,
@@ -438,6 +440,8 @@ import {
   isSnappingEnabled,
   getVisibleGaps,
   getReferenceSnapPoints,
+  getReferenceBounds,
+  pizarraLineasConAlt,
   SnapCache,
   isGridModeEnabled,
   getGridPoint,
@@ -520,6 +524,10 @@ const PIZARRA_ACCIONES: ReadonlySet<ActionName> = new Set<ActionName>([
   "pizarraTopeTexto",
   // PIZARRA (Plan 8): «Agrupar» encima de lo elegido y Ctrl+G
   "wrapSelectionInFrame",
+  // PIZARRA (2026-11-10, punto 3 A): «Juntar» y «Separar» (el grupo invisible de
+  // Excalidraw, como el «Agrupar objetos» de Miro), Ctrl+Alt+G y Ctrl+Alt+Mayús+G
+  "group",
+  "ungroup",
   // PIZARRA (Plan 13): «Alinear y repartir» junto a «Agrupar»
   "alignTop",
   "alignBottom",
@@ -630,8 +638,17 @@ import {
   pizarraCosasPorGrupo,
   pizarraPlegado,
   pizarraSinEscondidos,
-  pizarraTextoCosas,
+  pizarraEscondido,
+  pizarraCuentaConAlgo,
+  pizarraTextoCuentaGrupo,
 } from "../element/pizarraGrupo";
+// PIZARRA (grupos dentro de grupos): el árbol de los grupos
+import {
+  pizarraAntepasadosGrupo,
+  pizarraDescendientesDeGrupos,
+  pizarraGrupoMasInterior,
+  pizarraMotivoNoPuedeIrDentro,
+} from "../element/pizarraGruposArbol";
 import { searchItemInFocusAtom } from "./SearchMenu";
 import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
 // PIZARRA (2026-10-06): el imán para poner recta una flecha o una línea
@@ -1532,7 +1549,7 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   /** PIZARRA (Plan 8): las cosas de cada grupo la última vez que se pintó su nombre. */
-  private pizarraCosasNombre = new Map<string, number>();
+  private pizarraCosasNombre = new Map<string, string>();
 
   private getFrameNameDOMId = (frameElement: ExcalidrawElement) => {
     return `${this.id}-frame-name-${frameElement.id}`;
@@ -1610,8 +1627,17 @@ class App extends React.Component<AppProps, AppState> {
     const cosasPorGrupo = pizarraCosasPorGrupo(
       this.scene.getNonDeletedElements(),
     );
+    const pizarraMapa = this.scene.getNonDeletedElementsMap();
 
     return this.scene.getNonDeletedFramesLikes().map((f) => {
+      // PIZARRA (grupos dentro de grupos): un grupo escondido dentro de otro
+      // plegado no enseña su nombre
+      if (pizarraEscondido(f, pizarraMapa)) {
+        if (this.state.editingFrame === f.id) {
+          this.resetEditingFrame(f);
+        }
+        return null;
+      }
       if (
         !isElementInViewport(
           f,
@@ -1649,7 +1675,11 @@ class App extends React.Component<AppProps, AppState> {
 
       // PIZARRA (Plan 8): el nombre de un grupo: «Ideas · 3 cosas» y un lápiz
       // para cambiarlo
-      const cosas = cosasPorGrupo.get(f.id) ?? 0;
+      // PIZARRA (grupos dentro de grupos): «Ideas · 3 grupos», «2 grupos · 1 cosa»
+      const cuenta = cosasPorGrupo.get(f.id);
+      const cosas = pizarraCuentaConAlgo(cuenta)
+        ? pizarraTextoCuentaGrupo(cuenta)
+        : "";
       if (this.pizarraCosasNombre.get(f.id) !== cosas) {
         // el nombre cambia de ancho: la zona donde se agarra, también
         this.pizarraCosasNombre.set(f.id, cosas);
@@ -1778,10 +1808,10 @@ class App extends React.Component<AppProps, AppState> {
                   )
                 : frameName}
             </span>
-            {cosas > 0 && (
+            {cosas && (
               <span className="pizarra-grupo-nombre__cosas">
                 {" · "}
-                {pizarraTextoCosas(cosas)}
+                {cosas}
               </span>
             )}
             {!this.state.viewModeEnabled && isFrameElement(f) && (
@@ -4630,7 +4660,11 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
     let crecio = false;
-    for (const id of grupos) {
+    // PIZARRA (grupos dentro de grupos): si un grupo crece, el de fuera de él
+    // puede quedarse corto: se mira también (y así hacia fuera)
+    const pendientes = [...grupos];
+    while (pendientes.length) {
+      const id = pendientes.shift()!;
       const grupo = elementsMap.get(id);
       if (!grupo || !isFrameElement(grupo) || esGrupoPlegado(grupo)) {
         continue;
@@ -4660,6 +4694,13 @@ class App extends React.Component<AppProps, AppState> {
         height: ny2 - ny1,
       });
       crecio = true;
+      if (
+        grupo.frameId &&
+        !excluir?.has(grupo.frameId) &&
+        !pendientes.includes(grupo.frameId)
+      ) {
+        pendientes.push(grupo.frameId);
+      }
     }
     return crecio;
   };
@@ -4719,6 +4760,12 @@ class App extends React.Component<AppProps, AppState> {
       return false;
     }
     const elegidos: Record<string, true> = {};
+    // PIZARRA (grupos dentro de grupos): lo de dentro (también los grupos de
+    // dentro, tal cual) pasa al grupo de FUERA del que se deshace (al primero
+    // de fuera que no se deshaga también), o queda suelto
+    const deFuera = (id: string) =>
+      pizarraAntepasadosGrupo(id, elementsMap).find((g) => !grupos.has(g)) ??
+      null;
     const siguientes = this.scene.getElementsIncludingDeleted().map((el) => {
       if (grupos.has(el.id)) {
         return newElementWith(el, { isDeleted: true });
@@ -4727,7 +4774,7 @@ class App extends React.Component<AppProps, AppState> {
         if (!el.isDeleted && !(isTextElement(el) && el.containerId)) {
           elegidos[el.id] = true;
         }
-        return newElementWith(el, { frameId: null });
+        return newElementWith(el, { frameId: deFuera(el.frameId) });
       }
       return el;
     });
@@ -4761,6 +4808,32 @@ class App extends React.Component<AppProps, AppState> {
     if (plegar === !!plegado) {
       return false;
     }
+    const siguiente = this.pizarraGrupoPlegadoONo(grupo, plegar);
+    this.store.shouldCaptureIncrement();
+    this.scene.replaceAllElements(
+      this.scene
+        .getElementsIncludingDeleted()
+        .map((el) => (el.id === id ? siguiente : el)),
+    );
+    this.setState((prevState) => ({
+      ...selectGroupsForSelectedElements(
+        { editingGroupId: null, selectedElementIds: { [id]: true } },
+        this.scene.getNonDeletedElements(),
+        prevState,
+        this,
+      ),
+      selectedLinearElement: null,
+      editingFrame: null,
+    }));
+    return true;
+  };
+
+  /** PIZARRA (Plan 8): el grupo plegado (una carpeta) o desplegado, sin guardarlo. */
+  private pizarraGrupoPlegadoONo = (
+    grupo: ExcalidrawFrameLikeElement,
+    plegar: boolean,
+  ) => {
+    const plegado = pizarraPlegado(grupo);
     const { pizarraGrupo, ...otrosDatos } = grupo.customData ?? {};
     const { plegado: _antes, ...datosGrupo } = (pizarraGrupo ?? {}) as Record<
       string,
@@ -4782,8 +4855,8 @@ class App extends React.Component<AppProps, AppState> {
           },
         })
       : newElementWith(grupo, {
-          width: plegado!.ancho,
-          height: plegado!.alto,
+          width: plegado?.ancho ?? grupo.width,
+          height: plegado?.alto ?? grupo.height,
           customData: {
             ...otrosDatos,
             pizarraGrupo: {
@@ -4792,23 +4865,7 @@ class App extends React.Component<AppProps, AppState> {
             },
           },
         });
-    this.store.shouldCaptureIncrement();
-    this.scene.replaceAllElements(
-      this.scene
-        .getElementsIncludingDeleted()
-        .map((el) => (el.id === id ? siguiente : el)),
-    );
-    this.setState((prevState) => ({
-      ...selectGroupsForSelectedElements(
-        { editingGroupId: null, selectedElementIds: { [id]: true } },
-        this.scene.getNonDeletedElements(),
-        prevState,
-        this,
-      ),
-      selectedLinearElement: null,
-      editingFrame: null,
-    }));
-    return true;
+    return siguiente;
   };
 
   /**
@@ -4866,9 +4923,35 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   public pizarraIrAGrupo = (id: string) => {
-    const grupo = this.scene.getNonDeletedElementsMap().get(id);
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    const grupo = elementsMap.get(id);
     if (!grupo || !isFrameLikeElement(grupo)) {
       return false;
+    }
+    // PIZARRA (grupos dentro de grupos): si está dentro de un grupo plegado, se
+    // despliegan los de fuera (en UN paso de deshacer) para poder verlo
+    const plegadosDeFuera = new Map<string, ExcalidrawElement>();
+    for (const grupoId of pizarraAntepasadosGrupo(id, elementsMap)) {
+      const deFuera = elementsMap.get(grupoId);
+      if (
+        deFuera &&
+        isFrameElement(deFuera) &&
+        esGrupoPlegado(deFuera) &&
+        !deFuera.locked
+      ) {
+        plegadosDeFuera.set(
+          deFuera.id,
+          this.pizarraGrupoPlegadoONo(deFuera, false),
+        );
+      }
+    }
+    if (plegadosDeFuera.size) {
+      this.store.shouldCaptureIncrement();
+      this.scene.replaceAllElements(
+        this.scene
+          .getElementsIncludingDeleted()
+          .map((el) => plegadosDeFuera.get(el.id) ?? el),
+      );
     }
     this.scrollToContent(grupo, {
       fitToViewport: true,
@@ -4919,12 +5002,18 @@ class App extends React.Component<AppProps, AppState> {
       return false;
     }
     const elementsMap = this.scene.getNonDeletedElementsMap();
-    const grupo = this.scene
-      .getNonDeletedFramesLikes()
-      .filter((frame) =>
-        isCursorInFrame({ x: sceneX, y: sceneY }, frame, elementsMap),
-      )
-      .at(-1);
+    // PIZARRA (grupos dentro de grupos): el de DENTRO (no el último de la
+    // lista, que es el de fuera) y nunca uno escondido en otro plegado
+    const grupo = pizarraGrupoMasInterior(
+      this.scene
+        .getNonDeletedFramesLikes()
+        .filter(
+          (frame) =>
+            isCursorInFrame({ x: sceneX, y: sceneY }, frame, elementsMap) &&
+            !pizarraEscondido(frame, elementsMap),
+        ),
+      elementsMap,
+    );
     if (!grupo) {
       return false;
     }
@@ -7877,21 +7966,60 @@ class App extends React.Component<AppProps, AppState> {
     }
   };
 
-  private getTopLayerFrameAtSceneCoords = (sceneCoords: {
-    x: number;
-    y: number;
-  }) => {
+  private getTopLayerFrameAtSceneCoords = (
+    sceneCoords: {
+      x: number;
+      y: number;
+    },
+    // PIZARRA (grupos dentro de grupos): qué grupos valen (p. ej. no el que se
+    // arrastra ni los suyos)
+    pizarraVale?: (frame: ExcalidrawFrameLikeElement) => boolean,
+  ) => {
     const elementsMap = this.scene.getNonDeletedElementsMap();
-    // PIZARRA (Plan 8): en un grupo plegado no se mete nada
+    // PIZARRA (Plan 8): en un grupo plegado no se mete nada (ni en uno
+    // escondido dentro de otro plegado)
     const frames = this.scene
       .getNonDeletedFramesLikes()
       .filter(
         (frame): frame is ExcalidrawFrameLikeElement =>
           !esGrupoPlegado(frame) &&
-          isCursorInFrame(sceneCoords, frame, elementsMap),
+          isCursorInFrame(sceneCoords, frame, elementsMap) &&
+          !pizarraEscondido(frame, elementsMap) &&
+          (!pizarraVale || pizarraVale(frame)),
       );
 
-    return frames.length ? frames[frames.length - 1] : null;
+    // PIZARRA (grupos dentro de grupos): con un grupo dentro de otro, gana el
+    // de DENTRO (en las capas va antes que el de fuera; antes ganaba el último)
+    return pizarraGrupoMasInterior(frames, elementsMap);
+  };
+
+  /**
+   * PIZARRA (grupos dentro de grupos): el grupo donde caerá lo que se está
+   * arrastrando: el más interior bajo el punto, sin contar los grupos que se
+   * arrastran ni los de dentro de ellos, y donde quepan sin pasar de 5 niveles.
+   * Un GRUPO arrastrado solo entra en otro si cabe ENTERO dentro (no basta con
+   * que lo toque, como una forma): así, mover un grupo grande por encima de uno
+   * pequeño no lo mete dentro sin querer.
+   */
+  private pizarraGrupoDestinoEn = (sceneCoords: { x: number; y: number }) => {
+    const elegidos = this.scene.getSelectedElements(this.state);
+    const gruposElegidos = elegidos.filter((element) =>
+      isFrameLikeElement(element),
+    );
+    if (!gruposElegidos.length) {
+      return this.getTopLayerFrameAtSceneCoords(sceneCoords);
+    }
+    const ids = gruposElegidos.map((element) => element.id);
+    const vivos = this.scene.getNonDeletedElements();
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    const fuera = new Set([...ids, ...pizarraDescendientesDeGrupos(ids, vivos)]);
+    return this.getTopLayerFrameAtSceneCoords(
+      sceneCoords,
+      (frame) =>
+        !fuera.has(frame.id) &&
+        elementsAreInFrameBounds(gruposElegidos, frame, elementsMap) &&
+        pizarraMotivoNoPuedeIrDentro(vivos, ids, frame.id) === null,
+    );
   };
 
   private handleCanvasPointerMove = (
@@ -8023,6 +8151,35 @@ class App extends React.Component<AppProps, AppState> {
           snapLines: nextSnapLines,
           originSnapOffset: nextOriginOffset,
         };
+      });
+    } else if (
+      // PIZARRA (2026-11-10, imán A con Alt, como Figma): con algo elegido y la
+      // herramienta de elegir, mantener Alt y pasar por otra pieza enseña la
+      // distancia entre las dos (al soltar Alt, el siguiente movimiento la quita)
+      event.altKey &&
+      this.state.activeTool.type === "selection" &&
+      this.state.objectsSnapModeEnabled &&
+      !this.state.newElement &&
+      !this.state.selectedElementsAreBeingDragged &&
+      !this.state.selectionElement &&
+      !this.state.editingTextElement &&
+      Object.keys(this.state.selectedElementIds).length > 0
+    ) {
+      const elegidos = this.scene.getSelectedElements(this.state);
+      const encima = this.getElementAtPosition(scenePointerX, scenePointerY);
+      const lineas =
+        elegidos.length &&
+        encima &&
+        !this.state.selectedElementIds[encima.id] &&
+        !(isTextElement(encima) && elegidos.some((e) => e.id === encima.containerId))
+          ? pizarraLineasConAlt(
+              getCommonBounds(elegidos),
+              getElementBounds(encima, this.scene.getNonDeletedElementsMap()),
+            )
+          : [];
+      this.setState((prevState) => {
+        const siguientes = updateStable(prevState.snapLines, lineas);
+        return siguientes === prevState.snapLines ? null : { snapLines: siguientes };
       });
     } else if (
       !this.state.newElement &&
@@ -9947,17 +10104,32 @@ class App extends React.Component<AppProps, AppState> {
 
                 // if hitElement is frame-like, deselect all of its elements
                 // if they are selected
+                // PIZARRA (grupos dentro de grupos): un grupo y lo de dentro de
+                // él (a cualquier profundidad) no se eligen a la vez
+                const pizarraMapa = this.scene.getNonDeletedElementsMap();
+                const pizarraConGrupoDeFueraElegido = pizarraAntepasadosGrupo(
+                  hitElement.id,
+                  pizarraMapa,
+                ).some((grupo) => nextSelectedElementIds[grupo]);
                 if (isFrameLikeElement(hitElement)) {
-                  getFrameChildren(
-                    previouslySelectedElements,
-                    hitElement.id,
-                  ).forEach((element) => {
-                    delete nextSelectedElementIds[element.id];
+                  const pizarraDentro = new Set(
+                    pizarraDescendientesDeGrupos(
+                      [hitElement.id],
+                      this.scene.getNonDeletedElements(),
+                    ),
+                  );
+                  previouslySelectedElements.forEach((element) => {
+                    if (pizarraDentro.has(element.id)) {
+                      delete nextSelectedElementIds[element.id];
+                    }
                   });
+                  if (pizarraConGrupoDeFueraElegido) {
+                    delete nextSelectedElementIds[hitElement.id];
+                  }
                 } else if (hitElement.frameId) {
                   // if hitElement is in a frame and its frame has been selected
                   // disable selection for the given element
-                  if (nextSelectedElementIds[hitElement.frameId]) {
+                  if (pizarraConGrupoDeFueraElegido) {
                     delete nextSelectedElementIds[hitElement.id];
                   }
                 } else {
@@ -10582,6 +10754,15 @@ class App extends React.Component<AppProps, AppState> {
         : this.getEffectiveGridSize(),
     );
 
+    // PIZARRA (grupos dentro de grupos): un grupo dibujado dentro de otro, dentro
+    // de él (si no pasa de 5 niveles)
+    const pizarraVivos = this.scene.getNonDeletedElements();
+    const pizarraDentroDe = this.getTopLayerFrameAtSceneCoords(
+      { x: gridX, y: gridY },
+      (grupo) =>
+        pizarraMotivoNoPuedeIrDentro(pizarraVivos, [], grupo.id, true) === null,
+    );
+
     const constructorOpts = {
       x: gridX,
       y: gridY,
@@ -10590,6 +10771,7 @@ class App extends React.Component<AppProps, AppState> {
       opacity: 100,
       locked: false,
       ...FRAME_STYLE,
+      frameId: pizarraDentroDe ? pizarraDentroDe.id : null,
     } as const;
 
     const frame =
@@ -10620,6 +10802,16 @@ class App extends React.Component<AppProps, AppState> {
     ) {
       SnapCache.setReferenceSnapPoints(
         getReferenceSnapPoints(
+          this.scene.getNonDeletedElements(),
+          selectedElements,
+          this.state,
+          this.scene.getNonDeletedElementsMap(),
+        ),
+      );
+      // PIZARRA (2026-11-10): y sus cajas (distancias, hueco en cruz, mismo
+      // tamaño y la cruz de centrar: element/pizarraImanes.ts)
+      SnapCache.setReferenceBounds(
+        getReferenceBounds(
           this.scene.getNonDeletedElements(),
           selectedElements,
           this.state,
@@ -10967,12 +11159,9 @@ class App extends React.Component<AppProps, AppState> {
           return;
         }
 
-        const selectedElementsHasAFrame = selectedElements.find((e) =>
-          isFrameLikeElement(e),
-        );
-        const topLayerFrame = this.getTopLayerFrameAtSceneCoords(pointerCoords);
-        const frameToHighlight =
-          topLayerFrame && !selectedElementsHasAFrame ? topLayerFrame : null;
+        // PIZARRA (grupos dentro de grupos): un grupo arrastrado también puede
+        // caer dentro de otro (antes, con un marco entre lo elegido, nunca)
+        const frameToHighlight = this.pizarraGrupoDestinoEn(pointerCoords);
         // Only update the state if there is a difference
         if (this.state.frameToHighlight !== frameToHighlight) {
           flushSync(() => {
@@ -11637,6 +11826,7 @@ class App extends React.Component<AppProps, AppState> {
 
       SnapCache.setReferenceSnapPoints(null);
       SnapCache.setVisibleGaps(null);
+      SnapCache.setReferenceBounds(null);
 
       this.savePointer(childEvent.clientX, childEvent.clientY, "up");
 
@@ -12043,7 +12233,8 @@ class App extends React.Component<AppProps, AppState> {
           }
         } else {
           // update the relationships between selected elements and frames
-          const topLayerFrame = this.getTopLayerFrameAtSceneCoords(sceneCoords);
+          // PIZARRA (grupos dentro de grupos): el mismo destino que se resaltó
+          const topLayerFrame = this.pizarraGrupoDestinoEn(sceneCoords);
 
           const selectedElements = this.scene.getSelectedElements(this.state);
           let nextElements = this.scene.getElementsMapIncludingDeleted();
@@ -12345,7 +12536,11 @@ class App extends React.Component<AppProps, AppState> {
             }
           } else if (
             hitElement.frameId &&
-            this.state.selectedElementIds[hitElement.frameId]
+            // PIZARRA (grupos dentro de grupos): o un grupo de más fuera
+            pizarraAntepasadosGrupo(
+              hitElement.id,
+              this.scene.getNonDeletedElementsMap(),
+            ).some((grupo) => this.state.selectedElementIds[grupo])
           ) {
             // when hitElement is part of a selected frame, deselect the frame
             // to avoid frame and containing elements selected simultaneously
@@ -12358,6 +12553,13 @@ class App extends React.Component<AppProps, AppState> {
               };
               // deselect the frame
               delete nextSelectedElementIds[hitElement.frameId!];
+              // PIZARRA (grupos dentro de grupos): y los de más fuera
+              for (const grupo of pizarraAntepasadosGrupo(
+                hitElement.id,
+                this.scene.getNonDeletedElementsMap(),
+              )) {
+                delete nextSelectedElementIds[grupo];
+              }
 
               // deselect groups containing the frame
               (this.scene.getElement(hitElement.frameId!)?.groupIds ?? [])

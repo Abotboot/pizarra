@@ -2,6 +2,7 @@
 
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect } from "react";
+import { estaEscribiendo } from "../comunes/escribiendo";
 import { getAjustesLaser } from "./ajustesLaser";
 
 /**
@@ -35,9 +36,6 @@ const ponerActivo = (valor: boolean) => {
 };
 
 type Antes = AppState["activeTool"];
-
-const esEscritura = (objetivo: EventTarget | null) =>
-  objetivo instanceof Element && !!objetivo.closest("input, textarea, select, [contenteditable='true'], [data-pizarra-visor-pdf]");
 
 const esL = (e: KeyboardEvent) => e.key === "l" || e.key === "L";
 
@@ -75,11 +73,16 @@ export function useAtajoLaser(api: ExcalidrawImperativeAPI | null) {
       propias.add(l);
       const caja = document.querySelector(".excalidraw");
       (donde instanceof Node && donde.isConnected ? donde : (caja ?? document)).dispatchEvent(l);
+      // Si Excalidraw no la atendió (la tecla llegó a algo que no es suyo), el
+      // láser NO se queda puesto: se vuelve a la herramienta de antes
+      window.setTimeout(() => {
+        if (api.getAppState().activeTool.type === "laser" && antes.type !== "laser") volver(antes);
+      }, 0);
     };
 
     const alPulsar = (e: KeyboardEvent) => {
       if (propias.has(e) || !esL(e) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-      if (esEscritura(e.target) || api.getAppState().editingTextElement) return;
+      if (estaEscribiendo(e.target) || api.getAppState().editingTextElement) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (e.repeat || atajo) return;

@@ -40,6 +40,8 @@ import { useGrupos } from "./grupos/useGrupos";
 import { Apuntes } from "./apuntes/Apuntes";
 import { useAtajoLaser } from "./laser/useAtajoLaser";
 import { useFichasAjenas } from "./adjuntar/fichasAjenas";
+import { usePegarDelMenu } from "./comunes/pegarMenu";
+import { useAltSinMenu } from "./comunes/useAltSinMenu";
 import { AvisoLeyendo } from "./pasarATexto/AvisoLeyendo";
 import { usePasarATexto } from "./pasarATexto/usePasarATexto";
 import { useClicBloqueado } from "./useClicBloqueado";
@@ -48,7 +50,8 @@ import { usePaginas } from "./paginas/usePaginas";
 import { useMoverTablero } from "./useMoverTablero";
 import { useRuedaRaton } from "./useRuedaRaton";
 import { EnlaceAlPasar } from "./texto/EnlaceAlPasar";
-import { tamanoTextoNuevo } from "./texto/tamano";
+import { tamanoDeTextoNuevo } from "./texto/tamano";
+import { leerUltimoTamano } from "./texto/ultimoTamano";
 import { CanalMcp } from "./mcp/CanalMcp";
 import { usePlantillaInicial } from "./plantillas/usePlantillaInicial";
 
@@ -156,8 +159,9 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
       // vendor (renderer/renderSnaps.ts)
       objectsSnapModeEnabled: true,
       // Plan 20: la letra de lo nuevo, la del estilo de esta pizarra (Excalidraw no
-      // la guarda: se vuelve a poner al abrir cada página)
-      ...(estiloElegido().letras ? { currentItemFontFamily: letraDeLoNuevo(estiloElegido()) } : {}),
+      // la guarda: se pone al abrir la pizarra). Sin letras en el estilo, Noto Sans
+      // (2026-11-10: antes, la de fábrica de Excalidraw, Excalifont)
+      currentItemFontFamily: letraDeLoNuevo(estiloElegido()),
     }),
     [tema],
   );
@@ -180,6 +184,10 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
   useAtajoLaser(api);
   // AU-60: una ficha pegada desde OTRA pizarra se trae su archivo aquí
   useFichasAjenas(api, pizarra.id);
+  // «Pegar» del clic derecho = Ctrl+V: la puerta única (2026-11-10)
+  usePegarDelMenu(api);
+  // Alt en la pizarra = la distancia entre piezas (no el menú del navegador)
+  useAltSinMenu();
 
   // Plan 13: el tema de colores de ESTA pizarra (se recuerda en este navegador,
   // por pizarra). Antes de pintar lo de dentro: sus paletas lo leen. Repetirlo
@@ -187,11 +195,11 @@ function Lienzo({ datos, notas }: { datos: PizarraConPaginas; notas: PizarraAbie
   setPizarraDelTema(pizarra.id);
 
   // Un texto suelto nuevo (clic con «Texto», doble clic, pegar) sale SIEMPRE del
-  // mismo tamaño con cualquier zoom, 24 (decisión «B» del 2026-10-06, como Miro
-  // y Canva; antes 24 ÷ zoom). Lo pide Excalidraw al crearlo (vendor
-  // element/pizarraTexto.ts)
+  // mismo tamaño con cualquier zoom (decisión «B» del 2026-10-06, como Miro y
+  // Canva): 36 o el último elegido en un texto suelto (2026-11-10, punto 13 B).
+  // Lo pide Excalidraw al crearlo (vendor element/pizarraTexto.ts)
   useEffect(() => {
-    setPizarraTamanoTextoNuevo(() => tamanoTextoNuevo(PIZARRA_FONT_SIZES));
+    setPizarraTamanoTextoNuevo(() => tamanoDeTextoNuevo(leerUltimoTamano(), PIZARRA_FONT_SIZES));
     return () => setPizarraTamanoTextoNuevo(null);
   }, []);
 

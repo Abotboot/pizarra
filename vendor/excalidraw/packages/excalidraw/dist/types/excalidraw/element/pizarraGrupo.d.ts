@@ -1,5 +1,6 @@
 import { type PizarraTramo } from "./pizarraTramos";
-import type { ElementsMap, ExcalidrawElement, NonDeletedExcalidrawElement, RichText } from "./types";
+import { type PizarraCuentaGrupo } from "./pizarraGruposArbol";
+import type { ElementsMap, ExcalidrawElement, RichText } from "./types";
 /** El nombre de un grupo sin nombre puesto. */
 export declare const PIZARRA_GRUPO_NOMBRE = "Grupo";
 /** El margen alrededor de lo elegido al agrupar. */
@@ -26,10 +27,19 @@ export declare const pizarraEscondido: (element: ExcalidrawElement, elementsMap:
  */
 export declare const pizarraSinEscondidos: <T extends ExcalidrawElement>(elements: readonly T[], elementsMap: ElementsMap) => readonly T[];
 /**
- * Cuántas cosas tiene cada grupo dentro (sin contar los textos de dentro de
- * una forma, que van con ella), para el «· 3 cosas» de su nombre.
+ * Lo que tiene cada grupo dentro (sin contar los textos de dentro de una
+ * forma, que van con ella), para el «· 3 cosas» de su nombre. Desde los grupos
+ * dentro de grupos, también cuántos grupos tiene y todo lo que esconde
+ * plegado (pizarraGruposArbol.ts).
  */
-export declare const pizarraCosasPorGrupo: (elements: readonly NonDeletedExcalidrawElement[]) => Map<string, number>;
+export declare const pizarraCosasPorGrupo: (elements: readonly ExcalidrawElement[]) => Map<string, PizarraCuentaGrupo>;
+export { pizarraTextoCuentaGrupo, type PizarraCuentaGrupo, } from "./pizarraGruposArbol";
+/**
+ * PIZARRA (grupos dentro de grupos): los grupos de una lista, de FUERA a
+ * DENTRO, para pintar sus fondos (el de fuera primero: si no, taparía al de
+ * dentro, que en las capas va antes que él). Los del mismo nivel, en su orden.
+ */
+export declare const pizarraGruposDeFueraADentro: <T extends ExcalidrawElement>(elements: readonly T[], elementsMap: ElementsMap) => T[];
 /** «1 cosa», «3 cosas». */
 export declare const pizarraTextoCosas: (n: number) => string;
 /** El tamaño de una carpeta recién plegada. */
@@ -81,8 +91,10 @@ export declare const PIZARRA_COLOR_NOMBRE_CARPETA = "#1b1b1f";
 export declare const PIZARRA_COLOR_COSAS_CARPETA = "#6b6b73";
 /** El texto, cortado con «…» si no cabe en `max` con esa letra (CSS `font`). */
 export declare const pizarraRecortar: (texto: string, font: string, max: number) => string;
-/** Cuántas cosas tiene el grupo (con caché por mapa de elementos). */
-export declare const pizarraCosasDe: (frameId: string, elementsMap: ElementsMap) => number;
+/** Lo que tiene el grupo dentro (con caché por mapa de elementos). */
+export declare const pizarraCosasDe: (frameId: string, elementsMap: ElementsMap) => PizarraCuentaGrupo | undefined;
+/** ¿Tiene algo dentro (grupos o cosas, a cualquier profundidad)? */
+export declare const pizarraCuentaConAlgo: (cuenta: PizarraCuentaGrupo | undefined) => boolean;
 /** Lo resaltado del nombre de un grupo, recolocado sobre el nombre que tiene AHORA (`titulo`). */
 export declare const pizarraResaltadoDeGrupo: (element: ExcalidrawElement | null | undefined, titulo: string) => PizarraTramo[];
 /** ¿Tiene resaltado el nombre de este grupo? */
@@ -139,4 +151,3 @@ export declare const pizarraTramoDeNombreEnDom: (nombre: HTMLElement, puntosClie
     desde: number;
     hasta: number;
 } | null;
-export {};

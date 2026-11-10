@@ -515,3 +515,22 @@ test("turno: lo que no es del turno se ignora y los mensajes se reconocen", () =
   n.avanzar(3000);
   assert.deepEqual(n.conCanal(), ["a"]);
 });
+
+test("tabla: tamaño por casilla y formato POR PALABRA (2026-11-10, punto 5 B)", () => {
+  // con `trozos`, el texto es el de los trozos; el tamaño de un trozo, en proporción al de su casilla
+  const c = celdaDeMcp({ tamano: 20, trozos: [{ texto: "Total: " }, { texto: "49 €", negrita: true, color: "#f00", tamano: 40 }] }, 16);
+  assert.equal(c.texto, "Total: 49 €");
+  assert.equal(c.tam, 20);
+  assert.deepEqual(c.rico, [{ text: "Total: " }, { text: "49 €", bold: true, color: "#ff0000", size: 2 }]);
+  // sin tamaño de casilla, la proporción es sobre el de la tabla
+  assert.equal(celdaDeMcp({ trozos: [{ texto: "a", tamano: 32 }] }, 16).rico[0].size, 2);
+  const tabla = (filas) => Pieza.safeParse({ tipo: "tabla", x: 0, y: 0, filas });
+  assert.ok(tabla([[{ trozos: [{ texto: "hola" }] }]]).success);
+  assert.ok(tabla([[{ texto: "hola", trozos: [{ texto: "ho" }, { texto: "la", cursiva: true }] }]]).success);
+  // ni texto ni trozos, o un texto que no es el de los trozos: no vale
+  assert.ok(!tabla([[{ negrita: true }]]).success);
+  assert.ok(!tabla([[{ texto: "otra", trozos: [{ texto: "hola" }] }]]).success);
+  // la tabla entera: cada casilla con lo suyo
+  const t = tablaDeMcp({ filas: [["A"], [{ trozos: [{ texto: "x", tamano: 24 }] }]], tamano: 12 }, { cabecera: true, colorCabecera: "#1b1b1f", rayas: false, borde: "#ced4da" });
+  assert.deepEqual(t.tabla.celdas[1][0], { texto: "x", rico: [{ text: "x", size: 2 }] });
+});

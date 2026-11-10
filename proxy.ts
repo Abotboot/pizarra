@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { anfitrionPermitido } from "@/lib/origen";
+import { anfitrionPermitido, enlacePizarra } from "@/lib/origen";
 import { GALLETA_PESTANA, llavePestanaValida, nuevaLlavePestana } from "@/lib/pestana";
 
 /**
@@ -16,6 +16,8 @@ import { GALLETA_PESTANA, llavePestanaValida, nuevaLlavePestana } from "@/lib/pe
  *    Desde el 2026-10-06, con `PIZARRA_RED` puesta (Tailscale), se mandan a ESA
  *    dirección —el único enlace de Alejandro en PC, móvil y tablet— y
  *    `pizarra.localhost` queda solo como salida de emergencia, sin anunciarlo.
+ *    Desde el 2026-11-10, con `PIZARRA_ENLACE` (https por `tailscale serve`), las
+ *    páginas de tu ordenador Y de `PIZARRA_RED` van a ese enlace con candado.
  * 3. AU-6: cada página lleva su «llave de pestaña» (lib/pestana.ts), que piden
  *    el canal del MCP y su respuesta.
  */
@@ -29,8 +31,15 @@ export async function proxy(request: NextRequest) {
   const nombre = (anfitrion ?? "").toLowerCase().replace(/:\d+$/, "");
   const puerto = (anfitrion ?? "").match(/:(\d+)$/)?.[1];
 
-  if (!esApi && request.method === "GET" && (nombre === "localhost" || nombre === "127.0.0.1" || nombre === "[::1]")) {
-    const red = process.env.PIZARRA_RED?.trim();
+  // 2026-11-10: con `PIZARRA_ENLACE` (el enlace con candado), las páginas pedidas en
+  // las direcciones de antes (tu ordenador y la de `PIZARRA_RED`) van a él
+  const conCandado = enlacePizarra();
+  const red = process.env.PIZARRA_RED?.trim().toLowerCase();
+  const deTuOrdenador = nombre === "localhost" || nombre === "127.0.0.1" || nombre === "[::1]";
+  if (!esApi && request.method === "GET" && conCandado && (deTuOrdenador || (!!red && nombre === red))) {
+    return NextResponse.redirect(new URL(`${url.pathname}${url.search}`, conCandado), 307);
+  }
+  if (!esApi && request.method === "GET" && deTuOrdenador) {
     const destino = new URL(`${url.pathname}${url.search}`, `http://${red || "pizarra.localhost"}${puerto ? `:${puerto}` : ""}`);
     return NextResponse.redirect(destino, 307);
   }

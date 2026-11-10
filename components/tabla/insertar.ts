@@ -1,7 +1,8 @@
 import { PIZARRA_ESTILO_TABLA, type PizarraTabla } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { meterPieza } from "../piezas/insertar";
-import { coloresDelTema } from "../temas/eleccion";
+import { letraDeLoNuevo } from "../temas/aplicarTema";
+import { coloresDelTema, estiloElegido } from "../temas/eleccion";
 import { rayasTablaDe } from "../temas/paletas";
 
 /**
@@ -35,6 +36,12 @@ export const insertarTabla = (api: ExcalidrawImperativeAPI) => {
     alto: 120,
     strokeColor: tema?.tinta ?? "#1b1b1f",
     backgroundColor: "#ffffff",
-    customData: { pizarraTabla: tablaVacia(3, 3, 16, tema?.tinta, tema ? rayasTablaDe(tema) : undefined) },
+    // la letra de lo nuevo (Noto Sans de fábrica, o la del estilo: 2026-11-10)
+    customData: {
+      pizarraTabla: {
+        ...tablaVacia(3, 3, 16, tema?.tinta, tema ? rayasTablaDe(tema) : undefined),
+        letra: letraDeLoNuevo(estiloElegido()),
+      },
+    },
   });
 };

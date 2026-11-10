@@ -401,6 +401,16 @@ export const stripRichTextSizes = (richText: RichText): RichText | null =>
   );
 
 
+/**
+ * PIZARRA (2026-11-10, punto 4): dónde y de qué tamaño va el CÍRCULO de una viñeta.
+ * Como el disco que pinta el navegador en el editor (un tercio de la letra, a media
+ * altura de las minúsculas), con su borde derecho donde acababa la letra «•».
+ */
+export const pizarraVineta = (x: number, baseline: number, fontSize: number) => {
+  const r = fontSize * 0.16;
+  return { cx: x - fontSize * 0.4 - r, cy: baseline - fontSize * 0.3, r };
+};
+
 /** Sangría de los párrafos de lista (ahí va la viñeta o el número). */
 export const getRichTextListIndent = (fontSize: number) =>
   Math.round(fontSize * 1.6);
@@ -926,7 +936,15 @@ export const drawRichText = (
       }
     }
 
-    if (line.marker) {
+    if (line.marker === "•") {
+      // PIZARRA (2026-11-10, punto 4 de Alejandro): la viñeta, un CÍRCULO como el
+      // del editor (antes la letra «•» de la fuente, que en muchas sale diminuta)
+      const vineta = pizarraVineta(line.x, baseline, element.fontSize);
+      context.fillStyle = element.strokeColor;
+      context.beginPath();
+      context.arc(vineta.cx, vineta.cy, vineta.r, 0, Math.PI * 2);
+      context.fill();
+    } else if (line.marker) {
       context.font = markerFont;
       context.fillStyle = element.strokeColor;
       context.textAlign = "right";
@@ -1047,7 +1065,16 @@ export const renderRichTextToSvg = (
         );
       }
     }
-    if (line.marker) {
+    if (line.marker === "•") {
+      // PIZARRA (2026-11-10): la viñeta, un círculo (como en `drawRichText`)
+      const vineta = pizarraVineta(line.x, baseline, element.fontSize);
+      const circulo = document.createElementNS(SVG_NS, "circle");
+      circulo.setAttribute("cx", `${vineta.cx}`);
+      circulo.setAttribute("cy", `${vineta.cy}`);
+      circulo.setAttribute("r", `${vineta.r}`);
+      circulo.setAttribute("fill", element.strokeColor);
+      nodes.push(circulo);
+    } else if (line.marker) {
       nodes.push(text(line.marker, line.x - element.fontSize * 0.4, baseline, element.strokeColor, {}, "end"));
     }
     for (const segment of line.segments) {

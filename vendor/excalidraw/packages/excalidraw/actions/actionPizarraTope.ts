@@ -4,6 +4,11 @@
 // número, que es un TOPE: si el texto no cabe con él, la letra baja lo justo y
 // la forma no crece.
 //
+// Y desde el 2026-11-10 (punto 9 de Alejandro, opción A): el número elegido en
+// la barra es FIJO (`pizarraTexto.fijo`): la letra no baja y, si no cabe, la
+// forma crece. «Auto» lo quita. Ctrl+Mayús+&lt; y &gt; (`changeFontSize`) cambian el
+// número y dejan el modo como estaba.
+//
 // Se guarda en la FORMA (`customData.pizarraTexto.tope`), no en su texto: así
 // sobrevive a borrar el texto entero, y el texto nuevo nace con él
 // (`startTextEditing` en App.tsx). La letra que cabe la calcula
@@ -16,7 +21,11 @@ import {
   redrawTextBoundingBox,
 } from "../element/textElement";
 import { isTextElement } from "../element/typeChecks";
-import { pizarraEncoge, pizarraTopeDe } from "../element/pizarraAjuste";
+import {
+  pizarraEncoge,
+  pizarraLetraFija,
+  pizarraTopeDe,
+} from "../element/pizarraAjuste";
 import type { ExcalidrawElement } from "../element/types";
 
 const TAMANO_MAXIMO = 999;
@@ -42,9 +51,16 @@ export const pizarraPonerTope = (
   tope: number | null,
   elementsMap: Parameters<typeof getBoundTextElement>[1],
   cambios: Map<string, ExcalidrawElement>,
+  // `true`: el tamaño queda FIJO (elegido en la barra); sin decir, como estaba
+  fijo?: boolean,
 ) => {
   const datos = { ...forma.customData?.pizarraTexto };
   delete datos.tope;
+  if (tope === null || fijo === false) {
+    delete datos.fijo;
+  } else if (fijo) {
+    datos.fijo = true;
+  }
   const nuevaForma = newElementWith(forma, {
     customData: {
       ...forma.customData,
@@ -86,11 +102,12 @@ export const actionPizarraTopeTexto = register({
         !forma ||
         !pizarraEncoge(forma) ||
         cambios.has(forma.id) ||
-        pizarraTopeDe(forma) === tamano
+        (pizarraTopeDe(forma) === tamano &&
+          (tamano === null || pizarraLetraFija(forma)))
       ) {
         continue;
       }
-      pizarraPonerTope(forma, tamano, elementsMap, cambios);
+      pizarraPonerTope(forma, tamano, elementsMap, cambios, tamano !== null);
     }
     if (!cambios.size) {
       return false;

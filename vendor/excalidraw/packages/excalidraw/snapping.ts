@@ -27,6 +27,19 @@ import {
   getSelectedElements,
   getVisibleAndNonSelectedElements,
 } from "./scene/selection";
+import { isElementInViewport } from "./element/sizeHelpers";
+import { pizarraEscondido } from "./element/pizarraGrupo";
+import { pizarraAntepasadosGrupo } from "./element/pizarraGruposArbol";
+import {
+  pizarraCruzCentrado,
+  pizarraDistancias,
+  pizarraDistanciasEntre,
+  pizarraHuecoCruzado,
+  pizarraMismoTamano,
+  type PizarraCaja,
+  type PizarraHueco,
+  type PizarraMedida,
+} from "./element/pizarraImanes";
 import type {
   AppClassProperties,
   AppState,
@@ -91,7 +104,17 @@ export type GapSnap = {
 
 export type GapSnaps = GapSnap[];
 
-export type Snap = GapSnap | PointSnap;
+/**
+ * PIZARRA (2026-11-10, imán B): el hueco de lo que se mueve con su vecina, pegado a
+ * un hueco ya hecho en la OTRA dirección (element/pizarraImanes.ts).
+ */
+export type PizarraCruceSnap = {
+  type: "pizarraCruce";
+  offset: number;
+  medidas: PizarraMedida[];
+};
+
+export type Snap = GapSnap | PointSnap | PizarraCruceSnap;
 export type Snaps = Snap[];
 
 export type PointSnapLine = {
@@ -111,7 +134,24 @@ export type GapSnapLine = {
   points: PointPair;
 };
 
-export type SnapLine = PointSnapLine | GapSnapLine | PointerSnapLine;
+/**
+ * PIZARRA (2026-11-10, punto 10): una MEDIDA, una raya con su número. `tono`:
+ * «distancia» (A, roja), «cruce» (B, rosa: los dos huecos iguales) o «tamano» (C,
+ * azul: «= 140»). La pinta renderer/renderSnaps.ts.
+ */
+export type PizarraMedidaSnapLine = {
+  type: "pizarraMedida";
+  points: PointPair;
+  direction: "horizontal" | "vertical";
+  valor: number;
+  tono: "distancia" | "cruce" | "tamano";
+};
+
+export type SnapLine =
+  | PointSnapLine
+  | GapSnapLine
+  | PointerSnapLine
+  | PizarraMedidaSnapLine;
 
 // -----------------------------------------------------------------------------
 
@@ -122,6 +162,18 @@ export class SnapCache {
     verticalGaps: Gap[];
     horizontalGaps: Gap[];
   } | null = null;
+
+  // PIZARRA (2026-11-10): las cajas de las piezas de alrededor (distancias, hueco
+  // en cruz, mismo tamaño y la cruz de centrar: element/pizarraImanes.ts)
+  private static referenceBounds: PizarraCaja[] | null = null;
+
+  public static setReferenceBounds = (bounds: PizarraCaja[] | null) => {
+    SnapCache.referenceBounds = bounds;
+  };
+
+  public static getReferenceBounds = () => {
+    return SnapCache.referenceBounds;
+  };
 
   public static setReferenceSnapPoints = (snapPoints: GlobalPoint[] | null) => {
     SnapCache.referenceSnapPoints = snapPoints;
@@ -147,6 +199,7 @@ export class SnapCache {
   public static destroy = () => {
     SnapCache.referenceSnapPoints = null;
     SnapCache.visibleGaps = null;
+    SnapCache.referenceBounds = null;
   };
 }
 
@@ -311,15 +364,60 @@ const getReferenceElements = (
     .filter((element) => isFrameLikeElement(element))
     .map((frame) => frame.id);
 
-  return getVisibleAndNonSelectedElements(
-    elements,
-    selectedElements,
-    appState,
-    elementsMap,
-  ).filter(
-    (element) => !(element.frameId && selectedFrames.includes(element.frameId)),
+  // PIZARRA (2026-11-10, imán D): no solo lo que se ve, también lo que está a
+  // menos de una pantalla de distancia por cada lado (antes, solo lo visible)
+  const elegidos = new Set(selectedElements.map((element) => element.id));
+  const ampliada = {
+    ...appState,
+    // (corriendo el SCROLL una pantalla: con `offsetLeft` la resta se anulaba al
+    // pasar a la pizarra y solo crecía por la derecha y por abajo; revisor aparte)
+    scrollX: appState.scrollX + appState.width / appState.zoom.value,
+    scrollY: appState.scrollY + appState.height / appState.zoom.value,
+  };
+  return elements.filter(
+    (element) =>
+      !elegidos.has(element.id) &&
+      // PIZARRA (Plan 8): lo de un grupo plegado no atrae
+      !pizarraEscondido(element, elementsMap) &&
+      isElementInViewport(
+        element,
+        appState.width * 3,
+        appState.height * 3,
+        ampliada,
+        elementsMap,
+      ) &&
+      // PIZARRA (grupos dentro de grupos): tampoco lo de los grupos de dentro
+      !(
+        element.frameId &&
+        pizarraAntepasadosGrupo(element.id, elementsMap).some((grupo) =>
+          selectedFrames.includes(grupo),
+        )
+      ),
   );
 };
+
+/**
+ * PIZARRA (2026-11-10): las cajas de las piezas de alrededor (las mismas que miran
+ * los huecos), para los imanes nuevos. Las guarda `SnapCache` al empezar a mover.
+ */
+export const getReferenceBounds = (
+  elements: readonly NonDeletedExcalidrawElement[],
+  selectedElements: ExcalidrawElement[],
+  appState: AppState,
+  elementsMap: ElementsMap,
+): PizarraCaja[] =>
+  getMaximumGroups(
+    getReferenceElements(elements, selectedElements, appState, elementsMap),
+    elementsMap,
+  )
+    .filter(
+      (elementsGroup) =>
+        !(elementsGroup.length === 1 && isBoundToContainer(elementsGroup[0])),
+    )
+    .map(
+      (group) =>
+        getCommonBounds(group).map((bound) => round(bound)) as unknown as PizarraCaja,
+    );
 
 export const getVisibleGaps = (
   elements: readonly NonDeletedExcalidrawElement[],
@@ -689,6 +787,166 @@ const getPointSnaps = (
   }
 };
 
+/** PIZARRA (2026-11-10): una medida de element/pizarraImanes.ts, como raya para pintar. */
+const medidaALinea = (
+  m: PizarraMedida,
+  tono: PizarraMedidaSnapLine["tono"],
+): PizarraMedidaSnapLine => ({
+  type: "pizarraMedida",
+  points: [
+    pointFrom<GlobalPoint>(m.desde[0], m.desde[1]),
+    pointFrom<GlobalPoint>(m.hasta[0], m.hasta[1]),
+  ],
+  direction: m.direccion,
+  valor: m.valor,
+  tono,
+});
+
+/**
+ * PIZARRA (2026-11-10, imán A con Alt, como Figma): con algo elegido, mantener Alt
+ * y pasar el ratón por otra pieza enseña la distancia entre las dos.
+ */
+export const pizarraLineasConAlt = (
+  elegido: PizarraCaja,
+  otra: PizarraCaja,
+): PizarraMedidaSnapLine[] =>
+  pizarraDistanciasEntre(elegido, otra).map((m) => medidaALinea(m, "distancia"));
+
+/** PIZARRA: los huecos ya hechos (de `getVisibleGaps`), con su largo y su raya por en medio. */
+const huecosComoMedidas = (
+  gaps: Gap[],
+  direccion: "horizontal" | "vertical",
+): PizarraHueco[] =>
+  gaps.map((gap) => {
+    const medio = (gap.overlap[0] + gap.overlap[1]) / 2;
+    const medida: PizarraMedida =
+      direccion === "horizontal"
+        ? {
+            desde: [gap.startSide[0][0], medio],
+            hasta: [gap.endSide[0][0], medio],
+            direccion,
+            valor: gap.length,
+          }
+        : {
+            desde: [medio, gap.startSide[0][1]],
+            hasta: [medio, gap.endSide[0][1]],
+            direccion,
+            valor: gap.length,
+          };
+    return { largo: gap.length, medida };
+  });
+
+/**
+ * PIZARRA (2026-11-10, imán B): el MISMO HUECO EN CRUZ. Si el hueco de lo que se
+ * mueve con su vecina de un lado está cerca de un hueco ya hecho en la OTRA
+ * dirección, se pega a él (como los otros imanes: gana el más cercano).
+ */
+const getPizarraCruceSnaps = (
+  selectedElements: ExcalidrawElement[],
+  dragOffset: Vector2D,
+  app: AppClassProperties,
+  event: KeyboardModifiersObject,
+  nearestSnapsX: Snaps,
+  nearestSnapsY: Snaps,
+  minOffset: Vector2D,
+) => {
+  const refs = SnapCache.getReferenceBounds();
+  const gaps = SnapCache.getVisibleGaps();
+  if (
+    !refs ||
+    !gaps ||
+    !selectedElements.length ||
+    !isSnappingEnabled({ app, event, selectedElements })
+  ) {
+    return;
+  }
+  const caja = getDraggedElementsBounds(selectedElements, dragOffset).map(
+    (bound) => round(bound),
+  ) as unknown as PizarraCaja;
+  const ejes = [
+    {
+      eje: "x" as const,
+      huecos: huecosComoMedidas(gaps.verticalGaps, "vertical"),
+      snaps: nearestSnapsX,
+    },
+    {
+      eje: "y" as const,
+      huecos: huecosComoMedidas(gaps.horizontalGaps, "horizontal"),
+      snaps: nearestSnapsY,
+    },
+  ];
+  for (const { eje, huecos, snaps } of ejes) {
+    const limite = minOffset[eje];
+    // (en la segunda pasada el límite es 0: un margen de redondeo)
+    const hecho = pizarraHuecoCruzado(caja, refs, huecos, eje, Math.max(limite, 1e-6));
+    if (!hecho) {
+      continue;
+    }
+    const offset = round(hecho.desplazar);
+    if (Math.abs(offset) > limite) {
+      continue;
+    }
+    if (Math.abs(offset) < limite) {
+      snaps.length = 0;
+    }
+    minOffset[eje] = Math.abs(offset);
+    snaps.push({ type: "pizarraCruce", offset, medidas: hecho.medidas });
+  }
+};
+
+/**
+ * PIZARRA (2026-11-10): lo que se pinta de más al mover, con la caja YA pegada:
+ * los dos huecos iguales en rosa (B), la distancia a la vecina de cada lado en
+ * rojo (A) y, si lo movido queda centrado en la forma que lo contiene, las rayas
+ * que la cruzan (la cruz del punto 3).
+ */
+const pizarraLineasAlMover = (
+  selectedElements: ExcalidrawElement[],
+  dragOffset: Vector2D,
+  snaps: Snaps,
+): SnapLine[] => {
+  const lineas: SnapLine[] = [];
+  for (const snap of snaps) {
+    if (snap.type === "pizarraCruce") {
+      lineas.push(...snap.medidas.map((m) => medidaALinea(m, "cruce")));
+    }
+  }
+  const refs = SnapCache.getReferenceBounds();
+  if (!refs) {
+    return lineas;
+  }
+  const caja = getDraggedElementsBounds(selectedElements, dragOffset).map(
+    (bound) => round(bound),
+  ) as unknown as PizarraCaja;
+  const yaEsta = (m: PizarraMedida) =>
+    lineas.some(
+      (l) =>
+        l.type === "pizarraMedida" &&
+        Math.abs(l.points[0][0] - m.desde[0]) < 0.5 &&
+        Math.abs(l.points[0][1] - m.desde[1]) < 0.5 &&
+        Math.abs(l.points[1][0] - m.hasta[0]) < 0.5 &&
+        Math.abs(l.points[1][1] - m.hasta[1]) < 0.5,
+    );
+  for (const m of pizarraDistancias(caja, refs)) {
+    if (!yaEsta(m)) {
+      lineas.push(medidaALinea(m, "distancia"));
+    }
+  }
+  const cruz = pizarraCruzCentrado(caja, refs);
+  for (const raya of [cruz.vertical, cruz.horizontal]) {
+    if (raya) {
+      lineas.push({
+        type: "points",
+        points: [
+          pointFrom<GlobalPoint>(raya[0][0], raya[0][1]),
+          pointFrom<GlobalPoint>(raya[1][0], raya[1][1]),
+        ],
+      });
+    }
+  }
+  return lineas;
+};
+
 export const snapDraggedElements = (
   elements: ExcalidrawElement[],
   dragOffset: Vector2D,
@@ -745,6 +1003,17 @@ export const snapDraggedElements = (
     minOffset,
   );
 
+  // PIZARRA (2026-11-10, imán B)
+  getPizarraCruceSnaps(
+    selectedElements,
+    dragOffset,
+    app,
+    event,
+    nearestSnapsX,
+    nearestSnapsY,
+    minOffset,
+  );
+
   // using the nearest snaps to figure out how
   // much the elements need to be offset to be snapped
   // to some reference elements
@@ -790,6 +1059,16 @@ export const snapDraggedElements = (
     minOffset,
   );
 
+  getPizarraCruceSnaps(
+    selectedElements,
+    newDragOffset,
+    app,
+    event,
+    nearestSnapsX,
+    nearestSnapsY,
+    minOffset,
+  );
+
   const pointSnapLines = createPointSnapLines(nearestSnapsX, nearestSnapsY);
 
   const gapSnapLines = createGapSnapLines(
@@ -802,7 +1081,15 @@ export const snapDraggedElements = (
 
   return {
     snapOffset,
-    snapLines: [...pointSnapLines, ...gapSnapLines],
+    snapLines: [
+      ...pointSnapLines,
+      ...gapSnapLines,
+      // PIZARRA (2026-11-10): distancias, huecos en cruz y la cruz de centrar
+      ...pizarraLineasAlMover(selectedElements, newDragOffset, [
+        ...nearestSnapsX,
+        ...nearestSnapsY,
+      ]),
+    ],
   };
 };
 
@@ -1207,6 +1494,40 @@ export const snapResizingElements = (
     y: nearestSnapsY[0]?.offset ?? 0,
   };
 
+  // PIZARRA (2026-11-10, imán C): MISMO TAMAÑO que otra pieza. Si el ancho (o el
+  // alto) que queda está más cerca del de una pieza de alrededor que de
+  // cualquier borde, se pega a él (y lo pinta: «= 140» en las dos)
+  const refs = SnapCache.getReferenceBounds();
+  const asaTamano = transformHandle || "";
+  let igualAncho: number | null = null;
+  let igualAlto: number | null = null;
+  // (no al estirar desde el CENTRO con Alt, que mueve los dos lados, ni al
+  // recortar una imagen: revisor aparte)
+  if (refs && !event.altKey && !app.state.croppingElementId) {
+    if (asaTamano.includes("e") || asaTamano.includes("w")) {
+      const t = pizarraMismoTamano(
+        maxX - minX,
+        refs.map((ref) => ref[2] - ref[0]),
+        minOffset.x,
+      );
+      if (t && (Math.abs(t.cambio) < minOffset.x || !nearestSnapsX.length)) {
+        snapOffset.x = asaTamano.includes("e") ? t.cambio : -t.cambio;
+        igualAncho = t.igualA;
+      }
+    }
+    if (asaTamano.includes("n") || asaTamano.includes("s")) {
+      const t = pizarraMismoTamano(
+        maxY - minY,
+        refs.map((ref) => ref[3] - ref[1]),
+        minOffset.y,
+      );
+      if (t && (Math.abs(t.cambio) < minOffset.y || !nearestSnapsY.length)) {
+        snapOffset.y = asaTamano.includes("s") ? t.cambio : -t.cambio;
+        igualAlto = t.igualA;
+      }
+    }
+  }
+
   // again, once snap offset is calculated
   // reset to recompute for creating snap lines to be rendered
   minOffset.x = 0;
@@ -1251,9 +1572,54 @@ export const snapResizingElements = (
 
   const pointSnapLines = createPointSnapLines(nearestSnapsX, nearestSnapsY);
 
+  // PIZARRA (imán C): «= 140» encima de lo estirado y de la pieza a la que se
+  // iguala (el alto, a su izquierda), 12 px de pantalla por fuera
+  const tamanos: PizarraMedidaSnapLine[] = [];
+  const fuera = 12 / app.state.zoom.value;
+  const marcar = (caja: readonly number[], eje: "ancho" | "alto", valor: number) =>
+    tamanos.push(
+      eje === "ancho"
+        ? {
+            type: "pizarraMedida",
+            points: [
+              pointFrom<GlobalPoint>(caja[0], caja[1] - fuera),
+              pointFrom<GlobalPoint>(caja[2], caja[1] - fuera),
+            ],
+            direction: "horizontal",
+            valor,
+            tono: "tamano",
+          }
+        : {
+            type: "pizarraMedida",
+            points: [
+              pointFrom<GlobalPoint>(caja[0] - fuera, caja[1]),
+              pointFrom<GlobalPoint>(caja[0] - fuera, caja[3]),
+            ],
+            direction: "vertical",
+            valor,
+            tono: "tamano",
+          },
+    );
+  if (refs && igualAncho !== null && areRoughlyEqual(x2 - x1, igualAncho)) {
+    const igual = igualAncho;
+    marcar([x1, y1, x2, y2], "ancho", igual);
+    const otra = refs.find((ref) => areRoughlyEqual(ref[2] - ref[0], igual));
+    if (otra) {
+      marcar(otra, "ancho", igual);
+    }
+  }
+  if (refs && igualAlto !== null && areRoughlyEqual(y2 - y1, igualAlto)) {
+    const igual = igualAlto;
+    marcar([x1, y1, x2, y2], "alto", igual);
+    const otra = refs.find((ref) => areRoughlyEqual(ref[3] - ref[1], igual));
+    if (otra) {
+      marcar(otra, "alto", igual);
+    }
+  }
+
   return {
     snapOffset,
-    snapLines: pointSnapLines,
+    snapLines: [...pointSnapLines, ...tamanos],
   };
 };
 

@@ -242,14 +242,17 @@ export function datosPublicacion(customData: unknown): DatosPublicacion | null {
 /**
  * El reproductor oficial, hecho SOLO con la red y el id. `origen` (la dirección
  * de la Pizarra): con él, YouTube avisa de lo que hace (`enablejsapi`), para
- * enseñarlo cuando el vídeo ya se ve.
+ * enseñarlo cuando el vídeo ya se ve. `desde` (segundos, 2026-11-10, punto 7):
+ * vuelve a abrirse donde iba (solo YouTube lo admite en la dirección; TikTok, con
+ * su `seekTo` al estar listo).
  */
-export function reproductorDe(d: Pick<DatosPublicacion, "red" | "id">, origen?: string): string {
+export function reproductorDe(d: Pick<DatosPublicacion, "red" | "id">, origen?: string, desde?: number): string {
+  const inicio = desde && desde >= 1 ? Math.floor(desde) : 0;
   switch (d.red) {
     case "youtube":
       return `https://www.youtube-nocookie.com/embed/${d.id}?autoplay=1&rel=0&playsinline=1${
         origen ? `&enablejsapi=1&origin=${encodeURIComponent(origen)}` : ""
-      }`;
+      }${inicio ? `&start=${inicio}` : ""}`;
     case "tiktok":
       return `https://www.tiktok.com/player/v1/${d.id}?autoplay=1&rel=0`;
     case "instagram":

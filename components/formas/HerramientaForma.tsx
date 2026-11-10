@@ -10,6 +10,7 @@ import { escribirDentro } from "./escribirDentro";
 import { estiloDeLaNueva } from "./estiloNuevas";
 import { esHerramientaDibujo, formaDeHerramienta } from "./herramienta";
 import { grupoQueContiene } from "../grupos/meter";
+import { estaEscribiendo } from "../comunes/escribiendo";
 
 /**
  * Poner formas (Plan 6): las 4 cosas de Miro que eligió Alejandro, en lo que
@@ -259,7 +260,7 @@ export function HerramientaForma({ api }: { api: ExcalidrawImperativeAPI | null 
       }
       // `instanceof`: una tecla lanzada sobre `document` no tiene `closest`
       const objetivo = e.target instanceof Element ? e.target : null;
-      if (objetivo?.closest("input, textarea, select, [contenteditable='true'], [data-pizarra-visor-pdf]")) return;
+      if (estaEscribiendo(objetivo)) return;
       if (esHerramientaDibujo(api.getAppState().activeTool)) {
         api.setActiveTool({ type: "selection" });
       }

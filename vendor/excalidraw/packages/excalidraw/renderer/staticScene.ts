@@ -13,7 +13,10 @@ import {
   isTextElement,
 } from "../element/typeChecks";
 import { isTransparent } from "../utils";
-import { esGrupoPlegado } from "../element/pizarraGrupo";
+import {
+  esGrupoPlegado,
+  pizarraGruposDeFueraADentro,
+} from "../element/pizarraGrupo";
 import {
   pizarraAcabarPintado,
   pizarraEmpezarPintado,
@@ -369,7 +372,11 @@ const _renderStaticScene = (pizarraPintado: StaticSceneRenderConfig) => {
   // tapa lo de dentro (que va por debajo del marco en las capas) ni lo de al
   // lado. Su borde se pinta luego en su sitio (renderElement)
   if (appState.frameRendering.enabled) {
-    for (const grupo of visibleElements) {
+    // PIZARRA (grupos dentro de grupos): de fuera a dentro
+    for (const grupo of pizarraGruposDeFueraADentro(
+      visibleElements,
+      elementsMap,
+    )) {
       if (
         !isFrameLikeElement(grupo) ||
         isTransparent(grupo.backgroundColor) ||

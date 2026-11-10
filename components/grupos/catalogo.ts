@@ -28,11 +28,35 @@ export const esGrupo = (e: ExcalidrawElement | null | undefined) =>
 export const esPlegado = (e: ExcalidrawElement | null | undefined) =>
   esGrupo(e) && !!(e!.customData?.pizarraGrupo as { plegado?: unknown } | undefined)?.plegado;
 
-/** Los ids de los grupos plegados de la pizarra. */
-export const gruposPlegados = (elementos: readonly ExcalidrawElement[]) =>
-  new Set(elementos.filter((e) => !e.isDeleted && esPlegado(e)).map((e) => e.id));
+/**
+ * Los ids de los grupos que esconden lo que tienen dentro: los plegados y,
+ * desde los grupos dentro de grupos (2026-11-10), también los grupos que están
+ * dentro de uno plegado (a cualquier profundidad: plegar el de fuera lo esconde
+ * todo). Así `estaEscondido` sigue mirando solo el grupo de cada cosa.
+ */
+export const gruposPlegados = (elementos: readonly ExcalidrawElement[]) => {
+  const vivos = elementos.filter((e) => !e.isDeleted);
+  const plegados = new Set(vivos.filter(esPlegado).map((e) => e.id));
+  if (!plegados.size) return plegados;
+  const porId = new Map(vivos.map((e) => [e.id, e] as const));
+  for (const g of vivos) {
+    if (!esGrupo(g) || plegados.has(g.id)) continue;
+    // ¿algún grupo de fuera está plegado?
+    const vistos = new Set<string>([g.id]);
+    let fuera = g.frameId;
+    while (fuera && !vistos.has(fuera)) {
+      if (plegados.has(fuera)) {
+        plegados.add(g.id);
+        break;
+      }
+      vistos.add(fuera);
+      fuera = porId.get(fuera)?.frameId ?? null;
+    }
+  }
+  return plegados;
+};
 
-/** ¿Está escondido por un grupo plegado? (lo que tiene dentro) */
+/** ¿Está escondido por un grupo plegado? (lo que tiene dentro, también el de los grupos de dentro) */
 export const estaEscondido = (e: ExcalidrawElement, plegados: ReadonlySet<string>) =>
   !!e.frameId && plegados.has(e.frameId);
 

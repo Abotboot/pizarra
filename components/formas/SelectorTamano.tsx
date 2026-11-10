@@ -17,6 +17,9 @@ const TAMANO_MAXIMO = 999;
  *
  * Con `alAuto` (las notas, el gráfico), la lista empieza por «Auto» y el botón
  * lo enseña mientras `auto`; elegir un número (o escribirlo) sale de «Auto».
+ * Con `ayudaAuto` y `ayudaNumeros` (las formas, 2026-11-10, punto 9 A), cada
+ * parte de la lista dice qué hace: «La letra se ajusta a la forma» y «Fijo: si no
+ * cabe, la forma crece». Ahí, elegir el MISMO número también cuenta (lo deja fijo).
  *
  * EL tamaño de toda la Pizarra (2026-09-29, auditoría de coherencia): lo usan
  * los textos, las formas, las notas, la tabla, el gráfico y el estuche. Si una
@@ -35,6 +38,8 @@ export function SelectorTamano({
   nombre = "Tamaño",
   enCaja = false,
   apagado,
+  ayudaAuto,
+  ayudaNumeros,
 }: {
   valor: number;
   auto?: boolean;
@@ -53,6 +58,10 @@ export function SelectorTamano({
   enCaja?: boolean;
   /** se ve pero no se abre ni se escribe, y dice por qué al pasar el ratón (decisión 4 A) */
   apagado?: string;
+  /** debajo de «Auto», qué hace (punto 9 A) */
+  ayudaAuto?: string;
+  /** encima de los números, qué hacen (punto 9 A); entonces el mismo número también cuenta */
+  ayudaNumeros?: string;
 }) {
   const [abierta, setAbierta] = useState(false);
   const [editando, setEditando] = useState(false);
@@ -100,7 +109,7 @@ export function SelectorTamano({
     const n = Math.round(Number(texto));
     if (texto.trim() !== "" && Number.isFinite(n)) {
       const v = Math.min(TAMANO_MAXIMO, Math.max(1, n));
-      if (v !== valor || auto || mezclado) alCambiar(v);
+      if (v !== valor || auto || mezclado || ayudaNumeros) alCambiar(v);
     }
     alTerminar();
   };
@@ -163,7 +172,12 @@ export function SelectorTamano({
         </button>
       )}
       {abierta && !editando && (
-        <div ref={listaAbierta} className="pizarra-tamano__lista" role="listbox" aria-label="Tamaños">
+        <div
+          ref={listaAbierta}
+          className={`pizarra-tamano__lista${ayudaAuto || ayudaNumeros ? " pizarra-tamano__lista--ayuda" : ""}`}
+          role="listbox"
+          aria-label="Tamaños"
+        >
           {alAuto && (
             <>
               <button
@@ -178,10 +192,12 @@ export function SelectorTamano({
                 }}
               >
                 Auto
+                {ayudaAuto && <span className="pizarra-tamano__ayuda">{ayudaAuto}</span>}
               </button>
               <div className="pizarra-tamano__separador" />
             </>
           )}
+          {ayudaNumeros && <div className="pizarra-tamano__grupo">{ayudaNumeros}</div>}
           {tamanos.map((t) => (
             <button
               key={t}
@@ -191,7 +207,7 @@ export function SelectorTamano({
               onMouseDown={sinFoco}
               onClick={() => {
                 setAbierta(false);
-                if (t !== valor || auto || mezclado) alCambiar(t);
+                if (t !== valor || auto || mezclado || ayudaNumeros) alCambiar(t);
                 alTerminar();
               }}
             >

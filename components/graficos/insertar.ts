@@ -2,7 +2,8 @@ import { PIZARRA_GRAFICO_COLORES, type PizarraGrafico } from "@excalidraw/excali
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { meterPieza } from "../piezas/insertar";
 import { paletasGrafico } from "./paletas";
-import { coloresDelTema } from "../temas/eleccion";
+import { letraDeLoNuevo } from "../temas/aplicarTema";
+import { coloresDelTema, estiloElegido } from "../temas/eleccion";
 
 /**
  * «Más elementos» → Gráfico (Plan 13): uno de barras con datos de ejemplo, en
@@ -31,6 +32,13 @@ export const insertarGrafico = (api: ExcalidrawImperativeAPI) => {
     alto: 240,
     strokeColor: tema?.tinta ?? "#1b1b1f",
     // los colores de la paleta «Del tema», en su mismo orden (así sale marcada)
-    customData: { pizarraGrafico: { ...GRAFICO_DE_EJEMPLO, colores: tema ? paletasGrafico()[0].colores : GRAFICO_DE_EJEMPLO.colores } },
+    // la letra de lo nuevo (Noto Sans de fábrica, o la del estilo: 2026-11-10)
+    customData: {
+      pizarraGrafico: {
+        ...GRAFICO_DE_EJEMPLO,
+        colores: tema ? paletasGrafico()[0].colores : GRAFICO_DE_EJEMPLO.colores,
+        letra: letraDeLoNuevo(estiloElegido()),
+      },
+    },
   });
 };

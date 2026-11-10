@@ -68,7 +68,48 @@ export type PizarraCelda = {
    */
   resaltados?: PizarraTramo[];
   resaltadoTexto?: string;
+  /**
+   * PIZARRA (2026-11-10, punto 5 B): el tamaño de la letra de ESTA casilla, en
+   * px de la pizarra. Sin él, el de la tabla (`tam`).
+   */
+  tam?: number;
+  /**
+   * PIZARRA (2026-11-10, punto 5 B): el formato POR PALABRA, como en un texto:
+   * el texto de la casilla en trozos, cada uno con sus marcas. Unidos dan
+   * EXACTAMENTE `texto` (que sigue siendo el texto plano: lo usan ordenar y
+   * filtrar, pegar, el MCP y el subrayador). Si alguien cambia `texto` sin
+   * tocar esto, ya no casa y se ignora (se dibuja como texto llano, con las
+   * marcas de la casilla entera). Las marcas de la casilla (negrita, color…)
+   * valen para todo su texto; las de un trozo se suman (y su color manda).
+   */
+  rico?: PizarraTrozoCelda[];
 };
+
+/**
+ * PIZARRA (2026-11-10, punto 5 B): un trozo de una casilla con su formato. La
+ * misma forma que un trozo del texto con formato de la pizarra (`RichTextRun`
+ * de element/types.ts), con las marcas que admite una casilla. Un salto de
+ * línea va dentro del texto (`\n`).
+ */
+export type PizarraTrozoCelda = {
+  text: string;
+  bold?: true;
+  italic?: true;
+  underline?: true;
+  strike?: true;
+  color?: string;
+  /** el tamaño de estas palabras, como proporción del de la casilla (como `size` en los textos) */
+  size?: number;
+};
+
+/** Las marcas que se encienden o apagan de un trozo, y su nombre en la casilla entera. */
+export const PIZARRA_MARCAS_TROZO = {
+  bold: "negrita",
+  italic: "cursiva",
+  underline: "subrayado",
+  strike: "tachado",
+} as const;
+export type PizarraMarcaTrozo = keyof typeof PIZARRA_MARCAS_TROZO;
 
 const LADOS: readonly PizarraLado[] = ["arriba", "abajo", "izquierda", "derecha"];
 
@@ -144,6 +185,81 @@ const rayasDe = (v: any): { bordes?: Partial<Record<PizarraLado, PizarraRaya>> }
   }
   return Object.keys(bordes).length ? { bordes } : {};
 };
+/** Un tamaño de letra que vale (de 1 a 999, los del «Tamaño» de los textos), o nada. */
+const tamValido = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 1 && v <= 999 ? v : undefined);
+/** La proporción de un trozo (de 0,05 a 20, con 4 decimales; el 1 no se guarda), o nada. */
+const proporcion = (v: unknown) => {
+  if (typeof v !== "number" || !Number.isFinite(v)) return undefined;
+  const p = Math.round(v * 10000) / 10000;
+  return p >= 0.05 && p <= 20 && p !== 1 ? p : undefined;
+};
+
+/** Las marcas de un trozo, limpias (sin `text`). */
+const marcasDe = (v: any): Omit<PizarraTrozoCelda, "text"> => ({
+  ...(v?.bold === true ? { bold: true as const } : {}),
+  ...(v?.italic === true ? { italic: true as const } : {}),
+  ...(v?.underline === true ? { underline: true as const } : {}),
+  ...(v?.strike === true ? { strike: true as const } : {}),
+  ...(color(v?.color) ? { color: v.color as string } : {}),
+  ...(proporcion(v?.size) ? { size: proporcion(v?.size) } : {}),
+});
+const mismasMarcas = (a: Omit<PizarraTrozoCelda, "text">, b: Omit<PizarraTrozoCelda, "text">) =>
+  a.bold === b.bold &&
+  a.italic === b.italic &&
+  a.underline === b.underline &&
+  a.strike === b.strike &&
+  a.color === b.color &&
+  a.size === b.size;
+
+/**
+ * Los trozos de una casilla, limpios: sin trozos vacíos, los seguidos con las
+ * mismas marcas en uno, y solo si unidos dan `texto` y alguno lleva algo (si
+ * no, `undefined`: la casilla es texto llano).
+ */
+export const pizarraTrozosLimpios = (v: unknown, texto: string): PizarraTrozoCelda[] | undefined => {
+  if (!Array.isArray(v) || !texto) return undefined;
+  const salida: PizarraTrozoCelda[] = [];
+  for (const crudo of v) {
+    if (typeof crudo?.text !== "string" || !crudo.text) continue;
+    const marcas = marcasDe(crudo);
+    const ultimo = salida[salida.length - 1];
+    if (ultimo && mismasMarcas(ultimo, marcas)) {
+      ultimo.text += crudo.text;
+    } else {
+      salida.push({ text: crudo.text, ...marcas });
+    }
+  }
+  if (salida.map((t) => t.text).join("") !== texto) return undefined;
+  return salida.some((t) => Object.keys(t).length > 1) ? salida : undefined;
+};
+
+/** Las claves que conoce una casilla (las demás se conservan tal cual: Golden Rule #3). */
+const CLAVES_CELDA = new Set([
+  "texto",
+  "negrita",
+  "cursiva",
+  "subrayado",
+  "tachado",
+  "color",
+  "relleno",
+  "alinear",
+  "bordes",
+  "resaltados",
+  "resaltadoTexto",
+  "tam",
+  "rico",
+]);
+const CLAVES_TABLA = new Set(["columnas", "filas", "celdas", "estilo", "tam", "letra", "datos"]);
+/** Lo que trae un objeto que esta versión no conoce (para no borrarlo al guardar). */
+const desconocidas = (v: unknown, conocidas: ReadonlySet<string>): Record<string, unknown> => {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const fuera: Record<string, unknown> = {};
+  for (const [k, valor] of Object.entries(v)) {
+    if (!conocidas.has(k)) fuera[k] = valor;
+  }
+  return fuera;
+};
+
 const pesos = (v: unknown, n: number) => {
   const lista = Array.isArray(v) ? v.slice(0, PIZARRA_TABLA_MAX) : [];
   const limpios = lista.map((p) => (typeof p === "number" && Number.isFinite(p) && p > 0 ? p : 1));
@@ -186,7 +302,11 @@ export const pizarraTablaDe = (
       // lo resaltado, sobre el texto en que se resaltó (que puede no ser ya el de ahora)
       const textoBase: string = typeof d?.resaltadoTexto === "string" ? d.resaltadoTexto.slice(0, 2000) : textoCelda;
       const tramos = pizarraTramosValidos(d?.resaltados, textoBase.length);
+      const tamCelda = tamValido(d?.tam);
+      const rico = pizarraTrozosLimpios(d?.rico, textoCelda);
       fila.push({
+        // lo que esta versión no conoce, tal cual (Golden Rule #3)
+        ...desconocidas(d, CLAVES_CELDA),
         texto: textoCelda,
         ...(d?.negrita === true ? { negrita: true } : {}),
         ...(d?.cursiva === true ? { cursiva: true } : {}),
@@ -199,6 +319,9 @@ export const pizarraTablaDe = (
         // SIEMPRE con el texto sobre el que se resaltó: quien cambia solo el `texto`
         // (el editor, el MCP, pegar) deja ese dato como estaba y el dibujo recoloca
         ...(tramos.length ? { resaltados: tramos, resaltadoTexto: textoBase } : {}),
+        // PIZARRA (2026-11-10, punto 5 B): tamaño y formato por palabra
+        ...(tamCelda !== undefined ? { tam: tamCelda } : {}),
+        ...(rico ? { rico } : {}),
       });
     }
     celdas.push(fila);
@@ -210,6 +333,7 @@ export const pizarraTablaDe = (
       )
     : null;
   return {
+    ...desconocidas(t, CLAVES_TABLA),
     columnas: pesos(t.columnas, nColumnas).slice(0, nColumnas),
     filas: pesos(t.filas, nFilas).slice(0, nFilas),
     celdas,
@@ -421,6 +545,174 @@ export const pizarraTablaRebasada = (tabla: PizarraTabla): PizarraTabla => {
   };
 };
 
+// ── Tamaño y formato por palabra (2026-11-10, punto 5 B) ─────────────────────
+
+/** El tamaño de la letra de una casilla: el suyo o, si no tiene, el de la tabla. */
+export const pizarraTamDeCelda = (tabla: Pick<PizarraTabla, "tam">, celda: Pick<PizarraCelda, "tam">) =>
+  celda.tam ?? tabla.tam;
+
+/** Los trozos de una casilla que valen AHORA (casan con su texto), o `null`: texto llano. */
+const ricoVigente = (celda: Pick<PizarraCelda, "texto" | "rico">): PizarraTrozoCelda[] | null =>
+  celda.rico?.length && celda.texto && celda.rico.map((t) => t.text).join("") === celda.texto ? celda.rico : null;
+
+/** El texto de una casilla en trozos (uno solo, sin marcas, si es texto llano; ninguno si está vacía). */
+export const pizarraTrozosDeCelda = (celda: Pick<PizarraCelda, "texto" | "rico">): PizarraTrozoCelda[] =>
+  ricoVigente(celda) ?? (celda.texto ? [{ text: celda.texto }] : []);
+
+/**
+ * La casilla con estos trozos: su `texto` pasa a ser el de los trozos, y sin
+ * `rico` si ninguno lleva marcas. Lo resaltado se recoloca solo al guardar
+ * (`pizarraTablaRebasada`).
+ */
+export const pizarraCeldaConTrozos = (celda: PizarraCelda, trozos: readonly PizarraTrozoCelda[]): PizarraCelda => {
+  const texto = trozos.map((t) => t.text).join("");
+  const { rico: _r, ...resto } = celda;
+  const limpios = pizarraTrozosLimpios(trozos, texto);
+  return limpios ? { ...resto, texto, rico: limpios } : { ...resto, texto };
+};
+
+/**
+ * La casilla sin estas marcas en sus trozos: lo que se hace al cambiarlas a la
+ * casilla ENTERA desde la barra (poner o quitar la negrita de toda la casilla
+ * quita la de sus palabras, como en un texto).
+ */
+export const pizarraCeldaSinMarcasDeTrozo = (
+  celda: PizarraCelda,
+  marcas: readonly (PizarraMarcaTrozo | "color" | "size")[],
+): PizarraCelda => {
+  const trozos = ricoVigente(celda);
+  if (!trozos) {
+    if (!celda.rico) return celda;
+    const { rico: _r, ...resto } = celda;
+    return resto;
+  }
+  return pizarraCeldaConTrozos(
+    celda,
+    trozos.map((t) => {
+      const copia = { ...t };
+      for (const m of marcas) delete copia[m];
+      return copia;
+    }),
+  );
+};
+
+/** ¿Tiene TODO el texto de la casilla esta marca? (la casilla entera, o todos sus trozos con letras) */
+export const pizarraCeldaConMarca = (celda: PizarraCelda, marca: PizarraMarcaTrozo) => {
+  if (celda[PIZARRA_MARCAS_TROZO[marca]]) return true;
+  const trozos = ricoVigente(celda);
+  return !!trozos && trozos.every((t) => !t.text.trim() || !!t[marca]);
+};
+
+/**
+ * El tamaño que se ve en una casilla (px), o `null` si sus palabras tienen
+ * varios. Una casilla vacía, el suyo.
+ */
+export const pizarraTamVistoDeCelda = (tabla: Pick<PizarraTabla, "tam">, celda: PizarraCelda): number | null => {
+  const tc = pizarraTamDeCelda(tabla, celda);
+  const trozos = ricoVigente(celda)?.filter((t) => t.text.trim());
+  if (!trozos?.length) return tc;
+  const primero = trozos[0].size ?? 1;
+  return trozos.every((t) => (t.size ?? 1) === primero) ? Math.round(tc * primero * 100) / 100 : null;
+};
+
+/**
+ * Las líneas de un texto en un ancho, como `pizarraPartir` (la MISMA regla),
+ * pero midiendo TRAMOS del texto (`medir(desde, hasta)`): para una casilla con
+ * palabras de distinto formato. Devuelve dónde empieza y acaba cada línea
+ * (sin los espacios del final).
+ */
+export const pizarraPartirTramos = (
+  texto: string,
+  ancho: number,
+  medir: (desde: number, hasta: number) => number,
+): { desde: number; hasta: number }[] => {
+  const lineas: { desde: number; hasta: number }[] = [];
+  const sinEspacios = (a: number, b: number) => {
+    let fin = b;
+    while (fin > a && /\s/.test(texto[fin - 1])) fin--;
+    return fin;
+  };
+  let inicio = 0;
+  for (const parrafo of texto.split("\n")) {
+    const fin = inicio + parrafo.length;
+    let ld = -1;
+    let lh = -1;
+    const re = /\s+|\S+/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(parrafo))) {
+      const a = inicio + m.index;
+      const b = a + m[0].length;
+      const espacio = /^\s+$/.test(m[0]);
+      if (ld < 0 || medir(ld, sinEspacios(ld, b)) <= ancho) {
+        if (ld < 0 && !espacio && medir(a, b) > ancho) {
+          // la palabra sola no cabe: por letras
+          let td = a;
+          let p = a;
+          for (const letra of Array.from(m[0])) {
+            const q = p + letra.length;
+            if (p > td && medir(td, q) > ancho) {
+              lineas.push({ desde: td, hasta: p });
+              td = p;
+            }
+            p = q;
+          }
+          ld = td;
+          lh = b;
+        } else {
+          if (ld < 0) ld = a;
+          lh = b;
+        }
+      } else {
+        lineas.push({ desde: ld, hasta: sinEspacios(ld, lh) });
+        ld = espacio ? -1 : a;
+        lh = espacio ? -1 : b;
+      }
+    }
+    lineas.push(ld < 0 ? { desde: fin, hasta: fin } : { desde: ld, hasta: sinEspacios(ld, lh) });
+    inicio = fin + 1;
+  }
+  return lineas;
+};
+
+/** Un tramo seguido del texto de una casilla con UN mismo formato (ya sumadas las marcas de la casilla). */
+type TramoRico = {
+  desde: number;
+  hasta: number;
+  px: number;
+  negrita: boolean;
+  cursiva: boolean;
+  subrayado: boolean;
+  tachado: boolean;
+  color?: string;
+};
+
+/** Una línea de una casilla con formato. */
+type LineaRica = {
+  desde: number;
+  /** hasta dónde se VEN sus letras (la última, cortada, sin las que no caben) */
+  hasta: number;
+  /** ¿lleva «…» detrás? */
+  elipsis: boolean;
+  top: number;
+  alto: number;
+  /** la letra más grande de la línea (las demás se apoyan en su renglón) */
+  maxPx: number;
+  x0: number;
+  ancho: number;
+};
+
+type DisposicionRica = {
+  alinear: PizarraAlinear;
+  desdeX: number;
+  hastaX: number;
+  enCabecera: boolean;
+  lineas: LineaRica[];
+  tramos: TramoRico[];
+  medir: (desde: number, hasta: number) => number;
+  /** el tramo de la letra que hay en `pos` (o el último) */
+  tramoEn: (pos: number) => TramoRico;
+};
+
 /** ¿Tiene alguna casilla de la tabla algo resaltado? */
 export const pizarraTablaConResaltado = (tabla: Pick<PizarraTabla, "celdas">) =>
   tabla.celdas.some((fila) => fila.some((c) => pizarraResaltadosDeCelda(c).length > 0));
@@ -490,7 +782,9 @@ const pizarraDisposicion = (
   const w = xs[c + 1] - x;
   const h = ys[f + 1] - y;
   const relleno = pizarraTablaRelleno(tabla.tam);
-  const lineaAlto = tabla.tam * PIZARRA_TABLA_INTERLINEADO;
+  // PIZARRA (2026-11-10, punto 5 B): con el tamaño de ESTA casilla (sin el suyo, el de la tabla)
+  const tc = pizarraTamDeCelda(tabla, celda);
+  const lineaAlto = tc * PIZARRA_TABLA_INTERLINEADO;
   const tipo = tabla.datos?.tipos[c] ?? "texto";
   if (!celda.texto || (tipo === "estado" && !enCabecera)) {
     return null;
@@ -509,7 +803,7 @@ const pizarraDisposicion = (
   // dónde empieza y acaba el texto (entre la marca del tipo y la ▾)
   const desdeX = x + relleno + marca;
   const hastaX = x + w - relleno - hueco - sitioFlecha;
-  const medir = (t: string) => letra.medir(t, tabla.tam, negrita, celda.cursiva);
+  const medir = (t: string) => letra.medir(t, tc, negrita, celda.cursiva);
   const completas = pizarraPartir(celda.texto, disponible, medir);
   let lineas = completas;
   // las que caben; la última, con «…» si sobra
@@ -517,12 +811,141 @@ const pizarraDisposicion = (
   let cortada = false;
   if (lineas.length > caben) {
     lineas = lineas.slice(0, caben);
-    lineas[caben - 1] = letra.cortar(`${lineas[caben - 1]}…`, disponible, tabla.tam, negrita);
+    lineas[caben - 1] = letra.cortar(`${lineas[caben - 1]}…`, disponible, tc, negrita);
     cortada = true;
   }
   const bloque = lineas.length * lineaAlto;
   const arriba = y + Math.max(relleno, (h - bloque) / 2);
   return { alinear, desdeX, hastaX, negrita, lineaAlto, arriba, lineas, completas, cortada, enCabecera, ordenada, medir };
+};
+
+/** Los tramos de formato de una casilla con trozos (las marcas de la casilla, sumadas). */
+const tramosDe = (
+  celda: PizarraCelda,
+  trozos: readonly PizarraTrozoCelda[],
+  tc: number,
+  enCabecera: boolean,
+): TramoRico[] => {
+  let pos = 0;
+  return trozos.map((t) => {
+    const desde = pos;
+    pos += t.text.length;
+    return {
+      desde,
+      hasta: pos,
+      px: tc * (t.size ?? 1),
+      negrita: !!celda.negrita || !!t.bold || enCabecera,
+      cursiva: !!celda.cursiva || !!t.italic,
+      subrayado: !!celda.subrayado || !!t.underline,
+      tachado: !!celda.tachado || !!t.strike,
+      ...(t.color ? { color: t.color } : {}),
+    };
+  });
+};
+
+/**
+ * Cómo se coloca el texto de una casilla CON FORMATO POR PALABRA (2026-11-10,
+ * punto 5 B): las mismas reglas que `pizarraDisposicion` (relleno, sitio de la
+ * marca del tipo y de la ▾, partir por palabras, cortar la última con «…»),
+ * midiendo cada trozo con su letra. Cada línea mide lo que su letra más
+ * grande. `null` si la casilla no tiene trozos que valgan (o es un «estado»).
+ */
+const pizarraDisposicionRica = (
+  tabla: PizarraTabla,
+  f: number,
+  c: number,
+  xs: readonly number[],
+  ys: readonly number[],
+  letra: PizarraLetra,
+): DisposicionRica | null => {
+  const celda = tabla.celdas[f][c];
+  const trozos = ricoVigente(celda);
+  const enCabecera = tabla.estilo.cabecera && f === 0;
+  const tipo = tabla.datos?.tipos[c] ?? "texto";
+  if (!trozos || (tipo === "estado" && !enCabecera)) {
+    return null;
+  }
+  const x = xs[c];
+  const y = ys[f];
+  const w = xs[c + 1] - x;
+  const h = ys[f + 1] - y;
+  const relleno = pizarraTablaRelleno(tabla.tam);
+  const tc = pizarraTamDeCelda(tabla, celda);
+  const marca = tabla.datos && enCabecera ? tabla.tam * 1.35 : 0;
+  const alinear: PizarraAlinear = celda.alinear ?? (tipo === "numero" && !enCabecera ? "right" : "left");
+  const hueco = tabla.datos && enCabecera ? tabla.tam * 1.3 : 0;
+  const sitioFlecha = enCabecera && tabla.datos?.orden?.columna === c ? tabla.tam * 1.1 : 0;
+  const disponible = Math.max(1, w - relleno * 2 - marca - hueco - sitioFlecha);
+  const desdeX = x + relleno + marca;
+  const hastaX = x + w - relleno - hueco - sitioFlecha;
+  const tramos = tramosDe(celda, trozos, tc, enCabecera);
+  const tramoEn = (pos: number) => tramos.find((t) => pos >= t.desde && pos < t.hasta) ?? tramos[tramos.length - 1];
+  const medir = (a: number, b: number) => {
+    let total = 0;
+    for (const t of tramos) {
+      const desde = Math.max(a, t.desde);
+      const hasta = Math.min(b, t.hasta);
+      if (hasta > desde) total += letra.medir(celda.texto.slice(desde, hasta), t.px, t.negrita, t.cursiva);
+    }
+    return total;
+  };
+  const altoDe = (a: number, b: number) => {
+    const dentro = tramos.filter((t) => t.hasta > a && t.desde < b && celda.texto.slice(Math.max(a, t.desde), Math.min(b, t.hasta)).trim());
+    const maxPx = dentro.length ? Math.max(...dentro.map((t) => t.px)) : tramoEn(Math.max(0, a - (a >= celda.texto.length ? 1 : 0))).px;
+    return { maxPx, alto: maxPx * PIZARRA_TABLA_INTERLINEADO };
+  };
+  const completas = pizarraPartirTramos(celda.texto, disponible, medir);
+  // las que caben (al menos una); la última, con «…» si sobra
+  const libre = h - relleno * 2;
+  const lineas: LineaRica[] = [];
+  let ocupado = 0;
+  for (const l of completas) {
+    const { maxPx, alto } = altoDe(l.desde, l.hasta);
+    if (lineas.length && ocupado + alto > libre + alto * 0.01) {
+      break;
+    }
+    lineas.push({ desde: l.desde, hasta: l.hasta, elipsis: false, top: 0, alto, maxPx, x0: 0, ancho: 0 });
+    ocupado += alto;
+  }
+  const anchoElipsis = (pos: number) => {
+    const t = tramoEn(pos);
+    return letra.medir("…", t.px, t.negrita, t.cursiva);
+  };
+  if (lineas.length < completas.length) {
+    // como `letra.cortar(«línea…»)`: lo más largo de la línea que quepa con «…» detrás
+    const u = lineas[lineas.length - 1];
+    const cortes = [u.desde];
+    for (const letraU of Array.from(celda.texto.slice(u.desde, u.hasta))) {
+      cortes.push(cortes[cortes.length - 1] + letraU.length);
+    }
+    const sinEspacios = (b: number) => {
+      let fin = b;
+      while (fin > u.desde && /\s/.test(celda.texto[fin - 1])) fin--;
+      return fin;
+    };
+    const cabe = (k: number) => {
+      const fin = sinEspacios(cortes[k]);
+      return medir(u.desde, fin) + anchoElipsis(Math.max(u.desde, fin - 1)) <= disponible;
+    };
+    let bajo = 0;
+    let alto = cortes.length - 1;
+    while (bajo < alto) {
+      const medio = Math.ceil((bajo + alto) / 2);
+      if (cabe(medio)) bajo = medio;
+      else alto = medio - 1;
+    }
+    u.hasta = sinEspacios(cortes[bajo]);
+    u.elipsis = bajo > 0 || cabe(0);
+  }
+  const bloque = lineas.reduce((a, l) => a + l.alto, 0);
+  let top = y + Math.max(relleno, (h - bloque) / 2);
+  for (const l of lineas) {
+    l.top = top;
+    top += l.alto;
+    l.ancho = medir(l.desde, l.hasta) + (l.elipsis ? anchoElipsis(Math.max(l.desde, l.hasta - 1)) : 0);
+    l.x0 = inicioDeLinea({ alinear, desdeX, hastaX }, l.ancho);
+  }
+  return { alinear, desdeX, hastaX, enCabecera, lineas, tramos, medir, tramoEn };
 };
 
 /** Dónde empieza (x) una línea de ancho `w` según su alineación. */
@@ -541,16 +964,27 @@ export const pizarraTablaAltosNecesarios = (
   const { xs } = pizarraTablaMedidas(tabla, ancho, 1);
   const relleno = pizarraTablaRelleno(tabla.tam);
   const linea = tabla.tam * PIZARRA_TABLA_INTERLINEADO;
+  // filas «sin fondo» para medir lo que pide el texto con formato sin cortarlo
+  const sinFondo = tabla.celdas.map((_, i) => i * 1e9).concat(tabla.celdas.length * 1e9);
   return tabla.celdas.map((fila, f) =>
     Math.max(
       linea + relleno * 2,
       ...fila.map((celda, c) => {
+        // PIZARRA (2026-11-10, punto 5 B): con formato por palabra, cada línea lo
+        // que su letra más grande (lo mismo que se dibuja)
+        if (ricoVigente(celda)) {
+          const rica = pizarraDisposicionRica(tabla, f, c, xs, sinFondo, letra);
+          // (en una fila sin fondo: así no corta ninguna línea)
+          if (rica) return rica.lineas.reduce((a, l) => a + l.alto, 0) + relleno * 2;
+        }
         const disponible = Math.max(1, xs[c + 1] - xs[c] - relleno * 2);
         const negrita = celda.negrita || (tabla.estilo.cabecera && f === 0);
+        // con el tamaño de ESTA casilla (2026-11-10, punto 5 B)
+        const tc = pizarraTamDeCelda(tabla, celda);
         const n = pizarraPartir(celda.texto, disponible, (t) =>
-          letra.medir(t, tabla.tam, negrita, celda.cursiva),
+          letra.medir(t, tc, negrita, celda.cursiva),
         ).length;
-        return n * linea + relleno * 2;
+        return n * (tc * PIZARRA_TABLA_INTERLINEADO) + relleno * 2;
       }),
     ),
   );
@@ -571,7 +1005,6 @@ export const pizarraTablaDibujo = (
   const trazos: PizarraTrazo[] = [];
   const { xs, ys } = pizarraTablaMedidas(tabla, ancho, alto);
   const relleno = pizarraTablaRelleno(tabla.tam);
-  const lineaAlto = tabla.tam * PIZARRA_TABLA_INTERLINEADO;
   const apagadas = new Set(tabla.datos?.apagadas ?? []);
   const cabecera = tabla.estilo.cabecera;
 
@@ -662,7 +1095,7 @@ export const pizarraTablaDibujo = (
       // «estado» en Modo datos: una etiqueta de color, en una línea
       if (tipo === "estado" && !enCabecera) {
         const tono = pizarraColorEstado(celda.texto);
-        const tam = tabla.tam * 0.9;
+        const tam = pizarraTamDeCelda(tabla, celda) * 0.9;
         const texto = letra.cortar(celda.texto, Math.max(1, w - relleno * 2 - tam), tam, true);
         const anchoEtiqueta = letra.medir(texto, tam, true) + tam;
         const altoEtiqueta = tam * 1.5;
@@ -742,12 +1175,53 @@ export const pizarraTablaDibujo = (
         }
       }
 
+      // la flecha del orden, justo detrás del final del nombre, sin pisar la ▾
+      const flechaOrden = (finNombre: number, cy: number) => {
+        const orden = tabla.datos?.orden;
+        if (!enCabecera || !orden || orden.columna !== c) {
+          return;
+        }
+        const t = tabla.tam;
+        const fin = finNombre + t * 0.55;
+        const d = t * 0.28;
+        trazos.push({
+          t: "linea",
+          puntos: orden.ascendente
+            ? [
+                [fin - d, cy + d * 0.5],
+                [fin, cy - d * 0.5],
+                [fin + d, cy + d * 0.5],
+              ]
+            : [
+                [fin - d, cy - d * 0.5],
+                [fin, cy + d * 0.5],
+                [fin + d, cy - d * 0.5],
+              ],
+          color: colorTexto,
+          grosor: Math.max(1.2, t * 0.1),
+        });
+      };
+
+      // PIZARRA (2026-11-10, punto 5 B): con formato POR PALABRA, cada trozo con
+      // su letra, su tamaño y su color, uno detrás de otro
+      const rica = pizarraDisposicionRica(tabla, f, c, xs, ys, letra);
+      if (rica) {
+        dibujarRica(trazos, celda, rica, colorTexto, recorte, opacidad, letra);
+        if (rica.lineas.length) {
+          const l = rica.lineas[0];
+          flechaOrden(l.x0 + l.ancho, l.top + l.alto / 2);
+        }
+        return;
+      }
+
       // dónde va el texto (lo comparte el subrayador: `pizarraTablaTramoDeRaya`)
       const disp = pizarraDisposicion(tabla, f, c, xs, ys, letra);
       if (!disp) {
         return;
       }
-      const { alinear, desdeX, hastaX, lineas, arriba } = disp;
+      const { alinear, desdeX, hastaX, lineas, arriba, lineaAlto } = disp;
+      // el tamaño de ESTA casilla (2026-11-10, punto 5 B)
+      const tc = pizarraTamDeCelda(tabla, celda);
       // PIZARRA (Plan 23): lo que resaltó el subrayador, detrás de las letras
       const resaltados = pizarraResaltadosDeCelda(celda);
       const desdeLineas = resaltados.length ? pizarraDesdeLineas(celda.texto, disp.completas) : null;
@@ -782,7 +1256,7 @@ export const pizarraTablaDibujo = (
           x: tx,
           y: ty,
           texto,
-          tam: tabla.tam,
+          tam: tc,
           color: colorTexto,
           alinear,
           base: "middle",
@@ -794,9 +1268,9 @@ export const pizarraTablaDibujo = (
         // PIZARRA (2026-09-29): subrayado y tachado, una raya del ancho de la
         // línea (`y` es el medio de la letra: el renglón queda ~0,35 más abajo)
         if ((celda.subrayado || celda.tachado) && texto) {
-          const w = letra.medir(texto, tabla.tam, negrita, celda.cursiva);
+          const w = letra.medir(texto, tc, negrita, celda.cursiva);
           const x0 = alinear === "left" ? tx : alinear === "right" ? tx - w : tx - w / 2;
-          const grosor = Math.max(1, tabla.tam * 0.07);
+          const grosor = Math.max(1, tc * 0.07);
           const raya = (dy: number) =>
             trazos.push({
               t: "linea",
@@ -809,43 +1283,100 @@ export const pizarraTablaDibujo = (
               opacidad,
             });
           if (celda.subrayado) {
-            raya(tabla.tam * 0.5);
+            raya(tc * 0.5);
           }
           if (celda.tachado) {
-            raya(tabla.tam * 0.06);
+            raya(tc * 0.06);
           }
         }
       });
-      const orden = tabla.datos?.orden;
-      if (enCabecera && orden && orden.columna === c && lineas.length) {
-        const t = tabla.tam;
-        // justo detrás del final del nombre, sin pisar la ▾
-        const anchoNombre = letra.medir(lineas[0], t, negrita, celda.cursiva);
+      if (lineas.length) {
+        const anchoNombre = letra.medir(lineas[0], tc, negrita, celda.cursiva);
         const finNombre =
           alinear === "left" ? desdeX + anchoNombre : alinear === "right" ? hastaX : (desdeX + hastaX) / 2 + anchoNombre / 2;
-        const fin = finNombre + t * 0.55;
-        const cy = arriba + lineaAlto * 0.5;
-        const d = t * 0.28;
-        trazos.push({
-          t: "linea",
-          puntos: orden.ascendente
-            ? [
-                [fin - d, cy + d * 0.5],
-                [fin, cy - d * 0.5],
-                [fin + d, cy + d * 0.5],
-              ]
-            : [
-                [fin - d, cy - d * 0.5],
-                [fin, cy + d * 0.5],
-                [fin + d, cy - d * 0.5],
-              ],
-          color: colorTexto,
-          grosor: Math.max(1.2, t * 0.1),
-        });
+        flechaOrden(finNombre, arriba + lineaAlto * 0.5);
       }
     });
   });
   return trazos;
+};
+
+/**
+ * Dibuja el texto de una casilla con formato por palabra (2026-11-10, punto
+ * 5 B): lo resaltado detrás, cada trozo con su letra, y su subrayado y su
+ * tachado. Todas las letras de una línea se apoyan en el MISMO renglón (el de
+ * la más grande); una línea de un solo tamaño queda igual que sin formato.
+ */
+const dibujarRica = (
+  trazos: PizarraTrazo[],
+  celda: PizarraCelda,
+  rica: DisposicionRica,
+  colorTexto: string,
+  recorte: { x: number; y: number; ancho: number; alto: number },
+  opacidad: number | undefined,
+  letra: PizarraLetra,
+) => {
+  const resaltados = pizarraResaltadosDeCelda(celda);
+  for (const l of rica.lineas) {
+    const medio = l.top + l.alto / 2;
+    // lo que resaltó el subrayador (Plan 23), detrás de las letras
+    for (const t of resaltados) {
+      const a = Math.max(t.desde, l.desde);
+      const b = Math.min(t.hasta, l.hasta);
+      if (b <= a) continue;
+      trazos.push({
+        t: "rect",
+        x: l.x0 + rica.medir(l.desde, a),
+        y: l.top,
+        ancho: rica.medir(a, b),
+        alto: l.alto,
+        relleno: t.color,
+        opacidad,
+      });
+    }
+    let x = l.x0;
+    const trozo = (texto: string, tr: TramoRico) => {
+      const w = letra.medir(texto, tr.px, tr.negrita, tr.cursiva);
+      // `y` es el medio de la letra: la pequeña, más abajo, en el renglón de la grande
+      const y = medio + (l.maxPx - tr.px) * 0.35;
+      const color = tr.color ?? colorTexto;
+      trazos.push({
+        t: "texto",
+        x,
+        y,
+        texto,
+        tam: tr.px,
+        color,
+        alinear: "left",
+        base: "middle",
+        negrita: tr.negrita,
+        cursiva: tr.cursiva,
+        recorte,
+        opacidad,
+      });
+      const grosor = Math.max(1, tr.px * 0.07);
+      const raya = (dy: number) =>
+        trazos.push({
+          t: "linea",
+          puntos: [
+            [x, y + dy],
+            [x + w, y + dy],
+          ],
+          color,
+          grosor,
+          opacidad,
+        });
+      if (tr.subrayado && texto.trim()) raya(tr.px * 0.5);
+      if (tr.tachado && texto.trim()) raya(tr.px * 0.06);
+      x += w;
+    };
+    for (const tr of rica.tramos) {
+      const a = Math.max(tr.desde, l.desde);
+      const b = Math.min(tr.hasta, l.hasta);
+      if (b > a) trozo(celda.texto.slice(a, b), tr);
+    }
+    if (l.elipsis) trozo("…", rica.tramoEn(Math.max(l.desde, l.hasta - 1)));
+  }
 };
 
 // ── El subrayador sobre una tabla (Plan 23) ───────────────────────────────────
@@ -922,6 +1453,30 @@ export const pizarraTablaTramoDeRaya = (
     if (!enCelda.length) {
       continue;
     }
+    const zona = { x: xs[c], y: ys[fila], ancho: xs[c + 1] - xs[c], alto: ys[fila + 1] - ys[fila] };
+    // PIZARRA (2026-11-10, punto 5 B): con formato por palabra, sus líneas medidas trozo a trozo
+    const rica = pizarraDisposicionRica(tabla, fila, c, xs, ys, letra);
+    if (rica) {
+      const texto = tabla.celdas[fila][c].texto;
+      const lineasRicas: PizarraLineaTramos[] = rica.lineas.map((l) => ({
+        top: l.top,
+        alto: l.alto,
+        x: l.x0,
+        ancho: l.ancho,
+        celdas: () =>
+          pizarraLetrasDe(texto.slice(l.desde, l.hasta)).map(([a, b]) => ({
+            desde: l.desde + a,
+            hasta: l.desde + b,
+            x0: l.x0 + rica.medir(l.desde, l.desde + a),
+            x1: l.x0 + rica.medir(l.desde, l.desde + b),
+          })),
+      }));
+      const tramoRico = pizarraTramoDeRaya(lineasRicas, enCelda, zona);
+      if (tramoRico) {
+        salida.push({ f: fila, c, ...tramoRico });
+      }
+      continue;
+    }
     const disp = pizarraDisposicion(tabla, fila, c, xs, ys, letra);
     if (!disp) {
       continue;
@@ -946,7 +1501,6 @@ export const pizarraTablaTramoDeRaya = (
           })),
       };
     });
-    const zona = { x: xs[c], y: ys[fila], ancho: xs[c + 1] - xs[c], alto: ys[fila + 1] - ys[fila] };
     const tramo = pizarraTramoDeRaya(lineas, enCelda, zona);
     if (tramo) {
       salida.push({ f: fila, c, ...tramo });

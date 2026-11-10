@@ -272,7 +272,14 @@ function Capa({ info }: { info: Info }) {
         // vaciar las casillas elegidas (no borrar la tabla entera)
         ev.preventDefault();
         ev.stopImmediatePropagation();
-        cambiarTabla(api, pieza.id, (tab) => ({ tabla: enCasillas(tab, sel.casillas, (c) => ({ ...c, texto: "" })) }));
+        cambiarTabla(api, pieza.id, (tab) => ({
+          tabla: enCasillas(tab, sel.casillas, (c) => {
+            // vacía: sin sus palabras con formato (2026-11-10, punto 5 B)
+            const vacia = { ...c, texto: "" };
+            delete vacia.rico;
+            return vacia;
+          }),
+        }));
       }
     };
 
@@ -565,33 +572,82 @@ function Capa({ info }: { info: Info }) {
         ))}
 
       {/* el asa ⋮⋮ de la fila y de la columna que tiene el ratón */}
+      {/* 2026-11-10 (punto 6 A): un clic en el asa ⋮⋮ ELIGE la fila o la columna
+          entera (para su Relleno, su Borde, su Color del texto…); la ▾ de al lado
+          abre el menú de añadir, duplicar o eliminar */}
       {filaAsa !== null && filaAsa >= 0 && filaAsa < tabla.celdas.length && (
-        <button
-          type="button"
-          className="pizarra-capa-tabla__asa pizarra-capa-tabla__asa--fila"
-          aria-label={`Fila ${filaAsa + 1}: añadir, duplicar o eliminar`}
-          data-nombre="Fila: añadir, duplicar o eliminar"
-          style={{ top: ((ys[filaAsa] + ys[filaAsa + 1]) / 2) * z - 10 }}
-          onPointerDown={(e) => e.stopPropagation()}
-          onMouseDown={sinFoco}
-          onClick={() => setMenu(menu?.que === "fila" ? null : { que: "fila", indice: filaAsa })}
-        >
-          ⋮⋮
-        </button>
+        <>
+          <button
+            type="button"
+            className="pizarra-capa-tabla__asa pizarra-capa-tabla__asa--fila"
+            aria-label={`Elegir la fila ${filaAsa + 1} entera`}
+            data-nombre="Elegir la fila entera"
+            style={{ top: ((ys[filaAsa] + ys[filaAsa + 1]) / 2) * z - 10 }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={sinFoco}
+            onClick={() => {
+              setMenu(null);
+              const ultima = tabla.columnas.length - 1;
+              setSeleccionTabla({
+                id: pieza.id,
+                casillas: bloque({ fila: filaAsa, columna: 0 }, { fila: filaAsa, columna: ultima }),
+                ancla: { fila: filaAsa, columna: 0 },
+              });
+            }}
+          >
+            ⋮⋮
+          </button>
+          <button
+            type="button"
+            className="pizarra-capa-tabla__asa pizarra-capa-tabla__asa--menu pizarra-capa-tabla__asa--menu-fila"
+            aria-label={`Fila ${filaAsa + 1}: añadir, duplicar o eliminar`}
+            data-nombre="Fila: añadir, duplicar o eliminar"
+            aria-expanded={menu?.que === "fila"}
+            style={{ top: ((ys[filaAsa] + ys[filaAsa + 1]) / 2) * z - 10 }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={sinFoco}
+            onClick={() => setMenu(menu?.que === "fila" ? null : { que: "fila", indice: filaAsa })}
+          >
+            <IconChevronDown />
+          </button>
+        </>
       )}
       {columnaAsa !== null && columnaAsa >= 0 && columnaAsa < tabla.columnas.length && (
-        <button
-          type="button"
-          className="pizarra-capa-tabla__asa pizarra-capa-tabla__asa--columna"
-          aria-label={`Columna ${columnaAsa + 1}: añadir, duplicar o eliminar`}
-          data-nombre="Columna: añadir, duplicar o eliminar"
-          style={{ left: ((xs[columnaAsa] + xs[columnaAsa + 1]) / 2) * z - 10 }}
-          onPointerDown={(e) => e.stopPropagation()}
-          onMouseDown={sinFoco}
-          onClick={() => setMenu(menu?.que === "columna" ? null : { que: "columna", indice: columnaAsa })}
-        >
-          ⋮⋮
-        </button>
+        <>
+          <button
+            type="button"
+            className="pizarra-capa-tabla__asa pizarra-capa-tabla__asa--columna"
+            aria-label={`Elegir la columna ${columnaAsa + 1} entera`}
+            data-nombre="Elegir la columna entera"
+            style={{ left: ((xs[columnaAsa] + xs[columnaAsa + 1]) / 2) * z - 10 }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={sinFoco}
+            onClick={() => {
+              setMenu(null);
+              const ultima = tabla.celdas.length - 1;
+              setSeleccionTabla({
+                id: pieza.id,
+                casillas: bloque({ fila: 0, columna: columnaAsa }, { fila: ultima, columna: columnaAsa }),
+                ancla: { fila: 0, columna: columnaAsa },
+              });
+            }}
+          >
+            ⋮⋮
+          </button>
+          <button
+            type="button"
+            className="pizarra-capa-tabla__asa pizarra-capa-tabla__asa--menu pizarra-capa-tabla__asa--menu-columna"
+            aria-label={`Columna ${columnaAsa + 1}: añadir, duplicar o eliminar`}
+            data-nombre="Columna: añadir, duplicar o eliminar"
+            aria-expanded={menu?.que === "columna"}
+            style={{ left: ((xs[columnaAsa] + xs[columnaAsa + 1]) / 2) * z + 12 }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={sinFoco}
+            onClick={() => setMenu(menu?.que === "columna" ? null : { que: "columna", indice: columnaAsa })}
+          >
+            <IconChevronDown />
+          </button>
+        </>
       )}
 
       {/* los «+» de los bordes, como Notion */}

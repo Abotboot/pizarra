@@ -16,7 +16,7 @@ import {
   getContainerElement,
 } from "./element/textElement";
 import { arrayToMap } from "./utils";
-import { mutateElement } from "./element/mutateElement";
+import { mutateElement, newElementWith } from "./element/mutateElement";
 import type {
   AppClassProperties,
   AppState,
@@ -31,9 +31,95 @@ import {
   elementsOverlappingBBox,
 } from "@excalidraw/utils";
 import { isFrameElement, isFrameLikeElement } from "./element/typeChecks";
-import { PIZARRA_GRUPO_NOMBRE } from "./element/pizarraGrupo";
+import {
+  PIZARRA_GRUPO_MARGEN_CRECER,
+  PIZARRA_GRUPO_NOMBRE,
+  esGrupoPlegado,
+} from "./element/pizarraGrupo";
+import {
+  pizarraDescendientesGrupo,
+  pizarraMotivoNoPuedeIrDentro,
+} from "./element/pizarraGruposArbol";
 import type { ReadonlySetLike } from "./utility-types";
 import { isPointWithinBounds, pointFrom } from "@excalidraw/math";
+
+/**
+ * PIZARRA (grupos dentro de grupos): ¿puede este GRUPO (marco) entrar en
+ * `frame`? Nunca en sí mismo ni en uno de los suyos, y sin pasar de 5 niveles
+ * (pizarraGruposArbol.ts). Lo que no es un grupo, siempre (como antes).
+ */
+export const pizarraGrupoPuedeEntrar = (
+  element: ExcalidrawElement,
+  frame: ExcalidrawFrameLikeElement,
+  allElements: Iterable<ExcalidrawElement>,
+) => {
+  if (!isFrameLikeElement(element)) {
+    return true;
+  }
+  if (element.id === frame.id) {
+    return false;
+  }
+  const lista = [...allElements];
+  if (!lista.some((el) => el.id === frame.id)) {
+    lista.push(frame);
+  }
+  return pizarraMotivoNoPuedeIrDentro(lista, [element.id], frame.id) === null;
+};
+
+/**
+ * PIZARRA (grupos dentro de grupos): el grupo `desde` y los de fuera de él,
+ * estirados (solo crecen, con 16 de margen) hasta que quepa entero lo que
+ * tienen dentro. Como `pizarraCrecerGrupos` (App), pero sin tocar la escena:
+ * devuelve la lista nueva, para las acciones (p. ej. «Agrupar» dentro de un
+ * grupo, con su margen de 24, puede salirse del de fuera).
+ */
+export const pizarraConGruposCrecidos = <T extends ExcalidrawElement>(
+  elements: readonly T[],
+  desde: string | null,
+): T[] => {
+  const lista = elements.slice();
+  const vistos = new Set<string>();
+  let id = desde;
+  while (id && !vistos.has(id)) {
+    vistos.add(id);
+    const i = lista.findIndex((el) => el.id === id);
+    const grupo = lista[i];
+    if (
+      !grupo ||
+      grupo.isDeleted ||
+      !isFrameLikeElement(grupo) ||
+      esGrupoPlegado(grupo)
+    ) {
+      break;
+    }
+    const hijos = lista.filter((el) => !el.isDeleted && el.frameId === id);
+    if (!hijos.length) {
+      break;
+    }
+    const [x1, y1, x2, y2] = getCommonBounds(hijos, arrayToMap(lista));
+    if (
+      x1 >= grupo.x &&
+      y1 >= grupo.y &&
+      x2 <= grupo.x + grupo.width &&
+      y2 <= grupo.y + grupo.height
+    ) {
+      break;
+    }
+    const m = PIZARRA_GRUPO_MARGEN_CRECER;
+    const nx1 = Math.min(grupo.x, x1 - m);
+    const ny1 = Math.min(grupo.y, y1 - m);
+    const nx2 = Math.max(grupo.x + grupo.width, x2 + m);
+    const ny2 = Math.max(grupo.y + grupo.height, y2 + m);
+    lista[i] = newElementWith(grupo as ExcalidrawElement, {
+      x: nx1,
+      y: ny1,
+      width: nx2 - nx1,
+      height: ny2 - ny1,
+    }) as unknown as T;
+    id = grupo.frameId;
+  }
+  return lista;
+};
 
 // --------------------------- Frame State ------------------------------------
 export const bindElementsToFramesAfterDuplication = (
@@ -94,8 +180,15 @@ export const getElementsCompletelyInFrame = (
     getElementsWithinSelection(elements, frame, elementsMap, false),
   ).filter(
     (element) =>
-      (!isFrameLikeElement(element) && !element.frameId) ||
-      element.frameId === frame.id,
+      // PIZARRA (grupos dentro de grupos): «suelto» = al mismo nivel que el
+      // grupo (si el grupo está dentro de otro, lo de ese otro); y un grupo de
+      // ese nivel entero dentro, también, si cabe
+      (!isFrameLikeElement(element) &&
+        (element.frameId ?? null) === (frame.frameId ?? null)) ||
+      element.frameId === frame.id ||
+      (isFrameLikeElement(element) &&
+        (element.frameId ?? null) === (frame.frameId ?? null) &&
+        pizarraGrupoPuedeEntrar(element, frame, elements)),
   );
 
 export const isElementContainingFrame = (
@@ -244,6 +337,20 @@ export const getFrameChildren = (
     }
   }
   return frameChildren;
+};
+
+/**
+ * PIZARRA (grupos dentro de grupos): TODO lo de dentro de un grupo, a cualquier
+ * profundidad (lo de sus grupos de dentro también), en el orden de la lista.
+ */
+export const pizarraContenidoDeGrupo = <T extends ExcalidrawElement>(
+  allElements: readonly T[],
+  frameId: string,
+): T[] => {
+  const dentro = new Set(pizarraDescendientesGrupo(frameId, allElements));
+  return dentro.size
+    ? allElements.filter((element) => dentro.has(element.id))
+    : [];
 };
 
 export const getFrameLikeElements = (
@@ -458,8 +565,11 @@ export const filterElementsEligibleAsFrameChildren = (
 
   for (const element of elements) {
     // don't add frames or their children
+    // PIZARRA (grupos dentro de grupos): un grupo SÍ, si cabe (lo de dentro de
+    // él se queda en él)
     if (
-      isFrameLikeElement(element) ||
+      (isFrameLikeElement(element) &&
+        !pizarraGrupoPuedeEntrar(element, frame, elements)) ||
       (element.frameId && otherFrames.has(element.frameId))
     ) {
       continue;
@@ -531,8 +641,11 @@ export const addElementsToFrame = <T extends ElementsMapOrArray>(
     elementsToAdd,
   )) {
     // don't add frames or their children
+    // PIZARRA (grupos dentro de grupos): un grupo SÍ, si cabe (lo de dentro de
+    // él se queda en él)
     if (
-      isFrameLikeElement(element) ||
+      (isFrameLikeElement(element) &&
+        !pizarraGrupoPuedeEntrar(element, frame, allElements.values())) ||
       (element.frameId && otherFrames.has(element.frameId))
     ) {
       continue;
@@ -590,9 +703,14 @@ export const removeElementsFromFrame = (
     ExcalidrawElement[]
   >();
 
+  // PIZARRA (2026-11-10, grupos dentro de grupos): lo que sale de un grupo pasa
+  // al grupo de FUERA de ese (el `frameId` del grupo), no a la pizarra suelta
+  const destino = new Map<ExcalidrawElement["id"], string | null>();
   for (const element of elementsToRemove) {
     if (element.frameId) {
       _elementsToRemove.set(element.id, element);
+      const padre = elementsMap.get(element.frameId)?.frameId ?? null;
+      destino.set(element.id, padre);
 
       const arr = toRemoveElementsByFrame.get(element.frameId) || [];
       arr.push(element);
@@ -600,6 +718,7 @@ export const removeElementsFromFrame = (
       const boundTextElement = getBoundTextElement(element, elementsMap);
       if (boundTextElement) {
         _elementsToRemove.set(boundTextElement.id, boundTextElement);
+        destino.set(boundTextElement.id, padre);
         arr.push(boundTextElement);
       }
 
@@ -611,7 +730,7 @@ export const removeElementsFromFrame = (
     mutateElement(
       element,
       {
-        frameId: null,
+        frameId: destino.get(element.id) ?? null,
       },
       false,
     );
@@ -672,12 +791,10 @@ export const updateFrameMembershipOfSelectedElements = <
 
   const elementsMap = arrayToMap(allElements);
 
+  // PIZARRA (grupos dentro de grupos): un grupo arrastrado fuera del suyo
+  // también sale de él (antes un marco nunca estaba dentro de nada)
   elementsToFilter.forEach((element) => {
-    if (
-      element.frameId &&
-      !isFrameLikeElement(element) &&
-      !isElementInFrame(element, elementsMap, appState)
-    ) {
+    if (element.frameId && !isElementInFrame(element, elementsMap, appState)) {
       elementsToRemove.add(element);
     }
   });

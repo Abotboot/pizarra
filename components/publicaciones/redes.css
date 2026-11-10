@@ -206,6 +206,23 @@ body .excalidraw .pizarra-publicacion__mandos a:hover,
 body .excalidraw .pizarra-publicacion__mandos button:hover {
   background-color: var(--button-hover-bg);
 }
+/* «Ver en grande» (2026-11-10, opción 8 A): el mismo reproductor, en el centro y
+   al 80 %, por encima de todo, con la pizarra oscurecida detrás (un clic en lo
+   oscuro, Escape o «Volver a su sitio» lo devuelven encima de su ficha) */
+body .excalidraw .pizarra-publicacion__mandos .pizarra-publicacion__grande {
+  width: auto;
+  padding: 0 9px 0 7px;
+}
+.pizarra-publicacion__caja[data-grande] {
+  z-index: 31;
+}
+.pizarra-publicacion__velo {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background-color: rgba(27, 27, 31, 0.55);
+  pointer-events: auto;
+}
 .pizarra-publicacion__mandos svg {
   width: 15px;
   height: 15px;

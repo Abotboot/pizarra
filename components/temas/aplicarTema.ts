@@ -1,8 +1,7 @@
-import { FONT_FAMILY } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { estiloDeTema, TEMA_NICO, type EstiloPizarra } from "@/lib/estilos/modelo";
-import { LETRAS } from "@/lib/mcp/esquemas";
+import { LETRA_DE_FABRICA, LETRAS } from "@/lib/mcp/esquemas";
 import type { CambiarTodas } from "../paginas/usePaginas";
 import { temaAElementos } from "./aplicar";
 import { TEMAS, type Tema } from "./catalogo";
@@ -49,8 +48,13 @@ function igualQue(api: ExcalidrawImperativeAPI, cambio: (e: readonly ExcalidrawE
   });
 }
 
-/** La letra de lo nuevo con un estilo (sin letras, la de fábrica de Excalidraw, como siempre). */
-export const letraDeLoNuevo = (e: EstiloPizarra): number => (e.letras ? LETRAS[e.letras.cuerpo] : FONT_FAMILY.Excalifont);
+/**
+ * La letra de lo nuevo con un estilo; sin letras, la de fábrica de la Pizarra
+ * (Noto Sans, `LETRA_DE_FABRICA` en lib/mcp/esquemas.ts). Vendor
+ * `DEFAULT_FONT_FAMILY` sigue en Excalifont a propósito: es la letra que
+ * `restore.ts` pone a un texto viejo sin letra (no se toca lo ya dibujado).
+ */
+export const letraDeLoNuevo = (e: EstiloPizarra): number => (e.letras ? LETRAS[e.letras.cuerpo] : LETRA_DE_FABRICA);
 
 export async function aplicarEstilo(
   api: ExcalidrawImperativeAPI,

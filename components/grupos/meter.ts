@@ -1,6 +1,6 @@
-import { getCommonBounds, newElementWith } from "@excalidraw/excalidraw";
+import { getCommonBounds, newElementWith, pizarraGrupoMasInterior } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
-import { esPlegado } from "./catalogo";
+import { esPlegado, estaEscondido, gruposPlegados } from "./catalogo";
 
 /**
  * Lo que se pone ENCIMA de un grupo, dentro de él (2026-09-29, auditoría 3,
@@ -20,19 +20,30 @@ const MARGEN_CRECER = 16;
 
 const esMarco = (e: ExcalidrawElement) => e.type === "frame" || e.type === "magicframe";
 
-/** El grupo (abierto, sin girar, el de más arriba) que contiene ENTERA esa caja. */
+/**
+ * El grupo (abierto, sin girar, a la vista) que contiene ENTERA esa caja. Con
+ * grupos dentro de grupos (2026-11-10), el de más DENTRO (antes, el último de la
+ * lista, que con grupos dentro es el de fuera); si empatan, el de más arriba.
+ */
 export function grupoQueContiene(
   todos: readonly ExcalidrawElement[],
   caja: { x: number; y: number; ancho: number; alto: number },
 ) {
-  for (let i = todos.length - 1; i >= 0; i--) {
-    const e = todos[i];
-    if (e.isDeleted || !esMarco(e) || e.angle || esPlegado(e)) continue;
-    if (caja.x >= e.x && caja.y >= e.y && caja.x + caja.ancho <= e.x + e.width && caja.y + caja.alto <= e.y + e.height) {
-      return e;
-    }
-  }
-  return null;
+  const escondidos = gruposPlegados(todos);
+  const candidatos = todos.filter(
+    (e) =>
+      !e.isDeleted &&
+      esMarco(e) &&
+      !e.angle &&
+      !esPlegado(e) &&
+      !estaEscondido(e, escondidos) &&
+      caja.x >= e.x &&
+      caja.y >= e.y &&
+      caja.x + caja.ancho <= e.x + e.width &&
+      caja.y + caja.alto <= e.y + e.height,
+  );
+  if (!candidatos.length) return null;
+  return pizarraGrupoMasInterior(candidatos, new Map(todos.map((e) => [e.id, e] as const)));
 }
 
 /**
@@ -61,7 +72,8 @@ export function conNuevos(todos: readonly ExcalidrawElement[], nuevos: readonly 
 
 /**
  * La escena con los grupos de `ids` estirados si lo de dentro se sale (solo
- * crecen, con 16 de margen; uno plegado, no).
+ * crecen, con 16 de margen; uno plegado, no). Y si un grupo crece, el de fuera
+ * de él se mira también (grupos dentro de grupos), y así hacia fuera.
  */
 export function conGruposCrecidos(todos: readonly ExcalidrawElement[], ids: Iterable<string>): ExcalidrawElement[] {
   const porId = new Map(todos.map((e) => [e.id, e] as const));
@@ -75,10 +87,15 @@ export function conGruposCrecidos(todos: readonly ExcalidrawElement[], ids: Iter
   }
   if (!grupos.size) return [...todos];
   const cambiados = new Map<string, ExcalidrawElement>();
-  for (const id of grupos) {
-    const g = porId.get(id);
+  const pendientes = [...grupos];
+  while (pendientes.length) {
+    const id = pendientes.shift()!;
+    const g = cambiados.get(id) ?? porId.get(id);
     if (!g || g.isDeleted || !esMarco(g) || esPlegado(g)) continue;
-    const hijos = todos.filter((e) => !e.isDeleted && e.frameId === id);
+    // (con los grupos de dentro ya estirados)
+    const hijos = todos
+      .filter((e) => !e.isDeleted && e.frameId === id)
+      .map((e) => cambiados.get(e.id) ?? e);
     if (!hijos.length) continue;
     const [x1, y1, x2, y2] = getCommonBounds(hijos);
     if (x1 >= g.x && y1 >= g.y && x2 <= g.x + g.width && y2 <= g.y + g.height) continue;
@@ -87,6 +104,7 @@ export function conGruposCrecidos(todos: readonly ExcalidrawElement[], ids: Iter
     const nx2 = Math.max(g.x + g.width, x2 + MARGEN_CRECER);
     const ny2 = Math.max(g.y + g.height, y2 + MARGEN_CRECER);
     cambiados.set(id, newElementWith(g, { x: nx1, y: ny1, width: nx2 - nx1, height: ny2 - ny1 }));
+    if (g.frameId && !pendientes.includes(g.frameId)) pendientes.push(g.frameId);
   }
   return cambiados.size ? todos.map((e) => cambiados.get(e.id) ?? e) : [...todos];
 }

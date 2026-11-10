@@ -18,6 +18,7 @@ import { alSonarOtro, avisarQueSuena } from "../reproduciendo";
 import { alAbrirFicha, type ModoAbrir } from "../abrirFicha";
 import { cerrarPdf, leerPdf, paginaDe, pdfAbierto, recordarPagina, usePdfAbierto } from "../pdf/abierto";
 import { VisorPdf } from "../pdf/VisorPdf";
+import { estaEscribiendo } from "../comunes/escribiendo";
 
 /**
  * Todo lo que pasa ALREDEDOR de las fichas de adjuntos (components/adjuntar),
@@ -50,9 +51,6 @@ type Activo = { id: string; tipo: "video" | "audio" };
 const UMBRAL_CLIC = 4;
 /** Los eventos que la Pizarra le vuelve a mandar a Excalidraw: no se cogen otra vez. */
 const reenviados = new WeakSet<Event>();
-
-const editable = (t: EventTarget | null) =>
-  t instanceof HTMLElement && !!t.closest("input, textarea, select, [contenteditable='true']");
 
 const elegidos = (s: AppState) => Object.keys(s.selectedElementIds).filter((id) => s.selectedElementIds[id]);
 
@@ -273,7 +271,7 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
     };
 
     const alTeclear = (e: KeyboardEvent) => {
-      if (editable(e.target)) return;
+      if (estaEscribiendo(e.target)) return;
       // Dentro del visor de un PDF, sus teclas (Escape lo cierra él)
       if (e.target instanceof Element && e.target.closest("[data-pizarra-visor-pdf]")) return;
       if (e.key === "Escape" && activoRef.current) {
@@ -357,7 +355,7 @@ export function CapaAdjuntos({ api, pizarraId }: { api: ExcalidrawImperativeAPI 
       if (!resto.length) return; // nada nuestro: lo de siempre
       // Las mismas condiciones que Excalidraw: foco en la pizarra, ratón encima
       const c = contenedor();
-      if (!c || !c.contains(document.activeElement) || editable(document.activeElement)) return;
+      if (!c || !c.contains(document.activeElement) || estaEscribiendo(document.activeElement)) return;
       if (!puntero || !(document.elementFromPoint(puntero.x, puntero.y) instanceof HTMLCanvasElement)) return;
       e.preventDefault();
       e.stopImmediatePropagation();

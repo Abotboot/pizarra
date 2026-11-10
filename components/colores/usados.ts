@@ -46,7 +46,7 @@ const coloresDeDentro = (e: ConColor, a: Hallados) => {
   const cd = e.customData as
     | {
         pizarraTabla?: {
-          celdas?: { color?: unknown; relleno?: unknown; bordes?: Record<string, { color?: unknown }>; resaltados?: Tramos }[][];
+          celdas?: { color?: unknown; relleno?: unknown; bordes?: Record<string, { color?: unknown }>; resaltados?: Tramos; rico?: { color?: unknown }[] }[][];
         };
         pizarraGrafico?: {
           tipo?: unknown;
@@ -70,6 +70,8 @@ const coloresDeDentro = (e: ConColor, a: Hallados) => {
       a.comun.push(c?.color, c?.relleno);
       for (const r of Object.values(c?.bordes ?? {})) a.comun.push(r?.color);
       for (const t of c?.resaltados ?? []) a.palidos.push(t?.color);
+      // y el color de sus palabras (formato por palabra, 2026-11-10, punto 5 B)
+      for (const t of c?.rico ?? []) a.comun.push(t?.color);
     }
   // de un gráfico, solo los que se VEN: los de sus líneas o los de sus datos
   // (guarda más de los que usa: los de fábrica son 8)

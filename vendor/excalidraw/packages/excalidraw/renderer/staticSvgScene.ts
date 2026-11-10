@@ -34,7 +34,9 @@ import {
   pizarraRecortar,
   pizarraRectasResaltadoCarpeta,
   pizarraResaltadoDeGrupo,
-  pizarraTextoCosas,
+  pizarraTextoCuentaGrupo,
+  pizarraCuentaConAlgo,
+  pizarraGruposDeFueraADentro,
   pizarraTextosCarpeta,
   pizarraCarpetaSvg,
 } from "../element/pizarraGrupo";
@@ -726,7 +728,7 @@ const renderElementToSvg = (
         const t = pizarraTextosCarpeta(element.width, element.height);
         // al exportar, lo de dentro ya no está en `elementsMap`: la cuenta viene
         // hecha de antes (`pizarraCosas`)
-        const cosas =
+        const cuenta =
           renderConfig.pizarraCosas?.get(element.id) ??
           pizarraCosasDe(element.id, elementsMap);
         const lineas: [string, number, number, string, string][] = [
@@ -738,9 +740,10 @@ const renderElementToSvg = (
             "500",
           ],
         ];
-        if (cosas > 0) {
+        // PIZARRA (grupos dentro de grupos): «3 grupos · 5 cosas»
+        if (pizarraCuentaConAlgo(cuenta)) {
           lineas.push([
-            pizarraTextoCosas(cosas),
+            pizarraTextoCuentaGrupo(cuenta, true),
             t.cosas.letra,
             t.cosas.base,
             PIZARRA_COLOR_COSAS_CARPETA,
@@ -913,7 +916,8 @@ export const renderSceneToSvg = (
 
   // PIZARRA (Plan 8): el fondo de los grupos, antes que nada (ver staticScene)
   if (renderConfig.frameRendering.enabled) {
-    for (const grupo of elements) {
+    // PIZARRA (grupos dentro de grupos): de fuera a dentro
+    for (const grupo of pizarraGruposDeFueraADentro(elements, elementsMap)) {
       if (
         grupo.isDeleted ||
         !isFrameLikeElement(grupo) ||

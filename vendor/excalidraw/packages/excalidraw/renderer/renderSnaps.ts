@@ -1,6 +1,10 @@
 import { pointFrom, type GlobalPoint, type LocalPoint } from "@excalidraw/math";
 import { THEME } from "../constants";
-import type { PointSnapLine, PointerSnapLine } from "../snapping";
+import type {
+  PizarraMedidaSnapLine,
+  PointSnapLine,
+  PointerSnapLine,
+} from "../snapping";
 import type { InteractiveCanvasAppState } from "../types";
 import { getPizarraGiro, pizarraGradosGiro } from "../element/pizarraGiro";
 
@@ -68,6 +72,87 @@ export const renderSnaps = (
     }
   }
 
+  context.restore();
+
+  // PIZARRA (2026-11-10, punto 10): las MEDIDAS, encima de todo y en píxeles de
+  // pantalla (su número siempre del mismo tamaño)
+  if (!appState.zenModeEnabled) {
+    for (const snapLine of appState.snapLines) {
+      if (snapLine.type === "pizarraMedida") {
+        pizarraPintarMedida(context, appState, snapLine);
+      }
+    }
+  }
+};
+
+// PIZARRA (2026-11-10, maqueta del punto 10): una medida es una raya continua con
+// una patilla en cada punta y, en medio, su número en una pastilla: roja la
+// distancia (A), rosa los dos huecos iguales (B) y azul el tamaño igual (C, «= 140»)
+const PIZARRA_MEDIDA_COLOR: Record<PizarraMedidaSnapLine["tono"], string> = {
+  distancia: "#e03131",
+  cruce: "#d6336c",
+  tamano: "#3859ff",
+};
+const PIZARRA_MEDIDA_PATILLA = 8;
+const PIZARRA_MEDIDA_ALTO = 18;
+const PIZARRA_MEDIDA_LADO = 6;
+
+const pizarraPintarMedida = (
+  context: CanvasRenderingContext2D,
+  appState: InteractiveCanvasAppState,
+  linea: PizarraMedidaSnapLine,
+) => {
+  const zoom = appState.zoom.value;
+  const color = PIZARRA_MEDIDA_COLOR[linea.tono];
+  const [a, b] = linea.points.map(
+    (p) => [(p[0] + appState.scrollX) * zoom, (p[1] + appState.scrollY) * zoom] as const,
+  );
+  const largo = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (largo < 2) {
+    return;
+  }
+  context.save();
+  context.scale(1 / zoom, 1 / zoom);
+  context.lineWidth = 1;
+  context.strokeStyle = color;
+  context.setLineDash([]);
+  const nitida = window.devicePixelRatio === 1 ? 0.5 : 0;
+  context.translate(nitida, nitida);
+  const media = PIZARRA_MEDIDA_PATILLA / 2;
+  const [dx, dy] = linea.direction === "horizontal" ? [0, media] : [media, 0];
+  context.beginPath();
+  context.moveTo(a[0], a[1]);
+  context.lineTo(b[0], b[1]);
+  context.moveTo(a[0] - dx, a[1] - dy);
+  context.lineTo(a[0] + dx, a[1] + dy);
+  context.moveTo(b[0] - dx, b[1] - dy);
+  context.lineTo(b[0] + dx, b[1] + dy);
+  context.stroke();
+  context.translate(-nitida, -nitida);
+  // el número, en una pastilla en medio de la raya
+  const numero = Math.round(linea.valor);
+  const texto = linea.tono === "tamano" ? `= ${numero}` : `${numero}`;
+  context.font = "600 11px Assistant, system-ui, sans-serif";
+  const ancho = Math.ceil(context.measureText(texto).width) + PIZARRA_MEDIDA_LADO * 2;
+  const alto = PIZARRA_MEDIDA_ALTO;
+  const cx = (a[0] + b[0]) / 2;
+  const cy = (a[1] + b[1]) / 2;
+  const x = Math.round(cx - ancho / 2);
+  const y = Math.round(cy - alto / 2);
+  const radio = 4;
+  context.fillStyle = color;
+  context.beginPath();
+  context.moveTo(x + radio, y);
+  context.arcTo(x + ancho, y, x + ancho, y + alto, radio);
+  context.arcTo(x + ancho, y + alto, x, y + alto, radio);
+  context.arcTo(x, y + alto, x, y, radio);
+  context.arcTo(x, y, x + ancho, y, radio);
+  context.closePath();
+  context.fill();
+  context.fillStyle = "#ffffff";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(texto, x + ancho / 2, y + alto / 2 + 0.5);
   context.restore();
 };
 

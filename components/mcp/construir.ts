@@ -36,6 +36,7 @@ import {
   FORMAS_CON_TEXTO,
   LETRAS,
   textoPlano,
+  LETRA_DE_FABRICA,
   type Pieza,
   type PiezaFlecha,
   type PiezaForma,
@@ -73,7 +74,7 @@ import {
  * pizarra (un paso de deshacer) lo hace `ejecutar.ts`.
  *
  * Por defecto, con el estilo de la Pizarra: trazo recto (`roughness 0`), negro
- * `#1b1b1f` (o la tinta del tema de la pizarra, Plan 18), letra Inter.
+ * `#1b1b1f` (o la tinta del tema de la pizarra, Plan 18), letra Noto Sans.
  *
  * Plan 18: también las piezas del Plan 13 (icono, gráfico, tabla: rectángulos
  * con su `customData`, como las pone «Más elementos» pero en el x, y pedido),
@@ -85,11 +86,12 @@ type Esqueleto = NonNullable<Parameters<typeof convertToExcalidrawElements>[0]>[
 
 /** La tinta: la del tema de la pizarra, si tiene (Plan 18), o el negro de la Pizarra (#1b1b1f). */
 export const tinta = () => coloresDelTema()?.tinta ?? TINTA_NOTA;
-const LETRA_POR_DEFECTO = LETRAS.Inter;
+/** La de fábrica de la Pizarra, Noto Sans (2026-11-10; antes Inter): la misma que lo dibujado a mano. */
+const LETRA_POR_DEFECTO = LETRA_DE_FABRICA;
 /**
  * La letra de una pieza: la pedida o, si no, la del ESTILO de la pizarra (Plan
  * 20: títulos desde 36 con la de títulos, lo demás con la del texto), como lo
- * que se dibuja a mano; sin letras en el estilo, Inter.
+ * que se dibuja a mano; sin letras en el estilo, Noto Sans.
  */
 const letraDe = (letra: string | undefined, tamano: number): number => {
   if (letra) return LETRAS[letra] ?? LETRA_POR_DEFECTO;
@@ -764,7 +766,8 @@ export function graficoListo(p: Pick<PiezaGrafico, "grafico" | "datos" | "series
     ...base,
     // sin colores pedidos: los de la Pizarra o los del tema (la paleta «Del tema», como «Más elementos»)
     ...(!base.colores && tema ? { colores: paletasGrafico()[0].colores } : {}),
-    ...(p.letra || estiloElegido().letras ? { letra: letraDe(p.letra, 0) } : {}),
+    // la pedida, la del estilo o la de fábrica (Noto Sans): siempre guardada
+    letra: letraDe(p.letra, 0),
   };
   return pizarraGraficoDe({ type: "rectangle", customData: { pizarraGrafico: g } });
 }
@@ -794,9 +797,9 @@ export function tablaLista(
     ...PIZARRA_ESTILO_TABLA,
     ...(tema ? { colorCabecera: tema.tinta, borde: rayasTablaDe(tema) } : {}),
   });
-  // la pedida, la que ya tenía o, en una nueva, la del texto del estilo
-  const letra = p.letra ? LETRAS[p.letra] : (familia ?? (estiloElegido().letras ? letraDe(undefined, 0) : undefined));
-  const conLetra = { ...hecha.tabla, ...(letra ? { letra } : {}) };
+  // la pedida, la que ya tenía o, en una nueva, la del texto del estilo (sin estilo, Noto Sans)
+  const letra = p.letra ? LETRAS[p.letra] : (familia ?? letraDe(undefined, 0));
+  const conLetra = { ...hecha.tabla, letra };
   const limpia = pizarraTablaDe({ type: "rectangle", customData: { pizarraTabla: conLetra } });
   if (!limpia) return null;
   let tabla = limpia;

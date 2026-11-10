@@ -210,12 +210,29 @@ export const getSelectedElements = (
 
   if (opts?.includeElementsInFrames) {
     const elementsToInclude: ExcalidrawElement[] = [];
+    // PIZARRA (grupos dentro de grupos): lo de dentro a CUALQUIER profundidad
+    // (lo de un grupo de dentro, justo antes de él), sin repetir nada
+    const incluidos = new Set<ExcalidrawElement["id"]>();
+    const meterDentro = (frameId: string) => {
+      getFrameChildren(elements, frameId).forEach((e) => {
+        if (addedElements.has(e.id) || incluidos.has(e.id)) {
+          return;
+        }
+        incluidos.add(e.id);
+        if (isFrameLikeElement(e)) {
+          meterDentro(e.id);
+        }
+        elementsToInclude.push(e);
+      });
+    };
     selectedElements.forEach((element) => {
-      if (isFrameLikeElement(element)) {
-        getFrameChildren(elements, element.id).forEach(
-          (e) => !addedElements.has(e.id) && elementsToInclude.push(e),
-        );
+      if (incluidos.has(element.id)) {
+        return;
       }
+      if (isFrameLikeElement(element)) {
+        meterDentro(element.id);
+      }
+      incluidos.add(element.id);
       elementsToInclude.push(element);
     });
 

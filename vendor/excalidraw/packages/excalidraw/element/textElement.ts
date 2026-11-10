@@ -38,6 +38,8 @@ import { measureTextElementText, wrapTextElementText } from "./richText";
 // antes, solo en las notas)
 import {
   pizarraEncoge,
+  pizarraAjustaLetra,
+  pizarraLetraFija,
   pizarraLetraMaxima,
   pizarraMargenDe,
   pizarraTopeDe,
@@ -152,13 +154,18 @@ export const redrawTextBoundingBox = (
 ) => {
   // PIZARRA (Plan 17): en una forma, la letra que cabe (y la forma no crece:
   // ver abajo). Antes, solo en las notas
-  const esNota = !!container && pizarraEncoge(container) && !pizarraCrecer;
+  const esNota = !!container && pizarraAjustaLetra(container) && !pizarraCrecer;
+  // PIZARRA (2026-11-10, punto 9): con tamaño FIJO, la letra es su tope y la
+  // forma crece (lo de Excalidraw de siempre, abajo)
+  const fija = !!container && pizarraLetraFija(container);
   const textElement =
     esNota && container
       ? {
           ...textElementIn,
           fontSize: pizarraLetraQueCabe(textElementIn, container),
         }
+      : fija && container
+      ? { ...textElementIn, fontSize: pizarraTopeDe(container) ?? textElementIn.fontSize }
       : textElementIn;
   let maxWidth = undefined;
   const boundTextUpdates = {
@@ -329,7 +336,8 @@ export const handleBindTextResize = (
     }
     // PIZARRA (Plan 17): al estirar una forma, la letra que cabe en su tamaño
     // nuevo (antes, solo en las notas)
-    const esNota = pizarraEncoge(container);
+    // (con tamaño fijo, como Excalidraw: la letra se queda y la forma crece)
+    const esNota = pizarraAjustaLetra(container);
     const fontSize = esNota
       ? pizarraLetraQueCabe(textElementIn, container)
       : textElementIn.fontSize;

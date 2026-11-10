@@ -1,6 +1,11 @@
 "use client";
 
-import { convertToExcalidrawElements, pizarraAltoProgreso, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
+import {
+  convertToExcalidrawElements,
+  PIZARRA_FONT_SIZES,
+  pizarraAltoProgreso,
+  viewportCoordsToSceneCoords,
+} from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { IconLetterT, IconTable } from "@tabler/icons-react";
@@ -9,13 +14,14 @@ import { createPortal } from "react-dom";
 import { leerPegado, type Pegado } from "@/lib/pegarDatos";
 import { encajar } from "../comunes/encajar";
 import { conNuevos } from "../grupos/meter";
-import { registrarPegadorDelMenu } from "../comunes/pegarMenu";
 import { IconoGrafico, TIPOS_GRAFICO } from "../graficos/IconosGrafico";
 import { graficoListo, tablaLista } from "../mcp/construir";
 import { paginaBloqueada } from "../paginas/eventos";
 import { meterPieza } from "../piezas/insertar";
 import { coloresDelTema } from "../temas/eleccion";
-import { LETRA_NUEVA } from "../texto/tamano";
+import { tamanoDeTextoNuevo } from "../texto/tamano";
+import { leerUltimoTamano } from "../texto/ultimoTamano";
+import { estaEscribiendo } from "../comunes/escribiendo";
 
 /**
  * Plan 21: lo que se PEGA desde Excel o Google Sheets sale como una pieza de la
@@ -28,16 +34,14 @@ import { LETRA_NUEVA } from "../texto/tamano";
  * también parece un gráfico; así no se pierde lo pegado.
  * Cómo se lee lo pegado: lib/pegarDatos.ts. Con Ctrl+V (se coge en `window`
  * antes que Excalidraw, con sus mismas condiciones: el foco en la pizarra, no en
- * una casilla, y el ratón encima del lienzo; Ctrl+Mayús+V sigue pegando texto) y
- * con «Pegar» del clic derecho (components/comunes/pegarMenu.ts). Excel pone
- * además una IMAGEN en el portapapeles: manda el texto.
+ * una casilla, y el ratón encima del lienzo; Ctrl+Mayús+V sigue pegando texto).
+ * «Pegar» del clic derecho llega aquí como el mismo `paste` (la puerta única:
+ * components/comunes/pegarMenu.ts). Excel pone además una IMAGEN en el
+ * portapapeles: manda el texto.
  */
 
 type Punto = { x: number; y: number };
 type Eleccion = { pegado: Extract<Pegado, { tipo: "grafico" }>; punto: Punto; texto: string };
-
-const editable = (t: EventTarget | null) =>
-  t instanceof HTMLElement && !!t.closest("input, textarea, select, [contenteditable='true']");
 
 /** El nombre del MCP de cada tipo (el de la Pizarra, salvo «barrasH»). */
 const tipoMcp = (tipo: string) => (tipo === "barrasH" ? "barrasTumbadas" : tipo);
@@ -91,7 +95,7 @@ export function CapaPegarDatos({ api }: { api: ExcalidrawImperativeAPI | null })
       if (plano) return; // Ctrl+Mayús+V: texto, como siempre
       // las mismas condiciones que Excalidraw: foco en la pizarra, ratón encima
       const c = document.querySelector<HTMLElement>(".excalidraw");
-      if (!c || !c.contains(document.activeElement) || editable(document.activeElement)) return;
+      if (!c || !c.contains(document.activeElement) || estaEscribiendo(document.activeElement)) return;
       if (!puntero || !(document.elementFromPoint(puntero.x, puntero.y) instanceof HTMLCanvasElement)) return;
       const texto = e.clipboardData?.getData("text/plain") ?? "";
       if (!leerPegado(texto)) return;
@@ -100,17 +104,11 @@ export function CapaPegarDatos({ api }: { api: ExcalidrawImperativeAPI | null })
       pegar(texto, puntero);
     };
 
-    const quitarDelMenu = registrarPegadorDelMenu((texto, punto) => {
-      if (!leerPegado(texto)) return false;
-      api.updateScene({ appState: { contextMenu: null } });
-      return pegar(texto, punto);
-    });
     window.addEventListener("keydown", alTeclear, true);
     window.addEventListener("keyup", alSoltarTecla, true);
     window.addEventListener("paste", alPegar, true);
     window.addEventListener("pointermove", alMover, { capture: true, passive: true });
     return () => {
-      quitarDelMenu();
       window.removeEventListener("keydown", alTeclear, true);
       window.removeEventListener("keyup", alSoltarTecla, true);
       window.removeEventListener("paste", alPegar, true);
@@ -145,7 +143,7 @@ function meterTabla(api: ExcalidrawImperativeAPI, filas: string[][], donde: Punt
   });
 }
 
-/** Lo pegado TAL CUAL, como un texto suelto centrado en `donde` (24, como el botón «Texto»). */
+/** Lo pegado TAL CUAL, como un texto suelto centrado en `donde` (del tamaño de un texto nuevo, como el botón «Texto»). */
 function meterTexto(api: ExcalidrawImperativeAPI, texto: string, donde: Punto) {
   const s = api.getAppState();
   const [t] = convertToExcalidrawElements([
@@ -154,7 +152,7 @@ function meterTexto(api: ExcalidrawImperativeAPI, texto: string, donde: Punto) {
       x: donde.x,
       y: donde.y,
       text: texto.replace(/\r\n?/g, "\n").replace(/\n$/, ""),
-      fontSize: LETRA_NUEVA,
+      fontSize: tamanoDeTextoNuevo(leerUltimoTamano(), PIZARRA_FONT_SIZES),
       fontFamily: s.currentItemFontFamily,
       strokeColor: coloresDelTema()?.tinta ?? s.currentItemStrokeColor,
     },
@@ -176,7 +174,13 @@ function meterGrafico(api: ExcalidrawImperativeAPI, pegado: Eleccion["pegado"], 
   // «progreso»: una barra por dato, crece lo que pidan (como en su barra de encima)
   const alto = g.tipo === "progreso" ? Math.max(240, pizarraAltoProgreso(g, ancho)) : 240;
   const tema = coloresDelTema();
-  meterPieza(api, { ancho, alto, donde, strokeColor: tema?.tinta ?? "#1b1b1f", customData: { pizarraGrafico: g } });
+  meterPieza(api, {
+    ancho,
+    alto,
+    donde,
+    strokeColor: tema?.tinta ?? "#1b1b1f",
+    customData: { pizarraGrafico: g },
+  });
 }
 
 /**

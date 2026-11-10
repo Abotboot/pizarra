@@ -4,6 +4,7 @@ import type { ExcalidrawElement, NonDeletedElementsMap, NonDeletedExcalidrawElem
 import type { AppClassProperties, AppState, EmbedsValidationStatus, ElementsPendingErasure, InteractiveCanvasAppState, StaticCanvasAppState, SocketId, Device, PendingExcalidrawElements } from "../types";
 import type { MakeBrand } from "../utility-types";
 import type { UserIdleState } from "../constants";
+import type { PizarraCuentaGrupo } from "../element/pizarraGruposArbol";
 export type RenderableElementsMap = NonDeletedElementsMap & MakeBrand<"RenderableElementsMap">;
 export type StaticCanvasRenderConfig = {
     canvasBackgroundColor: AppState["viewBackgroundColor"];
@@ -33,7 +34,7 @@ export type SVGRenderConfig = {
      */
     reuseImages: boolean;
     /** PIZARRA (Plan 9): las cosas de cada grupo, contadas ANTES de quitar lo escondido. */
-    pizarraCosas?: Map<string, number>;
+    pizarraCosas?: Map<string, PizarraCuentaGrupo>;
 };
 export type InteractiveCanvasRenderConfig = {
     remoteSelectedElementIds: Map<ExcalidrawElement["id"], SocketId[]>;

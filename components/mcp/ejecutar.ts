@@ -8,8 +8,13 @@ import {
   pizarraFotoDe,
   pizarraGraficoDe,
   pizarraIconoDe,
+  pizarraAgruparEn,
+  pizarraDescendientesGrupo,
   pizarraPiezaDe,
   pizarraTablaDe,
+  pizarraTamDeCelda,
+  pizarraTrozosDeCelda,
+  PIZARRA_LETRA_PIEZAS,
   pizarraTopeDe,
   restoreElements,
   type PizarraCelda,
@@ -266,7 +271,7 @@ function conectarEnCodo(
   estilo: Partial<Pick<ExcalidrawArrowElement, "strokeColor" | "strokeWidth" | "strokeStyle" | "startArrowhead" | "endArrowhead">>,
   extra: {
     rodeo?: { lado: Lado; carril: number };
-    // el texto nuevo (Inter 16, del color de la flecha) o el que ya tenía, con su formato
+    // el texto nuevo (16, con la letra de lo nuevo, del color de la flecha) o el que ya tenía, con su formato
     texto?: string | { texto: string; fontSize: number; fontFamily: FontFamilyValues; strokeColor: string; richText: RichText | null };
   } = {},
 ): string | null {
@@ -285,7 +290,7 @@ function conectarEnCodo(
             texto: {
               texto: extra.texto,
               fontSize: 16,
-              fontFamily: LETRAS.Inter as FontFamilyValues,
+              fontFamily: letraDeLoNuevo(estiloElegido()) as FontFamilyValues,
               strokeColor: (estilo.strokeColor ?? tinta()).toLowerCase(),
             },
           }
@@ -307,8 +312,27 @@ function conectarEnCodo(
 
 /** Una casilla de una tabla como la pide el MCP: su texto o, con formato, { texto, negrita… }. */
 const ALINEAR_MCP = { left: "izquierda", center: "centro", right: "derecha" } as const;
-const celdaParaLeer = (c: PizarraCelda) => {
+/** Un tamaño como lo ACEPTA el MCP al escribirlo (4-400: así lo leído se puede devolver tal cual; revisor aparte). */
+const tamanoMcp = (n: number) => Math.min(400, Math.max(4, Math.round(n * 100) / 100));
+const celdaParaLeer = (c: PizarraCelda, tamTabla: number) => {
+  // 2026-11-10, punto 5 B: el tamaño de la casilla y el formato por palabra (en px, como los pide el MCP)
+  const tc = pizarraTamDeCelda({ tam: tamTabla }, c);
+  const rico = c.rico ? pizarraTrozosDeCelda(c) : null;
+  const trozos =
+    rico && rico.some((t) => Object.keys(t).length > 1)
+      ? rico.map((t) => ({
+          texto: t.text,
+          ...(t.bold ? { negrita: true } : {}),
+          ...(t.italic ? { cursiva: true } : {}),
+          ...(t.underline ? { subrayado: true } : {}),
+          ...(t.strike ? { tachado: true } : {}),
+          ...(t.color ? { color: t.color.slice(0, 7) } : {}),
+          ...(t.size ? { tamano: tamanoMcp(tc * t.size) } : {}),
+        }))
+      : null;
   const formato = {
+    ...(c.tam ? { tamano: tamanoMcp(c.tam) } : {}),
+    ...(trozos ? { trozos } : {}),
     ...(c.negrita ? { negrita: true } : {}),
     ...(c.cursiva ? { cursiva: true } : {}),
     ...(c.subrayado ? { subrayado: true } : {}),
@@ -367,7 +391,7 @@ function resumen(e: ExcalidrawElement, todos: ReadonlyMap<string, ExcalidrawElem
     if (t) {
       // ENTERAS (revisor del Plan 18: recortadas, la IA las reenviaba cortadas al cambiar una
       // casilla) y con su formato, en la misma forma que se pide al crearla
-      r.filas = t.celdas.map((f) => f.map(celdaParaLeer));
+      r.filas = t.celdas.map((f) => f.map((c) => celdaParaLeer(c, t.tam)));
       r.anchos = medidasPx(t, e).columnas.map((a) => Math.round(a));
       if (t.datos) r.modoDatos = true;
     }
@@ -678,9 +702,11 @@ async function anadir(
 
   // copias de piezas de antes que cambian (flechas enganchadas, frameId de un grupo)
   const reemplazos = new Map<string, ExcalidrawElement>();
+  // (los marcos de los grupos de esta tanda, también: un grupo puede ir dentro de otro)
+  const marcosTanda: ExcalidrawElement[] = [];
   const actual = (id: string): ExcalidrawElement | undefined => {
     const deNueva = [...porRef.values(), ...nuevas].flatMap((n) => n.elementos).find((e) => e.id === id);
-    return deNueva ?? reemplazos.get(id) ?? vivos.get(id);
+    return deNueva ?? marcosTanda.find((m) => m.id === id) ?? reemplazos.get(id) ?? vivos.get(id);
   };
   const ponerCopia = (copia: ExcalidrawElement) => {
     for (const n of nuevas) {
@@ -731,10 +757,29 @@ async function anadir(
     if (p.ref) porRef.set(p.ref, n);
   }
 
-  // 3) grupos: el marco alrededor de lo que contiene, y cada pieza (con su texto) dentro
-  const marcos: ExcalidrawElement[] = [];
-  for (const p of piezas) {
-    if (p.tipo !== "grupo") continue;
+  // 3) grupos: el marco alrededor de lo que contiene, y cada pieza (con su texto) dentro.
+  // Grupos dentro de grupos (2026-11-10): un grupo también puede contener otros
+  // grupos (de la pizarra o de esta tanda, hasta 5 niveles). Los de esta tanda que
+  // van dentro de otro se hacen ANTES, aunque vengan después en la lista
+  const marcos = marcosTanda;
+  const piezasGrupo = piezas.filter((p): p is Extract<PiezaSimple, { tipo: "grupo" }> => p.tipo === "grupo");
+  const refsGrupo = new Set(piezasGrupo.map((p) => p.ref).filter((r): r is string => !!r));
+  const ordenGrupos: typeof piezasGrupo = [];
+  const hechos = new Set<string>();
+  let quedan = [...piezasGrupo];
+  while (quedan.length) {
+    const listos = quedan.filter((p) =>
+      p.contiene.every((x) => !refsGrupo.has(x) || hechos.has(x)),
+    );
+    // un bucle entre grupos de la tanda (no debería pasar): los que quedan, tal cual
+    const tanda = listos.length ? listos : quedan;
+    for (const p of tanda) {
+      ordenGrupos.push(p);
+      if (p.ref) hechos.add(p.ref);
+    }
+    quedan = quedan.filter((p) => !tanda.includes(p));
+  }
+  for (const p of ordenGrupos) {
     const dentro: ExcalidrawElement[] = [];
     let mal = false;
     const contiene = p.contiene.flatMap((x) => piezasDeBloque.get(x) ?? [x]);
@@ -743,14 +788,31 @@ async function anadir(
       if (!e) {
         avisos.push(`grupo ${p.ref ?? p.nombre ?? ""}: no encuentro «${x}»`);
         mal = true;
-      } else if (esGrupo(e)) {
-        avisos.push(`grupo ${p.ref ?? p.nombre ?? ""}: un grupo no puede ir dentro de otro («${x}»)`);
-        mal = true;
       } else dentro.push(e);
     }
     if (mal || !dentro.length) continue;
-    const marco = construirGrupoMcp(p, dentro.map(cajaDeElemento));
+    // el grupo nuevo va donde estaba lo que contiene (dentro del grupo común, si
+    // lo hay), como «Agrupar»; si pasaría de 5 niveles de grupos, no se hace
+    const ahora = [
+      ...escena.map((e) => reemplazos.get(e.id) ?? e),
+      ...nuevas.flatMap((n) => n.elementos),
+      ...marcos,
+    ].filter((e) => !e.isDeleted);
+    const donde = pizarraAgruparEn(ahora, dentro.map((e) => e.id));
+    if (donde.motivo) {
+      avisos.push(`grupo ${p.ref ?? p.nombre ?? ""}: ${donde.motivo}`);
+      continue;
+    }
+    const marco = newElementWith(construirGrupoMcp(p, dentro.map(cajaDeElemento)), {
+      frameId: donde.destino,
+    });
     for (const e of dentro) {
+      // un grupo de esta tanda ya metido en `marcos`: se cambia ahí
+      const i = marcos.findIndex((m) => m.id === e.id);
+      if (i >= 0) {
+        marcos[i] = newElementWith(marcos[i], { frameId: marco.id });
+        continue;
+      }
       ponerCopia(newElementWith(e, { frameId: marco.id }));
       for (const b of e.boundElements ?? []) {
         const t = actual(b.id);
@@ -770,11 +832,14 @@ async function anadir(
     const n = nuevas.find((x) => x.principal.id === e.id);
     return n ? conMarca(e, { tanda, ...(n.ref ? { ref: n.ref } : {}) }) : e;
   };
-  const final = [
+  const juntos = [
     ...escena.map((e) => reemplazos.get(e.id) ?? e),
     ...nuevas.flatMap((n) => n.elementos).map(marcar),
     ...marcos.map(marcar),
   ];
+  // grupos dentro de grupos: un grupo nuevo dentro de otro puede salirse de él
+  // (con su margen): el de fuera crece, en el MISMO paso
+  const final = marcos.some((m) => m.frameId) ? conGruposCrecidos(juntos, marcos.map((m) => m.id)) : juntos;
   if (final.length !== escena.length) api.pizarraReemplazarConHistorial(final, opciones.fondo ? { viewBackgroundColor: opciones.fondo } : undefined);
   // Plan 18: los archivos de las imágenes y las fotos, después de meterlas (como
   // «Adjuntar»): el guardado de siempre los sube antes que la página
@@ -1076,7 +1141,8 @@ async function cambioDePieza(
           ancho: caja.width,
           modoDatos: c.modoDatos ?? !!actual.datos,
         },
-        actual.letra,
+        // una tabla de antes sin letra guardada es Inter (la de las piezas): sigue así
+        actual.letra ?? PIZARRA_LETRA_PIEZAS,
       );
       if (!t) return { aviso: `«${e.id}»: esas filas no valen` };
       // lo que no se dice, como estaba (revisor del Plan 18): el formato de cada casilla
@@ -1178,10 +1244,12 @@ async function cambiar(ctx: Contexto, cambios: readonly Cambio[], imagenes?: Rea
       upd.y = e.y + dy;
       movidas.add(e.id);
       // AU-17 (auditoría 3): un grupo se mueve CON lo que tiene dentro (antes
-      // solo el marco: lo de dentro se quedaba atrás y dejaba de verse)
+      // solo el marco: lo de dentro se quedaba atrás y dejaba de verse). Desde
+      // los grupos dentro de grupos, a CUALQUIER profundidad
       if (esGrupo(e)) {
+        const dentro = new Set(pizarraDescendientesGrupo(e.id, escena.filter((x) => !x.isDeleted)));
         for (const hijo of escena) {
-          if (hijo.isDeleted || hijo.frameId !== e.id || copias.has(hijo.id)) continue;
+          if (hijo.isDeleted || !dentro.has(hijo.id) || copias.has(hijo.id)) continue;
           copias.set(hijo.id, newElementWith(hijo, { x: hijo.x + dx, y: hijo.y + dy }));
           movidas.add(hijo.id);
         }
@@ -1508,7 +1576,8 @@ async function mermaid(ctx: Contexto, codigo: string, x?: number, y?: number, le
     x !== undefined && y !== undefined
       ? [x, y]
       : [-s.scrollX + s.width / s.zoom.value / 2 - 200, -s.scrollY + s.height / s.zoom.value / 2 - 150];
-  const familia = letra ? LETRAS[letra] : LETRAS.Inter;
+  // la pedida o la de lo nuevo (la del estilo; sin estilo, Noto Sans: 2026-11-10, antes Inter)
+  const familia = letra ? LETRAS[letra] : letraDeLoNuevo(estiloElegido());
   const estilados = hechos.map((e) =>
     newElementWith(e, {
       x: e.x - minX + destino[0],
@@ -1590,7 +1659,8 @@ async function ver(ctx: Contexto, ancho = 1400, pagina?: string) {
  * mucho 3 s: si no llega, se sigue como antes.
  */
 async function letrasListas(orden: Orden) {
-  const nombres = new Set<string>(["Inter"]);
+  // Noto Sans: la de fábrica (2026-11-10); Inter: la de las tablas y gráficos de antes
+  const nombres = new Set<string>(["Noto Sans", "Inter"]);
   // Plan 20: las del estilo de la pizarra (lo que no pide letra sale con ellas)
   const delEstilo = estiloElegido().letras;
   if (delEstilo) Object.values(delEstilo).forEach((l) => nombres.add(l));

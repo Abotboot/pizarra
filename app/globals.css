@@ -1194,6 +1194,36 @@ body .excalidraw .pizarra-tamano__lista button[aria-selected="true"] {
   background-color: var(--color-primary);
   color: var(--island-bg-color);
 }
+/* Con su ayuda (las formas, 2026-11-10, punto 9 A): «Auto · La letra se ajusta a
+   la forma» y «Fijo: si no cabe, la forma crece» encima de los números */
+.pizarra-tamano__lista--ayuda {
+  width: max-content;
+  min-width: 64px;
+  max-width: 220px;
+}
+body .excalidraw .pizarra-tamano__lista--ayuda button:first-child {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: auto;
+  min-height: 26px;
+  padding: 5px 10px;
+}
+.pizarra-tamano__ayuda {
+  color: var(--color-gray-60, #7a7a7a);
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+body .excalidraw .pizarra-tamano__lista--ayuda button[aria-selected="true"]:first-child .pizarra-tamano__ayuda {
+  color: inherit;
+  opacity: 0.75;
+}
+.pizarra-tamano__grupo {
+  padding: 6px 10px 2px;
+  color: var(--color-gray-60, #7a7a7a);
+  font-size: 12px;
+  white-space: nowrap;
+}
 /* La ventanita de cada botón, debajo de la barra. */
 .pizarra-barra-forma__ventanita {
   position: absolute;

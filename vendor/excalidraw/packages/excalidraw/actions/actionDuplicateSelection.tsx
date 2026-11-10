@@ -36,7 +36,7 @@ import { normalizeElementOrder } from "../element/sortElements";
 import { DuplicateIcon } from "../components/icons";
 import {
   bindElementsToFramesAfterDuplication,
-  getFrameChildren,
+  pizarraContenidoDeGrupo,
 } from "../frame";
 import {
   excludeElementsInFramesFromSelection,
@@ -221,10 +221,11 @@ const duplicateElements = (
 
     const groupId = getSelectedGroupForElement(appState, element);
     if (groupId) {
+      // PIZARRA (grupos dentro de grupos): con lo de dentro a cualquier profundidad
       const groupElements = getElementsInGroup(elements, groupId).flatMap(
         (element) =>
           isFrameLikeElement(element)
-            ? [...getFrameChildren(elements, element.id), element]
+            ? [...pizarraContenidoDeGrupo(elements, element.id), element]
             : [element],
       );
 
@@ -246,10 +247,12 @@ const duplicateElements = (
     if (isFrameLikeElement(element)) {
       const frameId = element.id;
 
-      const frameChildren = getFrameChildren(elements, frameId);
+      // PIZARRA (grupos dentro de grupos): también lo de sus grupos de dentro
+      const frameChildren = pizarraContenidoDeGrupo(elements, frameId);
+      const enEsteGrupo = new Set(frameChildren.map((el) => el.id));
 
       const targetIndex = findLastIndex(elementsWithClones, (el) => {
-        return el.frameId === frameId || el.id === frameId;
+        return enEsteGrupo.has(el.id) || el.id === frameId;
       });
 
       insertAfterIndex(

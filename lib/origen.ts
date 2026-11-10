@@ -10,7 +10,27 @@
  * pasaba. Lo mira también `proxy.ts` en TODAS las peticiones.
  */
 
-/** `localhost`, cualquier `*.localhost` (el navegador los manda siempre a tu ordenador), 127.0.0.1 y [::1]. */
+/**
+ * EL enlace de Alejandro (2026-11-10): `PIZARRA_ENLACE` en `.env.local`, con candado
+ * (https, por `tailscale serve`), el mismo en el PC, el móvil y la tablet. Sin candado
+ * el navegador no deja leer el portapapeles desde el menú («Pegar» del clic derecho).
+ * Tailscale pasa el `Host` tal cual (`desktop-…ts.net:8443`, medido), así que `Origin`
+ * y `Host` coinciden como en cualquier otra dirección. Sin la variable, `null`.
+ */
+export function enlacePizarra(): URL | null {
+  const enlace = process.env.PIZARRA_ENLACE?.trim();
+  if (!enlace) return null;
+  try {
+    return new URL(enlace);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `localhost`, cualquier `*.localhost` (el navegador los manda siempre a tu ordenador),
+ * 127.0.0.1, [::1], la dirección de `PIZARRA_RED` y el nombre de `PIZARRA_ENLACE`.
+ */
 export function anfitrionPermitido(anfitrion: string | null | undefined): boolean {
   if (!anfitrion) return false;
   const nombre = anfitrion
@@ -18,15 +38,18 @@ export function anfitrionPermitido(anfitrion: string | null | undefined): boolea
     .toLowerCase()
     .replace(/:\d+$/, "")
     .replace(/^\[(.*)\]$/, "$1");
-  // Para PROBAR en el teléfono (2026-09-30): arrancando con `PIZARRA_RED=<la dirección
-  // del ordenador en la wifi>`, también esa. Sin ella (lo normal), solo tu ordenador
+  // `PIZARRA_RED` (2026-09-30, Tailscale desde 2026-10-06): la dirección de antes,
+  // `100.79.70.74`. Sigue valiendo para las rutas `/api` (el MCP de una sesión vieja,
+  // las pestañas abiertas); sus páginas se mandan al enlace con candado (proxy.ts)
   const red = process.env.PIZARRA_RED?.trim().toLowerCase();
+  const conCandado = enlacePizarra()?.hostname.toLowerCase();
   return (
     nombre === "localhost" ||
     nombre.endsWith(".localhost") ||
     nombre === "127.0.0.1" ||
     nombre === "::1" ||
-    (!!red && nombre === red)
+    (!!red && nombre === red) ||
+    (!!conCandado && nombre === conCandado)
   );
 }
 

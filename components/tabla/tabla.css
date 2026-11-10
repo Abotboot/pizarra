@@ -31,6 +31,14 @@
   overflow-wrap: anywhere;
   cursor: text;
 }
+/* La casilla donde se escribe (2026-11-10, punto 5 B): un editor con formato
+   (TipTap) dentro de este hueco; su único párrafo, sin márgenes */
+.pizarra-tabla-editor__hueco {
+  width: 100%;
+}
+.pizarra-tabla-editor__texto p {
+  margin: 0;
+}
 .pizarra-tabla-editor__raya {
   position: absolute;
   top: 0;
@@ -196,6 +204,23 @@ body .excalidraw .pizarra-capa-tabla__asa[aria-expanded="true"] {
   top: -34px;
   transform: rotate(90deg);
 }
+/* La ▾ de al lado (2026-11-10, punto 6 A): el asa elige la fila o la columna y la
+   ▾ abre su menú de añadir, duplicar o eliminar */
+body .excalidraw .pizarra-capa-tabla__asa--menu {
+  width: 16px;
+  letter-spacing: 0;
+}
+body .excalidraw .pizarra-capa-tabla__asa--menu svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2;
+}
+.pizarra-capa-tabla__asa--menu-fila {
+  left: -52px;
+}
+.pizarra-capa-tabla__asa--menu-columna {
+  top: -34px;
+}
 /* Modo datos: la ▾ de cada casilla de la cabecera */
 body .excalidraw .pizarra-capa-tabla__abrir {
   position: absolute;
@@ -225,12 +250,19 @@ body .excalidraw .pizarra-capa-tabla__abrir svg {
   position: absolute;
   z-index: 1;
   min-width: 220px;
+  /* Lo que pide su opción más larga (2026-11-10, punto 12): cuelga de la caja de la
+     tabla y, sin esto, se encogía al hueco hasta su borde derecho y «Añadir columna
+     a la izquierda» se partía en dos líneas, montada sobre la opción de abajo */
+  width: max-content;
   /* 10, como las ventanitas de la barra: su «⋯» y este, el mismo borde */
   padding: 10px;
   border-radius: var(--border-radius-lg, 8px);
   background-color: var(--island-bg-color, #ffffff);
   box-shadow: var(--shadow-island);
   pointer-events: auto;
+}
+body .excalidraw .pizarra-capa-tabla__menu .pizarra-barra-forma__menu button {
+  white-space: nowrap;
 }
 .pizarra-capa-tabla__marca {
   width: 18px;

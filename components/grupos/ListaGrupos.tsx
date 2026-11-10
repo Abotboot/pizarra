@@ -1,7 +1,14 @@
 "use client";
 
+import {
+  pizarraCuentasDeGrupos,
+  pizarraHijosPorGrupo,
+  pizarraPadreGrupo,
+  pizarraTextoCuentaGrupo,
+} from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { IconChevronRight } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import { IconoGrupo } from "../iconosBarra";
 import { esGrupo, esPlegado, nombreGrupo } from "./catalogo";
@@ -17,28 +24,57 @@ import { esGrupo, esPlegado, nombreGrupo } from "./catalogo";
  * (`components/paginas/FranjaPaginas.tsx`, prop `pie`), junto al zoom, que lo
  * esconde en el móvil y en modo zen (antes, en la fila de abajo del Plan 10, y
  * antes aún se medía y se colocaba él solo).
+ *
+ * Con grupos dentro de grupos (2026-11-10) es un ÁRBOL, como el de las carpetas
+ * del panel (components/panel/ArbolCarpetas.tsx): cada grupo con los suyos
+ * debajo, sangrados y con una línea guía, y una flecha para plegar la rama (solo
+ * en la lista: la pizarra no cambia). El árbol sale de vendor
+ * (element/pizarraGruposArbol.ts), el mismo que usa todo lo demás. Ir a un grupo
+ * que está dentro de uno plegado despliega los de fuera (`pizarraIrAGrupo`).
  */
 
-type Grupo = { id: string; nombre: string; cosas: number; plegado: boolean };
+type Grupo = {
+  id: string;
+  nombre: string;
+  /** «3 cosas», «2 grupos · 1 cosa» (vacío si no tiene nada) */
+  cuenta: string;
+  plegado: boolean;
+  hijos: Grupo[];
+};
 
 function leerGrupos(todos: readonly ExcalidrawElement[]): Grupo[] {
   // `onChange` los da TODOS, también los borrados
   const elementos = todos.filter((e) => !e.isDeleted);
-  const cuenta = new Map<string, number>();
-  for (const e of elementos) {
-    if (!e.frameId || (e.type === "text" && (e as ExcalidrawElement & { containerId?: string | null }).containerId)) {
-      continue;
-    }
-    cuenta.set(e.frameId, (cuenta.get(e.frameId) ?? 0) + 1);
-  }
-  return elementos
-    .filter(esGrupo)
-    .map((g) => ({ id: g.id, nombre: nombreGrupo(g), cosas: cuenta.get(g.id) ?? 0, plegado: esPlegado(g) }));
+  const porId = new Map(elementos.map((e) => [e.id, e] as const));
+  const cuentas = pizarraCuentasDeGrupos(elementos);
+  const hijos = pizarraHijosPorGrupo(elementos);
+  const vistos = new Set<string>();
+  const armar = (g: ExcalidrawElement): Grupo => {
+    vistos.add(g.id);
+    const cuenta = cuentas.get(g.id);
+    return {
+      id: g.id,
+      nombre: nombreGrupo(g),
+      cuenta: cuenta && (cuenta.grupos || cuenta.cosas) ? pizarraTextoCuentaGrupo(cuenta) : "",
+      plegado: esPlegado(g),
+      hijos: (hijos.get(g.id) ?? []).filter((h: ExcalidrawElement) => esGrupo(h) && !vistos.has(h.id)).map(armar),
+    };
+  };
+  // por orden de la pizarra: los sueltos y, dentro de cada uno, los suyos
+  const raiz = elementos.filter((e) => esGrupo(e) && !pizarraPadreGrupo(e, porId)).map(armar);
+  // por si acaso (un bucle, que no debería existir): que no desaparezca ninguno
+  for (const e of elementos) if (esGrupo(e) && !vistos.has(e.id)) raiz.push(armar(e));
+  return raiz;
 }
+
+/** Cuántos grupos hay en el árbol (a cualquier profundidad). */
+const contar = (grupos: readonly Grupo[]): number => grupos.reduce((n, g) => n + 1 + contar(g.hijos), 0);
 
 export function ListaGrupos({ api }: { api: ExcalidrawImperativeAPI | null }) {
   const [grupos, setGrupos] = useState<Grupo[]>([]);
   const [abierta, setAbierta] = useState(false);
+  /** Las ramas plegadas EN LA LISTA (de fábrica, todas abiertas) */
+  const [cerradas, setCerradas] = useState<ReadonlySet<string>>(() => new Set());
   const caja = useRef<HTMLDivElement>(null);
 
   // Los grupos de la pizarra, en cada cambio (solo si cambian)
@@ -57,7 +93,7 @@ export function ListaGrupos({ api }: { api: ExcalidrawImperativeAPI | null }) {
     return api.onChange((elementos) => leer(elementos));
   }, [api]);
 
-  const hayGrupos = grupos.length > 0;
+  const total = contar(grupos);
 
   // Escape o un clic fuera la cierran
   useEffect(() => {
@@ -79,12 +115,56 @@ export function ListaGrupos({ api }: { api: ExcalidrawImperativeAPI | null }) {
     };
   }, [abierta]);
 
-  if (!api || !hayGrupos) return null;
+  if (!api || !total) return null;
 
   const ir = (id: string) => {
     setAbierta(false);
     api.pizarraIrAGrupo(id);
     document.querySelector<HTMLElement>(".excalidraw")?.focus({ preventScroll: true });
+  };
+  const alternar = (id: string) =>
+    setCerradas((antes) => {
+      const despues = new Set(antes);
+      if (despues.has(id)) despues.delete(id);
+      else despues.add(id);
+      return despues;
+    });
+
+  const nodo = (g: Grupo) => {
+    const conHijos = g.hijos.length > 0;
+    const abierto = !cerradas.has(g.id);
+    return (
+      <div key={g.id} className="pizarra-grupos__nodo">
+        <div className={`pizarra-grupos__rama${conHijos ? " pizarra-grupos__rama--con-hijos" : ""}`}>
+          <button
+            type="button"
+            role="menuitem"
+            className="pizarra-grupos__fila"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => ir(g.id)}
+          >
+            <span className="pizarra-grupos__nombre">
+              {g.plegado ? "▸ " : ""}
+              {g.nombre}
+            </span>
+            {g.cuenta && <span className="pizarra-grupos__cosas">{g.cuenta}</span>}
+          </button>
+          {conHijos && (
+            <button
+              type="button"
+              className="pizarra-grupos__flecha"
+              aria-label={abierto ? `Plegar «${g.nombre}» en la lista` : `Desplegar «${g.nombre}» en la lista`}
+              aria-expanded={abierto}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => alternar(g.id)}
+            >
+              <IconChevronRight size={14} stroke={2} style={{ transform: abierto ? "rotate(90deg)" : undefined }} />
+            </button>
+          )}
+        </div>
+        {conHijos && abierto && <div className="pizarra-grupos__hijos">{g.hijos.map(nodo)}</div>}
+      </div>
+    );
   };
 
   return (
@@ -92,38 +172,19 @@ export function ListaGrupos({ api }: { api: ExcalidrawImperativeAPI | null }) {
       <button
         type="button"
         className="pizarra-grupos__boton"
-        aria-label={`Grupos (${grupos.length})`}
+        aria-label={`Grupos (${total})`}
         aria-expanded={abierta}
         title="Grupos de esta pizarra"
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => setAbierta((a) => !a)}
       >
         <IconoGrupo />
-        <span>{grupos.length}</span>
+        <span>{total}</span>
       </button>
       {abierta && (
         <div className="pizarra-grupos__lista" role="menu" aria-label="Grupos">
           <div className="pizarra-estuche__titulo">Grupos</div>
-          {grupos.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              role="menuitem"
-              className="pizarra-grupos__fila"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => ir(g.id)}
-            >
-              <span className="pizarra-grupos__nombre">
-                {g.plegado ? "▸ " : ""}
-                {g.nombre}
-              </span>
-              {g.cosas > 0 && (
-                <span className="pizarra-grupos__cosas">
-                  {g.cosas} {g.cosas === 1 ? "cosa" : "cosas"}
-                </span>
-              )}
-            </button>
-          ))}
+          {grupos.map(nodo)}
         </div>
       )}
     </div>

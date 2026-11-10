@@ -2185,6 +2185,317 @@ function pizarraTramosValidos(valor, largo) {
   return pizarraTramosEnTexto(buenos, largo);
 }
 
+// element/pizarraGruposArbol.ts
+var PIZARRA_GRUPOS_MAX_NIVELES = 5;
+var pizarraEsGrupoNodo = (nodo) => !!nodo && (nodo.type === "frame" || nodo.type === "magicframe");
+var pizarraPadreGrupo = (nodo, mapa) => {
+  const padre = nodo.frameId;
+  if (!padre || padre === nodo.id) {
+    return null;
+  }
+  return pizarraEsGrupoNodo(mapa.get(padre)) ? padre : null;
+};
+var enBucle = (nodo, mapa) => {
+  const vistos = /* @__PURE__ */ new Set([nodo.id]);
+  let padre = pizarraPadreGrupo(nodo, mapa);
+  while (padre) {
+    if (padre === nodo.id) {
+      return true;
+    }
+    if (vistos.has(padre)) {
+      return false;
+    }
+    vistos.add(padre);
+    const siguiente = mapa.get(padre);
+    padre = siguiente ? pizarraPadreGrupo(siguiente, mapa) : null;
+  }
+  return false;
+};
+var padreSeguro = (nodo, mapa) => enBucle(nodo, mapa) ? null : pizarraPadreGrupo(nodo, mapa);
+var pizarraAntepasadosGrupo = (id, mapa) => {
+  const camino = [];
+  const vistos = /* @__PURE__ */ new Set([id]);
+  let actual = mapa.get(id);
+  while (actual) {
+    const padre = pizarraPadreGrupo(actual, mapa);
+    if (!padre || vistos.has(padre)) {
+      break;
+    }
+    camino.push(padre);
+    vistos.add(padre);
+    actual = mapa.get(padre);
+  }
+  return camino;
+};
+var pizarraHijosPorGrupo = (elementos) => {
+  const lista = [...elementos];
+  const mapa = new Map(lista.map((e) => [e.id, e]));
+  const hijos = /* @__PURE__ */ new Map();
+  for (const e of lista) {
+    const padre = padreSeguro(e, mapa);
+    if (!padre) {
+      continue;
+    }
+    const grupo = hijos.get(padre);
+    if (grupo) {
+      grupo.push(e);
+    } else {
+      hijos.set(padre, [e]);
+    }
+  }
+  return hijos;
+};
+var pizarraDescendientesGrupo = (id, elementos) => pizarraDescendientesDeGrupos([id], elementos);
+var pizarraDescendientesDeGrupos = (ids, elementos) => {
+  if (!ids.length) {
+    return [];
+  }
+  const hijos = pizarraHijosPorGrupo(elementos);
+  const salida = [];
+  const vistos = /* @__PURE__ */ new Set();
+  const recorrer = (padre) => {
+    for (const h of hijos.get(padre) ?? []) {
+      if (vistos.has(h.id)) {
+        continue;
+      }
+      vistos.add(h.id);
+      salida.push(h.id);
+      recorrer(h.id);
+    }
+  };
+  const empezados = /* @__PURE__ */ new Set();
+  for (const id of ids) {
+    if (!empezados.has(id)) {
+      empezados.add(id);
+      recorrer(id);
+    }
+  }
+  return salida;
+};
+var pizarraProfundidadGrupo = (id, mapa) => pizarraAntepasadosGrupo(id, mapa).length + 1;
+var pizarraAlturaGrupo = (id, elementos) => {
+  const hijos = pizarraHijosPorGrupo(elementos);
+  const vistos = /* @__PURE__ */ new Set();
+  const medir = (grupo) => {
+    if (vistos.has(grupo)) {
+      return 0;
+    }
+    vistos.add(grupo);
+    let mas = 0;
+    for (const h of hijos.get(grupo) ?? []) {
+      if (pizarraEsGrupoNodo(h)) {
+        mas = Math.max(mas, medir(h.id));
+      }
+    }
+    return mas + 1;
+  };
+  return medir(id);
+};
+var pizarraMotivoNoPuedeIrDentro = (elementos, ids, destino, envolver = false) => {
+  const lista = [...elementos];
+  const mapa = new Map(lista.map((e) => [e.id, e]));
+  if (destino !== null && !pizarraEsGrupoNodo(mapa.get(destino))) {
+    return "Ese grupo no existe";
+  }
+  let alturaGrupos = 0;
+  for (const id of ids) {
+    const nodo = mapa.get(id);
+    if (!pizarraEsGrupoNodo(nodo)) {
+      continue;
+    }
+    if (destino !== null) {
+      if (id === destino) {
+        return "Un grupo no puede ir dentro de s\xED mismo";
+      }
+      if (pizarraAntepasadosGrupo(destino, mapa).includes(id)) {
+        return "Un grupo no puede ir dentro de uno de sus grupos";
+      }
+    }
+    alturaGrupos = Math.max(alturaGrupos, pizarraAlturaGrupo(id, lista));
+  }
+  if (!envolver && alturaGrupos === 0) {
+    return null;
+  }
+  const niveles = (destino === null ? 0 : pizarraProfundidadGrupo(destino, mapa)) + (envolver ? 1 : 0) + alturaGrupos;
+  return niveles > PIZARRA_GRUPOS_MAX_NIVELES ? `Pasar\xEDa de ${PIZARRA_GRUPOS_MAX_NIVELES} niveles de grupos` : null;
+};
+var pizarraGrupoComun = (ids, mapa) => {
+  if (!ids.length) {
+    return null;
+  }
+  const [primero, ...resto] = ids.map((id) => pizarraAntepasadosGrupo(id, mapa));
+  return primero.find((g) => resto.every((cadena) => cadena.includes(g))) ?? null;
+};
+var pizarraAgruparEn = (elementos, ids) => {
+  const lista = [...elementos];
+  const mapa = new Map(lista.map((e) => [e.id, e]));
+  const destino = pizarraGrupoComun(ids, mapa);
+  const grupos = ids.filter((id) => pizarraEsGrupoNodo(mapa.get(id)));
+  return {
+    destino,
+    motivo: pizarraMotivoNoPuedeIrDentro(lista, grupos, destino, true)
+  };
+};
+var pizarraGrupoMasInterior = (candidatos, mapa) => {
+  let mejor = null;
+  let mejorNivel = -1;
+  for (const c of candidatos) {
+    const nivel = pizarraProfundidadGrupo(c.id, mapa);
+    if (nivel >= mejorNivel) {
+      mejor = c;
+      mejorNivel = nivel;
+    }
+  }
+  return mejor;
+};
+var pizarraHayGruposAnidados = (elementos) => {
+  let mapa = null;
+  for (const e of elementos) {
+    if (pizarraEsGrupoNodo(e) && !e.isDeleted && e.frameId && e.frameId !== e.id) {
+      if (!mapa) {
+        mapa = new Map(elementos.map((x) => [x.id, x]));
+      }
+      const padre = mapa.get(e.frameId);
+      if (pizarraEsGrupoNodo(padre) && !padre.isDeleted) {
+        return true;
+      }
+    }
+  }
+  return false;
+};
+var pizarraOrdenarConGrupos = (elementos) => {
+  if (!pizarraHayGruposAnidados(elementos)) {
+    return elementos;
+  }
+  const mapa = new Map(
+    elementos.filter((e) => !e.isDeleted).map((e) => [e.id, e])
+  );
+  const hijos = /* @__PURE__ */ new Map();
+  const sueltos = [];
+  for (const e of elementos) {
+    const padre = e.isDeleted ? null : padreSeguro(e, mapa);
+    if (!padre) {
+      sueltos.push(e);
+      continue;
+    }
+    const grupo = hijos.get(padre);
+    if (grupo) {
+      grupo.push(e);
+    } else {
+      hijos.set(padre, [e]);
+    }
+  }
+  const salida = [];
+  const puestos = /* @__PURE__ */ new Set();
+  const poner = (e) => {
+    if (puestos.has(e.id)) {
+      return;
+    }
+    puestos.add(e.id);
+    if (pizarraEsGrupoNodo(e)) {
+      for (const h of hijos.get(e.id) ?? []) {
+        poner(h);
+      }
+    }
+    salida.push(e);
+  };
+  const raizDe = (e) => {
+    let actual = e.isDeleted ? null : padreSeguro(e, mapa);
+    if (!actual) {
+      return pizarraEsGrupoNodo(e) && !e.isDeleted ? e.id : null;
+    }
+    const vistos = /* @__PURE__ */ new Set();
+    for (; ; ) {
+      if (vistos.has(actual)) {
+        return actual;
+      }
+      vistos.add(actual);
+      const nodo = mapa.get(actual);
+      const arriba = nodo ? padreSeguro(nodo, mapa) : null;
+      if (!arriba) {
+        return actual;
+      }
+      actual = arriba;
+    }
+  };
+  const anidadas = /* @__PURE__ */ new Set();
+  for (const e of elementos) {
+    if (!e.isDeleted && pizarraEsGrupoNodo(e) && pizarraPadreGrupo(e, mapa)) {
+      const r = raizDe(e);
+      if (r) {
+        anidadas.add(r);
+      }
+    }
+  }
+  for (const e of elementos) {
+    const r = raizDe(e);
+    if (r && anidadas.has(r)) {
+      if (e.id === r) {
+        poner(e);
+      }
+      continue;
+    }
+    if (!puestos.has(e.id)) {
+      puestos.add(e.id);
+      salida.push(e);
+    }
+  }
+  for (const e of elementos) {
+    if (!puestos.has(e.id)) {
+      salida.push(e);
+    }
+  }
+  return salida.every((e, i) => e === elementos[i]) ? elementos : salida;
+};
+var pizarraCuentasDeGrupos = (elementos) => {
+  const vivos = [...elementos].filter((e) => !e.isDeleted);
+  const hijos = pizarraHijosPorGrupo(vivos);
+  const cuentas = /* @__PURE__ */ new Map();
+  const enCurso = /* @__PURE__ */ new Set();
+  const contar = (id) => {
+    const hecha = cuentas.get(id);
+    if (hecha) {
+      return hecha;
+    }
+    const cuenta = { grupos: 0, cosas: 0, cosasEnTotal: 0 };
+    if (enCurso.has(id)) {
+      return cuenta;
+    }
+    enCurso.add(id);
+    for (const h of hijos.get(id) ?? []) {
+      if (pizarraEsGrupoNodo(h)) {
+        cuenta.grupos++;
+        cuenta.cosasEnTotal += contar(h.id).cosasEnTotal;
+      } else if (!(h.type === "text" && h.containerId)) {
+        cuenta.cosas++;
+        cuenta.cosasEnTotal++;
+      }
+    }
+    enCurso.delete(id);
+    cuentas.set(id, cuenta);
+    return cuenta;
+  };
+  for (const e of vivos) {
+    if (pizarraEsGrupoNodo(e)) {
+      contar(e.id);
+    }
+  }
+  return cuentas;
+};
+var plural = (n2, una, varias) => `${n2} ${n2 === 1 ? una : varias}`;
+var pizarraTextoCuentaGrupo = (cuenta, plegado = false) => {
+  const c = cuenta ?? { grupos: 0, cosas: 0, cosasEnTotal: 0 };
+  const cosas = plegado ? c.cosasEnTotal : c.cosas;
+  const partes = [];
+  if (c.grupos > 0) {
+    partes.push(plural(c.grupos, "grupo", "grupos"));
+  }
+  if (cosas > 0 || c.grupos === 0) {
+    partes.push(plural(cosas, "cosa", "cosas"));
+  }
+  return partes.join(" \xB7 ");
+};
+
 // element/pizarraGrupo.ts
 var PIZARRA_GRUPO_NOMBRE = "Grupo";
 var PIZARRA_GRUPO_MARGEN = 24;
@@ -2203,8 +2514,18 @@ var pizarraEscondido = (element, elementsMap, profundidad = 0) => {
   if (profundidad > 3) {
     return false;
   }
-  if (element.frameId && esGrupoPlegado(elementsMap.get(element.frameId))) {
-    return true;
+  let grupoId = element.frameId;
+  const vistos = /* @__PURE__ */ new Set([element.id]);
+  while (grupoId && !vistos.has(grupoId)) {
+    vistos.add(grupoId);
+    const grupo = elementsMap.get(grupoId);
+    if (!grupo || !esMarco(grupo)) {
+      break;
+    }
+    if (esGrupoPlegado(grupo)) {
+      return true;
+    }
+    grupoId = grupo.frameId;
   }
   if (element.type === "text" && element.containerId) {
     const contenedor = elementsMap.get(element.containerId);
@@ -2240,17 +2561,18 @@ var pizarraSinEscondidos = (elements, elementsMap) => {
   }
   return hayPlegados ? elements.filter((element) => !pizarraEscondido(element, elementsMap)) : elements;
 };
-var pizarraCosasPorGrupo = (elements) => {
-  const cuenta = /* @__PURE__ */ new Map();
-  for (const element of elements) {
-    if (!element.frameId || element.isDeleted || element.type === "text" && element.containerId) {
-      continue;
-    }
-    cuenta.set(element.frameId, (cuenta.get(element.frameId) ?? 0) + 1);
+var pizarraCosasPorGrupo = (elements) => pizarraCuentasDeGrupos(elements);
+var pizarraGruposDeFueraADentro = (elements, elementsMap) => {
+  const grupos = elements.filter((element) => esMarco(element));
+  if (!grupos.some((grupo) => grupo.frameId)) {
+    return grupos;
   }
-  return cuenta;
+  return grupos.map((grupo, i) => ({
+    grupo,
+    i,
+    nivel: pizarraProfundidadGrupo(grupo.id, elementsMap)
+  })).sort((a, b) => a.nivel - b.nivel || a.i - b.i).map((x) => x.grupo);
 };
-var pizarraTextoCosas = (n2) => `${n2} ${n2 === 1 ? "cosa" : "cosas"}`;
 var PIZARRA_CARPETA_ANCHO = 240;
 var PIZARRA_CARPETA_ALTO = 160;
 var PIZARRA_CARPETA_LETRA_MINIMA = 11;
@@ -2316,8 +2638,9 @@ var pizarraCosasDe = (frameId, elementsMap) => {
     );
     cosasCache.set(elementsMap, cuenta);
   }
-  return cuenta.get(frameId) ?? 0;
+  return cuenta.get(frameId);
 };
+var pizarraCuentaConAlgo = (cuenta) => !!cuenta && (cuenta.grupos > 0 || cuenta.cosasEnTotal > 0);
 var BANDA_CARPETA = { arriba: 0.95, alto: 1.25 };
 var resaltadoGuardado = (element) => {
   const r = element?.customData?.pizarraGrupo?.resaltado;
@@ -8443,6 +8766,10 @@ var stripRichTextSizes = (richText) => normalizeRichText(
     return rest;
   })
 );
+var pizarraVineta = (x, baseline, fontSize) => {
+  const r = fontSize * 0.16;
+  return { cx: x - fontSize * 0.4 - r, cy: baseline - fontSize * 0.3, r };
+};
 var getRichTextListIndent = (fontSize) => Math.round(fontSize * 1.6);
 var sliceParagraph = (paragraph, start2, end) => {
   const pieces = [];
@@ -8732,7 +9059,13 @@ var drawRichText = (context, element, verticalOffset) => {
         );
       }
     }
-    if (line2.marker) {
+    if (line2.marker === "\u2022") {
+      const vineta = pizarraVineta(line2.x, baseline, element.fontSize);
+      context.fillStyle = element.strokeColor;
+      context.beginPath();
+      context.arc(vineta.cx, vineta.cy, vineta.r, 0, Math.PI * 2);
+      context.fill();
+    } else if (line2.marker) {
       context.font = markerFont;
       context.fillStyle = element.strokeColor;
       context.textAlign = "right";
@@ -8834,7 +9167,15 @@ var renderRichTextToSvg = (document2, element, verticalOffset) => {
         );
       }
     }
-    if (line2.marker) {
+    if (line2.marker === "\u2022") {
+      const vineta = pizarraVineta(line2.x, baseline, element.fontSize);
+      const circulo = document2.createElementNS(SVG_NS3, "circle");
+      circulo.setAttribute("cx", `${vineta.cx}`);
+      circulo.setAttribute("cy", `${vineta.cy}`);
+      circulo.setAttribute("r", `${vineta.r}`);
+      circulo.setAttribute("fill", element.strokeColor);
+      nodes.push(circulo);
+    } else if (line2.marker) {
       nodes.push(text(line2.marker, line2.x - element.fontSize * 0.4, baseline, element.strokeColor, {}, "end"));
     }
     for (const segment of line2.segments) {
@@ -12135,6 +12476,12 @@ var remapear = (resaltados, nuevo) => {
 };
 
 // element/pizarraTabla.ts
+var PIZARRA_MARCAS_TROZO = {
+  bold: "negrita",
+  italic: "cursiva",
+  underline: "subrayado",
+  strike: "tachado"
+};
 var LADOS = ["arriba", "abajo", "izquierda", "derecha"];
 var PIZARRA_TIPOS_COLUMNA = ["texto", "numero", "estado", "fecha"];
 var PIZARRA_TABLA_MAX = 30;
@@ -12162,6 +12509,67 @@ var rayasDe = (v) => {
     }
   }
   return Object.keys(bordes).length ? { bordes } : {};
+};
+var tamValido = (v) => typeof v === "number" && Number.isFinite(v) && v >= 1 && v <= 999 ? v : void 0;
+var proporcion = (v) => {
+  if (typeof v !== "number" || !Number.isFinite(v))
+    return void 0;
+  const p = Math.round(v * 1e4) / 1e4;
+  return p >= 0.05 && p <= 20 && p !== 1 ? p : void 0;
+};
+var marcasDe = (v) => ({
+  ...v?.bold === true ? { bold: true } : {},
+  ...v?.italic === true ? { italic: true } : {},
+  ...v?.underline === true ? { underline: true } : {},
+  ...v?.strike === true ? { strike: true } : {},
+  ...color(v?.color) ? { color: v.color } : {},
+  ...proporcion(v?.size) ? { size: proporcion(v?.size) } : {}
+});
+var mismasMarcas = (a, b) => a.bold === b.bold && a.italic === b.italic && a.underline === b.underline && a.strike === b.strike && a.color === b.color && a.size === b.size;
+var pizarraTrozosLimpios = (v, texto) => {
+  if (!Array.isArray(v) || !texto)
+    return void 0;
+  const salida = [];
+  for (const crudo of v) {
+    if (typeof crudo?.text !== "string" || !crudo.text)
+      continue;
+    const marcas = marcasDe(crudo);
+    const ultimo = salida[salida.length - 1];
+    if (ultimo && mismasMarcas(ultimo, marcas)) {
+      ultimo.text += crudo.text;
+    } else {
+      salida.push({ text: crudo.text, ...marcas });
+    }
+  }
+  if (salida.map((t) => t.text).join("") !== texto)
+    return void 0;
+  return salida.some((t) => Object.keys(t).length > 1) ? salida : void 0;
+};
+var CLAVES_CELDA = /* @__PURE__ */ new Set([
+  "texto",
+  "negrita",
+  "cursiva",
+  "subrayado",
+  "tachado",
+  "color",
+  "relleno",
+  "alinear",
+  "bordes",
+  "resaltados",
+  "resaltadoTexto",
+  "tam",
+  "rico"
+]);
+var CLAVES_TABLA = /* @__PURE__ */ new Set(["columnas", "filas", "celdas", "estilo", "tam", "letra", "datos"]);
+var desconocidas = (v, conocidas) => {
+  if (!v || typeof v !== "object" || Array.isArray(v))
+    return {};
+  const fuera = {};
+  for (const [k, valor] of Object.entries(v)) {
+    if (!conocidas.has(k))
+      fuera[k] = valor;
+  }
+  return fuera;
 };
 var pesos = (v, n2) => {
   const lista = Array.isArray(v) ? v.slice(0, PIZARRA_TABLA_MAX) : [];
@@ -12194,7 +12602,11 @@ var pizarraTablaDe = (elemento) => {
       const textoCelda = typeof d?.texto === "string" ? d.texto.slice(0, 2e3) : "";
       const textoBase = typeof d?.resaltadoTexto === "string" ? d.resaltadoTexto.slice(0, 2e3) : textoCelda;
       const tramos = pizarraTramosValidos(d?.resaltados, textoBase.length);
+      const tamCelda = tamValido(d?.tam);
+      const rico = pizarraTrozosLimpios(d?.rico, textoCelda);
       fila.push({
+        // lo que esta versión no conoce, tal cual (Golden Rule #3)
+        ...desconocidas(d, CLAVES_CELDA),
         texto: textoCelda,
         ...d?.negrita === true ? { negrita: true } : {},
         ...d?.cursiva === true ? { cursiva: true } : {},
@@ -12206,7 +12618,10 @@ var pizarraTablaDe = (elemento) => {
         ...rayasDe(d?.bordes),
         // SIEMPRE con el texto sobre el que se resaltó: quien cambia solo el `texto`
         // (el editor, el MCP, pegar) deja ese dato como estaba y el dibujo recoloca
-        ...tramos.length ? { resaltados: tramos, resaltadoTexto: textoBase } : {}
+        ...tramos.length ? { resaltados: tramos, resaltadoTexto: textoBase } : {},
+        // PIZARRA (2026-11-10, punto 5 B): tamaño y formato por palabra
+        ...tamCelda !== void 0 ? { tam: tamCelda } : {},
+        ...rico ? { rico } : {}
       });
     }
     celdas.push(fila);
@@ -12217,6 +12632,7 @@ var pizarraTablaDe = (elemento) => {
     (_, i) => PIZARRA_TIPOS_COLUMNA.includes(t.datos.tipos[i]) ? t.datos.tipos[i] : "texto"
   ) : null;
   return {
+    ...desconocidas(t, CLAVES_TABLA),
     columnas: pesos(t.columnas, nColumnas).slice(0, nColumnas),
     filas: pesos(t.filas, nFilas).slice(0, nFilas),
     celdas,
@@ -12356,6 +12772,96 @@ var pizarraTablaRebasada = (tabla) => {
     )
   };
 };
+var pizarraTamDeCelda = (tabla, celda) => celda.tam ?? tabla.tam;
+var ricoVigente = (celda) => celda.rico?.length && celda.texto && celda.rico.map((t) => t.text).join("") === celda.texto ? celda.rico : null;
+var pizarraTrozosDeCelda = (celda) => ricoVigente(celda) ?? (celda.texto ? [{ text: celda.texto }] : []);
+var pizarraCeldaConTrozos = (celda, trozos) => {
+  const texto = trozos.map((t) => t.text).join("");
+  const { rico: _r, ...resto } = celda;
+  const limpios = pizarraTrozosLimpios(trozos, texto);
+  return limpios ? { ...resto, texto, rico: limpios } : { ...resto, texto };
+};
+var pizarraCeldaSinMarcasDeTrozo = (celda, marcas) => {
+  const trozos = ricoVigente(celda);
+  if (!trozos) {
+    if (!celda.rico)
+      return celda;
+    const { rico: _r, ...resto } = celda;
+    return resto;
+  }
+  return pizarraCeldaConTrozos(
+    celda,
+    trozos.map((t) => {
+      const copia = { ...t };
+      for (const m of marcas)
+        delete copia[m];
+      return copia;
+    })
+  );
+};
+var pizarraCeldaConMarca = (celda, marca) => {
+  if (celda[PIZARRA_MARCAS_TROZO[marca]])
+    return true;
+  const trozos = ricoVigente(celda);
+  return !!trozos && trozos.every((t) => !t.text.trim() || !!t[marca]);
+};
+var pizarraTamVistoDeCelda = (tabla, celda) => {
+  const tc = pizarraTamDeCelda(tabla, celda);
+  const trozos = ricoVigente(celda)?.filter((t) => t.text.trim());
+  if (!trozos?.length)
+    return tc;
+  const primero = trozos[0].size ?? 1;
+  return trozos.every((t) => (t.size ?? 1) === primero) ? Math.round(tc * primero * 100) / 100 : null;
+};
+var pizarraPartirTramos = (texto, ancho, medir) => {
+  const lineas = [];
+  const sinEspacios = (a, b) => {
+    let fin = b;
+    while (fin > a && /\s/.test(texto[fin - 1]))
+      fin--;
+    return fin;
+  };
+  let inicio = 0;
+  for (const parrafo of texto.split("\n")) {
+    const fin = inicio + parrafo.length;
+    let ld = -1;
+    let lh = -1;
+    const re = /\s+|\S+/g;
+    let m;
+    while (m = re.exec(parrafo)) {
+      const a = inicio + m.index;
+      const b = a + m[0].length;
+      const espacio = /^\s+$/.test(m[0]);
+      if (ld < 0 || medir(ld, sinEspacios(ld, b)) <= ancho) {
+        if (ld < 0 && !espacio && medir(a, b) > ancho) {
+          let td = a;
+          let p = a;
+          for (const letra of Array.from(m[0])) {
+            const q = p + letra.length;
+            if (p > td && medir(td, q) > ancho) {
+              lineas.push({ desde: td, hasta: p });
+              td = p;
+            }
+            p = q;
+          }
+          ld = td;
+          lh = b;
+        } else {
+          if (ld < 0)
+            ld = a;
+          lh = b;
+        }
+      } else {
+        lineas.push({ desde: ld, hasta: sinEspacios(ld, lh) });
+        ld = espacio ? -1 : a;
+        lh = espacio ? -1 : b;
+      }
+    }
+    lineas.push(ld < 0 ? { desde: fin, hasta: fin } : { desde: ld, hasta: sinEspacios(ld, lh) });
+    inicio = fin + 1;
+  }
+  return lineas;
+};
 var pizarraTablaConResaltado = (tabla) => tabla.celdas.some((fila) => fila.some((c) => pizarraResaltadosDeCelda(c).length > 0));
 var pizarraDesdeLineas = (texto, lineas) => {
   const salida = [];
@@ -12388,7 +12894,8 @@ var pizarraDisposicion = (tabla, f, c, xs, ys, letra) => {
   const w = xs[c + 1] - x;
   const h = ys[f + 1] - y;
   const relleno = pizarraTablaRelleno(tabla.tam);
-  const lineaAlto = tabla.tam * PIZARRA_TABLA_INTERLINEADO;
+  const tc = pizarraTamDeCelda(tabla, celda);
+  const lineaAlto = tc * PIZARRA_TABLA_INTERLINEADO;
   const tipo = tabla.datos?.tipos[c] ?? "texto";
   if (!celda.texto || tipo === "estado" && !enCabecera) {
     return null;
@@ -12402,37 +12909,153 @@ var pizarraDisposicion = (tabla, f, c, xs, ys, letra) => {
   const disponible = Math.max(1, w - relleno * 2 - marca - hueco - sitioFlecha);
   const desdeX = x + relleno + marca;
   const hastaX = x + w - relleno - hueco - sitioFlecha;
-  const medir = (t) => letra.medir(t, tabla.tam, negrita, celda.cursiva);
+  const medir = (t) => letra.medir(t, tc, negrita, celda.cursiva);
   const completas = pizarraPartir(celda.texto, disponible, medir);
   let lineas = completas;
   const caben = Math.max(1, Math.floor((h - relleno * 2) / lineaAlto + 0.01));
   let cortada = false;
   if (lineas.length > caben) {
     lineas = lineas.slice(0, caben);
-    lineas[caben - 1] = letra.cortar(`${lineas[caben - 1]}\u2026`, disponible, tabla.tam, negrita);
+    lineas[caben - 1] = letra.cortar(`${lineas[caben - 1]}\u2026`, disponible, tc, negrita);
     cortada = true;
   }
   const bloque = lineas.length * lineaAlto;
   const arriba = y + Math.max(relleno, (h - bloque) / 2);
   return { alinear, desdeX, hastaX, negrita, lineaAlto, arriba, lineas, completas, cortada, enCabecera, ordenada, medir };
 };
+var tramosDe = (celda, trozos, tc, enCabecera) => {
+  let pos = 0;
+  return trozos.map((t) => {
+    const desde = pos;
+    pos += t.text.length;
+    return {
+      desde,
+      hasta: pos,
+      px: tc * (t.size ?? 1),
+      negrita: !!celda.negrita || !!t.bold || enCabecera,
+      cursiva: !!celda.cursiva || !!t.italic,
+      subrayado: !!celda.subrayado || !!t.underline,
+      tachado: !!celda.tachado || !!t.strike,
+      ...t.color ? { color: t.color } : {}
+    };
+  });
+};
+var pizarraDisposicionRica = (tabla, f, c, xs, ys, letra) => {
+  const celda = tabla.celdas[f][c];
+  const trozos = ricoVigente(celda);
+  const enCabecera = tabla.estilo.cabecera && f === 0;
+  const tipo = tabla.datos?.tipos[c] ?? "texto";
+  if (!trozos || tipo === "estado" && !enCabecera) {
+    return null;
+  }
+  const x = xs[c];
+  const y = ys[f];
+  const w = xs[c + 1] - x;
+  const h = ys[f + 1] - y;
+  const relleno = pizarraTablaRelleno(tabla.tam);
+  const tc = pizarraTamDeCelda(tabla, celda);
+  const marca = tabla.datos && enCabecera ? tabla.tam * 1.35 : 0;
+  const alinear = celda.alinear ?? (tipo === "numero" && !enCabecera ? "right" : "left");
+  const hueco = tabla.datos && enCabecera ? tabla.tam * 1.3 : 0;
+  const sitioFlecha = enCabecera && tabla.datos?.orden?.columna === c ? tabla.tam * 1.1 : 0;
+  const disponible = Math.max(1, w - relleno * 2 - marca - hueco - sitioFlecha);
+  const desdeX = x + relleno + marca;
+  const hastaX = x + w - relleno - hueco - sitioFlecha;
+  const tramos = tramosDe(celda, trozos, tc, enCabecera);
+  const tramoEn = (pos) => tramos.find((t) => pos >= t.desde && pos < t.hasta) ?? tramos[tramos.length - 1];
+  const medir = (a, b) => {
+    let total = 0;
+    for (const t of tramos) {
+      const desde = Math.max(a, t.desde);
+      const hasta = Math.min(b, t.hasta);
+      if (hasta > desde)
+        total += letra.medir(celda.texto.slice(desde, hasta), t.px, t.negrita, t.cursiva);
+    }
+    return total;
+  };
+  const altoDe = (a, b) => {
+    const dentro = tramos.filter((t) => t.hasta > a && t.desde < b && celda.texto.slice(Math.max(a, t.desde), Math.min(b, t.hasta)).trim());
+    const maxPx = dentro.length ? Math.max(...dentro.map((t) => t.px)) : tramoEn(Math.max(0, a - (a >= celda.texto.length ? 1 : 0))).px;
+    return { maxPx, alto: maxPx * PIZARRA_TABLA_INTERLINEADO };
+  };
+  const completas = pizarraPartirTramos(celda.texto, disponible, medir);
+  const libre = h - relleno * 2;
+  const lineas = [];
+  let ocupado = 0;
+  for (const l of completas) {
+    const { maxPx, alto } = altoDe(l.desde, l.hasta);
+    if (lineas.length && ocupado + alto > libre + alto * 0.01) {
+      break;
+    }
+    lineas.push({ desde: l.desde, hasta: l.hasta, elipsis: false, top: 0, alto, maxPx, x0: 0, ancho: 0 });
+    ocupado += alto;
+  }
+  const anchoElipsis = (pos) => {
+    const t = tramoEn(pos);
+    return letra.medir("\u2026", t.px, t.negrita, t.cursiva);
+  };
+  if (lineas.length < completas.length) {
+    const u = lineas[lineas.length - 1];
+    const cortes = [u.desde];
+    for (const letraU of Array.from(celda.texto.slice(u.desde, u.hasta))) {
+      cortes.push(cortes[cortes.length - 1] + letraU.length);
+    }
+    const sinEspacios = (b) => {
+      let fin = b;
+      while (fin > u.desde && /\s/.test(celda.texto[fin - 1]))
+        fin--;
+      return fin;
+    };
+    const cabe = (k) => {
+      const fin = sinEspacios(cortes[k]);
+      return medir(u.desde, fin) + anchoElipsis(Math.max(u.desde, fin - 1)) <= disponible;
+    };
+    let bajo = 0;
+    let alto = cortes.length - 1;
+    while (bajo < alto) {
+      const medio = Math.ceil((bajo + alto) / 2);
+      if (cabe(medio))
+        bajo = medio;
+      else
+        alto = medio - 1;
+    }
+    u.hasta = sinEspacios(cortes[bajo]);
+    u.elipsis = bajo > 0 || cabe(0);
+  }
+  const bloque = lineas.reduce((a, l) => a + l.alto, 0);
+  let top = y + Math.max(relleno, (h - bloque) / 2);
+  for (const l of lineas) {
+    l.top = top;
+    top += l.alto;
+    l.ancho = medir(l.desde, l.hasta) + (l.elipsis ? anchoElipsis(Math.max(l.desde, l.hasta - 1)) : 0);
+    l.x0 = inicioDeLinea({ alinear, desdeX, hastaX }, l.ancho);
+  }
+  return { alinear, desdeX, hastaX, enCabecera, lineas, tramos, medir, tramoEn };
+};
 var inicioDeLinea = (d, w) => d.alinear === "left" ? d.desdeX : d.alinear === "right" ? d.hastaX - w : (d.desdeX + d.hastaX) / 2 - w / 2;
 var pizarraTablaAltosNecesarios = (tabla, ancho, letra) => {
   const { xs } = pizarraTablaMedidas(tabla, ancho, 1);
   const relleno = pizarraTablaRelleno(tabla.tam);
   const linea = tabla.tam * PIZARRA_TABLA_INTERLINEADO;
+  const sinFondo = tabla.celdas.map((_, i) => i * 1e9).concat(tabla.celdas.length * 1e9);
   return tabla.celdas.map(
     (fila, f) => Math.max(
       linea + relleno * 2,
       ...fila.map((celda, c) => {
+        if (ricoVigente(celda)) {
+          const rica = pizarraDisposicionRica(tabla, f, c, xs, sinFondo, letra);
+          if (rica)
+            return rica.lineas.reduce((a, l) => a + l.alto, 0) + relleno * 2;
+        }
         const disponible = Math.max(1, xs[c + 1] - xs[c] - relleno * 2);
         const negrita = celda.negrita || tabla.estilo.cabecera && f === 0;
+        const tc = pizarraTamDeCelda(tabla, celda);
         const n2 = pizarraPartir(
           celda.texto,
           disponible,
-          (t) => letra.medir(t, tabla.tam, negrita, celda.cursiva)
+          (t) => letra.medir(t, tc, negrita, celda.cursiva)
         ).length;
-        return n2 * linea + relleno * 2;
+        return n2 * (tc * PIZARRA_TABLA_INTERLINEADO) + relleno * 2;
       })
     )
   );
@@ -12441,7 +13064,6 @@ var pizarraTablaDibujo = (tabla, ancho, alto, tinta, fondo, letra) => {
   const trazos = [];
   const { xs, ys } = pizarraTablaMedidas(tabla, ancho, alto);
   const relleno = pizarraTablaRelleno(tabla.tam);
-  const lineaAlto = tabla.tam * PIZARRA_TABLA_INTERLINEADO;
   const apagadas = new Set(tabla.datos?.apagadas ?? []);
   const cabecera = tabla.estilo.cabecera;
   trazos.push({ t: "rect", x: 0, y: 0, ancho, alto, relleno: fondo });
@@ -12515,7 +13137,7 @@ var pizarraTablaDibujo = (tabla, ancho, alto, tinta, fondo, letra) => {
       const recorte = { x, y, ancho: w, alto: h };
       if (tipo === "estado" && !enCabecera) {
         const tono = pizarraColorEstado(celda.texto);
-        const tam = tabla.tam * 0.9;
+        const tam = pizarraTamDeCelda(tabla, celda) * 0.9;
         const texto = letra.cortar(celda.texto, Math.max(1, w - relleno * 2 - tam), tam, true);
         const anchoEtiqueta = letra.medir(texto, tam, true) + tam;
         const altoEtiqueta = tam * 1.5;
@@ -12590,11 +13212,44 @@ var pizarraTablaDibujo = (tabla, ancho, alto, tinta, fondo, letra) => {
           });
         }
       }
+      const flechaOrden = (finNombre, cy) => {
+        const orden = tabla.datos?.orden;
+        if (!enCabecera || !orden || orden.columna !== c) {
+          return;
+        }
+        const t = tabla.tam;
+        const fin = finNombre + t * 0.55;
+        const d = t * 0.28;
+        trazos.push({
+          t: "linea",
+          puntos: orden.ascendente ? [
+            [fin - d, cy + d * 0.5],
+            [fin, cy - d * 0.5],
+            [fin + d, cy + d * 0.5]
+          ] : [
+            [fin - d, cy - d * 0.5],
+            [fin, cy + d * 0.5],
+            [fin + d, cy - d * 0.5]
+          ],
+          color: colorTexto,
+          grosor: Math.max(1.2, t * 0.1)
+        });
+      };
+      const rica = pizarraDisposicionRica(tabla, f, c, xs, ys, letra);
+      if (rica) {
+        dibujarRica(trazos, celda, rica, colorTexto, recorte, opacidad, letra);
+        if (rica.lineas.length) {
+          const l = rica.lineas[0];
+          flechaOrden(l.x0 + l.ancho, l.top + l.alto / 2);
+        }
+        return;
+      }
       const disp = pizarraDisposicion(tabla, f, c, xs, ys, letra);
       if (!disp) {
         return;
       }
-      const { alinear, desdeX, hastaX, lineas, arriba } = disp;
+      const { alinear, desdeX, hastaX, lineas, arriba, lineaAlto } = disp;
+      const tc = pizarraTamDeCelda(tabla, celda);
       const resaltados = pizarraResaltadosDeCelda(celda);
       const desdeLineas = resaltados.length ? pizarraDesdeLineas(celda.texto, disp.completas) : null;
       lineas.forEach((texto, i) => {
@@ -12627,7 +13282,7 @@ var pizarraTablaDibujo = (tabla, ancho, alto, tinta, fondo, letra) => {
           x: tx,
           y: ty,
           texto,
-          tam: tabla.tam,
+          tam: tc,
           color: colorTexto,
           alinear,
           base: "middle",
@@ -12637,9 +13292,9 @@ var pizarraTablaDibujo = (tabla, ancho, alto, tinta, fondo, letra) => {
           opacidad
         });
         if ((celda.subrayado || celda.tachado) && texto) {
-          const w2 = letra.medir(texto, tabla.tam, negrita, celda.cursiva);
+          const w2 = letra.medir(texto, tc, negrita, celda.cursiva);
           const x0 = alinear === "left" ? tx : alinear === "right" ? tx - w2 : tx - w2 / 2;
-          const grosor2 = Math.max(1, tabla.tam * 0.07);
+          const grosor2 = Math.max(1, tc * 0.07);
           const raya = (dy) => trazos.push({
             t: "linea",
             puntos: [
@@ -12651,39 +13306,86 @@ var pizarraTablaDibujo = (tabla, ancho, alto, tinta, fondo, letra) => {
             opacidad
           });
           if (celda.subrayado) {
-            raya(tabla.tam * 0.5);
+            raya(tc * 0.5);
           }
           if (celda.tachado) {
-            raya(tabla.tam * 0.06);
+            raya(tc * 0.06);
           }
         }
       });
-      const orden = tabla.datos?.orden;
-      if (enCabecera && orden && orden.columna === c && lineas.length) {
-        const t = tabla.tam;
-        const anchoNombre = letra.medir(lineas[0], t, negrita, celda.cursiva);
+      if (lineas.length) {
+        const anchoNombre = letra.medir(lineas[0], tc, negrita, celda.cursiva);
         const finNombre = alinear === "left" ? desdeX + anchoNombre : alinear === "right" ? hastaX : (desdeX + hastaX) / 2 + anchoNombre / 2;
-        const fin = finNombre + t * 0.55;
-        const cy = arriba + lineaAlto * 0.5;
-        const d = t * 0.28;
-        trazos.push({
-          t: "linea",
-          puntos: orden.ascendente ? [
-            [fin - d, cy + d * 0.5],
-            [fin, cy - d * 0.5],
-            [fin + d, cy + d * 0.5]
-          ] : [
-            [fin - d, cy - d * 0.5],
-            [fin, cy + d * 0.5],
-            [fin + d, cy - d * 0.5]
-          ],
-          color: colorTexto,
-          grosor: Math.max(1.2, t * 0.1)
-        });
+        flechaOrden(finNombre, arriba + lineaAlto * 0.5);
       }
     });
   });
   return trazos;
+};
+var dibujarRica = (trazos, celda, rica, colorTexto, recorte, opacidad, letra) => {
+  const resaltados = pizarraResaltadosDeCelda(celda);
+  for (const l of rica.lineas) {
+    const medio = l.top + l.alto / 2;
+    for (const t of resaltados) {
+      const a = Math.max(t.desde, l.desde);
+      const b = Math.min(t.hasta, l.hasta);
+      if (b <= a)
+        continue;
+      trazos.push({
+        t: "rect",
+        x: l.x0 + rica.medir(l.desde, a),
+        y: l.top,
+        ancho: rica.medir(a, b),
+        alto: l.alto,
+        relleno: t.color,
+        opacidad
+      });
+    }
+    let x = l.x0;
+    const trozo = (texto, tr) => {
+      const w = letra.medir(texto, tr.px, tr.negrita, tr.cursiva);
+      const y = medio + (l.maxPx - tr.px) * 0.35;
+      const color2 = tr.color ?? colorTexto;
+      trazos.push({
+        t: "texto",
+        x,
+        y,
+        texto,
+        tam: tr.px,
+        color: color2,
+        alinear: "left",
+        base: "middle",
+        negrita: tr.negrita,
+        cursiva: tr.cursiva,
+        recorte,
+        opacidad
+      });
+      const grosor = Math.max(1, tr.px * 0.07);
+      const raya = (dy) => trazos.push({
+        t: "linea",
+        puntos: [
+          [x, y + dy],
+          [x + w, y + dy]
+        ],
+        color: color2,
+        grosor,
+        opacidad
+      });
+      if (tr.subrayado && texto.trim())
+        raya(tr.px * 0.5);
+      if (tr.tachado && texto.trim())
+        raya(tr.px * 0.06);
+      x += w;
+    };
+    for (const tr of rica.tramos) {
+      const a = Math.max(tr.desde, l.desde);
+      const b = Math.min(tr.hasta, l.hasta);
+      if (b > a)
+        trozo(celda.texto.slice(a, b), tr);
+    }
+    if (l.elipsis)
+      trozo("\u2026", rica.tramoEn(Math.max(l.desde, l.hasta - 1)));
+  }
 };
 var pizarraTablaTramoDeRaya = (tabla, ancho, alto, puntos, letra) => {
   if (!puntos.length) {
@@ -12730,6 +13432,28 @@ var pizarraTablaTramoDeRaya = (tabla, ancho, alto, puntos, letra) => {
     if (!enCelda.length) {
       continue;
     }
+    const zona = { x: xs[c], y: ys[fila], ancho: xs[c + 1] - xs[c], alto: ys[fila + 1] - ys[fila] };
+    const rica = pizarraDisposicionRica(tabla, fila, c, xs, ys, letra);
+    if (rica) {
+      const texto = tabla.celdas[fila][c].texto;
+      const lineasRicas = rica.lineas.map((l) => ({
+        top: l.top,
+        alto: l.alto,
+        x: l.x0,
+        ancho: l.ancho,
+        celdas: () => pizarraLetrasDe(texto.slice(l.desde, l.hasta)).map(([a, b]) => ({
+          desde: l.desde + a,
+          hasta: l.desde + b,
+          x0: l.x0 + rica.medir(l.desde, l.desde + a),
+          x1: l.x0 + rica.medir(l.desde, l.desde + b)
+        }))
+      }));
+      const tramoRico = pizarraTramoDeRaya(lineasRicas, enCelda, zona);
+      if (tramoRico) {
+        salida.push({ f: fila, c, ...tramoRico });
+      }
+      continue;
+    }
     const disp = pizarraDisposicion(tabla, fila, c, xs, ys, letra);
     if (!disp) {
       continue;
@@ -12753,7 +13477,6 @@ var pizarraTablaTramoDeRaya = (tabla, ancho, alto, puntos, letra) => {
         }))
       };
     });
-    const zona = { x: xs[c], y: ys[fila], ancho: xs[c + 1] - xs[c], alto: ys[fila + 1] - ys[fila] };
     const tramo = pizarraTramoDeRaya(lineas, enCelda, zona);
     if (tramo) {
       salida.push({ f: fila, c, ...tramo });
@@ -13830,13 +14553,13 @@ var pizarraPintarCarpeta = (context, element, elementsMap, appState) => {
   }
   context.fillStyle = PIZARRA_COLOR_NOMBRE_CARPETA;
   context.fillText(nombre, t.x, t.nombre.base);
-  const cosas = pizarraCosasDe(element.id, elementsMap);
-  if (cosas > 0) {
+  const cuenta = pizarraCosasDe(element.id, elementsMap);
+  if (pizarraCuentaConAlgo(cuenta)) {
     const letraCosas = `${t.cosas.letra}px ${PIZARRA_LETRA_CARPETA}`;
     context.font = letraCosas;
     context.fillStyle = PIZARRA_COLOR_COSAS_CARPETA;
     context.fillText(
-      pizarraRecortar(pizarraTextoCosas(cosas), letraCosas, t.ancho),
+      pizarraRecortar(pizarraTextoCuentaGrupo(cuenta, true), letraCosas, t.ancho),
       t.x,
       t.cosas.base
     );
@@ -17237,6 +17960,134 @@ var isInGroup = (element) => {
   return element.groupIds.length > 0;
 };
 
+// element/pizarraImanes.ts
+var solapan = (a1, a2, b1, b2) => a1 < b2 && b1 < a2;
+var enMedio = (a1, a2, b1, b2) => {
+  const desde = Math.max(a1, b1);
+  const hasta = Math.min(a2, b2);
+  return (desde + hasta) / 2;
+};
+function pizarraVecinos(caja, refs) {
+  const [x1, y1, x2, y2] = caja;
+  const vecinos = {};
+  const quedarse = (lado, ref, hueco) => {
+    if (hueco <= 1e-3)
+      return;
+    const antes = vecinos[lado];
+    if (!antes || hueco < antes.hueco)
+      vecinos[lado] = { caja: ref, hueco };
+  };
+  for (const ref of refs) {
+    const [rx1, ry1, rx2, ry2] = ref;
+    if (solapan(y1, y2, ry1, ry2)) {
+      if (rx2 <= x1)
+        quedarse("izquierda", ref, x1 - rx2);
+      if (rx1 >= x2)
+        quedarse("derecha", ref, rx1 - x2);
+    }
+    if (solapan(x1, x2, rx1, rx2)) {
+      if (ry2 <= y1)
+        quedarse("arriba", ref, y1 - ry2);
+      if (ry1 >= y2)
+        quedarse("abajo", ref, ry1 - y2);
+    }
+  }
+  return vecinos;
+}
+function pizarraMedidaHasta(caja, lado, vecina) {
+  const [x1, y1, x2, y2] = caja;
+  const [rx1, ry1, rx2, ry2] = vecina;
+  if (lado === "izquierda" || lado === "derecha") {
+    const y = enMedio(y1, y2, ry1, ry2);
+    const [a2, b2] = lado === "izquierda" ? [rx2, x1] : [x2, rx1];
+    return { desde: [a2, y], hasta: [b2, y], direccion: "horizontal", valor: b2 - a2 };
+  }
+  const x = enMedio(x1, x2, rx1, rx2);
+  const [a, b] = lado === "arriba" ? [ry2, y1] : [y2, ry1];
+  return { desde: [x, a], hasta: [x, b], direccion: "vertical", valor: b - a };
+}
+function pizarraDistancias(caja, refs) {
+  const vecinos = pizarraVecinos(caja, refs);
+  return Object.keys(vecinos).map((lado) => pizarraMedidaHasta(caja, lado, vecinos[lado].caja));
+}
+function pizarraDistanciasEntre(a, b) {
+  const medidas2 = [];
+  const [ax1, ay1, ax2, ay2] = a;
+  const [bx1, by1, bx2, by2] = b;
+  const y = solapan(ay1, ay2, by1, by2) ? enMedio(ay1, ay2, by1, by2) : (ay1 + ay2) / 2;
+  const x = solapan(ax1, ax2, bx1, bx2) ? enMedio(ax1, ax2, bx1, bx2) : (ax1 + ax2) / 2;
+  if (bx1 >= ax2)
+    medidas2.push({ desde: [ax2, y], hasta: [bx1, y], direccion: "horizontal", valor: bx1 - ax2 });
+  else if (bx2 <= ax1)
+    medidas2.push({ desde: [bx2, y], hasta: [ax1, y], direccion: "horizontal", valor: ax1 - bx2 });
+  if (by1 >= ay2)
+    medidas2.push({ desde: [x, ay2], hasta: [x, by1], direccion: "vertical", valor: by1 - ay2 });
+  else if (by2 <= ay1)
+    medidas2.push({ desde: [x, by2], hasta: [x, ay1], direccion: "vertical", valor: ay1 - by2 });
+  return medidas2;
+}
+function pizarraHuecoCruzado(caja, refs, huecosOtroEje, eje2, distancia) {
+  const vecinos = pizarraVecinos(caja, refs);
+  const lados = eje2 === "x" ? ["izquierda", "derecha"] : ["arriba", "abajo"];
+  let mejor = null;
+  for (const lado of lados) {
+    const v = vecinos[lado];
+    if (!v)
+      continue;
+    for (const h of huecosOtroEje) {
+      if (h.largo <= 1e-3)
+        continue;
+      const signo = lado === "izquierda" || lado === "arriba" ? 1 : -1;
+      const desplazar = signo * (h.largo - v.hueco);
+      if (Math.abs(desplazar) > distancia)
+        continue;
+      if (mejor && Math.abs(desplazar) >= Math.abs(mejor.desplazar))
+        continue;
+      const movida = eje2 === "x" ? [caja[0] + desplazar, caja[1], caja[2] + desplazar, caja[3]] : [caja[0], caja[1] + desplazar, caja[2], caja[3] + desplazar];
+      mejor = { desplazar, medidas: [pizarraMedidaHasta(movida, lado, v.caja), h.medida] };
+    }
+  }
+  return mejor;
+}
+function pizarraMismoTamano(medida, medidasRefs, distancia) {
+  let mejor = null;
+  for (const m of medidasRefs) {
+    if (m <= 1e-3)
+      continue;
+    const cambio = m - medida;
+    if (Math.abs(cambio) > distancia)
+      continue;
+    if (!mejor || Math.abs(cambio) < Math.abs(mejor.cambio))
+      mejor = { cambio, igualA: m };
+  }
+  return mejor;
+}
+function pizarraContenedor(caja, refs) {
+  const [x1, y1, x2, y2] = caja;
+  let mejor = null;
+  for (const r of refs) {
+    if (r[0] <= x1 && r[1] <= y1 && r[2] >= x2 && r[3] >= y2) {
+      const area = (r[2] - r[0]) * (r[3] - r[1]);
+      if (!mejor || area < (mejor[2] - mejor[0]) * (mejor[3] - mejor[1]))
+        mejor = r;
+    }
+  }
+  return mejor;
+}
+function pizarraCruzCentrado(caja, refs, margen = 0.01) {
+  const cont = pizarraContenedor(caja, refs);
+  if (!cont)
+    return { vertical: null, horizontal: null };
+  const cx = (caja[0] + caja[2]) / 2;
+  const cy = (caja[1] + caja[3]) / 2;
+  const rcx = (cont[0] + cont[2]) / 2;
+  const rcy = (cont[1] + cont[3]) / 2;
+  return {
+    vertical: Math.abs(cx - rcx) <= margen ? [[rcx, cont[1]], [rcx, cont[3]]] : null,
+    horizontal: Math.abs(cy - rcy) <= margen ? [[cont[0], rcy], [cont[2], rcy]] : null
+  };
+}
+
 // snapping.ts
 var SNAP_DISTANCE = 8;
 var VISIBLE_GAPS_LIMIT_PER_AXIS = 99999;
@@ -17247,6 +18098,15 @@ var _SnapCache = class _SnapCache {
 };
 __publicField(_SnapCache, "referenceSnapPoints", null);
 __publicField(_SnapCache, "visibleGaps", null);
+// PIZARRA (2026-11-10): las cajas de las piezas de alrededor (distancias, hueco
+// en cruz, mismo tamaño y la cruz de centrar: element/pizarraImanes.ts)
+__publicField(_SnapCache, "referenceBounds", null);
+__publicField(_SnapCache, "setReferenceBounds", (bounds) => {
+  _SnapCache.referenceBounds = bounds;
+});
+__publicField(_SnapCache, "getReferenceBounds", () => {
+  return _SnapCache.referenceBounds;
+});
 __publicField(_SnapCache, "setReferenceSnapPoints", (snapPoints) => {
   _SnapCache.referenceSnapPoints = snapPoints;
 });
@@ -17262,6 +18122,7 @@ __publicField(_SnapCache, "getVisibleGaps", () => {
 __publicField(_SnapCache, "destroy", () => {
   _SnapCache.referenceSnapPoints = null;
   _SnapCache.visibleGaps = null;
+  _SnapCache.referenceBounds = null;
 });
 var SnapCache = _SnapCache;
 var isGridModeEnabled = (app) => app.props.gridModeEnabled ?? app.state.gridModeEnabled;
@@ -17371,15 +18232,36 @@ var getElementsCorners = (elements, elementsMap, {
 };
 var getReferenceElements = (elements, selectedElements, appState, elementsMap) => {
   const selectedFrames = selectedElements.filter((element) => isFrameLikeElement(element)).map((frame) => frame.id);
-  return getVisibleAndNonSelectedElements(
-    elements,
-    selectedElements,
-    appState,
-    elementsMap
-  ).filter(
-    (element) => !(element.frameId && selectedFrames.includes(element.frameId))
+  const elegidos = new Set(selectedElements.map((element) => element.id));
+  const ampliada = {
+    ...appState,
+    // (corriendo el SCROLL una pantalla: con `offsetLeft` la resta se anulaba al
+    // pasar a la pizarra y solo crecía por la derecha y por abajo; revisor aparte)
+    scrollX: appState.scrollX + appState.width / appState.zoom.value,
+    scrollY: appState.scrollY + appState.height / appState.zoom.value
+  };
+  return elements.filter(
+    (element) => !elegidos.has(element.id) && // PIZARRA (Plan 8): lo de un grupo plegado no atrae
+    !pizarraEscondido(element, elementsMap) && isElementInViewport(
+      element,
+      appState.width * 3,
+      appState.height * 3,
+      ampliada,
+      elementsMap
+    ) && // PIZARRA (grupos dentro de grupos): tampoco lo de los grupos de dentro
+    !(element.frameId && pizarraAntepasadosGrupo(element.id, elementsMap).some(
+      (grupo) => selectedFrames.includes(grupo)
+    ))
   );
 };
+var getReferenceBounds = (elements, selectedElements, appState, elementsMap) => getMaximumGroups(
+  getReferenceElements(elements, selectedElements, appState, elementsMap),
+  elementsMap
+).filter(
+  (elementsGroup) => !(elementsGroup.length === 1 && isBoundToContainer(elementsGroup[0]))
+).map(
+  (group) => getCommonBounds(group).map((bound) => round2(bound))
+);
 var getVisibleGaps = (elements, selectedElements, appState, elementsMap) => {
   const referenceElements = getReferenceElements(
     elements,
@@ -17644,6 +18526,106 @@ var getPointSnaps = (selectedElements, selectionSnapPoints, app, event, nearestS
     }
   }
 };
+var medidaALinea = (m, tono) => ({
+  type: "pizarraMedida",
+  points: [
+    pointFrom(m.desde[0], m.desde[1]),
+    pointFrom(m.hasta[0], m.hasta[1])
+  ],
+  direction: m.direccion,
+  valor: m.valor,
+  tono
+});
+var pizarraLineasConAlt = (elegido, otra) => pizarraDistanciasEntre(elegido, otra).map((m) => medidaALinea(m, "distancia"));
+var huecosComoMedidas = (gaps, direccion) => gaps.map((gap) => {
+  const medio = (gap.overlap[0] + gap.overlap[1]) / 2;
+  const medida = direccion === "horizontal" ? {
+    desde: [gap.startSide[0][0], medio],
+    hasta: [gap.endSide[0][0], medio],
+    direccion,
+    valor: gap.length
+  } : {
+    desde: [medio, gap.startSide[0][1]],
+    hasta: [medio, gap.endSide[0][1]],
+    direccion,
+    valor: gap.length
+  };
+  return { largo: gap.length, medida };
+});
+var getPizarraCruceSnaps = (selectedElements, dragOffset, app, event, nearestSnapsX, nearestSnapsY, minOffset) => {
+  const refs = SnapCache.getReferenceBounds();
+  const gaps = SnapCache.getVisibleGaps();
+  if (!refs || !gaps || !selectedElements.length || !isSnappingEnabled({ app, event, selectedElements })) {
+    return;
+  }
+  const caja = getDraggedElementsBounds(selectedElements, dragOffset).map(
+    (bound) => round2(bound)
+  );
+  const ejes = [
+    {
+      eje: "x",
+      huecos: huecosComoMedidas(gaps.verticalGaps, "vertical"),
+      snaps: nearestSnapsX
+    },
+    {
+      eje: "y",
+      huecos: huecosComoMedidas(gaps.horizontalGaps, "horizontal"),
+      snaps: nearestSnapsY
+    }
+  ];
+  for (const { eje: eje2, huecos, snaps } of ejes) {
+    const limite = minOffset[eje2];
+    const hecho = pizarraHuecoCruzado(caja, refs, huecos, eje2, Math.max(limite, 1e-6));
+    if (!hecho) {
+      continue;
+    }
+    const offset = round2(hecho.desplazar);
+    if (Math.abs(offset) > limite) {
+      continue;
+    }
+    if (Math.abs(offset) < limite) {
+      snaps.length = 0;
+    }
+    minOffset[eje2] = Math.abs(offset);
+    snaps.push({ type: "pizarraCruce", offset, medidas: hecho.medidas });
+  }
+};
+var pizarraLineasAlMover = (selectedElements, dragOffset, snaps) => {
+  const lineas = [];
+  for (const snap of snaps) {
+    if (snap.type === "pizarraCruce") {
+      lineas.push(...snap.medidas.map((m) => medidaALinea(m, "cruce")));
+    }
+  }
+  const refs = SnapCache.getReferenceBounds();
+  if (!refs) {
+    return lineas;
+  }
+  const caja = getDraggedElementsBounds(selectedElements, dragOffset).map(
+    (bound) => round2(bound)
+  );
+  const yaEsta = (m) => lineas.some(
+    (l) => l.type === "pizarraMedida" && Math.abs(l.points[0][0] - m.desde[0]) < 0.5 && Math.abs(l.points[0][1] - m.desde[1]) < 0.5 && Math.abs(l.points[1][0] - m.hasta[0]) < 0.5 && Math.abs(l.points[1][1] - m.hasta[1]) < 0.5
+  );
+  for (const m of pizarraDistancias(caja, refs)) {
+    if (!yaEsta(m)) {
+      lineas.push(medidaALinea(m, "distancia"));
+    }
+  }
+  const cruz = pizarraCruzCentrado(caja, refs);
+  for (const raya of [cruz.vertical, cruz.horizontal]) {
+    if (raya) {
+      lineas.push({
+        type: "points",
+        points: [
+          pointFrom(raya[0][0], raya[0][1]),
+          pointFrom(raya[1][0], raya[1][1])
+        ]
+      });
+    }
+  }
+  return lineas;
+};
 var snapDraggedElements = (elements, dragOffset, app, event, elementsMap) => {
   const appState = app.state;
   const selectedElements = getSelectedElements(elements, appState);
@@ -17686,6 +18668,15 @@ var snapDraggedElements = (elements, dragOffset, app, event, elementsMap) => {
     nearestSnapsY,
     minOffset
   );
+  getPizarraCruceSnaps(
+    selectedElements,
+    dragOffset,
+    app,
+    event,
+    nearestSnapsX,
+    nearestSnapsY,
+    minOffset
+  );
   const snapOffset = {
     x: nearestSnapsX[0]?.offset ?? 0,
     y: nearestSnapsY[0]?.offset ?? 0
@@ -17718,6 +18709,15 @@ var snapDraggedElements = (elements, dragOffset, app, event, elementsMap) => {
     nearestSnapsY,
     minOffset
   );
+  getPizarraCruceSnaps(
+    selectedElements,
+    newDragOffset,
+    app,
+    event,
+    nearestSnapsX,
+    nearestSnapsY,
+    minOffset
+  );
   const pointSnapLines = createPointSnapLines(nearestSnapsX, nearestSnapsY);
   const gapSnapLines = createGapSnapLines(
     selectedElements,
@@ -17728,7 +18728,15 @@ var snapDraggedElements = (elements, dragOffset, app, event, elementsMap) => {
   );
   return {
     snapOffset,
-    snapLines: [...pointSnapLines, ...gapSnapLines]
+    snapLines: [
+      ...pointSnapLines,
+      ...gapSnapLines,
+      // PIZARRA (2026-11-10): distancias, huecos en cruz y la cruz de centrar
+      ...pizarraLineasAlMover(selectedElements, newDragOffset, [
+        ...nearestSnapsX,
+        ...nearestSnapsY
+      ])
+    ]
   };
 };
 var round2 = (x) => {
@@ -18056,6 +19064,34 @@ var snapResizingElements = (selectedElements, selectedOriginalElements, app, eve
     x: nearestSnapsX[0]?.offset ?? 0,
     y: nearestSnapsY[0]?.offset ?? 0
   };
+  const refs = SnapCache.getReferenceBounds();
+  const asaTamano = transformHandle || "";
+  let igualAncho = null;
+  let igualAlto = null;
+  if (refs && !event.altKey && !app.state.croppingElementId) {
+    if (asaTamano.includes("e") || asaTamano.includes("w")) {
+      const t = pizarraMismoTamano(
+        maxX - minX,
+        refs.map((ref) => ref[2] - ref[0]),
+        minOffset.x
+      );
+      if (t && (Math.abs(t.cambio) < minOffset.x || !nearestSnapsX.length)) {
+        snapOffset.x = asaTamano.includes("e") ? t.cambio : -t.cambio;
+        igualAncho = t.igualA;
+      }
+    }
+    if (asaTamano.includes("n") || asaTamano.includes("s")) {
+      const t = pizarraMismoTamano(
+        maxY - minY,
+        refs.map((ref) => ref[3] - ref[1]),
+        minOffset.y
+      );
+      if (t && (Math.abs(t.cambio) < minOffset.y || !nearestSnapsY.length)) {
+        snapOffset.y = asaTamano.includes("s") ? t.cambio : -t.cambio;
+        igualAlto = t.igualA;
+      }
+    }
+  }
   minOffset.x = 0;
   minOffset.y = 0;
   nearestSnapsX.length = 0;
@@ -18089,9 +19125,48 @@ var snapResizingElements = (selectedElements, selectedOriginalElements, app, eve
     minOffset
   );
   const pointSnapLines = createPointSnapLines(nearestSnapsX, nearestSnapsY);
+  const tamanos = [];
+  const fuera = 12 / app.state.zoom.value;
+  const marcar = (caja, eje2, valor) => tamanos.push(
+    eje2 === "ancho" ? {
+      type: "pizarraMedida",
+      points: [
+        pointFrom(caja[0], caja[1] - fuera),
+        pointFrom(caja[2], caja[1] - fuera)
+      ],
+      direction: "horizontal",
+      valor,
+      tono: "tamano"
+    } : {
+      type: "pizarraMedida",
+      points: [
+        pointFrom(caja[0] - fuera, caja[1]),
+        pointFrom(caja[0] - fuera, caja[3])
+      ],
+      direction: "vertical",
+      valor,
+      tono: "tamano"
+    }
+  );
+  if (refs && igualAncho !== null && areRoughlyEqual(x2 - x1, igualAncho)) {
+    const igual = igualAncho;
+    marcar([x1, y1, x2, y2], "ancho", igual);
+    const otra = refs.find((ref) => areRoughlyEqual(ref[2] - ref[0], igual));
+    if (otra) {
+      marcar(otra, "ancho", igual);
+    }
+  }
+  if (refs && igualAlto !== null && areRoughlyEqual(y2 - y1, igualAlto)) {
+    const igual = igualAlto;
+    marcar([x1, y1, x2, y2], "alto", igual);
+    const otra = refs.find((ref) => areRoughlyEqual(ref[3] - ref[1], igual));
+    if (otra) {
+      marcar(otra, "alto", igual);
+    }
+  }
   return {
     snapOffset,
-    snapLines: pointSnapLines
+    snapLines: [...pointSnapLines, ...tamanos]
   };
 };
 var snapNewElement = (newElement2, app, event, origin, dragOffset, elementsMap) => {
@@ -19747,6 +20822,8 @@ var pizarraTopeDe = (caja) => {
   const tope = caja?.customData?.pizarraTexto?.tope;
   return typeof tope === "number" && Number.isFinite(tope) && tope > 0 ? tope : null;
 };
+var pizarraLetraFija = (caja) => !!caja?.customData?.pizarraTexto?.fijo && pizarraTopeDe(caja) !== null;
+var pizarraAjustaLetra = (caja) => pizarraEncoge(caja) && !pizarraLetraFija(caja);
 var pizarraLetraMaxima = (caja) => {
   const elegida = pizarraTopeDe(caja);
   if (elegida !== null) {
@@ -19864,11 +20941,12 @@ var pizarraLetraQueCabe = (textElement, container, originalText = textElement.or
   return buscar(true) ?? buscar(false) ?? Math.min(tope, minima * unidad);
 };
 var redrawTextBoundingBox = (textElementIn, container, elementsMap, informMutation = true, pizarraCrecer = false) => {
-  const esNota = !!container && pizarraEncoge(container) && !pizarraCrecer;
+  const esNota = !!container && pizarraAjustaLetra(container) && !pizarraCrecer;
+  const fija = !!container && pizarraLetraFija(container);
   const textElement = esNota && container ? {
     ...textElementIn,
     fontSize: pizarraLetraQueCabe(textElementIn, container)
-  } : textElementIn;
+  } : fija && container ? { ...textElementIn, fontSize: pizarraTopeDe(container) ?? textElementIn.fontSize } : textElementIn;
   let maxWidth = void 0;
   const boundTextUpdates = {
     x: textElement.x,
@@ -19991,7 +21069,7 @@ var handleBindTextResize = (container, elementsMap, transformHandleType, shouldM
     if (!container) {
       return;
     }
-    const esNota = pizarraEncoge(container);
+    const esNota = pizarraAjustaLetra(container);
     const fontSize = esNota ? pizarraLetraQueCabe(textElementIn, container) : textElementIn.fontSize;
     const textElement = esNota ? { ...textElementIn, fontSize } : textElementIn;
     let text = textElement.text;
@@ -20635,7 +21713,7 @@ var refreshTextDimensions = (textElementIn, container, elementsMap, text = textE
   if (textElementIn.isDeleted) {
     return;
   }
-  const esNota = !!container && pizarraEncoge(container);
+  const esNota = !!container && pizarraAjustaLetra(container);
   const textElement = esNota && container ? {
     ...textElementIn,
     fontSize: pizarraLetraQueCabe(textElementIn, container, text)
@@ -23212,7 +24290,7 @@ var renderElementToSvg = (element, elementsMap, rsvg, svgRoot, files, offsetX, o
           g.appendChild(path);
         }
         const t = pizarraTextosCarpeta(element.width, element.height);
-        const cosas = renderConfig.pizarraCosas?.get(element.id) ?? pizarraCosasDe(element.id, elementsMap);
+        const cuenta = renderConfig.pizarraCosas?.get(element.id) ?? pizarraCosasDe(element.id, elementsMap);
         const lineas = [
           [
             getFrameLikeTitle(element),
@@ -23222,9 +24300,9 @@ var renderElementToSvg = (element, elementsMap, rsvg, svgRoot, files, offsetX, o
             "500"
           ]
         ];
-        if (cosas > 0) {
+        if (pizarraCuentaConAlgo(cuenta)) {
           lineas.push([
-            pizarraTextoCosas(cosas),
+            pizarraTextoCuentaGrupo(cuenta, true),
             t.cosas.letra,
             t.cosas.base,
             PIZARRA_COLOR_COSAS_CARPETA,
@@ -23354,7 +24432,7 @@ var renderSceneToSvg = (elements, elementsMap, rsvg, svgRoot, files, renderConfi
     return;
   }
   if (renderConfig.frameRendering.enabled) {
-    for (const grupo of elements) {
+    for (const grupo of pizarraGruposDeFueraADentro(elements, elementsMap)) {
       if (grupo.isDeleted || !isFrameLikeElement(grupo) || isTransparent(grupo.backgroundColor) || // PIZARRA (Plan 9): una carpeta pinta su propio fondo
       esGrupoPlegado(grupo)) {
         continue;
@@ -24064,7 +25142,10 @@ var _renderStaticScene = (pizarraPintado) => {
     );
   }
   if (appState.frameRendering.enabled) {
-    for (const grupo of visibleElements) {
+    for (const grupo of pizarraGruposDeFueraADentro(
+      visibleElements,
+      elementsMap
+    )) {
       if (!isFrameLikeElement(grupo) || isTransparent(grupo.backgroundColor) || // PIZARRA (Plan 9): una carpeta pinta su propio fondo
       esGrupoPlegado(grupo)) {
         continue;
@@ -27569,6 +28650,53 @@ function doLineSegmentsIntersect(a, b) {
 }
 
 // frame.ts
+var pizarraGrupoPuedeEntrar = (element, frame, allElements) => {
+  if (!isFrameLikeElement(element)) {
+    return true;
+  }
+  if (element.id === frame.id) {
+    return false;
+  }
+  const lista = [...allElements];
+  if (!lista.some((el) => el.id === frame.id)) {
+    lista.push(frame);
+  }
+  return pizarraMotivoNoPuedeIrDentro(lista, [element.id], frame.id) === null;
+};
+var pizarraConGruposCrecidos = (elements, desde) => {
+  const lista = elements.slice();
+  const vistos = /* @__PURE__ */ new Set();
+  let id = desde;
+  while (id && !vistos.has(id)) {
+    vistos.add(id);
+    const i = lista.findIndex((el) => el.id === id);
+    const grupo = lista[i];
+    if (!grupo || grupo.isDeleted || !isFrameLikeElement(grupo) || esGrupoPlegado(grupo)) {
+      break;
+    }
+    const hijos = lista.filter((el) => !el.isDeleted && el.frameId === id);
+    if (!hijos.length) {
+      break;
+    }
+    const [x1, y1, x2, y2] = getCommonBounds(hijos, arrayToMap(lista));
+    if (x1 >= grupo.x && y1 >= grupo.y && x2 <= grupo.x + grupo.width && y2 <= grupo.y + grupo.height) {
+      break;
+    }
+    const m = PIZARRA_GRUPO_MARGEN_CRECER;
+    const nx1 = Math.min(grupo.x, x1 - m);
+    const ny1 = Math.min(grupo.y, y1 - m);
+    const nx2 = Math.max(grupo.x + grupo.width, x2 + m);
+    const ny2 = Math.max(grupo.y + grupo.height, y2 + m);
+    lista[i] = newElementWith(grupo, {
+      x: nx1,
+      y: ny1,
+      width: nx2 - nx1,
+      height: ny2 - ny1
+    });
+    id = grupo.frameId;
+  }
+  return lista;
+};
 var bindElementsToFramesAfterDuplication = (nextElements, oldElements, oldIdToDuplicatedId) => {
   const nextElementMap = arrayToMap(nextElements);
   for (const element of oldElements) {
@@ -27603,7 +28731,12 @@ function isElementIntersectingFrame(element, frame, elementsMap) {
 var getElementsCompletelyInFrame = (elements, frame, elementsMap) => omitGroupsContainingFrameLikes(
   getElementsWithinSelection(elements, frame, elementsMap, false)
 ).filter(
-  (element) => !isFrameLikeElement(element) && !element.frameId || element.frameId === frame.id
+  (element) => (
+    // PIZARRA (grupos dentro de grupos): «suelto» = al mismo nivel que el
+    // grupo (si el grupo está dentro de otro, lo de ese otro); y un grupo de
+    // ese nivel entero dentro, también, si cabe
+    !isFrameLikeElement(element) && (element.frameId ?? null) === (frame.frameId ?? null) || element.frameId === frame.id || isFrameLikeElement(element) && (element.frameId ?? null) === (frame.frameId ?? null) && pizarraGrupoPuedeEntrar(element, frame, elements)
+  )
 );
 var isElementContainingFrame = (element, frame, elementsMap) => {
   return getElementsWithinSelection([frame], element, elementsMap).some(
@@ -27647,6 +28780,10 @@ var getFrameChildren = (allElements, frameId) => {
     }
   }
   return frameChildren;
+};
+var pizarraContenidoDeGrupo = (allElements, frameId) => {
+  const dentro = new Set(pizarraDescendientesGrupo(frameId, allElements));
+  return dentro.size ? allElements.filter((element) => dentro.has(element.id)) : [];
 };
 var getFrameLikeElements = (allElements) => {
   return allElements.filter(
@@ -27785,7 +28922,7 @@ var filterElementsEligibleAsFrameChildren = (elements, frame) => {
   const processedGroups = /* @__PURE__ */ new Set();
   const eligibleElements = [];
   for (const element of elements) {
-    if (isFrameLikeElement(element) || element.frameId && otherFrames.has(element.frameId)) {
+    if (isFrameLikeElement(element) && !pizarraGrupoPuedeEntrar(element, frame, elements) || element.frameId && otherFrames.has(element.frameId)) {
       continue;
     }
     if (element.groupIds.length) {
@@ -27830,7 +28967,7 @@ var addElementsToFrame = (allElements, elementsToAdd, frame, appState) => {
     allElements,
     elementsToAdd
   )) {
-    if (isFrameLikeElement(element) || element.frameId && otherFrames.has(element.frameId)) {
+    if (isFrameLikeElement(element) && !pizarraGrupoPuedeEntrar(element, frame, allElements.values()) || element.frameId && otherFrames.has(element.frameId)) {
       continue;
     }
     if (element.frameId && appState.selectedElementIds[element.id] && appState.selectedElementIds[element.frameId]) {
@@ -27858,14 +28995,18 @@ var addElementsToFrame = (allElements, elementsToAdd, frame, appState) => {
 var removeElementsFromFrame = (elementsToRemove, elementsMap) => {
   const _elementsToRemove = /* @__PURE__ */ new Map();
   const toRemoveElementsByFrame = /* @__PURE__ */ new Map();
+  const destino = /* @__PURE__ */ new Map();
   for (const element of elementsToRemove) {
     if (element.frameId) {
       _elementsToRemove.set(element.id, element);
+      const padre = elementsMap.get(element.frameId)?.frameId ?? null;
+      destino.set(element.id, padre);
       const arr = toRemoveElementsByFrame.get(element.frameId) || [];
       arr.push(element);
       const boundTextElement = getBoundTextElement(element, elementsMap);
       if (boundTextElement) {
         _elementsToRemove.set(boundTextElement.id, boundTextElement);
+        destino.set(boundTextElement.id, padre);
         arr.push(boundTextElement);
       }
       toRemoveElementsByFrame.set(element.frameId, arr);
@@ -27875,7 +29016,7 @@ var removeElementsFromFrame = (elementsToRemove, elementsMap) => {
     mutateElement(
       element,
       {
-        frameId: null
+        frameId: destino.get(element.id) ?? null
       },
       false
     );
@@ -27913,7 +29054,7 @@ var updateFrameMembershipOfSelectedElements = (allElements, appState, app) => {
   const elementsToRemove = /* @__PURE__ */ new Set();
   const elementsMap = arrayToMap(allElements);
   elementsToFilter.forEach((element) => {
-    if (element.frameId && !isFrameLikeElement(element) && !isElementInFrame(element, elementsMap, appState)) {
+    if (element.frameId && !isElementInFrame(element, elementsMap, appState)) {
       elementsToRemove.add(element);
     }
   });
@@ -28174,12 +29315,27 @@ var getSelectedElements = (elements, appState, opts) => {
   }
   if (opts?.includeElementsInFrames) {
     const elementsToInclude = [];
+    const incluidos = /* @__PURE__ */ new Set();
+    const meterDentro = (frameId) => {
+      getFrameChildren(elements, frameId).forEach((e) => {
+        if (addedElements.has(e.id) || incluidos.has(e.id)) {
+          return;
+        }
+        incluidos.add(e.id);
+        if (isFrameLikeElement(e)) {
+          meterDentro(e.id);
+        }
+        elementsToInclude.push(e);
+      });
+    };
     selectedElements.forEach((element) => {
-      if (isFrameLikeElement(element)) {
-        getFrameChildren(elements, element.id).forEach(
-          (e) => !addedElements.has(e.id) && elementsToInclude.push(e)
-        );
+      if (incluidos.has(element.id)) {
+        return;
       }
+      if (isFrameLikeElement(element)) {
+        meterDentro(element.id);
+      }
+      incluidos.add(element.id);
       elementsToInclude.push(element);
     });
     return elementsToInclude;
@@ -28398,7 +29554,9 @@ var _Scene = class _Scene {
     );
     const nextFrameLikes = [];
     validateIndicesThrottled(_nextElements);
-    this.elements = syncInvalidIndices(_nextElements);
+    this.elements = syncInvalidIndices(
+      pizarraOrdenarConGrupos(_nextElements)
+    );
     this.elementsMap.clear();
     this.elements.forEach((element) => {
       if (isFrameLikeElement(element)) {
@@ -30225,8 +31383,10 @@ var dragSelectedElements = (pointerDownState, _selectedElements, offset, scene, 
   );
   const frames = selectedElements.filter((e) => isFrameLikeElement(e)).map((f) => f.id);
   if (frames.length > 0) {
-    for (const element of scene.getNonDeletedElements()) {
-      if (element.frameId !== null && frames.includes(element.frameId)) {
+    const vivos = scene.getNonDeletedElements();
+    const dentro = new Set(pizarraDescendientesDeGrupos(frames, vivos));
+    for (const element of vivos) {
+      if (dentro.has(element.id)) {
         elementsToUpdate.add(element);
       }
     }
@@ -30421,7 +31581,7 @@ var parseFileContents = async (blob) => {
   let contents;
   if (blob.type === MIME_TYPES.png) {
     try {
-      return await (await import("./data/image-UE4LDPQZ.js")).decodePngMetadata(blob);
+      return await (await import("./data/image-QTDUMHID.js")).decodePngMetadata(blob);
     } catch (error) {
       if (error.message === "INVALID") {
         throw new ImageSceneDataError(
@@ -31095,6 +32255,8 @@ export {
   PIZARRA_TINTA_OSCURA,
   pizarraEncoge,
   pizarraTopeDe,
+  pizarraLetraFija,
+  pizarraAjustaLetra,
   pizarraLetraMaxima,
   pizarraMigrarAjuste,
   measureText,
@@ -31296,6 +32458,20 @@ export {
   shouldResizeFromCenter,
   shouldMaintainAspectRatio,
   shouldRotateWithDiscreteAngle,
+  PIZARRA_GRUPOS_MAX_NIVELES,
+  pizarraPadreGrupo,
+  pizarraAntepasadosGrupo,
+  pizarraHijosPorGrupo,
+  pizarraDescendientesGrupo,
+  pizarraDescendientesDeGrupos,
+  pizarraProfundidadGrupo,
+  pizarraAlturaGrupo,
+  pizarraMotivoNoPuedeIrDentro,
+  pizarraGrupoComun,
+  pizarraAgruparEn,
+  pizarraGrupoMasInterior,
+  pizarraCuentasDeGrupos,
+  pizarraTextoCuentaGrupo,
   PIZARRA_GRUPO_MARGEN,
   PIZARRA_GRUPO_MARGEN_CRECER,
   pizarraPlegado,
@@ -31303,7 +32479,6 @@ export {
   pizarraEscondido,
   pizarraSinEscondidos,
   pizarraCosasPorGrupo,
-  pizarraTextoCosas,
   PIZARRA_CARPETA_ANCHO,
   PIZARRA_CARPETA_ALTO,
   PIZARRA_CARPETA_LETRA_MINIMA,
@@ -31314,6 +32489,7 @@ export {
   PIZARRA_LETRA_CARPETA,
   PIZARRA_COLOR_NOMBRE_CARPETA,
   pizarraRecortar,
+  pizarraCuentaConAlgo,
   pizarraResaltadoDeGrupo,
   pizarraGrupoConResaltado,
   pizarraDatosGrupoConResaltado,
@@ -31401,10 +32577,12 @@ export {
   pizarraGraficoConResaltado,
   pizarraResaltadosSinDato,
   pizarraResaltadosSinSerie,
+  PIZARRA_MARCAS_TROZO,
   PIZARRA_TIPOS_COLUMNA,
   PIZARRA_TABLA_MAX,
   PIZARRA_TABLA_INTERLINEADO,
   PIZARRA_ESTILO_TABLA,
+  pizarraTrozosLimpios,
   pizarraTablaDe,
   pizarraTablaMedidas,
   pizarraTablaRaya,
@@ -31415,6 +32593,12 @@ export {
   pizarraCeldaConResaltado,
   pizarraCeldaSinResaltado,
   pizarraTablaRebasada,
+  pizarraTamDeCelda,
+  pizarraTrozosDeCelda,
+  pizarraCeldaConTrozos,
+  pizarraCeldaSinMarcasDeTrozo,
+  pizarraCeldaConMarca,
+  pizarraTamVistoDeCelda,
   pizarraTablaConResaltado,
   pizarraTablaAltosNecesarios,
   pizarraTablaTramoDeRaya,
@@ -31492,12 +32676,14 @@ export {
   isElementInsideBBox,
   elementPartiallyOverlapsWithOrContainsBBox,
   elementsOverlappingBBox,
+  pizarraConGruposCrecidos,
   bindElementsToFramesAfterDuplication,
   elementsAreInFrameBounds,
   elementOverlapsWithFrame,
   isCursorInFrame,
   groupByFrameLikes,
   getFrameChildren,
+  pizarraContenidoDeGrupo,
   getFrameLikeElements,
   getRootElements,
   getElementsInResizingFrame,
@@ -31533,8 +32719,10 @@ export {
   SnapCache,
   isGridModeEnabled,
   isSnappingEnabled,
+  getReferenceBounds,
   getVisibleGaps,
   getReferenceSnapPoints,
+  pizarraLineasConAlt,
   snapDraggedElements,
   snapResizingElements,
   snapNewElement,
@@ -31618,4 +32806,4 @@ export {
   getNormalizedZoom,
   getNormalizedGridStep
 };
-//# sourceMappingURL=chunk-TEO2LGUP.js.map
+//# sourceMappingURL=chunk-M2UV73DM.js.map

@@ -2,6 +2,7 @@ import {
   pizarraFotoDe,
   pizarraGraficoDe,
   pizarraPiezaDe,
+  pizarraProfundidadGrupo,
   pizarraSiluetaDe,
   pizarraSiluetaPoligono,
   pizarraTablaDe,
@@ -54,7 +55,15 @@ export function dibujarSencillo(
   ctx.setTransform(escala, 0, 0, escala, -caja.x * escala, -caja.y * escala);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  const orden = [...elementos.filter(esMarco), ...elementos.filter((e) => !esMarco(e))];
+  // (grupos dentro de grupos, 2026-11-10: los de fuera antes que los de dentro,
+  // que si no quedaban tapados por el fondo del de fuera)
+  const porId = new Map(elementos.map((e) => [e.id, e] as const));
+  const marcos = elementos
+    .filter(esMarco)
+    .map((e, i) => ({ e, i, nivel: pizarraProfundidadGrupo(e.id, porId) }))
+    .sort((a, b) => a.nivel - b.nivel || a.i - b.i)
+    .map((m) => m.e);
+  const orden = [...marcos, ...elementos.filter((e) => !esMarco(e))];
   for (const e of orden) {
     const w = Math.max(Math.abs(e.width), px);
     const h = Math.max(Math.abs(e.height), px);
@@ -191,7 +200,10 @@ function dibujarPieza(
   ctx.fillRect(x, y, w, h);
   if (tabla?.estilo.cabecera) {
     const { ys } = pizarraTablaMedidas(tabla, w, h);
-    ctx.fillStyle = tabla.estilo.colorCabecera;
+    // (2026-11-10) si su fila entera tiene un relleno, ese (el que se ve)
+    const primera = tabla.celdas[0] ?? [];
+    const igual = primera.length && primera.every((c) => c.relleno && c.relleno === primera[0].relleno);
+    ctx.fillStyle = igual ? (primera[0].relleno as string) : tabla.estilo.colorCabecera;
     ctx.fillRect(x, y, w, Math.max(ys[1] ?? h * 0.2, px));
   }
   ctx.strokeStyle = tabla?.estilo.borde ?? "#ced4da";

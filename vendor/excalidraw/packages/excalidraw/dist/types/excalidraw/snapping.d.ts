@@ -3,6 +3,7 @@ import { type GlobalPoint } from "@excalidraw/math";
 import type { Bounds } from "./element/bounds";
 import type { MaybeTransformHandleType } from "./element/transformHandles";
 import type { ElementsMap, ExcalidrawElement, NonDeletedExcalidrawElement } from "./element/types";
+import { type PizarraCaja, type PizarraMedida } from "./element/pizarraImanes";
 import type { AppClassProperties, AppState, KeyboardModifiersObject, NullableGridSize } from "./types";
 export declare const getSnapDistance: (zoomValue: number) => number;
 type Vector2D = {
@@ -30,7 +31,16 @@ export type GapSnap = {
     offset: number;
 };
 export type GapSnaps = GapSnap[];
-export type Snap = GapSnap | PointSnap;
+/**
+ * PIZARRA (2026-11-10, imán B): el hueco de lo que se mueve con su vecina, pegado a
+ * un hueco ya hecho en la OTRA dirección (element/pizarraImanes.ts).
+ */
+export type PizarraCruceSnap = {
+    type: "pizarraCruce";
+    offset: number;
+    medidas: PizarraMedida[];
+};
+export type Snap = GapSnap | PointSnap | PizarraCruceSnap;
 export type Snaps = Snap[];
 export type PointSnapLine = {
     type: "points";
@@ -46,10 +56,25 @@ export type GapSnapLine = {
     direction: "horizontal" | "vertical";
     points: PointPair;
 };
-export type SnapLine = PointSnapLine | GapSnapLine | PointerSnapLine;
+/**
+ * PIZARRA (2026-11-10, punto 10): una MEDIDA, una raya con su número. `tono`:
+ * «distancia» (A, roja), «cruce» (B, rosa: los dos huecos iguales) o «tamano» (C,
+ * azul: «= 140»). La pinta renderer/renderSnaps.ts.
+ */
+export type PizarraMedidaSnapLine = {
+    type: "pizarraMedida";
+    points: PointPair;
+    direction: "horizontal" | "vertical";
+    valor: number;
+    tono: "distancia" | "cruce" | "tamano";
+};
+export type SnapLine = PointSnapLine | GapSnapLine | PointerSnapLine | PizarraMedidaSnapLine;
 export declare class SnapCache {
     private static referenceSnapPoints;
     private static visibleGaps;
+    private static referenceBounds;
+    static setReferenceBounds: (bounds: PizarraCaja[] | null) => void;
+    static getReferenceBounds: () => PizarraCaja[] | null;
     static setReferenceSnapPoints: (snapPoints: GlobalPoint[] | null) => void;
     static getReferenceSnapPoints: () => GlobalPoint[] | null;
     static setVisibleGaps: (gaps: {
@@ -74,24 +99,34 @@ export declare const getElementsCorners: (elements: ExcalidrawElement[], element
     boundingBoxCorners?: boolean | undefined;
     dragOffset?: Vector2D | undefined;
 }) => GlobalPoint[];
+/**
+ * PIZARRA (2026-11-10): las cajas de las piezas de alrededor (las mismas que miran
+ * los huecos), para los imanes nuevos. Las guarda `SnapCache` al empezar a mover.
+ */
+export declare const getReferenceBounds: (elements: readonly NonDeletedExcalidrawElement[], selectedElements: ExcalidrawElement[], appState: AppState, elementsMap: ElementsMap) => PizarraCaja[];
 export declare const getVisibleGaps: (elements: readonly NonDeletedExcalidrawElement[], selectedElements: ExcalidrawElement[], appState: AppState, elementsMap: ElementsMap) => {
     horizontalGaps: Gap[];
     verticalGaps: Gap[];
 };
 export declare const getReferenceSnapPoints: (elements: readonly NonDeletedExcalidrawElement[], selectedElements: ExcalidrawElement[], appState: AppState, elementsMap: ElementsMap) => GlobalPoint[];
+/**
+ * PIZARRA (2026-11-10, imán A con Alt, como Figma): con algo elegido, mantener Alt
+ * y pasar el ratón por otra pieza enseña la distancia entre las dos.
+ */
+export declare const pizarraLineasConAlt: (elegido: PizarraCaja, otra: PizarraCaja) => PizarraMedidaSnapLine[];
 export declare const snapDraggedElements: (elements: ExcalidrawElement[], dragOffset: Vector2D, app: AppClassProperties, event: KeyboardModifiersObject, elementsMap: ElementsMap) => {
     snapOffset: {
         x: number;
         y: number;
     };
-    snapLines: (PointSnapLine | GapSnapLine)[];
+    snapLines: SnapLine[];
 };
 export declare const snapResizingElements: (selectedElements: ExcalidrawElement[], selectedOriginalElements: ExcalidrawElement[], app: AppClassProperties, event: KeyboardModifiersObject, dragOffset: Vector2D, transformHandle: MaybeTransformHandleType) => {
     snapOffset: {
         x: number;
         y: number;
     };
-    snapLines: PointSnapLine[];
+    snapLines: (PointSnapLine | PizarraMedidaSnapLine)[];
 };
 export declare const snapNewElement: (newElement: ExcalidrawElement, app: AppClassProperties, event: KeyboardModifiersObject, origin: Vector2D, dragOffset: Vector2D, elementsMap: ElementsMap) => {
     snapOffset: {

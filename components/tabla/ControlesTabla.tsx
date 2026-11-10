@@ -4,8 +4,11 @@ import {
   CaptureUpdateAction,
   newElementWith,
   PIZARRA_LETRA_PIEZAS,
+  pizarraCeldaConMarca,
   pizarraCeldaConResaltado,
+  pizarraCeldaSinMarcasDeTrozo,
   pizarraCeldaSinResaltado,
+  pizarraTamVistoDeCelda,
   pizarraResaltadosDeCelda,
   pizarraTablaDe,
   type PizarraTabla,
@@ -43,9 +46,17 @@ export type VentanitaTabla = "rellenoTabla" | "bordeTabla" | "textoTabla" | "for
 
 const sinFoco = (e: { preventDefault: () => void }) => e.preventDefault();
 
-/** ¿Tienen TODAS las casillas elegidas (o todas) esta marca? */
+/** La marca de un trozo (formato por palabra) que corresponde a cada una de la casilla. */
+export const MARCA_DE_TROZO = { negrita: "bold", cursiva: "italic", subrayado: "underline", tachado: "strike" } as const;
+
+/**
+ * ¿Tienen TODAS las casillas elegidas (o todas) esta marca? En la casilla entera
+ * o, con formato por palabra (2026-11-10, punto 5 B), en todas sus palabras.
+ */
 const todasCon = (tabla: PizarraTabla, casillas: ReadonlySet<string> | null, marca: Marca) =>
-  tabla.celdas.every((fila, f) => fila.every((c, j) => (casillas && !casillas.has(`${f}-${j}`)) || !!c[marca]));
+  tabla.celdas.every((fila, f) =>
+    fila.every((c, j) => (casillas && !casillas.has(`${f}-${j}`)) || pizarraCeldaConMarca(c, MARCA_DE_TROZO[marca])),
+  );
 
 /** Un botón de la barra: lo pinta la barra (components/piezas/BarraPieza.tsx). */
 export type BotonTabla = {
@@ -93,6 +104,34 @@ const resaltadoEntero = (tabla: PizarraTabla, casillas: ReadonlySet<string> | nu
   return color;
 };
 
+/**
+ * ¿Cuenta esta casilla? Las elegidas o, sin ninguna, toda la tabla MENOS la cabecera
+ * (2026-11-10, punto 6 A: el Relleno y el Color del texto, igual; la cabecera se
+ * pinta eligiendo su fila con el asa ⋮⋮).
+ */
+const cuenta = (t: PizarraTabla, casillas: ReadonlySet<string> | null, f: number, j: number) =>
+  casillas ? casillas.has(`${f}-${j}`) : !(t.estilo.cabecera && f === 0);
+
+/**
+ * El relleno que SE VE en las casillas que cuentan (la cabecera sin relleno propio
+ * enseña su color de cabecera), o `null` si difieren; `undefined`: sin relleno.
+ */
+const rellenoVisto = (t: PizarraTabla, casillas: ReadonlySet<string> | null) => {
+  let valor: string | undefined | null = null;
+  let primero = true;
+  t.celdas.forEach((fila, f) =>
+    fila.forEach((c, j) => {
+      if (!cuenta(t, casillas, f, j)) return;
+      const v = c.relleno ?? (t.estilo.cabecera && f === 0 ? t.estilo.colorCabecera : undefined);
+      if (primero) {
+        valor = v;
+        primero = false;
+      } else if (valor !== v) valor = null;
+    }),
+  );
+  return valor as string | undefined | null;
+};
+
 /** El valor que tienen TODAS las casillas elegidas (o todas), o `null` si difieren. */
 const comun = (tabla: PizarraTabla, casillas: ReadonlySet<string> | null, de: (c: PizarraTabla["celdas"][number][number]) => string | undefined) => {
   let valor: string | undefined | null = null;
@@ -119,7 +158,7 @@ export const botonesTabla = (
   casillas: ReadonlySet<string> | null,
 ): BotonTabla[] => {
   if (!tabla) return [];
-  const relleno = comun(tabla, casillas, (c) => c.relleno);
+  const relleno = rellenoVisto(tabla, casillas);
   const letra = comun(tabla, casillas, (c) => c.color);
   const alinear = comun(tabla, casillas, (c) => c.alinear ?? "left") as Alinear | null;
   // con varias, todas como la primera: si la primera lo tiene, se apaga en todas
@@ -207,6 +246,7 @@ export function ListaTabla({
   ids,
   tabla,
   cual,
+  casillas = null,
   alPasar,
   alSalir,
   alLienzo,
@@ -215,12 +255,26 @@ export function ListaTabla({
   ids: readonly string[];
   tabla: PizarraTabla | null;
   cual: "letra" | "tamano";
+  /**
+   * 2026-11-10, punto 5 B: las casillas elegidas. «Tamaño» va a ESAS casillas
+   * (sin ninguna, a toda la tabla, como antes). La letra es siempre de toda.
+   */
+  casillas?: ReadonlySet<string> | null;
   alPasar: (e: ReactPointerEvent<HTMLElement>, texto: string) => void;
   alSalir: () => void;
   alLienzo: () => void;
 }) {
   if (!tabla) return null;
   const cambiar = (nueva: (t: PizarraTabla) => PizarraTabla) => cambiarTabla(api, ids, (t) => ({ tabla: nueva(t) }));
+  // el tamaño que se ve en lo que cuenta (las elegidas o toda la tabla), o `null` si varía
+  let tamVisto: number | null | undefined;
+  tabla.celdas.forEach((fila, f) =>
+    fila.forEach((c, j) => {
+      if (casillas && !casillas.has(`${f}-${j}`)) return;
+      const v = pizarraTamVistoDeCelda(tabla, c);
+      tamVisto = tamVisto === undefined ? v : tamVisto === v ? v : null;
+    }),
+  );
   return cual === "letra" ? (
     <ListaLetra
       valor={tabla.letra ?? PIZARRA_LETRA_PIEZAS}
@@ -233,8 +287,30 @@ export function ListaTabla({
     />
   ) : (
     <SelectorTamano
-      valor={Math.round(tabla.tam)}
-      alCambiar={(t) => cambiar((x) => ({ ...x, tam: t }))}
+      valor={Math.round(tamVisto ?? tabla.tam)}
+      mezclado={tamVisto === null}
+      nombre={casillas ? "Tamaño de las casillas elegidas" : "Tamaño"}
+      alCambiar={(t) =>
+        cambiar((x) =>
+          casillas
+            ? // a las elegidas: su tamaño, y sus palabras todas a ese (como un texto)
+              enCasillas(x, casillas, (c) => ({ ...pizarraCeldaSinMarcasDeTrozo(c, ["size"]), tam: t }))
+            : // a toda la tabla: el suyo, y ninguna casilla ni palabra con otro
+              {
+                ...x,
+                tam: t,
+                celdas: x.celdas.map((fila) =>
+                  fila.map((c) => {
+                    const siguiente = pizarraCeldaSinMarcasDeTrozo(c, ["size"]);
+                    if (siguiente.tam === undefined) return siguiente;
+                    const sinTam = { ...siguiente };
+                    delete sinTam.tam;
+                    return sinTam;
+                  }),
+                ),
+              },
+        )
+      }
       alTerminar={alLienzo}
       alPasar={alPasar}
       alSalir={alSalir}
@@ -270,17 +346,26 @@ export function VentanaTabla({
     });
     api.updateScene({ elements: lista, captureUpdate: CaptureUpdateAction.EVENTUALLY });
   };
-  const rellenoActual = comun(tabla, casillas, (c) => c.relleno);
+  const rellenoActual = rellenoVisto(tabla, casillas);
 
   switch (cual) {
     case "rellenoTabla": {
-      const poner = (color: string) => (t: PizarraTabla) =>
-        enCasillas(t, casillas, (c) => {
-          const siguiente = { ...c };
-          if (color === "transparent") delete siguiente.relleno;
-          else siguiente.relleno = color;
-          return siguiente;
-        });
+      // a las elegidas o, sin ninguna, a toda la tabla menos la cabecera. En la
+      // cabecera, «Sin relleno» la deja BLANCA (si se borrara su relleno, volvería
+      // su color de cabecera, casi negro: 2026-11-10, punto 6 A)
+      const poner = (color: string) => (t: PizarraTabla): PizarraTabla => ({
+        ...t,
+        celdas: t.celdas.map((fila, f) =>
+          fila.map((c, j) => {
+            if (!cuenta(t, casillas, f, j)) return c;
+            const siguiente = { ...c };
+            if (color !== "transparent") siguiente.relleno = color;
+            else if (t.estilo.cabecera && f === 0) siguiente.relleno = "#ffffff";
+            else delete siguiente.relleno;
+            return siguiente;
+          }),
+        ),
+      });
       return (
         <PanelRelleno
           // todas sin relleno: «Sin relleno» marcado; distintas: ninguno
@@ -311,7 +396,8 @@ export function VentanaTabla({
               alElegir: () =>
                 cambiar((t) =>
                   enCasillas(t, casillas ?? cuerpoDe(t), (c) => {
-                    const siguiente = { ...c };
+                    // y el de sus palabras (2026-11-10, punto 5 B)
+                    const siguiente = pizarraCeldaSinMarcasDeTrozo(c, ["color"]);
                     delete siguiente.color;
                     return siguiente;
                   }),
@@ -323,7 +409,8 @@ export function VentanaTabla({
                 // sin casillas elegidas, toda la tabla MENOS la cabecera (su letra
                 // va con su fondo: negro sobre su negro no se vería)
                 enCasillas(t, casillas ?? cuerpoDe(t), (c) => {
-                  const siguiente = { ...c };
+                  // a toda la casilla: también a sus palabras (2026-11-10, punto 5 B)
+                  const siguiente = pizarraCeldaSinMarcasDeTrozo(c, ["color"]);
                   if (color === "transparent") delete siguiente.color;
                   else siguiente.color = color;
                   return siguiente;
@@ -370,7 +457,8 @@ export function VentanaTabla({
             const poner = !todasCon(tabla, casillas, marca);
             cambiar((t) =>
               enCasillas(t, casillas, (c) => {
-                const siguiente = { ...c };
+                // a la casilla entera: también a sus palabras (2026-11-10, punto 5 B)
+                const siguiente = pizarraCeldaSinMarcasDeTrozo(c, [MARCA_DE_TROZO[marca]]);
                 if (poner) siguiente[marca] = true;
                 else delete siguiente[marca];
                 return siguiente;

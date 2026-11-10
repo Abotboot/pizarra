@@ -9,8 +9,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  pizarraAjustaLetra,
   pizarraConMarcaDeAjuste,
   pizarraEncoge,
+  pizarraLetraFija,
   pizarraLetraMaxima,
   pizarraMargenDe,
   pizarraMigrarAjuste,
@@ -75,4 +77,23 @@ test("al abrir lo de antes: las notas pasan a cuadrados y todo con su misma letr
 test("el margen de una forma que fue nota: el 7 % del lado; las demás, el de siempre", () => {
   assert.ok(Math.abs(pizarraMargenDe({ type: "rectangle", width: 200, height: 200, customData: { pizarraTexto: { nota: true } } }) - 14) < 1e-9);
   assert.equal(pizarraMargenDe({ type: "rectangle", width: 200, height: 200, customData: { pizarraTexto: {} } }), null);
+});
+
+test("tamaño FIJO (punto 9 A, 2026-11-10): la letra no se ajusta y la forma crece", () => {
+  const fija = { type: "ellipse", width: 400, height: 400, customData: { pizarraTexto: { tope: 16, fijo: true } } };
+  const tope = { type: "ellipse", width: 400, height: 400, customData: { pizarraTexto: { tope: 16 } } };
+  const auto = { type: "ellipse", width: 400, height: 400, customData: { pizarraTexto: {} } };
+  assert.equal(pizarraLetraFija(fija), true);
+  assert.equal(pizarraAjustaLetra(fija), false);
+  // sigue teniendo «Tamaño» con «Auto» (la barra): pizarraEncoge no cambia
+  assert.equal(pizarraEncoge(fija), true);
+  assert.equal(pizarraLetraMaxima(fija), 16);
+  // las de antes (tope sin `fijo`) y «Auto»: se ajustan como siempre
+  assert.equal(pizarraLetraFija(tope), false);
+  assert.equal(pizarraAjustaLetra(tope), true);
+  assert.equal(pizarraAjustaLetra(auto), true);
+  // `fijo` sin número no vale (sería «Auto»)
+  assert.equal(pizarraLetraFija({ type: "ellipse", width: 1, height: 1, customData: { pizarraTexto: { fijo: true } } }), false);
+  // ni las flechas ni las piezas
+  assert.equal(pizarraAjustaLetra({ type: "arrow", width: 1, height: 1 }), false);
 });

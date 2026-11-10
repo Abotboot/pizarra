@@ -12,25 +12,33 @@ import {
   pizarraTablaOscuro,
   pizarraTablaRaya,
   pizarraTablaRelleno,
+  pizarraCeldaConTrozos,
+  pizarraTrozosDeCelda,
+  type PizarraCelda,
   type PizarraTabla,
 } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { Editor } from "@tiptap/core";
+import { Color, FontSize, TextStyle } from "@tiptap/extension-text-style";
+import StarterKit from "@tiptap/starter-kit";
 import {
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
-  type ClipboardEvent as ReactClipboardEvent,
   type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import type { Marca } from "../comunes/Formato";
 import { alCambiarDePagina } from "../paginas/eventos";
+import { BarraEscribiendo, esDeLaBarraEscribiendo } from "./BarraEscribiendo";
 import { cambiarTabla, medidasPx } from "./cambios";
 import { getTablaEditando, setTablaEditando, suscribirTablaEditando } from "./editando";
+import { docDeCelda, estiloDeTrozo, insertarLlano, trozosDeEditor } from "./rico";
 import "./tabla.css";
 
 /**
@@ -51,6 +59,14 @@ import "./tabla.css";
  *   crece lo que haga falta.
  * - Las teclas y el copiar/pegar no llegan a la pizarra (casillas con
  *   `data-type="wysiwyg"`, como el editor de Excalidraw, y sin propagarse).
+ * - FORMATO POR PALABRA (2026-11-10, punto 5 B): la casilla donde se escribe es
+ *   un editor con formato (TipTap 3, como el texto de la pizarra: un solo
+ *   párrafo, los saltos de línea son `hardBreak`). Ctrl+B / I / U y la barra de
+ *   encima (`BarraEscribiendo`: Tamaño, Formato y Color del texto) ponen el
+ *   formato a lo elegido, o a la casilla entera sin nada elegido. Las demás
+ *   casillas se pintan con sus trozos (sin editor) y un clic lleva a la que se
+ *   toca, con el cursor donde se tocó. Lo pegado entra siempre LLANO (o, con
+ *   tabuladores, repartido por las casillas).
  */
 
 type Local = { tabla: PizarraTabla; ancho: number; altos: number[] };
@@ -79,8 +95,130 @@ const rayasDeCasilla = (tabla: PizarraTabla, f: number, c: number, z: number): C
   };
 };
 
-/** El texto de una casilla editable (lo que escribió la persona, con sus saltos). */
-const textoDe = (el: HTMLElement) => el.innerText.replace(/\n$/, "");
+/** Las extensiones del editor de una casilla: el texto, B I U S, color y tamaño (nada de títulos, listas ni enlaces). */
+const extensionesCasilla = () => [
+  StarterKit.configure({
+    blockquote: false,
+    bulletList: false,
+    orderedList: false,
+    listItem: false,
+    listKeymap: false,
+    code: false,
+    codeBlock: false,
+    heading: false,
+    horizontalRule: false,
+    link: false,
+    dropcursor: false,
+    gapcursor: false,
+    trailingNode: false,
+  }),
+  TextStyle,
+  Color,
+  FontSize,
+];
+
+/** Dónde cae (en letras del texto de la casilla) un clic en `x, y`, o nada (al final) si no se sabe. */
+const letraEnPunto = (el: HTMLElement, x: number, y: number): number | undefined => {
+  const doc = document as Document & {
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+    caretRangeFromPoint?: (x: number, y: number) => Range | null;
+  };
+  let nodo: Node | undefined;
+  let desplazamiento = 0;
+  const p = doc.caretPositionFromPoint?.(x, y);
+  if (p) {
+    nodo = p.offsetNode;
+    desplazamiento = p.offset;
+  } else {
+    const r = doc.caretRangeFromPoint?.(x, y);
+    if (r) {
+      nodo = r.startContainer;
+      desplazamiento = r.startOffset;
+    }
+  }
+  if (!nodo || !el.contains(nodo)) return undefined;
+  const rango = document.createRange();
+  rango.selectNodeContents(el);
+  rango.setEnd(nodo, desplazamiento);
+  return rango.toString().length;
+};
+
+/** Lo que el editor de la casilla avisa a la rejilla (se pone al día en cada pintado). */
+type AvisosCasilla = {
+  tecla: (ev: KeyboardEvent, editor: Editor) => boolean;
+  pegar: (ev: ClipboardEvent, editor: Editor) => void;
+  cambio: (editor: Editor) => void;
+  seleccion: () => void;
+  listo: (editor: Editor | null) => void;
+};
+
+/**
+ * La casilla donde se ESCRIBE: un editor con formato (TipTap) que nace con lo
+ * que tiene la casilla y el cursor donde se pida, y se va al dejarla (lo
+ * escrito ya está en la rejilla: se pasa en cada cambio).
+ */
+function CasillaEditable({
+  celda,
+  f,
+  c,
+  estilo,
+  cursor,
+  avisos,
+}: {
+  celda: PizarraCelda;
+  f: number;
+  c: number;
+  estilo: CSSProperties;
+  /** en qué letra empieza el cursor (sin decir: al final) */
+  cursor?: number;
+  avisos: AvisosCasilla;
+}) {
+  const hueco = useRef<HTMLDivElement>(null);
+  const avisosRef = useRef(avisos);
+  useLayoutEffect(() => {
+    avisosRef.current = avisos;
+  });
+  // con lo que tenía al nacer: lo de después lo escribe él mismo
+  const inicio = useRef({ celda, cursor });
+  useLayoutEffect(() => {
+    const el = hueco.current;
+    if (!el) return;
+    const editor: Editor = new Editor({
+      element: el,
+      extensions: extensionesCasilla(),
+      content: docDeCelda(inicio.current.celda),
+      editorProps: {
+        attributes: {
+          class: "pizarra-tabla-editor__texto",
+          "data-celda": `${f}-${c}`,
+          "data-type": "wysiwyg",
+          role: "textbox",
+          "aria-label": `Fila ${f + 1}, columna ${c + 1}`,
+          spellcheck: "true",
+        },
+        handleKeyDown: (_vista, ev) => avisosRef.current.tecla(ev, editor),
+        handlePaste: (_vista, ev) => {
+          avisosRef.current.pegar(ev, editor);
+          return true;
+        },
+        // soltar algo dentro (texto con formato de fuera, imágenes): nada
+        handleDrop: () => true,
+      },
+      onUpdate: () => avisosRef.current.cambio(editor),
+      onSelectionUpdate: () => avisosRef.current.seleccion(),
+      onTransaction: () => avisosRef.current.seleccion(),
+    });
+    const fin = editor.state.doc.content.size - 1;
+    const pedido = inicio.current.cursor;
+    editor.commands.focus(pedido === undefined ? fin : Math.max(1, Math.min(fin, pedido + 1)), { scrollIntoView: false });
+    avisosRef.current.listo(editor);
+    return () => {
+      avisosRef.current.listo(null);
+      editor.destroy();
+    };
+  }, [f, c]);
+  return <div ref={hueco} className="pizarra-tabla-editor__hueco" style={estilo} />;
+}
 
 export function EditorTabla({ api }: { api: ExcalidrawImperativeAPI | null }) {
   const editando = useSyncExternalStore(suscribirTablaEditando, getTablaEditando, () => null);
@@ -132,8 +270,14 @@ function Rejilla({
   // una fila); se pone al día en cada cambio, no al pintar
   const localRef = useRef(local);
   const caja = useRef<HTMLDivElement>(null);
-  const [foco, setFoco] = useState(celda);
+  // la casilla donde se escribe y, al llegar con un clic, en qué letra empieza el cursor
+  const [foco, setFoco] = useState<{ fila: number; columna: number; cursor?: number }>(celda);
   const cerrado = useRef(false);
+  // el editor de la casilla donde se escribe, y una vuelta en cada cambio suyo (la barra de encima)
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const editorRef = useRef<Editor | null>(null);
+  const [, setVuelta] = useState(0);
+  const barra = useRef<HTMLDivElement>(null);
   // cómo estaba al abrir (la tabla de la pizarra cambia mientras: ver `pasarAlDibujo`)
   const alAbrir = useRef({ tabla: inicial, ancho: pieza.width, filas: medidasPx(inicial, pieza).filas });
 
@@ -211,6 +355,8 @@ function Rejilla({
   // Un clic fuera, otra página o que la tabla deje de estar: guardar y cerrar
   useEffect(() => {
     const fuera = (e: PointerEvent) => {
+      // la barra de formato de encima (y lo que abre) no cuenta como fuera
+      if (esDeLaBarraEscribiendo(e.target)) return;
       if (caja.current && !caja.current.contains(e.target as Node)) cerrarRef.current();
     };
     window.addEventListener("pointerdown", fuera, true);
@@ -221,18 +367,7 @@ function Rejilla({
     };
   }, []);
 
-  // El foco en la casilla pedida, con el cursor al final
-  useLayoutEffect(() => {
-    const el = caja.current?.querySelector<HTMLElement>(`[data-celda="${foco.fila}-${foco.columna}"]`);
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    const rango = document.createRange();
-    rango.selectNodeContents(el);
-    rango.collapse(false);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(rango);
-  }, [foco]);
+  // (el foco y el cursor en la casilla pedida los pone su editor al nacer: `CasillaEditable`)
 
   const conTabla = (t: PizarraTabla, ancho = localRef.current.ancho, altosAntes?: number[]) => {
     const base = altosAntes ?? localRef.current.altos;
@@ -243,11 +378,42 @@ function Rejilla({
     window.clearTimeout(reloj.current);
     reloj.current = window.setTimeout(() => pasarRef.current(), 700);
   };
-  const escribir = (f: number, c: number, texto: string) => {
+  /** La casilla `f, c` pasa a ser `nueva` (lo escrito con su formato). */
+  const escribirCelda = (f: number, c: number, nueva: PizarraCelda) => {
     const t = localRef.current.tabla;
-    if (t.celdas[f]?.[c]?.texto === texto) return;
-    const celdas = t.celdas.map((fila, i) => (i === f ? fila.map((x, j) => (j === c ? { ...x, texto } : x)) : fila));
+    if (!t.celdas[f]?.[c] || JSON.stringify(t.celdas[f][c]) === JSON.stringify(nueva)) return;
+    const celdas = t.celdas.map((fila, i) => (i === f ? fila.map((x, j) => (j === c ? nueva : x)) : fila));
     conTabla({ ...t, celdas });
+  };
+  /**
+   * Cambiar la casilla donde se escribe ENTERA (la barra, sin palabras
+   * elegidas): se cambia y el editor vuelve a cargar lo suyo, con el cursor
+   * donde estaba.
+   */
+  const cambiarCeldaEntera = (cambio: (c: PizarraCelda) => PizarraCelda) => {
+    const { fila, columna } = foco;
+    const actual = localRef.current.tabla.celdas[fila]?.[columna];
+    if (!actual) return;
+    const nueva = cambio(actual);
+    escribirCelda(fila, columna, nueva);
+    const ed = editorRef.current;
+    if (!ed) return;
+    const { from, to } = ed.state.selection;
+    ed.commands.setContent(docDeCelda(nueva), { emitUpdate: false });
+    const fin = ed.state.doc.content.size - 1;
+    ed.chain()
+      .focus()
+      .setTextSelection({ from: Math.min(from, fin), to: Math.min(to, fin) })
+      .run();
+  };
+  /** Quitar una marca de la casilla entera sin tocar lo escrito (pasa a sus palabras). */
+  const quitarMarcaDeCelda = (marca: Marca) => {
+    const { fila, columna } = foco;
+    const actual = localRef.current.tabla.celdas[fila]?.[columna];
+    if (!actual?.[marca]) return;
+    const sin = { ...actual };
+    delete sin[marca];
+    escribirCelda(fila, columna, sin);
   };
   const masFila = () => {
     const t = localRef.current.tabla;
@@ -283,61 +449,60 @@ function Rejilla({
   };
   const ir = (f: number, c: number) => setFoco({ fila: f, columna: c });
 
-  const alTeclear = (e: ReactKeyboardEvent<HTMLDivElement>, f: number, c: number) => {
-    e.stopPropagation();
-    const el = e.currentTarget;
-    const sel = window.getSelection();
-    const antes = sel && sel.rangeCount ? (() => {
-      const r = sel.getRangeAt(0).cloneRange();
-      r.selectNodeContents(el);
-      r.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
-      return r.toString().length;
-    })() : 0;
-    const largo = textoDe(el).length;
-    if (e.key === "Escape") {
+  /**
+   * Las teclas de la casilla donde se escribe (las ve su editor antes que nadie:
+   * `true` = son nuestras y el editor no hace nada más).
+   */
+  const alTeclear = (e: KeyboardEvent, ed: Editor, f: number, c: number): boolean => {
+    if (e.isComposing) return false;
+    const { from, empty } = ed.state.selection;
+    const fin = ed.state.doc.content.size - 1;
+    const hecho = (accion: () => void) => {
       e.preventDefault();
-      escribir(f, c, textoDe(el));
-      cerrar();
-    } else if (e.key === "Tab") {
-      e.preventDefault();
-      escribir(f, c, textoDe(el));
-      if (e.shiftKey) {
-        if (c > 0) ir(f, c - 1);
-        else if (f > 0) ir(f - 1, m - 1);
-      } else if (c < m - 1) ir(f, c + 1);
-      else if (f < n - 1) ir(f + 1, 0);
-      else if (masFila()) ir(f + 1, 0);
-    } else if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      escribir(f, c, textoDe(el));
-      if (f < n - 1) ir(f + 1, c);
-      else if (masFila()) ir(f + 1, c);
-    } else if (e.key === "ArrowUp" && f > 0) {
-      e.preventDefault();
-      escribir(f, c, textoDe(el));
-      ir(f - 1, c);
-    } else if (e.key === "ArrowDown" && f < n - 1) {
-      e.preventDefault();
-      escribir(f, c, textoDe(el));
-      ir(f + 1, c);
-    } else if (e.key === "ArrowLeft" && antes === 0 && c > 0) {
-      e.preventDefault();
-      escribir(f, c, textoDe(el));
-      ir(f, c - 1);
-    } else if (e.key === "ArrowRight" && antes >= largo && c < m - 1) {
-      e.preventDefault();
-      escribir(f, c, textoDe(el));
-      ir(f, c + 1);
+      accion();
+      return true;
+    };
+    if (e.key === "Escape") return hecho(cerrar);
+    if (e.key === "Tab") {
+      return hecho(() => {
+        if (e.shiftKey) {
+          if (c > 0) ir(f, c - 1);
+          else if (f > 0) ir(f - 1, m - 1);
+        } else if (c < m - 1) ir(f, c + 1);
+        else if (f < n - 1) ir(f + 1, 0);
+        else if (masFila()) ir(f + 1, 0);
+      });
     }
+    // Mayús+Enter: otra línea en la casilla (lo hace el editor: un `hardBreak`)
+    if (e.key === "Enter" && !e.shiftKey) {
+      return hecho(() => {
+        if (f < n - 1) ir(f + 1, c);
+        else if (masFila()) ir(f + 1, c);
+      });
+    }
+    if (e.key === "ArrowUp" && f > 0 && !e.shiftKey) return hecho(() => ir(f - 1, c));
+    if (e.key === "ArrowDown" && f < n - 1 && !e.shiftKey) return hecho(() => ir(f + 1, c));
+    if (e.key === "ArrowLeft" && empty && from <= 1 && c > 0 && !e.shiftKey) return hecho(() => ir(f, c - 1));
+    if (e.key === "ArrowRight" && empty && from >= fin && c < m - 1 && !e.shiftKey) return hecho(() => ir(f, c + 1));
+    return false;
   };
 
-  /** Pegar varias casillas (de una hoja de cálculo): se reparten desde esta. */
-  const alPegar = (e: ReactClipboardEvent<HTMLDivElement>, f: number, c: number) => {
-    e.stopPropagation();
-    const texto = e.clipboardData.getData("text/plain");
-    if (!texto.includes("\t")) return; // una casilla: lo de siempre
-    e.preventDefault();
-    const filas = texto.replace(/\r/g, "").replace(/\n$/, "").split("\n").map((l) => l.split("\t"));
+  /** Pegar en la casilla: con tabuladores, repartido por las casillas; si no, LLANO aquí. */
+  const alPegar = (e: ClipboardEvent, ed: Editor, f: number, c: number) => {
+    const texto = (e.clipboardData?.getData("text/plain") ?? "").replace(/\r/g, "");
+    if (!texto.includes("\t")) {
+      if (texto) insertarLlano(ed, texto);
+      return;
+    }
+    const t = pegarVarias(f, c, texto);
+    // la casilla donde se escribe también cambió: el editor, con lo suyo y el cursor al final
+    ed.commands.setContent(docDeCelda(t.celdas[f][c]), { emitUpdate: false });
+    ed.commands.focus("end");
+  };
+
+  /** Pegar varias casillas (de una hoja de cálculo): se reparten desde `f, c`. */
+  const pegarVarias = (f: number, c: number, texto: string): PizarraTabla => {
+    const filas = texto.replace(/\n$/, "").split("\n").map((l) => l.split("\t"));
     let t = localRef.current.tabla;
     let ancho = localRef.current.ancho;
     let altos = [...localRef.current.altos];
@@ -368,10 +533,13 @@ function Rejilla({
     const celdas = t.celdas.map((fila, i) =>
       fila.map((x, j) => {
         const v = filas[i - f]?.[j - c];
-        return i >= f && j >= c && v !== undefined ? { ...x, texto: v } : x;
+        // lo pegado entra llano: sin las palabras con formato de antes
+        return i >= f && j >= c && v !== undefined ? pizarraCeldaConTrozos(x, v ? [{ text: v }] : []) : x;
       }),
     );
-    conTabla({ ...t, celdas, filas: altos }, ancho, altos);
+    const nueva = { ...t, celdas, filas: altos };
+    conTabla(nueva, ancho, altos);
+    return nueva;
   };
 
   /** Arrastrar la raya entre la columna `c` y la siguiente. */
@@ -424,8 +592,32 @@ function Rejilla({
     fontSize: tabla.tam * z,
     lineHeight: PIZARRA_TABLA_INTERLINEADO,
   };
+  // la caja de la tabla en la pantalla (girada, la que la abarca): para la barra de formato
+  const anchoPx = local.ancho * z;
+  const altoPx = alto * z;
+  const izq = estilo.left as number;
+  const arr = estilo.top as number;
+  const cx = izq + (pieza.width * z) / 2;
+  const cy = arr + (pieza.height * z) / 2;
+  const esquinas = [
+    [izq, arr],
+    [izq + anchoPx, arr],
+    [izq, arr + altoPx],
+    [izq + anchoPx, arr + altoPx],
+  ].map(([px, py]) => {
+    const cos = Math.cos(pieza.angle);
+    const sin = Math.sin(pieza.angle);
+    return [cx + (px - cx) * cos - (py - cy) * sin, cy + (px - cx) * sin + (py - cy) * cos];
+  });
+  const cajaPantalla = {
+    centro: (Math.min(...esquinas.map((e) => e[0])) + Math.max(...esquinas.map((e) => e[0]))) / 2,
+    arriba: Math.min(...esquinas.map((e) => e[1])),
+    abajo: Math.max(...esquinas.map((e) => e[1])),
+  };
+  const celdaFoco = tabla.celdas[foco.fila]?.[foco.columna];
 
   return (
+    <>
     <div
       ref={caja}
       className="pizarra-tabla-editor"
@@ -456,6 +648,16 @@ function Rejilla({
               ? pizarraColorEstado(x.texto)
               : x.color ?? (fondo && oscuro(fondo) ? "#ffffff" : pieza.strokeColor);
           const alinear = x.alinear ?? (tipo === "numero" && !cabecera ? "right" : "left");
+          // el formato de la casilla entera (el de cada palabra va dentro) y su tamaño, si tiene
+          const estiloTexto: CSSProperties = {
+            color,
+            fontWeight: x.negrita || cabecera ? "bold" : undefined,
+            fontStyle: x.cursiva ? "italic" : undefined,
+            textDecoration:
+              [x.subrayado && "underline", x.tachado && "line-through"].filter(Boolean).join(" ") || undefined,
+            textAlign: alinear,
+            ...(x.tam ? { fontSize: x.tam * z } : {}),
+          };
           return (
             <div
               key={`${f}-${c}`}
@@ -472,34 +674,50 @@ function Rejilla({
                 opacity: !cabecera && apagadas.has(f) ? 0.3 : undefined,
               }}
             >
-              <div
-                // el texto se pone a mano (no como hijo de React: al volver a
-                // pintar mientras se escribe, el cursor saltaría al principio)
-                ref={(el) => {
-                  if (el && textoDe(el) !== x.texto) el.innerText = x.texto;
-                }}
-                className="pizarra-tabla-editor__texto"
-                data-celda={`${f}-${c}`}
-                data-type="wysiwyg"
-                contentEditable="plaintext-only"
-                spellCheck
-                role="textbox"
-                aria-label={`Fila ${f + 1}, columna ${c + 1}`}
-                style={{
-                  color,
-                  fontWeight: x.negrita || cabecera ? "bold" : undefined,
-                  fontStyle: x.cursiva ? "italic" : undefined,
-                  textDecoration:
-                    [x.subrayado && "underline", x.tachado && "line-through"].filter(Boolean).join(" ") || undefined,
-                  textAlign: alinear,
-                }}
-                onFocus={() => {
-                  if (foco.fila !== f || foco.columna !== c) setFoco({ fila: f, columna: c });
-                }}
-                onInput={(e) => escribir(f, c, textoDe(e.currentTarget))}
-                onKeyDown={(e) => alTeclear(e, f, c)}
-                onPaste={(e) => alPegar(e, f, c)}
-              />
+              {foco.fila === f && foco.columna === c ? (
+                <CasillaEditable
+                  key={`${f}-${c}`}
+                  celda={x}
+                  f={f}
+                  c={c}
+                  cursor={foco.cursor}
+                  estilo={estiloTexto}
+                  avisos={{
+                    tecla: (ev, ed) => alTeclear(ev, ed, f, c),
+                    pegar: (ev, ed) => alPegar(ev, ed, f, c),
+                    cambio: (ed) => {
+                      const actual = localRef.current.tabla.celdas[f]?.[c];
+                      if (actual) escribirCelda(f, c, pizarraCeldaConTrozos(actual, trozosDeEditor(ed)));
+                    },
+                    seleccion: () => setVuelta((v) => v + 1),
+                    listo: (ed) => {
+                      editorRef.current = ed;
+                      setEditor(ed);
+                    },
+                  }}
+                />
+              ) : (
+                // las demás casillas, con sus trozos y sin editor: un clic lleva a
+                // ella con el cursor donde se tocó
+                <div
+                  className="pizarra-tabla-editor__texto"
+                  data-celda={`${f}-${c}`}
+                  role="textbox"
+                  aria-label={`Fila ${f + 1}, columna ${c + 1}`}
+                  style={estiloTexto}
+                  onMouseDown={(e: ReactMouseEvent<HTMLDivElement>) => {
+                    if (e.button !== 0) return;
+                    e.preventDefault();
+                    setFoco({ fila: f, columna: c, cursor: letraEnPunto(e.currentTarget, e.clientX, e.clientY) });
+                  }}
+                >
+                  {pizarraTrozosDeCelda(x).map((t, i) => (
+                    <span key={i} style={Object.keys(t).length > 1 ? estiloDeTrozo(t) : undefined}>
+                      {t.text}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           );
         }),
@@ -539,5 +757,21 @@ function Rejilla({
         +
       </button>
     </div>
+    {/* la barra de formato mientras se escribe (2026-11-10, punto 5 B) */}
+    {editor && !editor.isDestroyed && celdaFoco && (
+      <BarraEscribiendo
+        api={api}
+        editor={editor}
+        tabla={tabla}
+        celda={celdaFoco}
+        enCabecera={tabla.estilo.cabecera && foco.fila === 0}
+        caja={cajaPantalla}
+        contenedor={contenedor}
+        barra={barra}
+        alCeldaEntera={cambiarCeldaEntera}
+        alQuitarMarcaDeCelda={quitarMarcaDeCelda}
+      />
+    )}
+    </>
   );
 }

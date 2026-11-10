@@ -1,6 +1,10 @@
 import { getCommonBounds, getNonDeletedElements } from "../element";
 import type { ExcalidrawElement } from "../element/types";
-import { addElementsToFrame, removeAllElementsFromFrame } from "../frame";
+import {
+  addElementsToFrame,
+  pizarraConGruposCrecidos,
+  removeAllElementsFromFrame,
+} from "../frame";
 import { getFrameChildren } from "../frame";
 import { KEYS } from "../keys";
 import type { AppClassProperties, AppState, UIAppState } from "../types";
@@ -19,6 +23,7 @@ import {
   PIZARRA_GRUPO_MARGEN,
   esGrupoPlegado,
 } from "../element/pizarraGrupo";
+import { pizarraAgruparEn } from "../element/pizarraGruposArbol";
 
 const isSingleFrameSelected = (
   appState: UIAppState,
@@ -160,16 +165,34 @@ export const actionWrapSelectionInFrame = register({
   name: "wrapSelectionInFrame",
   label: "labels.wrapSelectionInFrame",
   trackEvent: { category: "element" },
+  // PIZARRA (grupos dentro de grupos): también con grupos elegidos (quedan
+  // dentro del nuevo), mientras no pase de 5 niveles
   predicate: (elements, appState, _, app) => {
     const selectedElements = getSelectedElements(elements, appState);
 
     return (
       selectedElements.length > 0 &&
-      !selectedElements.some((element) => isFrameLikeElement(element))
+      pizarraAgruparEn(
+        getNonDeletedElements(elements),
+        selectedElements.map((element) => element.id),
+      ).motivo === null
     );
   },
   perform: (elements, appState, _, app) => {
     const selectedElements = getSelectedElements(elements, appState);
+    // PIZARRA (grupos dentro de grupos): el grupo nuevo, donde estaban (dentro
+    // del grupo común de lo elegido, si lo hay)
+    const donde = pizarraAgruparEn(
+      getNonDeletedElements(elements),
+      selectedElements.map((element) => element.id),
+    );
+    if (donde.motivo !== null) {
+      return {
+        elements,
+        appState: { ...appState, toast: { message: donde.motivo } },
+        captureUpdate: CaptureUpdateAction.EVENTUALLY,
+      };
+    }
 
     const [x1, y1, x2, y2] = getCommonBounds(
       selectedElements,
@@ -187,6 +210,7 @@ export const actionWrapSelectionInFrame = register({
       strokeWidth: FRAME_STYLE.strokeWidth,
       backgroundColor: FRAME_STYLE.backgroundColor,
       roughness: FRAME_STYLE.roughness,
+      frameId: donde.destino,
     });
 
     // for a selected partial group, we want to remove it from the remainder of the group
@@ -209,11 +233,15 @@ export const actionWrapSelectionInFrame = register({
       }
     }
 
-    const nextElements = addElementsToFrame(
-      [...app.scene.getElementsIncludingDeleted(), frame],
-      selectedElements,
-      frame,
-      appState,
+    // PIZARRA (grupos dentro de grupos): y el de fuera crece si hace falta
+    const nextElements = pizarraConGruposCrecidos(
+      addElementsToFrame(
+        [...app.scene.getElementsIncludingDeleted(), frame],
+        selectedElements,
+        frame,
+        appState,
+      ),
+      donde.destino,
     );
 
     return {

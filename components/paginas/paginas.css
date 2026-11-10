@@ -413,6 +413,49 @@
 .pizarra-franja .pizarra-grupos__fila:hover {
   background-color: var(--f-boton);
 }
+/* Grupos dentro de grupos (2026-11-10): la lista es un ÁRBOL, como el de las
+   carpetas del panel (panel.css, maqueta B): los de dentro sangrados 15 px con
+   una línea guía, y una flecha a la derecha para plegar la rama */
+.pizarra-franja .pizarra-grupos__nodo,
+.pizarra-franja .pizarra-grupos__hijos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pizarra-franja .pizarra-grupos__hijos {
+  margin-left: 15px;
+  padding-left: 4px;
+  border-left: 1px solid var(--f-raya);
+}
+.pizarra-franja .pizarra-grupos__rama {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.pizarra-franja .pizarra-grupos__rama--con-hijos .pizarra-grupos__fila {
+  padding-right: 34px;
+}
+.pizarra-franja .pizarra-grupos__flecha {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--f-tinta);
+  cursor: pointer;
+}
+.pizarra-franja .pizarra-grupos__flecha:hover {
+  background-color: var(--f-boton);
+}
+.pizarra-franja .pizarra-grupos__flecha svg {
+  transition: transform 0.12s;
+}
 .pizarra-franja .pizarra-estuche__titulo {
   margin: 0 0 6px;
   color: var(--f-suave);
