@@ -13,6 +13,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { avisoDeCampo, camposDeMas } from "../lib/mcp/esquemas.ts";
+import { URL_PIZARRA } from "./cliente.mjs";
 import { esquemaJson, HERRAMIENTAS } from "./herramientas.mjs";
 
 const guia = readFileSync(new URL("./guia.md", import.meta.url), "utf8");
@@ -67,4 +68,4 @@ servidor.setRequestHandler(CallToolRequestSchema, async (peticion) => {
 });
 
 await servidor.connect(new StdioServerTransport());
-console.error(`[pizarra-mcp] listo (${HERRAMIENTAS.length} herramientas) → ${process.env.PIZARRA_URL ?? "http://pizarra.localhost:3000"}`);
+console.error(`[pizarra-mcp] listo (${HERRAMIENTAS.length} herramientas) → ${URL_PIZARRA}`);

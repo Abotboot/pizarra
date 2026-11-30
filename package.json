@@ -2,14 +2,20 @@
   "name": "pizarra",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.6"
+  },
   "scripts": {
     "postinstall": "node scripts/usar-excalidraw-propio.mjs",
     "predev": "node scripts/usar-excalidraw-propio.mjs && node scripts/copiar-fuentes.mjs && node scripts/copiar-pdfjs.mjs && node scripts/preparar-iconos.mjs",
-    "dev": "next dev -H 0.0.0.0",
+    "dev": "node scripts/dev.mjs",
     "prebuild": "node scripts/usar-excalidraw-propio.mjs && node scripts/copiar-fuentes.mjs && node scripts/copiar-pdfjs.mjs && node scripts/preparar-iconos.mjs",
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "lint": "eslint",
+    "probar": "node --experimental-strip-types --no-warnings --test scripts/probar-*.mjs",
+    "db:sql": "node scripts/sql-instalacion.mjs",
     "probar:formas": "node --experimental-strip-types --no-warnings --test scripts/probar-formas.mjs",
     "probar:poligonos": "node --experimental-strip-types --no-warnings --test scripts/probar-poligonos.mjs",
     "probar:adjuntos": "node --experimental-strip-types --no-warnings --test scripts/probar-adjuntos.mjs",
