@@ -53,3 +53,7 @@ next-env.d.ts
 /public/fonts
 /public/pdfjs
 /public/iconos
+
+# lo local de Claude Code: permisos de esta máquina y copias de trabajo (worktrees)
+/.claude/settings.local.json
+/.claude/worktrees/
