@@ -2,8 +2,10 @@
 // (nunca con Supabase: Golden Rule #7), con la llave en la cabecera
 // `x-pizarra-mcp` (nunca en la dirección).
 //
-// - Dónde está la Pizarra: `PIZARRA_URL` (por defecto http://pizarra.localhost:3000: su
-//   dirección propia desde el 2026-09-29, auditoría 3, AU-8).
+// - Dónde está la Pizarra: `PIZARRA_URL` del entorno; si no, `PIZARRA_URL` o, en su defecto,
+//   `PIZARRA_ENLACE` (el enlace con candado) del `.env.local` de la Pizarra; si no,
+//   http://pizarra.localhost:3000 (su dirección propia desde el 2026-09-29, AU-8). Así
+//   `.mcp.json` no lleva la dirección de nadie (2026-11-30, open source).
 // - La llave: `PIZARRA_MCP_LLAVE` del entorno o, si no, la de `.env.local` de la
 //   Pizarra (la carpeta de encima de mcp/). Así no hay que copiarla a mano en la
 //   configuración de Claude Code ni de Codex.
@@ -13,7 +15,25 @@ import { fileURLToPath } from "node:url";
 import { abrirEnElNavegador } from "./abrir.mjs";
 
 const RAIZ = fileURLToPath(new URL("..", import.meta.url));
-export const URL_PIZARRA = (process.env.PIZARRA_URL ?? "http://pizarra.localhost:3000").replace(/\/+$/, "");
+
+/** Una variable del `.env.local` de la Pizarra (`null` si no está o no hay archivo). */
+function deEnvLocal(nombre) {
+  try {
+    const texto = readFileSync(`${RAIZ}.env.local`, "utf8");
+    const m = texto.match(new RegExp(`^${nombre}=(.+)$`, "m"));
+    const valor = m?.[1].trim().replace(/^["']|["']$/g, "");
+    return valor || null;
+  } catch {
+    return null; // sin .env.local
+  }
+}
+
+export const URL_PIZARRA = (
+  process.env.PIZARRA_URL?.trim() ||
+  deEnvLocal("PIZARRA_URL") ||
+  deEnvLocal("PIZARRA_ENLACE") ||
+  "http://pizarra.localhost:3000"
+).replace(/\/+$/, "");
 
 const ES_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const esId = (valor) => typeof valor === "string" && ES_ID.test(valor);
@@ -22,15 +42,8 @@ export const direccionDe = (pizarra) => `${URL_PIZARRA}/p/${pizarra}`;
 let llaveGuardada = null;
 function llave() {
   if (llaveGuardada) return llaveGuardada;
-  const delEntorno = process.env.PIZARRA_MCP_LLAVE?.trim();
-  if (delEntorno) return (llaveGuardada = delEntorno);
-  try {
-    const texto = readFileSync(`${RAIZ}.env.local`, "utf8");
-    const m = texto.match(/^PIZARRA_MCP_LLAVE=(.+)$/m);
-    if (m) return (llaveGuardada = m[1].trim().replace(/^["']|["']$/g, ""));
-  } catch {
-    // sin .env.local
-  }
+  const valor = process.env.PIZARRA_MCP_LLAVE?.trim() || deEnvLocal("PIZARRA_MCP_LLAVE");
+  if (valor) return (llaveGuardada = valor);
   throw new Error("Falta la llave del MCP (PIZARRA_MCP_LLAVE en el .env.local de la Pizarra).");
 }
 
