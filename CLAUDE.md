@@ -2955,16 +2955,17 @@ nombre es del «Conector Obsidian» (Funnel, público): no tocarlo. Tailscale pa
 (`desktop-546qugg.tailc3d309.ts.net:8443`, medido con un eco), así que `Origin` y `Host` coinciden.
 `.env.local` lleva `PIZARRA_ENLACE` (lib/origen.ts `enlacePizarra`): ese nombre es anfitrión permitido
 y proxy.ts manda las PÁGINAS de `100.79.70.74:3000`, `localhost` y `127.0.0.1` (307) al enlace nuevo;
-las rutas `/api` no se redirigen (pestañas viejas, MCP de una sesión anterior). `.mcp.json` →
-`PIZARRA_URL` el enlace https (reiniciar Claude Code para que lo coja). Lo de abajo (la IP y
+las rutas `/api` no se redirigen (pestañas viejas, MCP de una sesión anterior). El MCP coge el enlace
+https de `PIZARRA_ENLACE` del `.env.local` (desde el 2026-11-30 `.mcp.json` no lleva dirección: ver
+«Open source» abajo; reiniciar Claude Code para que lo coja). Lo de abajo (la IP y
 `PIZARRA_RED`) sigue valiendo como entrada de las rutas `/api` y como historia.
 
 **Tailscale: el MISMO enlace en el PC, el iPhone y la tablet** (2026-10-06, pedido por Alejandro:
 «exactamente el mismo enlace en los tres… déjalo fijo siempre»). Su red privada (tailnet de
 `alejandrozlatin@gmail.com`, plan Free) tiene 3 aparatos: el PC `desktop-546qugg` (**`100.79.70.74`**,
 fijo), `iphone182` (`100.86.156.97`) y `xiaomi-pad-7` (`100.117.197.115`). El enlace de los tres es
-**`http://100.79.70.74:3000`** (con `http://`, no `https`). Cómo queda fijo: `package.json` (`dev`)
-arranca con `-H 0.0.0.0` y `.env.local` lleva `PIZARRA_RED=100.79.70.74` (lib/origen.ts y
+**`http://100.79.70.74:3000`** (con `http://`, no `https`). Cómo queda fijo: `npm run dev` (`scripts/dev.mjs`,
+desde el 2026-11-30) escucha en 0.0.0.0 PORQUE `.env.local` lleva `PIZARRA_RED=100.79.70.74` (lib/origen.ts y
 next.config.ts), así que `npm run dev` ya sirve esa dirección sin pedirle nada a nadie.
 - **Se enciende sola con Windows** (2026-10-06, pedido por Alejandro: «quiero que la pizarra esté siempre
   encendida»): la **tarea programada «Pizarra»** (al iniciar sesión, desde el 2026-10-23) lanza
@@ -2992,8 +2993,9 @@ next.config.ts), así que `npm run dev` ya sirve esa dirección sin pedirle nada
 - ⚠️ **El router de casa es un Starlink: no deja reservar un número** (por eso Tailscale y no «reservar
   la IP en el router»). Y la llave de cada aparato en Tailscale caduca por defecto a los ~180 días:
   se vuelve a entrar con Google (o se desactiva la caducidad en la web de Tailscale).
-- **El MCP y mis pruebas también usan ese enlace** (2026-10-06): `.mcp.json` lleva
-  `PIZARRA_URL=http://100.79.70.74:3000` (el de fábrica de `mcp/cliente.mjs` sigue siendo
+- **El MCP y mis pruebas también usan ese enlace** (2026-10-06; desde el 2026-11-30 el MCP lo lee de
+  `PIZARRA_URL` o `PIZARRA_ENLACE` del `.env.local`, no de `.mcp.json`; antes `.mcp.json` llevaba
+  `PIZARRA_URL=http://100.79.70.74:3000`) (el de fábrica de `mcp/cliente.mjs` sigue siendo
   `pizarra.localhost`, solo si falta la variable) y las pruebas en el navegador, a `100.79.70.74:3000`
   (las pantalla/ con la Supabase de mentira no llevan `PIZARRA_RED`, así que siguen en `pizarra.localhost`).
   Para que el MCP cambie hay que **reiniciar Claude Code** (o `/mcp`): el que está en marcha sigue con
@@ -3003,6 +3005,27 @@ next.config.ts), así que `npm run dev` ya sirve esa dirección sin pedirle nada
   trae `Sec-Fetch-*` ni `navigator.locks`): las pestañas se turnan por `BroadcastChannel`
   (components/mcp/eleccion.ts) y el canal se pide con `turno=1` (lib/origen.ts, `canalDelMismoSitio`).
   Medido con 8 pestañas en Comet: 1 canal, todo responde y el MCP monta. El detalle, en docs/auto-blindaje.md.
+
+**Open source (2026-11-30)**: el repo es público en GitHub (github.com/alejoo93/pizarra) con licencia
+**MIT** (`LICENSE`, `THIRD-PARTY-NOTICES.md` en inglés), y se puede instalar con un Supabase propio:
+`INSTALL.md` (inglés), `.env.example` completo, `npm run db:sql` (`scripts/sql-instalacion.mjs`: lee
+`db/migrations/`, no es una copia). Lo público va en INGLÉS (README, INSTALL, CONTRIBUTING, SECURITY,
+CODE_OF_CONDUCT, CHANGELOG, `.github/`); lo interno (este archivo, la memoria, `docs/`), en español.
+- **`npm run dev` = `scripts/dev.mjs`**: lee `.env.local` con `@next/env` y escucha en `PIZARRA_HOST`;
+  si no, en 0.0.0.0 si hay `PIZARRA_RED` (Alejandro); si no, en 127.0.0.1. La Pizarra no tiene login:
+  abierta a la red, cualquiera de esa wifi que mande `Host: localhost` la usaría.
+- **`.mcp.json` no lleva dirección**: `mcp/cliente.mjs` busca `PIZARRA_URL` del entorno → `PIZARRA_URL` del
+  `.env.local` → `PIZARRA_ENLACE` del `.env.local` → `http://pizarra.localhost:3000` (`deEnvLocal`, la misma
+  que lee la llave).
+- **CI** (`.github/workflows/ci.yml`, Ubuntu y Node 22): `npm ci` (también en `mcp/`), `next typegen` +
+  `tsc`, lint, `npm run probar` y `npm run build`, en cada PR y en cada subida a `main`. Una prueba nueva en
+  `scripts/probar-*.mjs` entra sola.
+- **GitHub**: aviso de secretos y bloqueo de subidas con claves ENCENDIDOS; avisos privados de seguridad
+  ENCENDIDOS (`SECURITY.md`). Comprobado con gitleaks el 2026-11-30: 0 claves en todo el historial.
+- **Cómo se probó que otro lo puede instalar**: clonar en una carpeta temporal, `npm install`, el SQL de
+  `npm run db:sql` en un Postgres en memoria (pglite, con un esquema `storage` de relleno: 5 tablas iguales
+  que las de verdad) y la app con `scripts/pantalla/supabase-de-mentira.mjs` en el 3300. **Sin probar:**
+  subir archivos a un Supabase NUEVO de verdad y las claves nuevas `sb_secret_`.
 
 **Probar en el teléfono de Alejandro por la wifi** (2026-09-30; con Tailscale, ya no hace falta). Se para el `npm run dev` de
 siempre (por el puerto) y se arranca `PIZARRA_RED=<IP del ordenador> npx next dev -H 0.0.0.0 -p
@@ -3304,9 +3327,11 @@ tokens de color, dónde vive cada tipo de fichero.)*
 ## Comandos
 
 ```bash
-npm run dev       # arranca en 0.0.0.0 con PIZARRA_RED de .env.local: se ve en
-                  # http://100.79.70.74:3000 (PC, iPhone y tablet por Tailscale) y en
-                  # http://pizarra.localhost:3000 (copia las fuentes antes, por `predev`)
+npm run dev       # scripts/dev.mjs: escucha en PIZARRA_HOST; si no, en 0.0.0.0 si hay PIZARRA_RED
+                  # (tu caso: http://100.79.70.74:3000 y el enlace https); si no, solo 127.0.0.1.
+                  # Copia las fuentes antes, por `predev`. Otro puerto: npm run dev -- -p 3300
+npm run probar    # TODAS las pruebas de scripts/probar-*.mjs de una vez (lo que pasa la CI)
+npm run db:sql    # el SQL de db/migrations/ en orden, para montar la Pizarra en un Supabase vacío
 npm run build     # build de producción (copia las fuentes antes, por `prebuild`)
 npm run start     # sirve el build
 npm run lint      # eslint
